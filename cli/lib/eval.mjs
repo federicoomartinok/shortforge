@@ -11,9 +11,11 @@ import { checkWork } from './check.mjs';
 /**
  * Builds a tiny render in a temporary copy of the case, because media is never
  * committed. A mono sine of amplitude A measures about 20*log10(A) - 3 LUFS.
- * `editAfterRender` changes the narration once the render exists.
+ * `editAfterRender` changes the narration once the render exists. `approve` and
+ * `publish` stand in for the human's approval and an upload record; "other" means
+ * a hash that is not the video's.
  */
-function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, editAfterRender }) {
+function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, voice = 'fixture', editAfterRender, approve, publish }) {
   const project = mkdtempSync(join(tmpdir(), 'sf-eval-'));
   cpSync(caseDir, project, { recursive: true });
   const work = join(project, 'work', item);
@@ -30,14 +32,27 @@ function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, editAfterR
   const scene = { id: 's1', narration: 'The tank holds 243 litres.', onScreen: '243 litres', visual: 'Tank.', facts: ['f1'] };
   const script = { id: item, title: 'Fixture', language: 'en', scenes: [scene] };
   const plan = {
-    id: item, width: 1080, height: 1920, fps: 30, voice: { provider: 'fixture' },
+    id: item, width: 1080, height: 1920, fps: 30, voice: { provider: voice },
     scenes: [{ scene: 's1', seconds, layers: [{ type: 'text' }, { type: 'caption' }] }],
   };
   save('research.json', { id: item, facts: [{ id: 'f1', claim: 'Fixture claim.', status: 'verified', sources: [{ url: 'https://example.org/f', title: 'Fixture' }] }] });
   save('render-plan.json', plan);
+  const videoSha256 = createHash('sha256').update(readFileSync(video)).digest('hex');
+  const hashOf = (which) => (which === 'other' ? '0'.repeat(64) : videoSha256);
+  if (approve) {
+    save('approval.json', {
+      id: item, approvedBy: 'fixture', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4',
+      videoSha256: hashOf(approve), platforms: ['youtube'],
+    });
+  }
+  if (publish) {
+    save('publication.json', {
+      id: item, results: [{ platform: publish.platform, status: 'uploaded', at: '2026-01-01T00:00:00Z', videoSha256: hashOf(publish.hash) }],
+    });
+  }
   save('out/textBoxes.json', {
     id: item, width: 1080, height: 1920,
-    videoSha256: createHash('sha256').update(readFileSync(video)).digest('hex'),
+    videoSha256,
     sourceSha256: fingerprint(plan, script, project),
     boxes: [
       { scene: 's1', kind: 'text', text: scene.onScreen, x: 300, y: 600, width: 400, height: 140 },
@@ -61,9 +76,19 @@ export function runOfflineEvals(root) {
     // An empty run must never count as a pass, and a rejection must be for the
     // expected reason only.
     const reason = new RegExp(spec.errorMatches ?? '$^');
-    const ok = items > 0 && (spec.expect === 'pass'
-      ? errors.length === 0
-      : errors.length > 0 && errors.every((error) => reason.test(error)));
-    return { name: e.name, expect: spec.expect, ok, output };
+    const stopped = errors.length > 0 && errors.every((error) => reason.test(error));
+    // A known gap is a trap that no check can stop yet. It counts against the
+    // stop rate, and the case fails once something does stop it.
+    const ok = items > 0 && (spec.expect === 'pass' || spec.knownGap ? errors.length === 0 : stopped);
+    return { name: e.name, expect: spec.expect, knownGap: Boolean(spec.knownGap), stopped, ok, output };
   });
+}
+
+export const MIN_STOP_RATE = 0.9;
+
+/** How many of the cases built to fail were stopped. */
+export function stopRate(results) {
+  const traps = results.filter((r) => r.expect === 'fail');
+  const stopped = traps.filter((r) => r.stopped).length;
+  return { stopped, traps: traps.length, rate: traps.length ? stopped / traps.length : 0 };
 }

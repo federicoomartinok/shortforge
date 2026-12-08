@@ -89,7 +89,7 @@ const generators = {
     return files;
   },
 
-  // Gemini CLI, plus .agents/agents/ for Antigravity CLI.
+  // Gemini CLI, plus .agents/agents/ and .agents/hooks.json for Antigravity CLI.
   gemini(root, roles, models) {
     const files = new Map();
     for (const role of roles) {
@@ -100,6 +100,14 @@ const generators = {
       files.set(`.agents/agents/${role.name}.md`, markdown(base, body(role)));
     }
     const guard = (phase) => ({ name: `shortforge-${phase}`, description: STATUS, command: locate('gemini', phase) });
+    // Antigravity CLI keys the file by hook name, which carries the marker.
+    files.set('.agents/hooks.json', json({
+      [STATUS]: {
+        PreToolUse: group('run_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content', {
+          command: locate('antigravity', 'pre'), timeout: 30,
+        }),
+      },
+    }));
     files.set('.gemini/settings.json', json({
       hooks: {
         BeforeTool: group('run_shell_command|write_file|replace', guard('pre')),

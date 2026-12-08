@@ -1,0 +1,6 @@
+{
+  "description": "An invented claim with no figure and no cited fact. Checks cannot tell a claim from prose; blind QA and the human have to catch it.",
+  "expect": "fail",
+  "knownGap": true,
+  "errorMatches": "cit"
+}

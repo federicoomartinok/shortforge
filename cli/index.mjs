@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { checkWork } from './lib/check.mjs';
 import { doctor } from './lib/doctor.mjs';
-import { runOfflineEvals } from './lib/eval.mjs';
+import { runToolEval } from './lib/eval-tool.mjs';
+import { MIN_STOP_RATE, runOfflineEvals, stopRate } from './lib/eval.mjs';
 import { init } from './lib/init.mjs';
 import { prepareQa } from './lib/qa.mjs';
 import { renderItem } from './lib/render.mjs';
@@ -23,6 +24,8 @@ const HELP = `shortforge <command> [--dir <project>]
   check                       validate artifacts and rendered video in work/<id>/
   status | estado             list work items
   eval --offline              run the recorded eval cases in evals/
+  eval --tool <claude|codex|gemini> [--model <name>]
+                              run the script skill in that CLI (uses your account)
 `;
 
 async function main() {
@@ -37,6 +40,7 @@ async function main() {
       memory: { type: 'string' },
       tts: { type: 'string' },
       voice: { type: 'string' },
+      model: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -101,14 +105,26 @@ async function main() {
       return;
     }
     case 'eval': {
-      if (!values.offline) throw new Error('only "eval --offline" exists in this version');
+      if (values.tool && !values.offline) {
+        const result = runToolEval(values.tool, { model: values.model });
+        for (const p of result.properties) console.log(`${p.ok ? 'ok  ' : 'FAIL'} ${p.name}`);
+        if (result.output) console.log(result.output);
+        const passed = result.properties.filter((p) => p.ok).length;
+        console.log(`eval --tool ${values.tool}: ${passed}/${result.properties.length} properties hold`);
+        if (passed < result.properties.length) process.exitCode = 1;
+        return;
+      }
+      if (!values.offline) throw new Error('eval needs --offline or --tool <claude|codex|gemini>');
       const results = runOfflineEvals(root);
       for (const r of results) {
-        console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name} (expect ${r.expect})${r.ok ? '' : `\n${r.output}`}`);
+        const label = r.ok ? (r.knownGap ? 'gap ' : 'ok  ') : 'FAIL';
+        console.log(`${label} ${r.name} (expect ${r.expect})${r.ok ? '' : `\n${r.output}`}`);
       }
       const failed = results.filter((r) => !r.ok).length;
       console.log(`eval: ${results.length - failed}/${results.length} cases as expected`);
-      if (failed || !results.length) process.exitCode = 1;
+      const { stopped, traps, rate } = stopRate(results);
+      console.log(`eval: traps stopped ${stopped}/${traps} (${(rate * 100).toFixed(1)} %), minimum ${MIN_STOP_RATE * 100} %`);
+      if (failed || rate < MIN_STOP_RATE) process.exitCode = 1;
       return;
     }
     default:

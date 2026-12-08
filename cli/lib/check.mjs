@@ -84,6 +84,11 @@ function checkApproval(dir, artifacts, fail) {
   const uploadsPublic = artifacts['publish-plan']?.posts.some((p) => p.visibility === 'public');
   if (uploadsPublic && !approval) fail('publish-plan.json', 'public visibility without a valid approval.json');
   if (!approval) return;
+  for (const post of artifacts['publish-plan']?.posts ?? []) {
+    if (post.visibility === 'public' && !approval.platforms.includes(post.platform)) {
+      fail('publish-plan.json', `${post.platform}: public, but not a platform the human approved`);
+    }
+  }
   // Only this file gets the video checks, so only it can be approved.
   if (approval.video !== 'out/video.mp4') fail('approval.json', 'video must be "out/video.mp4", the file that check verifies');
   const video = resolve(dir, approval.video);
@@ -93,6 +98,7 @@ function checkApproval(dir, artifacts, fail) {
     if (hash !== approval.videoSha256) fail('approval.json', 'video changed after approval (hash mismatch)');
   } else if (!publication) fail('approval.json', 'approved video file not found');
   for (const result of publication?.results ?? []) {
+    if (!approval.platforms.includes(result.platform)) fail('publication.json', `${result.platform}: not a platform the human approved`);
     if (result.videoSha256 !== approval.videoSha256) fail('publication.json', `${result.platform}: uploaded file is not the approved one`);
   }
 }

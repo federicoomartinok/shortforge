@@ -15,7 +15,7 @@ function protectedReason(cwd, path) {
   // Only a header counts, so documents that merely mention the marker stay editable.
   if (existsSync(absolute) && statSync(absolute).isFile()) {
     const header = readFileSync(absolute, 'utf8').split('\n').slice(0, 15);
-    if (header.some((line) => /^\s*(#|<!--|"statusMessage"|"SHORTFORGE_GENERATED"|"description": "shortforge)/.test(line) && line.includes(MARKER))) {
+    if (header.some((line) => /^\s*(#|<!--|"statusMessage"|"SHORTFORGE_GENERATED"|"description": "shortforge|"shortforge guard)/.test(line) && line.includes(MARKER))) {
       return `This file is ${MARKER}. Change the source and run shortforge sync.`;
     }
   }
@@ -25,8 +25,20 @@ function protectedReason(cwd, path) {
 // A shell command that writes, moves or deletes something named approval.json.
 const SHELL_WRITE = /(>{1,2}\s*["']?[^\s"';&|]*approval\.json)|\b(tee|cp|mv|rm|del|ni|sc|touch|truncate|sed\s+-i|Set-Content|Add-Content|Out-File|New-Item|Copy-Item|Move-Item|Remove-Item|writeFileSync)\b[^;&|\n]*approval\.json/i;
 
+// The same for generated folders. Copying out of them is fine, so copy, move and
+// FFmpeg only count when the folder is the last argument (the destination).
+const GENERATED = String.raw`[^\s"';&|]*work[\\/][^\\/\s"';&|]+[\\/](?:out|qa-input)(?![\w.-])[^\s"';&|]*`;
+const SHELL_OUTPUT = [
+  String.raw`>{1,2}\s*["']?` + GENERATED,
+  String.raw`\b(?:tee|rm|del|rmdir|ni|sc|touch|truncate|sed\s+-i|Set-Content|Add-Content|Out-File|New-Item|Remove-Item|writeFileSync)\b[^;&|\n]*?` + GENERATED,
+  String.raw`\b(?:cp|mv|copy|move|Copy-Item|Move-Item|ffmpeg)\b[^;&|\n]*\s["']?` + GENERATED + String.raw`["']?\s*(?=$|[;&|\n])`,
+].map((source) => new RegExp(source, 'i'));
+
 export function check({ event, cwd = process.cwd(), command = '', paths = [] }) {
   if (event === 'pre-shell' && SHELL_WRITE.test(command)) return block('approval.json is written by the human only.');
+  if (event === 'pre-shell' && SHELL_OUTPUT.some((re) => re.test(command))) {
+    return block('Files in work/<id>/out/ and qa-input/ are generated. Change the source and run shortforge render or qa-prep.');
+  }
   if (event === 'pre-write') {
     for (const path of paths) {
       const reason = protectedReason(cwd, path);
