@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 512" width="920" height="512" role="img" aria-label="Quién hace qué">
+<title>Quién hace qué</title><style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:#2a1424;text-anchor:middle}.h{font-size:18px;font-weight:700}.t{font-size:14px;font-weight:600}.s{font-size:12px;fill:#6f5568}.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;fill:#be1869}.g{font-size:12px;font-weight:600;fill:#be1869}.l{text-anchor:start}.box{fill:#ffffff;stroke:#f0c3dd;stroke-width:1.2}.gate{fill:#fff4d6;stroke:#9a6200;stroke-width:1.8}.later{fill:none;stroke:#e3d6de;stroke-width:1.2;stroke-dasharray:4 4}.group{fill:none;stroke:#d98abc;stroke-width:1;stroke-dasharray:6 4}.i{fill:none;stroke:#be1869;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.ig{stroke:#9a6200}.io{stroke:#6f5568}.e{fill:none;stroke:#c9a3bd;stroke-width:1.2;stroke-dasharray:5 5;animation:march 1s linear infinite}.x{stroke:#e3d6de;animation:none}.a{fill:#c9a3bd}.ax{fill:#e3d6de}@keyframes march{to{stroke-dashoffset:-10}}</style>
+<defs><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol><symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol><symbol id="i-pen-line" viewBox="0 0 24 24"><path d="M13 21h8"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol><symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol><symbol id="i-audio-lines" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol><symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol><symbol id="i-film" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></symbol><symbol id="i-images" viewBox="0 0 24 24"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><circle cx="13" cy="7" r="1" fill="currentColor"/><rect x="8" y="2" width="14" height="14" rx="2"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-clipboard-check" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol><symbol id="i-user-check" viewBox="0 0 24 24"><path d="m16 11 2 2 4-4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></symbol><symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></symbol></defs>
+<rect width="920" height="512" rx="12" fill="#fdf7fb"/>
+<text x="460" y="34" class="h">Quién hace qué</text>
+<path id="e1" d="M94 182L133 182" class="e"/>
+<path id="e2" d="M189 182L228 182" class="e"/>
+<path id="e3" d="M393 182L432 182" class="e"/>
+<path id="e4" d="M488 182L527 182" class="e"/>
+<path id="e5" d="M692 182L731 182" class="e"/>
+<path id="e6" d="M787 182L826 182" class="e"/>
+<path id="e7" d="M94 408L133 408" class="e"/>
+<path id="e8" d="M189 408L228 408" class="e"/>
+<path id="e9" d="M393 408L432 408" class="e"/>
+<path id="e10" d="M488 408L527 408" class="e"/>
+<path id="e11" d="M692 408L731 408" class="e x"/>
+<path id="e12" d="M787 408L826 408" class="e x"/>
+<rect x="18" y="60" width="286" height="210" rx="12" class="box"/>
+<text x="36" y="92" class="h l">Investigación</text>
+<text x="36" y="114" class="s l">Cada dato lleva su fuente.</text>
+<use href="#i-globe" x="46" y="162" width="40" height="40" class="i "/>
+<text x="66" y="226" class="s">web</text>
+<use href="#i-search" x="141" y="162" width="40" height="40" class="i "/>
+<text x="161" y="226" class="s">researcher</text>
+<use href="#i-database" x="236" y="162" width="40" height="40" class="i "/>
+<text x="256" y="226" class="s">research.json</text>
+<rect x="317" y="60" width="286" height="210" rx="12" class="box"/>
+<text x="335" y="92" class="h l">Guion</text>
+<text x="335" y="114" class="s l">Afirma solo datos verificados.</text>
+<use href="#i-database" x="345" y="162" width="40" height="40" class="i "/>
+<text x="365" y="226" class="s">datos</text>
+<use href="#i-pen-line" x="440" y="162" width="40" height="40" class="i "/>
+<text x="460" y="226" class="s">scriptwriter</text>
+<use href="#i-file-text" x="535" y="162" width="40" height="40" class="i "/>
+<text x="555" y="226" class="s">script.json</text>
+<rect x="616" y="60" width="286" height="210" rx="12" class="box"/>
+<text x="634" y="92" class="h l">Render</text>
+<text x="634" y="114" class="s l">Voz e imágenes se vuelven video.</text>
+<use href="#i-audio-lines" x="644" y="162" width="40" height="40" class="i "/>
+<text x="664" y="226" class="s">voz</text>
+<use href="#i-server" x="739" y="162" width="40" height="40" class="i "/>
+<text x="759" y="226" class="s">motor</text>
+<use href="#i-film" x="834" y="162" width="40" height="40" class="i "/>
+<text x="854" y="226" class="s">video.mp4</text>
+<rect x="18" y="286" width="286" height="210" rx="12" class="box"/>
+<text x="36" y="318" class="h l">QA ciego</text>
+<text x="36" y="340" class="s l">Revisa sin ver el guion.</text>
+<use href="#i-images" x="46" y="388" width="40" height="40" class="i "/>
+<text x="66" y="452" class="s">capturas</text>
+<use href="#i-eye" x="141" y="388" width="40" height="40" class="i "/>
+<text x="161" y="452" class="s">blind-qa</text>
+<use href="#i-clipboard-check" x="236" y="388" width="40" height="40" class="i "/>
+<text x="256" y="452" class="s">qa-report</text>
+<rect x="317" y="286" width="286" height="210" rx="12" class="gate"/>
+<text x="335" y="318" class="h l">Aprobación humana</text>
+<text x="335" y="340" class="s l">Escribes un código para aprobar.</text>
+<use href="#i-film" x="345" y="388" width="40" height="40" class="i "/>
+<text x="365" y="452" class="s">video</text>
+<use href="#i-user-check" x="440" y="388" width="40" height="40" class="i ig"/>
+<text x="460" y="452" class="s">tú</text>
+<use href="#i-lock" x="535" y="388" width="40" height="40" class="i "/>
+<text x="555" y="452" class="s">approval.json</text>
+<rect x="616" y="286" width="286" height="210" rx="12" class="later"/>
+<text x="634" y="318" class="h l">Publicar</text>
+<text x="634" y="340" class="s l">Aún no existe.</text>
+<use href="#i-lock" x="644" y="388" width="40" height="40" class="i io"/>
+<text x="664" y="452" class="s">aprobación</text>
+<use href="#i-calendar" x="739" y="388" width="40" height="40" class="i io"/>
+<text x="759" y="452" class="s">agenda</text>
+<use href="#i-smartphone" x="834" y="388" width="40" height="40" class="i io"/>
+<text x="854" y="452" class="s">plataformas</text>
+<g class="packet"><circle r="7" fill="#db2777" opacity=".25"/><circle r="3.5" fill="#db2777"/><animateMotion dur="1.25s" begin="-0s" repeatCount="indefinite"><mpath href="#e1"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#a21caf" opacity=".25"/><circle r="3.5" fill="#a21caf"/><animateMotion dur="1.25s" begin="-0.6s" repeatCount="indefinite"><mpath href="#e2"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#a21caf" opacity=".25"/><circle r="3.5" fill="#a21caf"/><animateMotion dur="1.25s" begin="-0s" repeatCount="indefinite"><mpath href="#e3"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#0e8aa8" opacity=".25"/><circle r="3.5" fill="#0e8aa8"/><animateMotion dur="1.25s" begin="-0.6s" repeatCount="indefinite"><mpath href="#e4"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#0e8aa8" opacity=".25"/><circle r="3.5" fill="#0e8aa8"/><animateMotion dur="1.25s" begin="-0s" repeatCount="indefinite"><mpath href="#e5"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#db2777" opacity=".25"/><circle r="3.5" fill="#db2777"/><animateMotion dur="1.25s" begin="-0.6s" repeatCount="indefinite"><mpath href="#e6"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#db2777" opacity=".25"/><circle r="3.5" fill="#db2777"/><animateMotion dur="1.25s" begin="-0s" repeatCount="indefinite"><mpath href="#e7"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#a21caf" opacity=".25"/><circle r="3.5" fill="#a21caf"/><animateMotion dur="1.25s" begin="-0.6s" repeatCount="indefinite"><mpath href="#e8"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#a21caf" opacity=".25"/><circle r="3.5" fill="#a21caf"/><animateMotion dur="1.25s" begin="-0s" repeatCount="indefinite"><mpath href="#e9"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#0e8aa8" opacity=".25"/><circle r="3.5" fill="#0e8aa8"/><animateMotion dur="1.25s" begin="-0.6s" repeatCount="indefinite"><mpath href="#e10"/></animateMotion></g>
+</svg>

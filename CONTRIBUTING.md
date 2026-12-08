@@ -13,11 +13,33 @@ npm test
 Every change goes through a branch and a pull request; do not commit to `main`.
 Fill in the template: what changes, why, how it was tested. These checks must
 pass: `tests`, `privacy-scan`, `sync-check`, `evals`. The `render` job uploads the
-demo video as a workflow artifact; never commit rendered media.
+demo video as a workflow artifact; never commit rendered media. The one
+exception is the demo GIF in the README.
+
+A review gets at most two rounds of fixes. If findings remain after that, the
+repository owner decides whether to merge, keep working or close.
+
+A **pull request** is a proposal to merge your work into the main version.
+**CI** means the automatic checks that run on it.
+
+```mermaid
+flowchart LR
+  B["Your branch"] --> P["Pull request"] --> CI{"Checks pass?"}
+  CI -- no --> F["Fix"]
+  CI -- yes --> RV{"Review<br/>found problems?"}
+  RV -- "yes, up to 2 rounds" --> F
+  F --> P
+  RV -- no --> M["Merge"]
+```
 
 ## Rules
 
-- Code, skills and docs are in English (`README.es.md` is the exception).
+- Code, skills and docs are in English (`README.es.md` and its diagrams are
+  the exception).
+- Diagrams and the demo GIF are generated: edit the script, then
+  `npm run diagrams` or `npm run demo:gif`. Diagram specs are in
+  `assets/diagrams/src/`; after changing one, also remake the GIFs with
+  `npm run diagrams:gif` (see `scripts/diagrams/capture-gif.mjs`).
 - Skills use only the six Agent Skills frontmatter fields.
 - A rule in `AGENTS.md` that names a control needs a probe in `test/rules.test.mjs`.
 - A guard needs a test in both directions: it blocks the bad case and allows the

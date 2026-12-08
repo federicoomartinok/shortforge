@@ -1,0 +1,237 @@
+{
+ "style": "platform",
+ "width": 920,
+ "height": 390,
+ "seconds": 6,
+ "title": {
+  "en": "How a change reaches main",
+  "es": "Cómo llega un cambio a main"
+ },
+ "nodes": [
+  {
+   "x": 20,
+   "y": 62,
+   "w": 130,
+   "h": 188,
+   "icon": "git-branch",
+   "title": {
+    "en": "Branch",
+    "es": "Rama"
+   },
+   "text": [
+    {
+     "en": "never commit",
+     "es": "nunca commits"
+    },
+    {
+     "en": "to main",
+     "es": "en main"
+    }
+   ]
+  },
+  {
+   "x": 190,
+   "y": 62,
+   "w": 130,
+   "h": 188,
+   "icon": "git-pull-request",
+   "title": "Pull request",
+   "text": [
+    {
+     "en": "what, why,",
+     "es": "qué, por qué,"
+    },
+    {
+     "en": "how tested",
+     "es": "cómo se probó"
+    }
+   ]
+  },
+  {
+   "x": 360,
+   "y": 62,
+   "w": 190,
+   "h": 188,
+   "icon": "shield-check",
+   "title": "CI",
+   "list": [
+    "tests",
+    "privacy-scan",
+    "sync-check",
+    "evals",
+    "render"
+   ]
+  },
+  {
+   "x": 590,
+   "y": 62,
+   "w": 140,
+   "h": 188,
+   "icon": "eye",
+   "title": {
+    "en": "Review",
+    "es": "Revisión"
+   },
+   "text": [
+    {
+     "en": "reads the diff,",
+     "es": "lee el diff"
+    },
+    {
+     "en": "comments",
+     "es": "y comenta"
+    }
+   ]
+  },
+  {
+   "x": 770,
+   "y": 62,
+   "w": 130,
+   "h": 188,
+   "icon": "git-merge",
+   "title": "Merge",
+   "text": [
+    {
+     "en": "green and",
+     "es": "en verde y"
+    },
+    {
+     "en": "reviewed",
+     "es": "revisado"
+    }
+   ]
+  },
+  {
+   "kind": "row",
+   "x": 360,
+   "y": 304,
+   "w": 190,
+   "h": 56,
+   "icon": "wrench",
+   "title": {
+    "en": "Fixes",
+    "es": "Correcciones"
+   },
+   "sub": {
+    "en": "at most 2 rounds",
+    "es": "máximo 2 rondas"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "points": [
+    [
+     150,
+     142
+    ],
+    [
+     190,
+     142
+    ]
+   ],
+   "steps": [
+    0
+   ]
+  },
+  {
+   "points": [
+    [
+     320,
+     142
+    ],
+    [
+     360,
+     142
+    ]
+   ],
+   "steps": [
+    1,
+    5
+   ]
+  },
+  {
+   "points": [
+    [
+     550,
+     142
+    ],
+    [
+     590,
+     142
+    ]
+   ],
+   "steps": [
+    2,
+    6
+   ]
+  },
+  {
+   "points": [
+    [
+     660,
+     250
+    ],
+    [
+     660,
+     332
+    ],
+    [
+     550,
+     332
+    ]
+   ],
+   "steps": [
+    3
+   ],
+   "color": 2
+  },
+  {
+   "points": [
+    [
+     360,
+     332
+    ],
+    [
+     255,
+     332
+    ],
+    [
+     255,
+     250
+    ]
+   ],
+   "steps": [
+    4
+   ],
+   "color": 2
+  },
+  {
+   "points": [
+    [
+     730,
+     142
+    ],
+    [
+     770,
+     142
+    ]
+   ],
+   "steps": [
+    7
+   ],
+   "color": 1
+  }
+ ],
+ "notes": [
+  {
+   "x": 672,
+   "y": 298,
+   "left": true,
+   "text": {
+    "en": "findings",
+    "es": "hallazgos"
+   }
+  }
+ ]
+}
