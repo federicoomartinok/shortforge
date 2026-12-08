@@ -25,7 +25,10 @@
     "setup": "node scripts/setup-hooks.mjs",
     "prepare": "node scripts/setup-hooks.mjs",
     "privacy": "node scripts/privacy-scan.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "snapshot": "node scripts/sync-snapshot.mjs",
+    "check": "node cli/index.mjs check --dir examples/demo-channel",
+    "evals": "node cli/index.mjs eval --offline"
   },
   "dependencies": {
     "ajv": "^8.20.0",
