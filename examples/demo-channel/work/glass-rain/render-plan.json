@@ -82,6 +82,9 @@
           "karaoke": true,
           "color": "#22d3ee",
           "size": 76
+        },
+        {
+          "type": "note"
         }
       ]
     },
@@ -396,6 +399,9 @@
           "karaoke": true,
           "color": "#22d3ee",
           "size": 76
+        },
+        {
+          "type": "note"
         }
       ]
     }

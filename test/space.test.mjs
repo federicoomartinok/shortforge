@@ -116,7 +116,7 @@ test('the demo plan uses the new layers and matches the schema', () => {
   const valid = loadValidators()['render-plan'];
   assert.ok(valid(plan), JSON.stringify(valid.errors));
   const used = new Set(plan.scenes.flatMap((s) => s.layers.map((l) => l.type)));
-  for (const type of ['stars', 'glow', 'planet', 'orbit', 'rain', 'counter']) assert.ok(used.has(type), type);
+  for (const type of ['stars', 'glow', 'planet', 'orbit', 'rain', 'counter', 'note']) assert.ok(used.has(type), type);
   plan.scenes[0].layers.push({ type: 'planet', atmosphere: 'blue' });
   assert.ok(!valid(plan));
 });

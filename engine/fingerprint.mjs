@@ -14,7 +14,7 @@ const canonical = (value) => {
 };
 
 export function fingerprint(plan, script, projectDir) {
-  const words = script.scenes.map(({ id, narration, onScreen }) => ({ id, narration, onScreen: onScreen ?? '' }));
+  const words = script.scenes.map(({ id, narration, onScreen, note }) => ({ id, narration, onScreen: onScreen ?? '', ...(note ? { note } : {}) }));
   const images = plan.scenes.flatMap((s) => s.layers.filter((l) => l.type === 'image').map((l) => {
     const file = resolve(projectDir, l.asset);
     return existsSync(file) && statSync(file).isFile() ? createHash('sha256').update(readFileSync(file)).digest('hex') : null;

@@ -15,16 +15,21 @@
     },
     {
       "id": "f2",
-      "claim": "Winds on HD 189733b are about 4,500 mph.",
+      "claim": "Winds on HD 189733b blow at about 5,400 mph (about 8,700 km/h, or 2 km/s).",
       "status": "verified",
       "sources": [
         {
-          "url": "https://science.nasa.gov/missions/hubble/nasa-hubble-finds-a-true-blue-planet/",
-          "title": "NASA Hubble Finds a True Blue Planet (NASA, 2013)",
+          "url": "https://science.nasa.gov/universe/exoplanets/5400mph-winds-discovered-hurtling-around-planet-outside-solar-system/",
+          "title": "5,400 mph Winds Discovered Hurtling Around Planet Outside Solar System (NASA Science, 2015)",
+          "accessed": "2026-12-08"
+        },
+        {
+          "url": "https://www.nasa.gov/image-article/rains-of-terror-exoplanet-hd-189733b/",
+          "title": "Rains of Terror on Exoplanet HD 189733b (NASA, 2016)",
           "accessed": "2026-12-08"
         }
       ],
-      "note": "Other NASA material gives different wind speeds (4,300 mph on 'Blue and Bizarre'). Say about."
+      "note": "The 2015 measurement says more than 5,400 mph (8,690 kph), dayside to night side. Older NASA pages give 4,500 mph (2013) and 4,300 mph."
     },
     {
       "id": "f3",
@@ -55,6 +60,12 @@
       "claim": "Glass rain has been directly observed on HD 189733b.",
       "status": "unverified",
       "note": "NASA words it as a possibility. Do not state it."
+    },
+    {
+      "id": "f6",
+      "claim": "HD 189733b has a ring or a moon.",
+      "status": "unverified",
+      "note": "No ring or moon is known to us. The ring, moon, bands and colors drawn in the demo are an artist's impression, labelled on screen. Do not state this."
     }
   ]
 }

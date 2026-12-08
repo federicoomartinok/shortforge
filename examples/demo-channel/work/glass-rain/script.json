@@ -10,12 +10,13 @@
       "visual": "Dive from deep space to a blue banded gas giant.",
       "facts": [
         "f1"
-      ]
+      ],
+      "note": "Artist's impression"
     },
     {
       "id": "s2",
-      "narration": "Sideways, in winds of about 4,500 miles an hour.",
-      "onScreen": "4,500 mph",
+      "narration": "Sideways, in winds of about 5,400 miles an hour.",
+      "onScreen": "5,400 mph",
       "visual": "Shards streak across the planet while the speed counts up.",
       "facts": [
         "f1",
@@ -44,7 +45,8 @@
       "id": "s5",
       "narration": "Follow Pocket Orbit for more.",
       "onScreen": "FOLLOW POCKET ORBIT",
-      "visual": "Closing call to action for the fictional channel."
+      "visual": "Closing call to action for the fictional channel.",
+      "note": "Artist's impression"
     }
   ]
 }

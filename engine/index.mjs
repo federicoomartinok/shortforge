@@ -50,12 +50,15 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       start,
       end,
     }] : [];
+    const note = layer('note') && scene.note ? [{ ...layout(measure, scene.note, 'note', safe), start, end }] : [];
+    // Captions move up to leave the footnote its line.
+    const above = note.length ? { ...safe, height: safe.height - note[0].height } : safe;
     const caption = layer('caption');
     const parts = caption ? chunks(scene.narration) : [];
     const letters = parts.reduce((sum, p) => sum + p.length, 0);
     let at = start;
     const captions = parts.map((part) => {
-      const block = { ...layout(measure, part, 'caption', safe, caption.size), start: at, end: at + (planned.seconds * part.length) / letters };
+      const block = { ...layout(measure, part, 'caption', above, caption.size), start: at, end: at + (planned.seconds * part.length) / letters };
       at = block.end;
       if (caption.karaoke) {
         block.words = wordTimes(block.lines, block.start, block.end);
@@ -72,7 +75,7 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       accent: text?.color,
       layers: planned.layers,
       image,
-      blocks: [...title, ...captions],
+      blocks: [...title, ...captions, ...note],
       audioFile: planned.audio ? inside(workDir, planned.audio) : null,
     });
     start = end;
@@ -133,7 +136,7 @@ export async function render(plan, context) {
   writeFileSync(join(tmp, 'sheet.jpg'), await contactSheet(moments.map(shotAt), safe).encode('jpeg', 88));
   // Late in the first scene, once entrances and the opening dive have settled.
   const first = shotAt(scenes[0].seconds * 0.8);
-  drawFrame(ctx, { ...first, blocks: first.blocks.filter((b) => b.kind === 'text') });
+  drawFrame(ctx, { ...first, blocks: first.blocks.filter((b) => b.kind !== 'caption') });
   writeFileSync(join(tmp, 'cover.jpg'), await canvas.encode('jpeg', 92));
 
   const round = (n) => Math.round(n * 1000) / 1000;

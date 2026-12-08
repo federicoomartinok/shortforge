@@ -19,6 +19,7 @@ the same plan gives the same frames.
 | `text` | The scene's `onScreen` | `size` (largest font size), `color`, `animate` (`pop`) |
 | `counter` | Counts up the first number of each `text` line | `seconds` |
 | `caption` | The scene's `narration`, in chunks | `size`, `karaoke` (highlight word by word), `color` (highlight) |
+| `note` | The scene's `note`, a small footnote at the bottom of the safe area | none |
 | `image` | A licensed image | `asset` (required, with `<asset>.license.json`) |
 
 A counter only animates a number that the script already states, and always ends

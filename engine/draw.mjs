@@ -13,6 +13,7 @@ export const HEIGHT = 1920;
 const MARGIN = 24;
 const STYLE = {
   text: { weight: 800, max: 112, min: 40, lines: 4, color: '#ffd166' },
+  note: { weight: 600, max: 36, min: 28, lines: 1, color: 'rgba(255,255,255,0.8)' },
   caption: { weight: 600, max: 60, min: 34, lines: 3, color: '#ffffff', plate: 'rgba(0,0,0,0.55)', padding: 28 },
 };
 
@@ -64,9 +65,10 @@ export function layout(ctx, text, kind, safe, max) {
       const width = Math.ceil(widest) + 2 * padding;
       const height = lines.length * lineHeight + 2 * padding;
       const x = Math.round(safe.x + (safe.width - width) / 2);
-      const y = Math.round(kind === 'caption'
-        ? safe.y + safe.height - MARGIN - height
-        : safe.y + safe.height * 0.2 - height / 2);
+      const y = Math.round(kind === 'caption' ? safe.y + safe.height - MARGIN - height
+        // A note is a footnote: the lowest line of the safe area.
+        : kind === 'note' ? safe.y + safe.height - height - 4
+          : safe.y + safe.height * 0.2 - height / 2);
       return { text, kind, lines, size, lineHeight, x, y: Math.max(y, safe.y + MARGIN), width, height };
     }
   }
