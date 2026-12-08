@@ -1,7 +1,7 @@
 // The only place that talks to FFmpeg, which the user installs: it is not
 // bundled. Nothing here plays media: analysis writes to the null muxer.
 import { spawn, spawnSync } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join } from 'node:path';
 
 const INSTALL = `Install FFmpeg 6 or newer:
@@ -10,8 +10,10 @@ const INSTALL = `Install FFmpeg 6 or newer:
   Linux    sudo apt install ffmpeg
 Then open a new terminal, or set SHORTFORGE_FFMPEG to the full path of the ffmpeg program.`;
 
-const isFile = (path) => {
+// Windows has no execute bit; elsewhere a file that cannot run must not win.
+const isProgram = (path) => {
   try {
+    if (process.platform !== 'win32') accessSync(path, constants.X_OK);
     return statSync(path).isFile();
   } catch {
     return false;
@@ -21,15 +23,16 @@ const isFile = (path) => {
 /** SHORTFORGE_FFMPEG if set, otherwise the first ffmpeg on the PATH. */
 export function binary(env = process.env) {
   if (env.SHORTFORGE_FFMPEG) {
-    if (isFile(env.SHORTFORGE_FFMPEG)) return env.SHORTFORGE_FFMPEG;
+    if (isProgram(env.SHORTFORGE_FFMPEG)) return env.SHORTFORGE_FFMPEG;
     throw new Error(`SHORTFORGE_FFMPEG does not point to a file.\n${INSTALL}`);
   }
   const name = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
   // Relative PATH entries are skipped so a project folder cannot supply the program.
   const found = (env.PATH ?? env.Path ?? '').split(delimiter)
+    .map((dir) => dir.replace(/^"(.*)"$/, '$1')) // Windows allows quoted entries
     .filter((dir) => isAbsolute(dir))
     .map((dir) => join(dir, name))
-    .find(isFile);
+    .find(isProgram);
   if (found) return found;
   throw new Error(`FFmpeg was not found.\n${INSTALL}`);
 }
@@ -40,6 +43,20 @@ export function version() {
   const match = result.stdout?.match(/^ffmpeg version (\S+)/);
   if (!match) throw new Error(`${path} did not answer like FFmpeg`);
   return { path, version: match[1] };
+}
+
+/** What an installed FFmpeg lacks of the documented requirements. */
+export function shortcomings(version, encoders) {
+  const problems = [];
+  // Git builds are not numbered ("N-1234-g..." or a date), so they are not judged.
+  const major = version.match(/^n?(\d{1,2})\./)?.[1];
+  if (major && Number(major) < 6) problems.push(`FFmpeg ${version} is too old: 6 or newer is required`);
+  if (!/\blibx264\b/.test(encoders)) problems.push('this FFmpeg has no libx264 encoder, which rendering needs');
+  return problems;
+}
+
+export function encoders() {
+  return spawnSync(binary(), ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout ?? '';
 }
 
 /** Runs FFmpeg and returns its log. */
