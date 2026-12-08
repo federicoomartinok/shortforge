@@ -1,7 +1,7 @@
 {
   "id": "venus-day",
-  "title": "On Venus, a day outlasts a year",
-  "brief": "Explain in under 30 seconds why one Venus day is longer than one Venus year.",
+  "title": "On Venus, one spin outlasts a year",
+  "brief": "Explain in under 30 seconds why one rotation of Venus takes longer than one Venus year (say spin, not day: a sunrise-to-sunrise day is a different, shorter span).",
   "language": "en",
   "hypothesis": "Opening on the paradox keeps viewers past the first three seconds.",
   "targetSeconds": 25,
