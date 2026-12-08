@@ -1,0 +1,106 @@
+# Getting started
+
+[Back to the README](../README.md)
+
+## Install
+
+You need [Node.js](https://nodejs.org) 20.12 or newer. To build videos you also
+need **FFmpeg 6 or newer** (a free program for video and audio) with libx264, its
+H.264 video encoder. ShortForge does not include FFmpeg:
+
+| System | Command |
+|---|---|
+| Windows | `winget install Gyan.FFmpeg` or `choco install ffmpeg` |
+| macOS | `brew install ffmpeg` |
+| Linux (Ubuntu 24.04 or newer) | `sudo apt install ffmpeg` |
+
+ShortForge looks for a full path in the `SHORTFORGE_FFMPEG` environment variable,
+then in your `PATH`.
+
+Ubuntu 22.04 installs FFmpeg 4.4, which is too old. See also
+[third-party licenses](../THIRD_PARTY.md).
+
+```sh
+git clone https://github.com/federicoomartinok/shortforge.git
+cd shortforge
+npm ci          # installs the dependencies
+npm link        # makes the `shortforge` command available
+
+mkdir ../my-channel
+cd ../my-channel
+shortforge init --tool claude,codex,gemini
+shortforge doctor
+```
+
+`init` creates your project, and `doctor` tells you whether it is set up
+correctly. Keep only the tools you use in the `--tool` list; for Antigravity,
+use `gemini`. If you want linked notes for Obsidian, add `--memory obsidian` to
+this first `init` ([why](memory.md#using-obsidian-optional)).
+
+Then describe your channel (name, tone, language) in `channel/profile.md`, open
+the folder in your AI tool and ask it to produce a video about a topic.
+
+## Try the demo video
+
+The repository includes a made-up channel. From the `shortforge` folder:
+
+```sh
+npm run demo    # no internet and no accounts needed
+shortforge check --dir examples/demo-channel
+```
+
+The animation in the README is the start of that demo video (`npm run demo:gif`
+rebuilds it and the mp4). Its [render plan layers](render-plan.md) draw
+everything without image files.
+
+The demo uses a **silent voice**, which makes a draft: no sound, timing estimated
+from the number of words, and it cannot be approved. For a spoken English voice
+that runs on your own computer:
+
+```sh
+npm install kokoro-js          # once; the voice model downloads on first use
+shortforge render glass-rain --dir examples/demo-channel --tts kokoro
+```
+
+`check` looks at the finished video:
+
+- picture size, frame rate and length;
+- **loudness**, in LUFS, the unit for how loud audio sounds (target -14, give or
+  take 1);
+- that all text is inside the **safe area**, the part of the screen that the app's
+  own buttons and captions do not cover. The margins are in
+  `channel/platforms/*.json`. They are estimates, so adjust them to what the apps
+  show today;
+- that the script, the settings and the images have not changed since the video
+  was built.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `init` | Creates a project. Never overwrites your files. |
+| `sync --tool claude,codex,gemini` | Writes each tool's files. With `--check` it only reports what is out of date. |
+| `doctor` | Checks your setup, tries the hooks and finds outdated files. |
+| `render <id>` | Builds the video in `work/<id>/out/`: the mp4, a cover, a sheet of still frames and the position of every text. |
+| `qa-prep <id>` | Copies what the blind reviewer may see into `work/<id>/qa-input/`. |
+| `check` | Checks the artifacts, the facts, the approval and the video. |
+| `approve <id> --platforms <list> --by <name>` | Your approval of one video. You run it in your own terminal and type a code ([details](how-it-works.md#approving-a-video)). |
+| `status` (or `estado`) | Lists your videos and where each one is. |
+| `eval --offline` | Runs the example cases that the checks must accept or reject. |
+| `eval --tool <claude\|codex\|gemini>` | Tries the script step inside that tool, using your account. |
+
+`<id>` is the short name of one video, such as `glass-rain`.
+
+## What is in the repository
+
+| Path | Content |
+|---|---|
+| `AGENTS.md` | Rules for any agent. |
+| `.agents/skills/` | `research`, `script`, `blind-qa`, `produce-video`. |
+| `roles/` | `orchestrator`, `researcher`, `scriptwriter`, `blind-qa`. |
+| `schemas/` | What each artifact must contain. |
+| `engine/` | The program that draws and builds the video. |
+| `providers/tts/` | Voices (text to speech): `silent` and `kokoro`. |
+| `hooks/` | The guard scripts. |
+| `cli/` | The `shortforge` command. |
+| `docs/` | [Tool support and limits](support.md), [design decisions](decisions/). |

@@ -1,0 +1,309 @@
+{
+ "style": "platform",
+ "width": 920,
+ "height": 462,
+ "seconds": 6,
+ "title": {
+  "en": "One video, end to end",
+  "es": "Un video, de punta a punta"
+ },
+ "nodes": [
+  {
+   "x": 20,
+   "y": 56,
+   "w": 181,
+   "h": 132,
+   "icon": "lightbulb",
+   "title": "Idea",
+   "text": [
+    "orchestrator"
+   ],
+   "file": "idea.json"
+  },
+  {
+   "x": 253,
+   "y": 56,
+   "w": 181,
+   "h": 132,
+   "icon": "search",
+   "title": {
+    "en": "Research",
+    "es": "Investigación"
+   },
+   "text": [
+    "researcher",
+    {
+     "en": "sources every fact",
+     "es": "cada dato con fuente"
+    }
+   ],
+   "file": "research.json"
+  },
+  {
+   "kind": "gate",
+   "x": 486,
+   "y": 56,
+   "w": 181,
+   "h": 132,
+   "icon": "user-check",
+   "title": {
+    "en": "You pick",
+    "es": "Tú eliges"
+   },
+   "text": [
+    {
+     "en": "human gate 1",
+     "es": "puerta humana 1"
+    }
+   ]
+  },
+  {
+   "x": 719,
+   "y": 56,
+   "w": 181,
+   "h": 132,
+   "icon": "pen-line",
+   "title": {
+    "en": "Script",
+    "es": "Guion"
+   },
+   "text": [
+    "scriptwriter",
+    {
+     "en": "verified facts only",
+     "es": "datos verificados"
+    }
+   ],
+   "file": "script.json"
+  },
+  {
+   "x": 719,
+   "y": 228,
+   "w": 181,
+   "h": 132,
+   "icon": "film",
+   "title": "Render",
+   "text": [
+    {
+     "en": "engine + voice",
+     "es": "motor + voz"
+    }
+   ],
+   "file": "out/video.mp4"
+  },
+  {
+   "x": 486,
+   "y": 228,
+   "w": 181,
+   "h": 132,
+   "icon": "shield-check",
+   "title": {
+    "en": "Check",
+    "es": "Control"
+   },
+   "text": [
+    {
+     "en": "facts, safe area,",
+     "es": "datos, área segura,"
+    },
+    "loudness"
+   ],
+   "file": "shortforge check"
+  },
+  {
+   "x": 253,
+   "y": 228,
+   "w": 181,
+   "h": 132,
+   "icon": "eye",
+   "title": {
+    "en": "Blind QA",
+    "es": "QA ciego"
+   },
+   "text": [
+    {
+     "en": "blind-qa role",
+     "es": "rol blind-qa"
+    },
+    {
+     "en": "never saw the script",
+     "es": "no vio el guion"
+    }
+   ],
+   "file": "qa-report.json"
+  },
+  {
+   "kind": "gate",
+   "x": 20,
+   "y": 228,
+   "w": 181,
+   "h": 132,
+   "icon": "user-check",
+   "title": {
+    "en": "You approve",
+    "es": "Tú apruebas"
+   },
+   "text": [
+    {
+     "en": "human gate 2",
+     "es": "puerta humana 2"
+    }
+   ],
+   "file": "approval.json"
+  },
+  {
+   "kind": "later",
+   "x": 20,
+   "y": 394,
+   "w": 360,
+   "h": 48,
+   "icon": "calendar",
+   "title": {
+    "en": "Schedule, publish, measure",
+    "es": "Programar, publicar, medir"
+   },
+   "sub": {
+    "en": "not built yet",
+    "es": "aún no existe"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "points": [
+    [
+     201,
+     122
+    ],
+    [
+     253,
+     122
+    ]
+   ],
+   "steps": [
+    0
+   ]
+  },
+  {
+   "points": [
+    [
+     434,
+     122
+    ],
+    [
+     486,
+     122
+    ]
+   ],
+   "steps": [
+    1
+   ]
+  },
+  {
+   "points": [
+    [
+     667,
+     122
+    ],
+    [
+     719,
+     122
+    ]
+   ],
+   "steps": [
+    2
+   ]
+  },
+  {
+   "points": [
+    [
+     809.5,
+     188
+    ],
+    [
+     809.5,
+     228
+    ]
+   ],
+   "steps": [
+    3
+   ]
+  },
+  {
+   "points": [
+    [
+     719,
+     294
+    ],
+    [
+     667,
+     294
+    ]
+   ],
+   "steps": [
+    4
+   ]
+  },
+  {
+   "points": [
+    [
+     486,
+     294
+    ],
+    [
+     434,
+     294
+    ]
+   ],
+   "steps": [
+    5
+   ]
+  },
+  {
+   "points": [
+    [
+     253,
+     294
+    ],
+    [
+     201,
+     294
+    ]
+   ],
+   "steps": [
+    6
+   ]
+  },
+  {
+   "points": [
+    [
+     110.5,
+     360
+    ],
+    [
+     110.5,
+     394
+    ]
+   ],
+   "idle": true
+  }
+ ],
+ "notes": [
+  {
+   "x": 660,
+   "y": 414,
+   "text": {
+    "en": "A failed check or review:",
+    "es": "Si falla un control o la revisión:"
+   }
+  },
+  {
+   "x": 660,
+   "y": 431,
+   "text": {
+    "en": "fix the source, render again.",
+    "es": "corrige la fuente y renderiza de nuevo."
+   }
+  }
+ ]
+}

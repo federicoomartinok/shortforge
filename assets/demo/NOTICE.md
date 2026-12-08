@@ -10,5 +10,5 @@ Do not edit them by hand. Regenerate:
 
 ```sh
 npm install --prefix node_modules/.cache/voice kokoro-js
-npm run demo:planet -- --tts kokoro
+npm run demo:gif -- --tts kokoro
 ```

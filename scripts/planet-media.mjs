@@ -3,8 +3,8 @@
 // work/glass-rain in a temporary copy, keeps the video and cuts a GIF of the
 // first seconds. Needs FFmpeg. Plays nothing.
 //
-//   npm run demo:planet                  silent voice, no extra packages
-//   npm run demo:planet -- --tts kokoro  voiced, after:
+//   npm run demo:gif                  silent voice, no extra packages
+//   npm run demo:gif -- --tts kokoro  voiced, after:
 //     npm install --prefix node_modules/.cache/voice kokoro-js
 import { copyFileSync, cpSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';

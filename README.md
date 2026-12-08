@@ -1,123 +1,111 @@
 # ShortForge
 
-A portable team of AI agents for producing short vertical videos, with a human
-approving everything that gets published.
+Make short vertical videos with AI agents, and keep the final say.
+
+[![CI](https://github.com/federicoomartinok/shortforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/federicoomartinok/shortforge/actions/workflows/ci.yml?query=branch%3Amain)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 [Leer en español](README.es.md)
 
-> **Status: early.** Today it covers idea, research, script, a reference video
-> render and the checks around them. Publishing, metrics and replies are not
-> built yet. It is not published to npm.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/video-flow.dark.svg">
+  <img src="assets/diagrams/video-flow.svg" alt="One video end to end: idea, research, you pick the idea, script, render, check, blind QA, you approve. Publishing is not built yet." width="920">
+</picture>
 
-## Why
+Words in the picture: **orchestrator** is the role that moves the work from step
+to step. **Render** means building the video. **Blind QA** is a review by an agent
+that never saw the script. **Safe area** is the part of the screen the app's
+buttons do not cover, and **loudness** is how loud it sounds. At a **human gate**
+the agent is told to wait for you.
 
-Most "automatic video" tools turn a topic into a clip in one command: no source
-checking, no approval, tied to one vendor. ShortForge is the opposite:
+- **What it does:** AI agents (assistants that read files and run commands)
+  research with sources, write the script and build the video. You pick the idea,
+  and [you approve the video](docs/how-it-works.md#approving-a-video) by running
+  `shortforge approve` and typing a code.
+- **Who it is for:** people who use an AI coding tool and can type a few commands.
+- **Any tool, any model:** the instructions are plain text files. Ready-made setup
+  exists for [some tools](#compatibility) so far.
+- **One agent is enough:** it can do every step. A program that coordinates
+  several agents, such as Orca, is optional.
 
-- **Sourced facts.** No source means `unverified`, and the script cannot state it.
-- **Human gates.** You pick the idea and approve the video. Approval is bound to
-  the file's hash.
-- **Portable.** Plain `AGENTS.md`, Agent Skills and JSON Schema. `sync` writes
-  the files for Claude Code, Codex and Gemini.
-- **Model neutral.** Roles ask for a tier (`small`, `medium`, `large`).
-- **State in files.** One agent can run it all; several can share it.
+> **Early:** it does not publish videos, read statistics or answer comments yet.
 
 ## Quick start
 
-Needs Node 20.12 or newer. Rendering and video checks also need **FFmpeg 6 or
-newer** with libx264, which is not bundled:
+<img src="assets/demo/planet-short.gif" alt="The demo video: a ringed blue planet in space with the caption It may rain glass" width="200" align="right">
 
-| System | Command |
-|---|---|
-| Windows | `winget install Gyan.FFmpeg` or `choco install ffmpeg` |
-| macOS | `brew install ffmpeg` |
-| Linux | `sudo apt install ffmpeg` |
+[Watch the demo with sound][demo-video] (17 s, made by the engine; the planet
+is an artist's impression).
 
-ShortForge looks for `SHORTFORGE_FFMPEG` (a full path) and then your `PATH`.
-`shortforge doctor` shows what it found. See [third-party licenses](THIRD_PARTY.md).
+Needs [Node.js](https://nodejs.org) 20.12+, and
+[FFmpeg](docs/getting-started.md#install) 6+ (a free video program) to build
+videos.
 
 ```sh
-git clone <this repository> shortforge && cd shortforge
+git clone https://github.com/federicoomartinok/shortforge.git
+cd shortforge
 npm ci
-npm link        # makes the `shortforge` command available
-
-mkdir ../my-channel && cd ../my-channel
-shortforge init --tool claude,codex,gemini
-shortforge doctor
+npm link
+shortforge init --dir ../my-channel --tool claude,codex,gemini
 ```
 
-Fill in `channel/profile.md`, open the folder in your agent tool and ask it to
-produce a video about a topic.
+Then open `my-channel` in your AI tool and ask for a video.
+[Full guide and demo](docs/getting-started.md).
 
-## Commands
+## Who does what
 
-| Command | What it does |
-|---|---|
-| `init` | Creates a project. Never overwrites your files. |
-| `sync --tool claude,codex,gemini` | Generates each tool's agents, skills and hooks. `--check` only compares. |
-| `doctor` | Checks the setup, probes the hooks, finds outdated generated files. |
-| `render <id>` | Voice step, then a 1080x1920 mp4, contact sheet, cover and text boxes in `work/<id>/out/`. |
-| `qa-prep <id>` | Builds `work/<id>/qa-input/`, the only folder the blind reviewer reads. |
-| `check` | Validates artifacts, facts, approval and the rendered video. |
-| `status` (or `estado`) | Lists work items. |
-| `eval --offline` | Runs recorded cases that the checks must accept or reject. |
+Each step has its own job, from research to your approval.
 
-Try it on the fictional demo: `shortforge check --dir examples/demo-channel`.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/roles-cards.dark.svg">
+  <img src="assets/diagrams/roles-cards.svg" alt="One card per step: research, script, render, blind QA (a review without the script), human approval, and publishing, which is not built yet." width="720">
+</picture>
 
-## Make the demo video
+## One core, several tools
 
-```sh
-npm run demo    # no internet, no keys: silent voice
-shortforge check --dir examples/demo-channel
-```
+You edit one set of files, and the `shortforge sync` command writes what each AI
+tool expects.
 
-The silent voice produces a **draft**: timing is estimated from the word count and
-it cannot be approved. For a real English voice that runs on your computer:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture.dark.svg">
+  <img src="assets/diagrams/architecture.svg" alt="The neutral core (rules, how-to guides, roles, file formats, safety scripts) goes through the sync command to your AI tool: Claude Code, Codex, Gemini CLI or, partly, Antigravity. Cursor, OpenCode, Devin, Windsurf and Copilot have no setup yet. Publishing is not built." width="830">
+</picture>
 
-```sh
-npm install kokoro-js          # once; the model downloads on first use
-shortforge render venus-day --dir examples/demo-channel --tts kokoro
-```
+## How changes are made
 
-`check` verifies resolution, frame rate, length, loudness (-14 LUFS +/- 1) and
-that every text is inside the safe area of the idea's platforms. Safe areas are
-in `channel/platforms/*.json`; they are approximate, so adjust them to what the
-apps show today. It also rejects a render whose script,
-plan or images changed afterwards.
+A change to ShortForge is prepared on a **branch** (a separate copy) and proposed
+as a **pull request**. Automatic checks (**CI**, one per name in its box) and a
+review come before the **merge** into the main version.
 
-## Obsidian as external memory (optional)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/pr-cycle.dark.svg">
+  <img src="assets/diagrams/pr-cycle.svg" alt="A change goes from a branch to a pull request, automatic checks, a review, at most two rounds of fixes, and merge." width="720">
+</picture>
 
-An agent forgets when a session ends, when you switch tools and when its context
-is compacted. ShortForge keeps what matters in plain Markdown inside your
-project, so it survives all three, and any IDE or model reads the same files.
+## Compatibility
 
-```sh
-shortforge init --memory obsidian
-```
+| Tool | Ready-made setup | Tried inside the real tool |
+|---|---|---|
+| Claude Code | yes | partly: some safety scripts and the reviewer |
+| Codex, Gemini CLI | yes | no |
+| Antigravity CLI | partial | no |
+| Cursor, OpenCode, Devin / Windsurf, Copilot | not yet | no |
 
-This adds notes linked with `[[wikilinks]]` (decisions, pending, lessons,
-discarded, one per work item). Open the project folder as an
-[Obsidian](https://obsidian.md) vault to browse them, see the graph and correct
-by hand what your agents remember. You have the last word: notes win over an
-agent's recall.
+[What each tool gets and enforces](docs/support.md).
 
-Obsidian is optional. Nothing in ShortForge depends on it, its settings or its
-plugins, and a plain `init` creates a flat `memory/` folder.
+## Learn more
 
-## Layout
+- [Getting started](docs/getting-started.md): install, demo, commands.
+- [How it works](docs/how-it-works.md): who does what, how work is passed on,
+  approval.
+- [Memory](docs/memory.md), with the optional Obsidian note app: what is remembered between sessions.
+- [How mistakes are caught](docs/verification.md): checks and reviews.
+- [Contributing](CONTRIBUTING.md), [license](LICENSE),
+  [third-party licenses](THIRD_PARTY.md).
+- Diagrams as GIF, for sharing: [video](assets/diagrams/gif/video-flow.gif),
+  [roles](assets/diagrams/gif/roles-cards.gif),
+  [architecture](assets/diagrams/gif/architecture.gif),
+  [changes](assets/diagrams/gif/pr-cycle.gif).
 
-| Path | Content |
-|---|---|
-| `AGENTS.md` | Rules for any agent. |
-| `.agents/skills/` | `research`, `script`, `blind-qa`, `produce-video`. |
-| `roles/` | `orchestrator`, `researcher`, `scriptwriter`, `blind-qa`. |
-| `schemas/` | The contract for every handoff. |
-| `engine/` | Reference renderer: `render(plan)` returns mp4, sheet, cover and text boxes. |
-| `providers/tts/` | Voice providers: `silent`, `kokoro`. |
-| `hooks/` | Guards: no media playback, no hand-edited approvals or outputs, encoding warnings. |
-| `cli/` | The `shortforge` command. |
-| `docs/` | [Tool support and limits](docs/support.md), [decisions](docs/decisions/). |
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [Apache-2.0](LICENSE).
+<!-- The demo video address lives only here: change this line to move it. -->
+[demo-video]: assets/demo/planet-short.mp4

@@ -20,6 +20,7 @@
     "engine/",
     "providers/",
     "THIRD_PARTY.md",
+    "docs/",
     "examples/demo-channel/channel/",
     "examples/demo-channel/work/venus-day/idea.json",
     "examples/demo-channel/work/venus-day/research.json",
@@ -37,7 +38,9 @@
     "check": "node cli/index.mjs check --dir examples/demo-channel",
     "evals": "node cli/index.mjs eval --offline",
     "demo": "node cli/index.mjs render glass-rain --dir examples/demo-channel --tts silent",
-    "demo:planet": "node scripts/planet-media.mjs"
+    "diagrams": "node scripts/diagrams/build.mjs",
+    "demo:gif": "node scripts/planet-media.mjs",
+    "diagrams:gif": "node scripts/diagrams/capture-gif.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
@@ -52,5 +55,8 @@
     "kokoro-js": {
       "optional": true
     }
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
   }
 }
