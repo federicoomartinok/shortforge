@@ -37,7 +37,6 @@ const style = (c) => [
   `.e{fill:none;stroke:${c.line};stroke-width:1.2;stroke-dasharray:5 5;animation:march 1s linear infinite}`,
   `.x{stroke:${c.idle};animation:none}.a{fill:${c.line}}.ax{fill:${c.idle}}`,
   '@keyframes march{to{stroke-dashoffset:-10}}',
-  '@media (prefers-reduced-motion:reduce){.e{animation:none}.packet{display:none}}',
 ].join('');
 
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
