@@ -11,6 +11,7 @@ import { sync, TOOLS } from './lib/sync.mjs';
 const HELP = `shortforge <command> [--dir <project>]
 
   init [--tool <list>]        create a project (never overwrites files)
+       [--memory obsidian]    wikilinked memory notes, openable as a vault
   sync --tool <list>|--all    generate files for ${TOOLS.join(', ')}
        [--check]              only compare; exit 1 if anything is out of date
   doctor                      check the setup, the hooks and generated files
@@ -28,6 +29,7 @@ function main() {
       all: { type: 'boolean' },
       check: { type: 'boolean' },
       offline: { type: 'boolean' },
+      memory: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -51,7 +53,7 @@ function main() {
 
   switch (command) {
     case 'init': {
-      const { created, kept } = init(root);
+      const { created, kept } = init(root, { memory: values.memory });
       console.log(`init: ${created.length} files created, ${kept.length} already there`);
       if (tools.length) runSync(false);
       return;

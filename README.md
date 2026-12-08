@@ -24,7 +24,7 @@ checking, no approval, tied to one vendor. ShortForge is the opposite:
 
 ## Quick start
 
-Needs Node 20 or newer.
+Needs Node 20.12 or newer.
 
 ```sh
 git clone <this repository> shortforge && cd shortforge
@@ -51,6 +51,25 @@ produce a video about a topic.
 | `eval --offline` | Runs recorded cases that the checks must accept or reject. |
 
 Try it on the fictional demo: `shortforge check --dir examples/demo-channel`.
+
+## Obsidian as external memory (optional)
+
+An agent forgets when a session ends, when you switch tools and when its context
+is compacted. ShortForge keeps what matters in plain Markdown inside your
+project, so it survives all three, and any IDE or model reads the same files.
+
+```sh
+shortforge init --memory obsidian
+```
+
+This adds notes linked with `[[wikilinks]]` (decisions, pending, lessons,
+discarded, one per work item). Open the project folder as an
+[Obsidian](https://obsidian.md) vault to browse them, see the graph and correct
+by hand what your agents remember. You have the last word: notes win over an
+agent's recall.
+
+Obsidian is optional. Nothing in ShortForge depends on it, its settings or its
+plugins, and a plain `init` creates a flat `memory/` folder.
 
 ## Layout
 
