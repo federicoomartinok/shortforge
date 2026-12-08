@@ -5,9 +5,9 @@ approving everything that gets published.
 
 [Leer en español](README.es.md)
 
-> **Status: early skeleton.** Today it covers idea, research, script and the
-> checks around them. Rendering, publishing, metrics and replies are not built
-> yet. It is not published to npm.
+> **Status: early.** Today it covers idea, research, script, a reference video
+> render and the checks around them. Publishing, metrics and replies are not
+> built yet. It is not published to npm.
 
 ## Why
 
@@ -24,7 +24,8 @@ checking, no approval, tied to one vendor. ShortForge is the opposite:
 
 ## Quick start
 
-Needs Node 20.12 or newer.
+Needs Node 20.12 or newer. `npm ci` downloads an FFmpeg binary, so you install
+nothing else (see [third-party licenses](THIRD_PARTY.md)).
 
 ```sh
 git clone <this repository> shortforge && cd shortforge
@@ -46,11 +47,33 @@ produce a video about a topic.
 | `init` | Creates a project. Never overwrites your files. |
 | `sync --tool claude,codex,gemini` | Generates each tool's agents, skills and hooks. `--check` only compares. |
 | `doctor` | Checks the setup, probes the hooks, finds outdated generated files. |
-| `check` | Validates `work/<id>/` against the schemas and the fact and approval rules. |
+| `render <id>` | Voice step, then a 1080x1920 mp4, contact sheet, cover and text boxes in `work/<id>/out/`. |
+| `qa-prep <id>` | Builds `work/<id>/qa-input/`, the only folder the blind reviewer reads. |
+| `check` | Validates artifacts, facts, approval and the rendered video. |
 | `status` (or `estado`) | Lists work items. |
 | `eval --offline` | Runs recorded cases that the checks must accept or reject. |
 
 Try it on the fictional demo: `shortforge check --dir examples/demo-channel`.
+
+## Make the demo video
+
+```sh
+npm run demo    # no internet, no keys: silent voice
+shortforge check --dir examples/demo-channel
+```
+
+The silent voice produces a **draft**: timing is estimated from the word count and
+it cannot be approved. For a real English voice that runs on your computer:
+
+```sh
+npm install kokoro-js          # once; the model downloads on first use
+shortforge render venus-day --dir examples/demo-channel --tts kokoro
+```
+
+`check` verifies resolution, frame rate, length, loudness (-14 LUFS +/- 1) and
+that every text is inside the safe area of the idea's platforms. Safe areas are
+in `channel/platforms/*.json`; they are approximate, so adjust them to what the
+apps show today.
 
 ## Obsidian as external memory (optional)
 
@@ -79,6 +102,8 @@ plugins, and a plain `init` creates a flat `memory/` folder.
 | `.agents/skills/` | `research`, `script`, `blind-qa`, `produce-video`. |
 | `roles/` | `orchestrator`, `researcher`, `scriptwriter`, `blind-qa`. |
 | `schemas/` | The contract for every handoff. |
+| `engine/` | Reference renderer: `render(plan)` returns mp4, sheet, cover and text boxes. |
+| `providers/tts/` | Voice providers: `silent`, `kokoro`. |
 | `hooks/` | Guards: no media playback, no hand-edited approvals or outputs, encoding warnings. |
 | `cli/` | The `shortforge` command. |
 | `docs/` | [Tool support and limits](docs/support.md), [decisions](docs/decisions/). |

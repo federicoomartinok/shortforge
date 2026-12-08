@@ -5,8 +5,8 @@ una persona aprobando todo lo que se publica.
 
 [Read in English](README.md)
 
-> **Estado: esqueleto inicial.** Hoy cubre idea, investigación, guion y los
-> controles de esos pasos. El render, la publicación, las métricas y las
+> **Estado: inicial.** Hoy cubre idea, investigación, guion, un render de video
+> de referencia y los controles de esos pasos. La publicación, las métricas y las
 > respuestas todavía no existen. No está publicado en npm.
 
 ## Por qué
@@ -28,7 +28,8 @@ proveedor. ShortForge hace lo contrario:
 
 ## Inicio rápido
 
-Necesita Node 20.12 o más nuevo.
+Necesita Node 20.12 o más nuevo. `npm ci` descarga un binario de FFmpeg, así que
+no tenés que instalar nada más (ver [licencias de terceros](THIRD_PARTY.md)).
 
 ```sh
 git clone <este repositorio> shortforge && cd shortforge
@@ -51,12 +52,35 @@ del canal.
 | `init` | Crea un proyecto. Nunca pisa tus archivos. |
 | `sync --tool claude,codex,gemini` | Genera agentes, skills y hooks de cada herramienta. `--check` solo compara. |
 | `doctor` | Revisa la instalación, prueba los hooks y detecta archivos generados viejos. |
-| `check` | Valida `work/<id>/` contra los schemas y las reglas de datos y aprobación. |
+| `render <id>` | Genera la voz y después un mp4 1080x1920, hoja de control, portada y cajas de texto en `work/<id>/out/`. |
+| `qa-prep <id>` | Arma `work/<id>/qa-input/`, la única carpeta que lee el revisor ciego. |
+| `check` | Valida artefactos, datos, aprobación y el video renderizado. |
 | `status` (o `estado`) | Lista los trabajos. |
 | `eval --offline` | Corre casos grabados que los controles tienen que aceptar o rechazar. |
 
 Probalo con el canal de ejemplo, que es ficticio:
 `shortforge check --dir examples/demo-channel`.
+
+## Hacer el video de ejemplo
+
+```sh
+npm run demo    # sin internet ni claves: voz muda
+shortforge check --dir examples/demo-channel
+```
+
+La voz muda produce un **borrador**: los tiempos se estiman por cantidad de
+palabras y no se puede aprobar. Para una voz real en inglés que corre en tu
+computadora:
+
+```sh
+npm install kokoro-js          # una vez; el modelo se descarga en el primer uso
+shortforge render venus-day --dir examples/demo-channel --tts kokoro
+```
+
+`check` verifica resolución, cuadros por segundo, duración, loudness (-14 LUFS
++/- 1) y que todo el texto esté dentro del área segura de las plataformas de la
+idea. Las áreas seguras están en `channel/platforms/*.json`; son aproximadas, así
+que ajustalas a lo que muestren las apps hoy.
 
 ## Obsidian como memoria externa (opcional)
 
