@@ -50,7 +50,9 @@
           "kind": {
             "enum": [
               "text",
-              "caption"
+              "caption",
+              "note",
+              "label"
             ]
           },
           "text": {

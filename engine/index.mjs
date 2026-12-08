@@ -40,12 +40,36 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       image = await loadImage(readFileSync(file));
     }
     const end = start + planned.seconds;
-    const title = layer('text') && scene.onScreen ? [{ ...layout(measure, scene.onScreen, 'text', safe), start, end }] : [];
-    const parts = layer('caption') ? chunks(scene.narration) : [];
+    // Space scenes center on the frame, as far as the safe area (wider on the
+    // right) allows, so text lines up with the planet.
+    const space = ['stars', 'nebula', 'planet', 'orbit', 'logo'].some(layer);
+    const center = (b) => (space ? { ...b, x: Math.max(safe.x, Math.min(Math.round((WIDTH - b.width) / 2), safe.x + safe.width - b.width)) } : b);
+    const text = layer('text');
+    // `animate` fades an element in; `delay` staggers the entrances.
+    const entrance = (l) => ({ fade: l?.animate === 'fade' ? 0.7 : 0, delay: l?.delay ?? 0 });
+    const title = text && scene.onScreen ? [{
+      ...layout(measure, scene.onScreen, 'text', safe, { max: text.size }), color: text.color, rule: text.rule, ...entrance(text), start, end,
+    }] : [];
+    const extra = (kind) => (layer(kind) && scene[kind] ? [{ ...layout(measure, scene[kind], kind, safe), ...entrance(layer(kind)), start, end }] : []);
+    // A label sits right above the figure.
+    const label = extra('label').map((b) => ({ ...b, y: Math.max(safe.y, (title[0]?.y ?? safe.y + 200) - b.height - 4) }));
+    const note = extra('note');
+    // Captions move up to leave the footnote its line.
+    const above = note.length ? { ...safe, height: safe.height - note[0].height } : safe;
+    const caption = layer('caption');
+    // A plain caption is one line of text with no plate behind it.
+    const plain = caption?.plate === false;
+    const parts = caption ? chunks(scene.narration, plain ? 6 : 7) : [];
     const letters = parts.reduce((sum, p) => sum + p.length, 0);
     let at = start;
     const captions = parts.map((part) => {
-      const block = { ...layout(measure, part, 'caption', safe), start: at, end: at + (planned.seconds * part.length) / letters };
+      const block = {
+        ...layout(measure, part, 'caption', above, { max: caption.size, look: plain ? 'line' : 'caption' }),
+        fade: entrance(caption).fade / 2,
+        delay: at === start ? entrance(caption).delay : 0,
+        start: at,
+        end: at + (planned.seconds * part.length) / letters,
+      };
       at = block.end;
       return block;
     });
@@ -55,8 +79,9 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       start,
       end,
       color: layer('background')?.color,
+      layers: planned.layers,
       image,
-      blocks: [...title, ...captions],
+      blocks: [...label, ...title, ...captions, ...note].map(center),
       audioFile: planned.audio ? inside(workDir, planned.audio) : null,
     });
     start = end;
@@ -80,6 +105,8 @@ export async function render(plan, context) {
     const scene = sceneAt(time);
     return {
       color: scene.color,
+      layers: scene.layers,
+      local: time - scene.start,
       image: scene.image,
       blocks: scene.blocks.filter((b) => time >= b.start - 1e-6 && time < b.end - 1e-6),
       time,
@@ -112,8 +139,9 @@ export async function render(plan, context) {
     return captions.length ? captions.map((b) => (b.start + b.end) / 2) : [(s.start + s.end) / 2];
   })];
   writeFileSync(join(tmp, 'sheet.jpg'), await contactSheet(moments.map(shotAt), safe).encode('jpeg', 88));
-  const first = shotAt(0);
-  drawFrame(ctx, { ...first, blocks: first.blocks.filter((b) => b.kind === 'text') });
+  // Late in the first scene, once its entrances have settled.
+  const first = shotAt(scenes[0].seconds * 0.8);
+  drawFrame(ctx, { ...first, blocks: first.blocks.filter((b) => b.kind !== 'caption') });
   writeFileSync(join(tmp, 'cover.jpg'), await canvas.encode('jpeg', 92));
 
   const round = (n) => Math.round(n * 1000) / 1000;
