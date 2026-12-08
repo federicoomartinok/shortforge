@@ -1,0 +1,140 @@
+// Reference render engine. The stable interface is:
+//
+//   render(plan, context) -> { mp4, sheet, cover, textBoxes }   (file paths)
+//
+//   context = { script, safeArea, projectDir, workDir }
+//
+// The plan owns timing and layers; the script owns every word shown.
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import { mix } from './audio.mjs';
+import { chunks, contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from './draw.mjs';
+import { ffmpegPipe } from './ffmpeg.mjs';
+import { fingerprint } from './fingerprint.mjs';
+
+/** Resolves a project-relative path and refuses to leave the project. */
+export function inside(root, path) {
+  const full = resolve(root, path);
+  if (!full.startsWith(resolve(root) + sep)) throw new Error(`path leaves the project: ${path}`);
+  return full;
+}
+
+async function timeline(plan, { script, safeArea, projectDir, workDir }) {
+  const safe = safeRect(safeArea);
+  const measure = createCanvas(8, 8).getContext('2d');
+  const scenes = new Map(script.scenes.map((s) => [s.id, s]));
+  let start = 0;
+  const result = [];
+  for (const planned of plan.scenes) {
+    const scene = scenes.get(planned.scene);
+    if (!scene) throw new Error(`render-plan names unknown scene "${planned.scene}"`);
+    const layer = (type) => planned.layers.find((l) => l.type === type);
+    const asset = layer('image')?.asset;
+    let image;
+    if (asset) {
+      const file = inside(projectDir, asset);
+      if (!existsSync(`${file}.license.json`)) throw new Error(`no license file for ${asset} (expected ${asset}.license.json)`);
+      image = await loadImage(readFileSync(file));
+    }
+    const end = start + planned.seconds;
+    const title = layer('text') && scene.onScreen ? [{ ...layout(measure, scene.onScreen, 'text', safe), start, end }] : [];
+    const parts = layer('caption') ? chunks(scene.narration) : [];
+    const letters = parts.reduce((sum, p) => sum + p.length, 0);
+    let at = start;
+    const captions = parts.map((part) => {
+      const block = { ...layout(measure, part, 'caption', safe), start: at, end: at + (planned.seconds * part.length) / letters };
+      at = block.end;
+      return block;
+    });
+    result.push({
+      id: planned.scene,
+      seconds: planned.seconds,
+      start,
+      end,
+      color: layer('background')?.color,
+      image,
+      blocks: [...title, ...captions],
+      audioFile: planned.audio ? inside(workDir, planned.audio) : null,
+    });
+    start = end;
+  }
+  return { scenes: result, total: start, safe };
+}
+
+export async function render(plan, context) {
+  const outDir = join(context.workDir, 'out');
+  const tmp = join(outDir, '.tmp');
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  const { scenes, total, safe } = await timeline(plan, context);
+
+  const audio = join(tmp, 'mix.wav');
+  mix(scenes, audio);
+
+  const frames = Math.round(total * plan.fps);
+  const sceneAt = (time) => scenes.find((s) => time < s.end) ?? scenes.at(-1);
+  const shotAt = (time) => {
+    const scene = sceneAt(time);
+    return {
+      color: scene.color,
+      image: scene.image,
+      blocks: scene.blocks.filter((b) => time >= b.start - 1e-6 && time < b.end - 1e-6),
+      time,
+      total,
+      safe,
+    };
+  };
+
+  const video = join(tmp, 'video.mp4');
+  const encoder = ffmpegPipe([
+    '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDTH}x${HEIGHT}`, '-r', String(plan.fps), '-i', 'pipe:0',
+    '-i', audio, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', video,
+  ]);
+  const canvas = createCanvas(WIDTH, HEIGHT);
+  const ctx = canvas.getContext('2d');
+  for (let frame = 0; frame < frames && encoder.stdin.writable; frame += 1) {
+    drawFrame(ctx, shotAt(frame / plan.fps));
+    // data() is a view of the canvas memory, so copy before the next frame.
+    if (!encoder.stdin.write(Buffer.from(canvas.data()))) {
+      await Promise.race([once(encoder.stdin, 'drain'), encoder.done]);
+    }
+  }
+  encoder.stdin.end();
+  await encoder.done;
+
+  // One thumbnail for the first frame, then one per caption.
+  const moments = [0, ...scenes.flatMap((s) => {
+    const captions = s.blocks.filter((b) => b.kind === 'caption');
+    return captions.length ? captions.map((b) => (b.start + b.end) / 2) : [(s.start + s.end) / 2];
+  })];
+  writeFileSync(join(tmp, 'sheet.jpg'), await contactSheet(moments.map(shotAt), safe).encode('jpeg', 88));
+  const first = shotAt(0);
+  drawFrame(ctx, { ...first, blocks: first.blocks.filter((b) => b.kind === 'text') });
+  writeFileSync(join(tmp, 'cover.jpg'), await canvas.encode('jpeg', 92));
+
+  const round = (n) => Math.round(n * 1000) / 1000;
+  writeFileSync(join(tmp, 'textBoxes.json'), `${JSON.stringify({
+    id: plan.id,
+    sourceSha256: fingerprint(plan, context.script, context.projectDir),
+    videoSha256: createHash('sha256').update(readFileSync(video)).digest('hex'),
+    width: WIDTH,
+    height: HEIGHT,
+    boxes: scenes.flatMap((s) => s.blocks.map((b) => ({
+      scene: s.id, kind: b.kind, text: b.text, x: b.x, y: b.y, width: b.width, height: b.height,
+      start: round(b.start), end: round(b.end),
+    }))),
+  }, null, 2)}\n`);
+
+  const files = { mp4: 'video.mp4', sheet: 'sheet.jpg', cover: 'cover.jpg', textBoxes: 'textBoxes.json' };
+  const result = {};
+  for (const [key, name] of Object.entries(files)) {
+    renameSync(join(tmp, name), join(outDir, name));
+    result[key] = join(outDir, name);
+  }
+  rmSync(tmp, { recursive: true, force: true });
+  return result;
+}

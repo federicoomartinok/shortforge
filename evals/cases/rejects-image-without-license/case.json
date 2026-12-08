@@ -1,0 +1,5 @@
+{
+  "description": "The plan uses an image that has no license file.",
+  "expect": "fail",
+  "errorMatches": "no license file"
+}

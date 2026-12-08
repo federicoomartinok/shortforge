@@ -17,11 +17,14 @@ State lives in files, so you can stop and resume at any step: read
 3. **Gate: the human picks the idea.** Show the title and verified facts, then
    wait.
 4. **Script.** Use the `script` skill.
-5. **Render.** Not available in this version. Say so and stop here. When a render
-   engine exists: write `render-plan.json`, build the contact sheet, then use
-   `blind-qa` in a fresh context that has not seen the script.
-6. **Gate: the human approves** by writing `approval.json` themselves. You never
-   write it, and nothing is published without it.
+5. **Render.** Run `shortforge render <id>`. The default voice is silent (a
+   draft). For a real voice use `--tts kokoro` (English, optional install).
+6. **Check and blind QA.** Run `shortforge check`, then `shortforge qa-prep <id>`
+   and use the `blind-qa` skill in a fresh context that has not seen the script.
+   Fix the source and render again if it fails; never edit files in `out/`.
+7. **Gate: the human approves** by writing `approval.json` themselves. You never
+   write it, and nothing is published without it. Publishing is not available in
+   this version.
 
 Run `shortforge check` after each step. Use at most four automatic steps in a row
 before saving state or asking the human.

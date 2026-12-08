@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # FFmpeg is not bundled.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
       - run: npm test
       - run: npm run check
@@ -57,5 +59,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # FFmpeg is not bundled.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
       - run: node cli/index.mjs eval --offline
+
+  render:
+    name: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # FFmpeg is not bundled.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      # Silent voice: no model, no keys. The demo video is never committed.
+      - run: npm run demo
+      - run: npm run check
+      - run: node cli/index.mjs qa-prep venus-day --dir examples/demo-channel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-video
+          path: |
+            examples/demo-channel/work/venus-day/out/video.mp4
+            examples/demo-channel/work/venus-day/out/sheet.jpg
+            examples/demo-channel/work/venus-day/out/cover.jpg
+            examples/demo-channel/work/venus-day/out/textBoxes.json
+          if-no-files-found: error

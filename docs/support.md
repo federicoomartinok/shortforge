@@ -16,8 +16,11 @@ live session, unless stated.
 - Hooks are a guardrail, not a security boundary: a determined shell command can
   get around a pattern match. `shortforge check` verifies approvals and hashes.
 - `access` limits the tools of a subagent. It does not limit the main agent.
-- Blind review relies on instructions: no tool is told to deny reading
-  `script.json`.
+- Blind review isolation is **enforced only in Claude Code**, where the hook knows
+  the calling subagent is `blind-qa` and denies reads outside
+  `work/<id>/qa-input/`. Codex and Gemini do not report the caller to hooks, so
+  there it relies on instructions. The work item id in the path can hint at the
+  topic.
 - `sync` never overwrites a file it did not generate. If you already have a
   `.claude/settings.json`, move your settings to `.claude/settings.local.json`.
 
@@ -26,7 +29,7 @@ live session, unless stated.
 Each script in `hooks/` reads JSON on stdin and writes JSON on stdout:
 
 ```
-in:  { "event": "pre-shell|pre-write|post-write", "cwd", "command"?, "paths"? }
+in:  { "event": "pre-shell|pre-read|pre-write|post-write", "cwd", "agent"?, "command"?, "paths"? }
 out: { "decision": "allow|warn|block", "reason"? }     exit code 2 when blocking
 ```
 

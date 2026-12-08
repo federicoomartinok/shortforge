@@ -1,0 +1,10 @@
+{
+  "description": "Audio ten units too quiet.",
+  "fixture": {
+    "item": "demo",
+    "lufs": -24,
+    "seconds": 4
+  },
+  "expect": "fail",
+  "errorMatches": "loudness is"
+}

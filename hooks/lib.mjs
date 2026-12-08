@@ -1,5 +1,5 @@
 // Neutral hook contract, independent of any tool:
-//   stdin:  { "event": "pre-shell" | "pre-write" | "post-write",
+//   stdin:  { "event": "pre-shell" | "pre-read" | "pre-write" | "post-write", "agent"?: string,
 //             "cwd": string, "command"?: string, "paths"?: string[], "content"?: string }
 //   stdout: { "decision": "allow" | "warn" | "block", "reason"?: string }
 //   exit:   2 when blocking (reason also on stderr), 0 otherwise.

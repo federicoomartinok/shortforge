@@ -16,7 +16,10 @@
     "templates/",
     "AGENTS.md",
     "CLAUDE.md",
-    "README.es.md"
+    "README.es.md",
+    "engine/",
+    "providers/",
+    "THIRD_PARTY.md"
   ],
   "engines": {
     "node": ">=20.12"
@@ -28,11 +31,21 @@
     "test": "node --test",
     "snapshot": "node scripts/sync-snapshot.mjs",
     "check": "node cli/index.mjs check --dir examples/demo-channel",
-    "evals": "node cli/index.mjs eval --offline"
+    "evals": "node cli/index.mjs eval --offline",
+    "demo": "node cli/index.mjs render venus-day --dir examples/demo-channel --tts silent"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "yaml": "^2.9.1"
+  },
+  "peerDependencies": {
+    "kokoro-js": "^1.2.1"
+  },
+  "peerDependenciesMeta": {
+    "kokoro-js": {
+      "optional": true
+    }
   }
 }

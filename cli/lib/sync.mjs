@@ -58,7 +58,7 @@ const generators = {
     files.set('.claude/settings.json', json({
       env: { SHORTFORGE_GENERATED: MARKER },
       hooks: {
-        PreToolUse: group('Bash|PowerShell|Write|Edit|NotebookEdit', { command: claudeCommand('pre') }),
+        PreToolUse: group('Bash|PowerShell|Write|Edit|NotebookEdit|Read|Grep|Glob', { command: claudeCommand('pre') }),
         PostToolUse: group('Write|Edit', { command: claudeCommand('post') }),
       },
     }));

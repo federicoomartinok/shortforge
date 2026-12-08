@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "render-plan",
-  "description": "What the render engine needs to build the video.",
+  "description": "Timing and layers. The script owns the text; this file owns the timing, taken from the voice step.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -9,6 +9,7 @@
     "width",
     "height",
     "fps",
+    "voice",
     "scenes"
   ],
   "properties": {
@@ -49,14 +50,15 @@
           },
           "seconds": {
             "type": "number",
-            "minimum": 0
+            "exclusiveMinimum": 0
           },
-          "voice": {
+          "audio": {
             "type": "string",
             "minLength": 1
           },
           "layers": {
             "type": "array",
+            "minItems": 1,
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -68,34 +70,53 @@
                   "enum": [
                     "background",
                     "image",
-                    "clip",
                     "text",
                     "caption"
                   ]
                 },
-                "text": {
+                "color": {
                   "type": "string",
                   "minLength": 1
                 },
                 "asset": {
                   "type": "string",
                   "minLength": 1
-                },
-                "license": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "source": {
-                  "type": "string",
-                  "minLength": 1
                 }
+              },
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "image"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "asset"
+                ]
               }
-            },
-            "minItems": 1
+            }
           }
         }
       },
       "minItems": 1
+    },
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   }
 }

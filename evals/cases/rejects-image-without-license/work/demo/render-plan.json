@@ -1,0 +1,21 @@
+{
+  "id": "demo",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "voice": {
+    "provider": "silent"
+  },
+  "scenes": [
+    {
+      "scene": "s1",
+      "seconds": 4,
+      "layers": [
+        {
+          "type": "image",
+          "asset": "assets/planet.png"
+        }
+      ]
+    }
+  ]
+}

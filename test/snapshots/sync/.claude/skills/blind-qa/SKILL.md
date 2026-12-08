@@ -1,6 +1,6 @@
 ---
 name: blind-qa
-description: Review a contact sheet or rendered video without having seen the script, then verify its facts against the research. Use before asking the human for approval.
+description: Review a rendered video from its contact sheet and cover without having seen the script. Use after rendering and before asking the human for approval.
 license: Apache-2.0
 metadata:
   step: blind-qa
@@ -12,29 +12,51 @@ metadata:
 **Why blind:** a reviewer who read the script fills the gaps from it. You must
 see only what a viewer sees.
 
-**Input:** the contact sheet or video frames in `work/<id>/out/`. In phase one of
-the review do not open `script.json`, `idea.json` or `render-plan.json`. Never
-play the file; look at frames.
+## Preparing (the caller, not the reviewer)
 
-## Phase one: as a viewer
+Run `shortforge qa-prep <id>`. It builds `work/<id>/qa-input/` with
+`sheet.jpg`, `cover.jpg` and `video.json`. Start a reviewer with a fresh context
+and tell it only that folder's path: no topic, no title, no hints.
 
-Answer yes or no, with evidence (frame and what you see):
+If you have already seen the script and cannot start a fresh reviewer, say that
+the review is not blind.
+
+## Reviewing
+
+Read only the files in `qa-input/`. Never play the video. The dashed rectangle on
+the sheet marks the safe area; it is not part of the video.
+
+Answer yes or no, with evidence (frame number and what you see):
 
 1. Is the topic clear from the first frame?
-2. Is all text inside the platform safe area?
-3. Do captions avoid covering faces or figures?
+2. Is all text inside the safe area?
+3. Do captions avoid covering faces, figures or other text?
 4. Is all text complete, with no broken accents or characters?
-5. Can each text be read in the time it is shown?
+5. Can each text be read in the time it is shown (frame times are labelled)?
 6. After the last frame, can you say in one sentence what you learned?
 
-## Phase two: facts
+List every factual claim you saw in `claimsSeen`.
 
-Now open `research.json`. Every claim you saw must match a verified fact.
+Return exactly this shape (`schemas/qa-report.schema.json` allows no other
+fields), copying `id`, `video` and `videoSha256` from `video.json`:
 
-## Output
+```json
+{
+  "id": "...", "video": "out/video.mp4", "videoSha256": "...",
+  "verdict": "pass",
+  "checks": [
+    { "question": "...", "answer": "yes", "evidence": "Frame 1: ...", "blocking": true }
+  ],
+  "claimsSeen": ["..."]
+}
+```
 
-`qa-report.json` (see `schemas/qa-report.schema.json`). Any blocking "no" means
-`verdict: "fail"`. Report problems; do not fix them.
+`answer` is `yes`, `no` or `not-applicable`. Any blocking "no" means
+`verdict: "fail"`. Put minor remarks in a check with `blocking: false`.
+Report problems; do not fix them.
 
-If there is no rendered output yet, say that QA cannot run. Do not review the
-script as a substitute.
+## Facts (the caller)
+
+Save the report as `work/<id>/qa-report.json`. Then check every item in
+`claimsSeen` against the verified facts in `research.json`. A claim with no
+verified fact fails the video.

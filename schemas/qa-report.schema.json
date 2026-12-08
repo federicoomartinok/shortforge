@@ -62,6 +62,14 @@
         }
       },
       "minItems": 1
+    },
+    "claimsSeen": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Factual claims the viewer saw, for the caller to verify against research."
     }
   }
 }

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { version } from '../../engine/ffmpeg.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
 import { sync, TOOLS } from './sync.mjs';
 
@@ -33,6 +34,15 @@ export function doctor(root) {
   run('model tiers', () => {
     const set = Object.values(loadModels(root)).some((m) => Object.values(m ?? {}).some(Boolean));
     return set ? 'configured' : 'not set: each tool uses its default model';
+  });
+  run('ffmpeg', () => {
+    try {
+      const found = version();
+      return `${found.version} (${found.path})`;
+    } catch (error) {
+      // Only rendering needs it, so a project without video work is still fine.
+      throw warning(error.message);
+    }
   });
   run('hooks', () => {
     const runner = join(root, 'hooks', 'run.mjs');
