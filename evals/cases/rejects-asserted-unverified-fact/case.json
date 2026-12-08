@@ -1,0 +1,5 @@
+{
+  "description": "The script states a fact that research could not verify.",
+  "expect": "fail",
+  "errorMatches": "unverified fact"
+}

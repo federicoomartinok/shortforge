@@ -1,0 +1,5 @@
+{
+  "description": "A fact marked verified without a source.",
+  "expect": "fail",
+  "errorMatches": "research\\.json.*sources"
+}

@@ -1,0 +1,61 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { loadModels, loadRoles, loadSkills } from './source.mjs';
+import { sync, TOOLS } from './sync.mjs';
+
+const GENERATED = { claude: '.claude/settings.json', codex: '.codex/hooks.json', gemini: '.gemini/settings.json' };
+const warning = (message) => Object.assign(new Error(message), { warning: true });
+
+export function doctor(root) {
+  const results = [];
+  const run = (name, fn) => {
+    try {
+      results.push({ level: 'ok', name, detail: fn() ?? '' });
+    } catch (error) {
+      results.push({ level: error.warning ? 'warn' : 'fail', name, detail: error.message });
+    }
+  };
+  const read = (file) => readFileSync(join(root, file), 'utf8');
+
+  run('node version', () => {
+    if (Number(process.versions.node.split('.')[0]) < 20) throw new Error('Node 20 or newer is required');
+    return process.versions.node;
+  });
+  run('AGENTS.md', () => {
+    if (read('AGENTS.md').split('\n').length >= 200) throw warning('keep it under 200 lines');
+  });
+  run('CLAUDE.md', () => {
+    if (!read('CLAUDE.md').includes('@AGENTS.md')) throw warning('should contain @AGENTS.md');
+  });
+  run('skills', () => `${loadSkills(root).length} valid`);
+  run('roles', () => `${loadRoles(root).length} valid`);
+  run('model tiers', () => {
+    const set = Object.values(loadModels(root)).some((m) => Object.values(m ?? {}).some(Boolean));
+    return set ? 'configured' : 'not set: each tool uses its default model';
+  });
+  run('hooks', () => {
+    const runner = join(root, 'hooks', 'run.mjs');
+    if (!existsSync(runner)) throw new Error('hooks/run.mjs is missing');
+    const probe = (command) => spawnSync(process.execPath, [runner, 'claude', 'pre'], {
+      input: JSON.stringify({ cwd: root, tool_name: 'Bash', tool_input: { command } }),
+    }).status;
+    if (probe('ffplay x.mp4') !== 2) throw new Error('the media guard did not block');
+    if (probe('git status') !== 0) throw new Error('the guard blocked a harmless command');
+    return 'block and allow both work';
+  });
+
+  const present = TOOLS.filter((tool) => existsSync(join(root, GENERATED[tool])));
+  if (!present.length) {
+    results.push({ level: 'warn', name: 'sync', detail: 'nothing generated yet: run "shortforge sync --tool ..."' });
+  }
+  for (const tool of present) {
+    run(`sync ${tool}`, () => {
+      const { drift, conflicts } = sync(root, [tool], { check: true });
+      if (conflicts.length) throw warning(`not managed by shortforge: ${conflicts.join(', ')}`);
+      if (drift.length) throw new Error(`out of date: ${drift.join(', ')}`);
+      return 'up to date';
+    });
+  }
+  return results;
+}

@@ -1,0 +1,5 @@
+{
+  "description": "A figure with no fact behind it.",
+  "expect": "fail",
+  "errorMatches": "number without citing"
+}
