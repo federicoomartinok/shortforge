@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "metrics",
+  "description": "Performance snapshots compared with the hypothesis.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "snapshots"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "snapshots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "platform",
+          "takenAt",
+          "views"
+        ],
+        "properties": {
+          "platform": {
+            "enum": [
+              "youtube",
+              "tiktok",
+              "instagram",
+              "facebook"
+            ]
+          },
+          "takenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "views": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "likes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "comments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "shares": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "averageViewSeconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "retention": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "learnings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

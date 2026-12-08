@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "replies",
+  "description": "Classified comments and draft answers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "replies"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "replies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "platform",
+          "commentId",
+          "comment",
+          "category",
+          "status"
+        ],
+        "properties": {
+          "platform": {
+            "enum": [
+              "youtube",
+              "tiktok",
+              "instagram",
+              "facebook"
+            ]
+          },
+          "commentId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1
+          },
+          "category": {
+            "enum": [
+              "question",
+              "praise",
+              "criticism",
+              "correction",
+              "spam",
+              "other"
+            ]
+          },
+          "draft": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "approved",
+              "sent",
+              "skipped"
+            ]
+          },
+          "approvedByRule": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

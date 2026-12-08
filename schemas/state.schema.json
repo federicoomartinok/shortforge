@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "state",
+  "description": "Where a work item is, and who holds it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "step",
+    "owner",
+    "blocked",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "step": {
+      "enum": [
+        "idea",
+        "researched",
+        "chosen",
+        "scripted",
+        "contact-sheet",
+        "blind-qa",
+        "rendered",
+        "final-qa",
+        "approved",
+        "scheduled",
+        "published",
+        "measured",
+        "discarded"
+      ]
+    },
+    "owner": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "blocked": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

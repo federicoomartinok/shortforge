@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "approval",
+  "description": "Written by a human only. Valid for exactly one video file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "approvedBy",
+    "approvedAt",
+    "video",
+    "videoSha256",
+    "platforms"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "approvedBy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "approvedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "video": {
+      "type": "string",
+      "minLength": 1
+    },
+    "videoSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "platforms": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "youtube",
+          "tiktok",
+          "instagram",
+          "facebook"
+        ]
+      },
+      "minItems": 1
+    },
+    "notes": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

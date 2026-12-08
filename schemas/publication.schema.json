@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "publication",
+  "description": "What was actually uploaded.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "results"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "platform",
+          "status",
+          "at",
+          "videoSha256"
+        ],
+        "properties": {
+          "platform": {
+            "enum": [
+              "youtube",
+              "tiktok",
+              "instagram",
+              "facebook"
+            ]
+          },
+          "remoteId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://"
+          },
+          "status": {
+            "enum": [
+              "uploaded",
+              "scheduled",
+              "published",
+              "failed"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "videoSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

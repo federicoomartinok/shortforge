@@ -1,0 +1,92 @@
+// Deterministic checks for work/<id>/ artifacts.
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
+
+const NEEDS_APPROVAL = ['publication'];
+
+export function checkWork(projectDir) {
+  const workDir = join(projectDir, 'work');
+  const errors = [];
+  let items = 0;
+  if (!existsSync(workDir)) return { items, errors: [`${workDir}: no work/ folder`] };
+  const validators = loadValidators();
+
+  for (const entry of readdirSync(workDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    items += 1;
+    const id = entry.name;
+    const dir = join(workDir, id);
+    const fail = (file, message) => errors.push(`work/${id}/${file}: ${message}`);
+    const artifacts = {};
+
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+      const name = file.slice(0, -5);
+      if (!SCHEMA_NAMES.includes(name)) {
+        fail(file, 'unknown artifact (no schema with this name)');
+        continue;
+      }
+      let data;
+      try {
+        data = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+      } catch (error) {
+        fail(file, `invalid JSON: ${error.message}`);
+        continue;
+      }
+      if (!validators[name](data)) {
+        for (const e of validators[name].errors) fail(file, `${e.instancePath || '/'} ${e.message}`);
+        continue;
+      }
+      if (data.id !== id) fail(file, `id "${data.id}" does not match folder "${id}"`);
+      artifacts[name] = data;
+    }
+
+    if (!existsSync(join(dir, 'state.json'))) fail('state.json', 'missing');
+    checkFacts(artifacts, fail);
+    checkApproval(dir, artifacts, fail);
+  }
+  return { items, errors };
+}
+
+function checkFacts({ research, script }, fail) {
+  const facts = new Map();
+  for (const fact of research?.facts ?? []) {
+    if (facts.has(fact.id)) fail('research.json', `duplicate fact id "${fact.id}"`);
+    facts.set(fact.id, fact);
+  }
+  if (!script) return;
+  if (!research) fail('script.json', 'no valid research.json to back the script');
+  for (const scene of script.scenes) {
+    for (const ref of scene.facts ?? []) {
+      const fact = facts.get(ref);
+      if (!fact) fail('script.json', `scene ${scene.id} cites unknown fact "${ref}"`);
+      else if (fact.status === 'unverified' && !scene.hedged) {
+        fail('script.json', `scene ${scene.id} states unverified fact "${ref}" (set "hedged": true and word it as unconfirmed, or drop it)`);
+      }
+    }
+    // A number is a strong claim: it must point at research.
+    if (/\d/.test(`${scene.narration} ${scene.onScreen ?? ''}`) && !scene.facts?.length) {
+      fail('script.json', `scene ${scene.id} states a number without citing a fact`);
+    }
+  }
+}
+
+function checkApproval(dir, artifacts, fail) {
+  const { approval, publication } = artifacts;
+  for (const name of NEEDS_APPROVAL) {
+    if (artifacts[name] && !approval) fail(`${name}.json`, 'exists without a valid approval.json');
+  }
+  const uploadsPublic = artifacts['publish-plan']?.posts.some((p) => p.visibility === 'public');
+  if (uploadsPublic && !approval) fail('publish-plan.json', 'public visibility without a valid approval.json');
+  if (!approval) return;
+  const video = resolve(dir, approval.video);
+  if (!video.startsWith(resolve(dir) + sep)) fail('approval.json', 'video path leaves the work folder');
+  else if (existsSync(video)) {
+    const hash = createHash('sha256').update(readFileSync(video)).digest('hex');
+    if (hash !== approval.videoSha256) fail('approval.json', 'video changed after approval (hash mismatch)');
+  } else if (!publication) fail('approval.json', 'approved video file not found');
+  for (const result of publication?.results ?? []) {
+    if (result.videoSha256 !== approval.videoSha256) fail('publication.json', `${result.platform}: uploaded file is not the approved one`);
+  }
+}

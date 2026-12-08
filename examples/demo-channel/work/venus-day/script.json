@@ -1,0 +1,11 @@
+{
+  "id": "venus-day",
+  "title": "A day longer than a year",
+  "language": "en",
+  "scenes": [
+    { "id": "s1", "narration": "On Venus, one day lasts longer than one year.", "onScreen": "A DAY > A YEAR", "visual": "Original vector planet turning very slowly.", "seconds": 4, "facts": ["f1", "f2"] },
+    { "id": "s2", "narration": "Venus needs about 243 Earth days to spin once.", "onScreen": "1 spin: 243 days", "visual": "Rotation counter.", "seconds": 7, "facts": ["f1"] },
+    { "id": "s3", "narration": "But it circles the Sun in only about 225.", "onScreen": "1 orbit: 225 days", "visual": "Orbit diagram closing first.", "seconds": 6, "facts": ["f2"] },
+    { "id": "s4", "narration": "So the year ends before the planet finishes a single turn.", "onScreen": "Year over. Still turning.", "visual": "Both counters side by side.", "seconds": 6, "facts": ["f1", "f2"] }
+  ]
+}
