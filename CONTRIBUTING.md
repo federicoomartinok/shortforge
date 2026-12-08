@@ -16,6 +16,9 @@ pass: `tests`, `privacy-scan`, `sync-check`, `evals`. The `render` job uploads t
 demo video as a workflow artifact; never commit rendered media. The one
 exception is the demo GIF in the README.
 
+A review gets at most two rounds of fixes. If findings remain after that, the
+repository owner decides whether to merge, keep working or close.
+
 ## Rules
 
 - Code, skills and docs are in English (`README.es.md` and its diagrams are

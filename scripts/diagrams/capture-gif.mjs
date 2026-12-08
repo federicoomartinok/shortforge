@@ -2,7 +2,7 @@
 // Makes one looping GIF per diagram and language, for places that cannot show
 // an animated SVG. Plays nothing: it seeks the animation and takes stills.
 //
-//   npm install --no-save playwright     # on purpose not in package.json
+//   npm ci                               # playwright is a pinned devDependency
 //   npx playwright install chromium      # or pass --channel msedge|chrome
 //   npm run diagrams:gif -- --channel msedge
 //
@@ -20,7 +20,7 @@ const WIDTH = 800;
 const FPS = 12;
 const { values } = parseArgs({ options: { channel: { type: 'string' } } });
 const { chromium } = await import('playwright').catch(() => {
-  throw new Error('playwright is not installed: npm install --no-save playwright');
+  throw new Error('playwright is not installed: run npm ci (with dev dependencies)');
 });
 const dir = fileURLToPath(new URL('../../assets/diagrams/', import.meta.url));
 mkdirSync(join(dir, 'gif'), { recursive: true });

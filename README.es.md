@@ -26,7 +26,7 @@ comandos en una terminal.
 - Un archivo de video vertical creado en tu computadora.
 - Controles automáticos sobre ese video y una segunda revisión hecha por un
   agente que no vio el guion.
-- Tu propia aprobación como último paso.
+- Un último paso que es tuyo: miras el video y lo apruebas.
 
 > **Estado: inicial.** Hoy cubre la idea, la investigación, el guion, un video
 > básico y los controles de esos pasos. Todavía **no** publica videos, no lee
@@ -46,7 +46,8 @@ En este dibujo aparecen dos ideas:
   leer y qué tiene que entregar. Hay cuatro: `orchestrator` (hace avanzar el
   trabajo), `researcher` (investiga), `scriptwriter` (escribe el guion) y
   `blind-qa` (revisa a ciegas).
-- Una **puerta humana** es un punto donde el trabajo se detiene hasta que decides.
+- Una **puerta humana** es un punto donde el agente tiene la instrucción de
+  detenerse hasta que decidas.
 
 **Render** es el armado del archivo de video. El **QA ciego** (QA significa
 control de calidad) es una revisión hecha por un agente que nunca vio el guion,
@@ -112,6 +113,37 @@ sequenceDiagram
 Tu aprobación guarda el **hash** del video: una huella digital del archivo. Si el
 video cambia después, la aprobación deja de valer.
 
+### Cómo aprobar un video
+
+Tú creas `work/<id>/approval.json`. Primero obtén el hash del video:
+
+| Sistema | Comando, desde la carpeta de tu proyecto |
+|---|---|
+| Windows (PowerShell) | `(Get-FileHash work/<id>/out/video.mp4).Hash.ToLower()` |
+| macOS | `shasum -a 256 work/<id>/out/video.mp4` |
+| Linux | `sha256sum work/<id>/out/video.mp4` |
+
+Después escribe el archivo. Todos estos campos son obligatorios
+([schema](schemas/approval.schema.json)):
+
+```json
+{
+  "id": "<id>",
+  "approvedBy": "tu nombre",
+  "approvedAt": "2026-01-15T12:00:00Z",
+  "video": "out/video.mp4",
+  "videoSha256": "<el hash de 64 caracteres>",
+  "platforms": ["youtube"]
+}
+```
+
+**Qué garantiza esto y qué no.** `shortforge check` verifica que el archivo esté
+completo y que el hash coincida con el video. No puede saber **quién** lo
+escribió. Que los agentes no deben escribirlo es una regla que reciben. Además,
+los hooks bloquean los intentos habituales en Claude Code, Codex y Gemini CLI
+(Codex y Gemini te piden primero que confíes en los hooks del proyecto).
+Antigravity y las demás herramientas dependen solo de la instrucción.
+
 Un agente que trabaja solo debe guardar su avance o preguntarte después de cuatro
 pasos seguidos como máximo. Es una instrucción que recibe; ningún código la
 impone.
@@ -123,7 +155,8 @@ solo comando: nadie verifica los datos, nadie lo aprueba y solo funcionan con la
 IA de una empresa. ShortForge hace lo contrario:
 
 - **Datos con fuente.** Sin fuente, no se afirma.
-- **Tú decides.** Nada cuenta como aprobado si no escribes la aprobación tú.
+- **Tú decides.** La aprobación es un archivo que escribes tú, atado a un video
+  exacto ([qué garantiza](#cómo-aprobar-un-video)).
 - **No depende de una herramienta.** Las instrucciones son archivos de texto.
 - **No depende de un modelo de IA.** Los roles piden un tamaño (`small`, `medium`
   o `large`, es decir pequeño, mediano o grande) y tú decides qué modelo es cada
@@ -141,10 +174,11 @@ con libx264, su codificador de video H.264. ShortForge no incluye FFmpeg:
 |---|---|
 | Windows | `winget install Gyan.FFmpeg` o `choco install ffmpeg` |
 | macOS | `brew install ffmpeg` |
-| Linux | `sudo apt install ffmpeg` |
+| Linux (Ubuntu 24.04 o más nuevo) | `sudo apt install ffmpeg` |
 
 ShortForge busca primero una ruta completa en la variable de entorno
-`SHORTFORGE_FFMPEG` y después en tu `PATH`. Ver también las
+`SHORTFORGE_FFMPEG` y después en tu `PATH`.
+Ubuntu 22.04 instala FFmpeg 4.4, que es demasiado viejo. Ver también las
 [licencias de terceros](THIRD_PARTY.md).
 
 ```sh
@@ -159,7 +193,9 @@ shortforge doctor
 ```
 
 `init` crea tu proyecto y `doctor` te dice si está bien instalado. En la lista de
-`--tool` deja solo las herramientas que uses.
+`--tool` deja solo las herramientas que uses; para Antigravity, usa `gemini`. Si
+quieres notas enlazadas para Obsidian, agrega `--memory obsidian` en este primer
+`init` ([por qué](#usar-obsidian-opcional)).
 
 Después describe tu canal (nombre, tono, idioma) en `channel/profile.md`, abre la
 carpeta en tu herramienta de IA y pídele un video sobre un tema.
@@ -212,8 +248,10 @@ Las instrucciones se escriben una sola vez, en un núcleo común:
 - las skills y los roles, explicados arriba;
 - los schemas, que describen los artefactos;
 - los **hooks**: pequeños scripts que tu herramienta de IA ejecuta antes o después
-  de una acción, para bloquearla o avisarte. Por ejemplo, impiden que un agente
-  reproduzca sonido en tu computadora o edite tu aprobación.
+  de una acción, para bloquearla o avisarte. Por ejemplo, bloquean las formas
+  habituales de reproducir sonido en tu computadora o de editar tu aprobación.
+  `sync` los configura solo en Claude Code, Codex y Gemini CLI; las demás
+  herramientas dependen de las instrucciones.
 
 Cada herramienta de IA espera sus archivos en sus propios lugares. El comando
 `shortforge sync` (de "sincronizar") los escribe por ti a partir del núcleo común.
@@ -263,8 +301,10 @@ probamos. Detalles y límites (en inglés):
 
 Un agente olvida lo que pasó cuando termina la sesión, cuando cambias de
 herramienta o cuando una conversación larga se resume para ahorrar espacio.
-ShortForge anota lo importante (decisiones, tareas pendientes, lecciones, ideas
-descartadas) en Markdown, un formato de texto simple, dentro de tu proyecto.
+ShortForge le da a tu proyecto un lugar para lo importante (decisiones, tareas
+pendientes, lecciones, ideas descartadas), en Markdown, un formato de texto
+simple. A los agentes se les pide escribir esas notas; ningún comando ni hook lo
+hace por ellos.
 Cualquier herramienta puede leer esos archivos, y tú también. Si una nota y la
 memoria del agente no coinciden, manda la nota.
 
@@ -285,6 +325,9 @@ notas de texto.
 ```sh
 shortforge init --memory obsidian
 ```
+
+Úsalo la primera vez que ejecutes `init` en un proyecto. `init` nunca
+sobrescribe archivos, así que las notas que ya existan quedan sin enlaces.
 
 Esto crea notas que se enlazan entre sí con enlaces `[[nombre-de-nota]]`, la
 sintaxis que usa Obsidian. Por ejemplo, `[[decisions]]` apunta a la nota llamada
@@ -340,7 +383,8 @@ herramientas depende de la instrucción.
 
 Los cambios llegan como un **pull request**: una propuesta para sumar tu trabajo a
 la versión principal. Se ejecutan controles automáticos (**CI**) y después alguien
-lo revisa. **Merge** es el momento en que el cambio se incorpora.
+lo revisa. **Merge** es el momento en que el cambio se incorpora. Después de dos rondas de
+correcciones, quien es dueño del repositorio decide cómo seguir.
 
 ```mermaid
 flowchart LR

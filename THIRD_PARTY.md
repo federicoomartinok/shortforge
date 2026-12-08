@@ -28,6 +28,11 @@ from Feather under MIT. Full texts:
 | [`@napi-rs/canvas`](https://github.com/Brooooooklyn/canvas) | MIT | Prebuilt Skia (BSD-3-Clause). Draws the frames. |
 | `ajv`, `ajv-formats`, `yaml` | MIT, MIT, ISC | Validation and parsing. |
 
+## Development only
+
+[`playwright`](https://github.com/microsoft/playwright) (Apache-2.0), pinned as a
+devDependency. Only the manual GIF capture script uses it.
+
 ## Installed by you: FFmpeg
 
 [FFmpeg](https://ffmpeg.org/legal.html) is **not** bundled, downloaded or

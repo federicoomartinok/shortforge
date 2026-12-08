@@ -148,8 +148,8 @@
     "es": "Aprobación humana"
    },
    "sub": {
-    "en": "Only you can write it.",
-    "es": "Solo tú puedes escribirla."
+    "en": "You write it, not the agent.",
+    "es": "La escribes tú, no el agente."
    },
    "color": 1,
    "scene": [

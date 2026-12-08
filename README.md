@@ -26,7 +26,7 @@ Codex or Gemini CLI, and are comfortable typing a few commands in a terminal.
 - A vertical video file built on your computer.
 - Automatic checks on that video, and a second review by an agent that has not
   seen the script.
-- Your own approval as the last step.
+- A last step that is yours: you look at the video and approve it.
 
 > **Status: early.** Today it covers the idea, the research, the script, a basic
 > video and the checks around them. It does **not** publish videos, read viewer
@@ -45,7 +45,7 @@ Two ideas appear in this picture:
 - A **role** is a job description for an agent: what it does, what it may read and
   what it must hand back. There are four: `orchestrator` (moves the work along),
   `researcher`, `scriptwriter` and `blind-qa`.
-- A **human gate** is a point where the work stops until you decide.
+- A **human gate** is a point where the agent is told to stop until you decide.
 
 **Render** means building the video file. **Blind QA** (quality assurance) is a
 review by an agent that never saw the script, so it only notices what a viewer
@@ -110,6 +110,37 @@ sequenceDiagram
 Your approval records a **hash** of the video: a fingerprint of the file. If the
 video changes afterwards, the approval stops counting.
 
+### Approving a video
+
+You create `work/<id>/approval.json` yourself. First get the hash of the video:
+
+| System | Command, from your project folder |
+|---|---|
+| Windows (PowerShell) | `(Get-FileHash work/<id>/out/video.mp4).Hash.ToLower()` |
+| macOS | `shasum -a 256 work/<id>/out/video.mp4` |
+| Linux | `sha256sum work/<id>/out/video.mp4` |
+
+Then write the file. All of these fields are required
+([schema](schemas/approval.schema.json)):
+
+```json
+{
+  "id": "<id>",
+  "approvedBy": "your name",
+  "approvedAt": "2026-01-15T12:00:00Z",
+  "video": "out/video.mp4",
+  "videoSha256": "<the 64-character hash>",
+  "platforms": ["youtube"]
+}
+```
+
+**What this does and does not guarantee.** `shortforge check` verifies that the
+file is complete and that the hash matches the video. It cannot tell **who** wrote
+it. That agents must not write it is a rule they are given. Hooks also block
+common attempts in Claude Code, Codex and Gemini CLI (Codex and Gemini ask you to
+trust the project's hooks first). Antigravity and other tools rely on the
+instruction alone.
+
 An agent working alone should save its progress or ask you after at most four
 steps in a row. This is an instruction it is given; no code enforces it.
 
@@ -120,8 +151,8 @@ checks the facts, nobody approves it, and it only works with one company's AI.
 ShortForge does the opposite:
 
 - **Sourced facts.** No source, no claim.
-- **You stay in charge.** Nothing counts as approved unless you write the
-  approval yourself.
+- **You stay in charge.** Approval is a file that you write and that is tied to
+  one exact video ([what that guarantees](#approving-a-video)).
 - **Not tied to one tool.** The instructions are plain text files.
 - **Not tied to one AI model.** Roles ask for a size (`small`, `medium` or
   `large`), and you decide which model each size means.
@@ -138,10 +169,11 @@ H.264 video encoder. ShortForge does not include FFmpeg:
 |---|---|
 | Windows | `winget install Gyan.FFmpeg` or `choco install ffmpeg` |
 | macOS | `brew install ffmpeg` |
-| Linux | `sudo apt install ffmpeg` |
+| Linux (Ubuntu 24.04 or newer) | `sudo apt install ffmpeg` |
 
 ShortForge looks for a full path in the `SHORTFORGE_FFMPEG` environment variable,
-then in your `PATH`. See also [third-party licenses](THIRD_PARTY.md).
+then in your `PATH`.
+Ubuntu 22.04 installs FFmpeg 4.4, which is too old. See also [third-party licenses](THIRD_PARTY.md).
 
 ```sh
 git clone https://github.com/federicoomartinok/shortforge.git
@@ -155,7 +187,9 @@ shortforge doctor
 ```
 
 `init` creates your project, and `doctor` tells you whether it is set up
-correctly. Keep only the tools you use in the `--tool` list.
+correctly. Keep only the tools you use in the `--tool` list; for Antigravity,
+use `gemini`. If you want linked notes for Obsidian, add `--memory obsidian` to
+this first `init` ([why](#using-obsidian-optional)).
 
 Then describe your channel (name, tone, language) in `channel/profile.md`, open
 the folder in your AI tool and ask it to produce a video about a topic.
@@ -207,8 +241,9 @@ The instructions are written once, in a shared core:
 - skills and roles, as described above;
 - schemas, which describe the artifacts;
 - **hooks**: small scripts that your AI tool runs before or after an action, to
-  block it or warn you. For example, they stop an agent from playing sound on your
-  computer or editing your approval.
+  block it or warn you. For example, they block common ways of playing sound on
+  your computer or editing your approval. `sync` sets them up for Claude Code,
+  Codex and Gemini CLI only; other tools rely on the instructions.
 
 Each AI tool expects its files in its own places. `shortforge sync` writes them
 for you from the shared core. The part that does this for one tool is called an
@@ -255,9 +290,10 @@ tried it. Details and limits: [tool support](docs/support.md).
 ## Memory that survives
 
 An agent forgets what happened when a session ends, when you switch tools, or
-when a long conversation is shortened to save space. ShortForge writes what
-matters (decisions, pending tasks, lessons, discarded ideas) in Markdown, a plain
-text format, inside your project. Any tool can read those files, and so can you.
+when a long conversation is shortened to save space. ShortForge gives your
+project a place for what matters (decisions, pending tasks, lessons, discarded
+ideas), in Markdown, a plain text format. The agents are asked to write those
+notes; no command or hook does it for them. Any tool can read those files, and so can you.
 If a note and an agent's memory disagree, the note wins.
 
 ```mermaid
@@ -276,6 +312,9 @@ flowchart LR
 ```sh
 shortforge init --memory obsidian
 ```
+
+Use it the first time you run `init` in a project. `init` never overwrites
+files, so notes that already exist stay without links.
 
 This creates notes that link to each other with `[[note-name]]` links, the syntax
 Obsidian uses. For example, `[[decisions]]` points to the note called
@@ -344,7 +383,8 @@ instruction.
 </picture>
 
 Changes arrive as a **pull request**: a proposal to merge your work into the main
-version. Automatic checks (**CI**) run on it, then someone reviews it.
+version. Automatic checks (**CI**) run on it, then someone reviews it. After two
+rounds of fixes, the repository owner decides what happens next.
 
 ```mermaid
 flowchart LR

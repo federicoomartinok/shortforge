@@ -50,5 +50,8 @@
     "kokoro-js": {
       "optional": true
     }
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
   }
 }
