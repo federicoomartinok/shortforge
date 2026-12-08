@@ -1,0 +1,9 @@
+{
+  "id": "venus-day",
+  "title": "On Venus, a day outlasts a year",
+  "brief": "Explain in under 30 seconds why one Venus day is longer than one Venus year.",
+  "language": "en",
+  "hypothesis": "Opening on the paradox keeps viewers past the first three seconds.",
+  "targetSeconds": 25,
+  "platforms": ["youtube"]
+}

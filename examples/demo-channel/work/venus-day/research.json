@@ -1,0 +1,8 @@
+{
+  "id": "venus-day",
+  "facts": [
+    { "id": "f1", "claim": "One rotation of Venus takes about 243 Earth days.", "status": "verified", "sources": [{ "url": "https://science.nasa.gov/venus/venus-facts/", "title": "Venus: Facts (NASA Science)", "accessed": "2026-12-08" }] },
+    { "id": "f2", "claim": "One orbit of Venus around the Sun takes about 225 Earth days.", "status": "verified", "sources": [{ "url": "https://science.nasa.gov/venus/venus-facts/", "title": "Venus: Facts (NASA Science)", "accessed": "2026-12-08" }] },
+    { "id": "f3", "claim": "Most viewers do not know this about Venus.", "status": "unverified", "note": "No source. Do not state it." }
+  ]
+}

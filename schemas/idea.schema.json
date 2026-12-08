@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "idea",
+  "description": "A candidate topic and its brief.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "brief",
+    "language",
+    "targetSeconds",
+    "platforms"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "brief": {
+      "type": "string",
+      "minLength": 1
+    },
+    "language": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hypothesis": {
+      "type": "string",
+      "minLength": 1
+    },
+    "targetSeconds": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 180
+    },
+    "platforms": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "youtube",
+          "tiktok",
+          "instagram",
+          "facebook"
+        ]
+      },
+      "minItems": 1
+    }
+  }
+}
