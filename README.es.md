@@ -28,7 +28,7 @@ proveedor. ShortForge hace lo contrario:
 
 ## Inicio rápido
 
-Necesita Node 20 o más nuevo.
+Necesita Node 20.12 o más nuevo.
 
 ```sh
 git clone <este repositorio> shortforge && cd shortforge
@@ -57,6 +57,26 @@ del canal.
 
 Probalo con el canal de ejemplo, que es ficticio:
 `shortforge check --dir examples/demo-channel`.
+
+## Obsidian como memoria externa (opcional)
+
+Un agente olvida cuando termina la sesión, cuando cambiás de herramienta y cuando
+se compacta su contexto. ShortForge guarda lo importante en Markdown plano dentro
+de tu proyecto, así sobrevive a las tres cosas, y cualquier IDE o modelo lee los
+mismos archivos.
+
+```sh
+shortforge init --memory obsidian
+```
+
+Agrega notas unidas con `[[wikilinks]]` (decisiones, pendientes, lecciones,
+descartes y una por trabajo). Abrí la carpeta del proyecto como vault de
+[Obsidian](https://obsidian.md) para recorrerlas, ver el grafo y corregir a mano
+lo que recuerdan tus agentes. Vos tenés la última palabra: las notas mandan sobre
+lo que el agente recuerde.
+
+Obsidian es opcional. Nada de ShortForge depende de él, de su configuración ni de
+sus plugins, y un `init` normal crea una carpeta `memory/` simple.
 
 ## Más
 
