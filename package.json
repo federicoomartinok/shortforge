@@ -20,7 +20,11 @@
     "engine/",
     "providers/",
     "THIRD_PARTY.md",
-    "docs/"
+    "docs/",
+    "examples/demo-channel/channel/",
+    "examples/demo-channel/work/venus-day/idea.json",
+    "examples/demo-channel/work/venus-day/research.json",
+    "examples/demo-channel/work/venus-day/state.json"
   ],
   "engines": {
     "node": ">=20.12"

@@ -41,6 +41,7 @@ flowchart LR
   `assets/diagrams/src/`; after changing one, also remake the GIFs with
   `npm run diagrams:gif` (see `scripts/diagrams/capture-gif.mjs`).
 - Skills use only the six Agent Skills frontmatter fields.
+- A rule in `AGENTS.md` that names a control needs a probe in `test/rules.test.mjs`.
 - A guard needs a test in both directions: it blocks the bad case and allows the
   good one.
 - If generator output changes on purpose: `npm run snapshot -- --update`.

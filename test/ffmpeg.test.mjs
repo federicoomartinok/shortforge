@@ -69,3 +69,9 @@ test('doctor requirements: version 6 or newer and libx264', () => {
   assert.match(shortcomings('4.4.2', x264).join(), /too old/);
   assert.match(shortcomings('7.0', ' V....D mpeg4').join(), /libx264/);
 });
+
+test('a file without execute permission is named as such', { skip: process.platform === 'win32' }, () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'sf-mode-')), name);
+  writeFileSync(file, '', { mode: 0o644 });
+  assert.throws(() => binary({ SHORTFORGE_FFMPEG: file }), /not executable/);
+});

@@ -9,21 +9,32 @@ const ALLOWED = [
   /\/schemas\/qa-report\.schema\.json$/,
 ];
 
+// Every pattern the braces stand for, or null when they are unbalanced, hold a "/" or stand for too many to judge.
+function expand(pattern) {
+  const group = pattern.match(/\{([^{}/]*)\}/);
+  if (!group) return /[{}]/.test(pattern) ? null : [pattern];
+  const results = [];
+  for (const option of group[1].split(',')) {
+    const next = expand(pattern.slice(0, group.index) + option + pattern.slice(group.index + group[0].length));
+    if (!next || results.push(...next) > 64) return null;
+  }
+  return results;
+}
+
 export function check({ event, agent, cwd = process.cwd(), paths = [], pattern = '' }) {
   if (event !== 'pre-read' || agent !== 'blind-qa') return ALLOW;
   const outside = (path) => {
     const full = resolve(cwd, path).replaceAll('\\', '/');
     return !ALLOWED.some((re) => re.test(full));
   };
-  // A pattern can leave the folder on its own: through "..", through braces that
-  // hold paths, or by being absolute (then its fixed part must be allowed).
-  const glob = pattern.replaceAll('\\', '/');
-  // Braces may only list plain names, as in "*.{png,jpg}": anything else could
-  // build ".." or a path once expanded. The same goes for a "[.]" class.
-  const plain = glob.replace(/\{[\w*-]+(,[\w*-]+)*\}/g, '');
-  const escapes = glob.includes('..')
-    || /[{}]|\[[^\]]*\.[^\]]*\]/.test(plain)
-    || (/^([A-Za-z]:|\/)/.test(glob) && outside(glob.split(/[*?[{]/)[0]));
+  // A pattern can leave the folder on its own: through "..", a hidden-segment
+  // wildcard (".*", ".?", ".[x]"), a "[.]" class, or by being absolute (then its
+  // fixed part must be allowed). Braces are expanded so each result is judged.
+  const escapes = (expand(pattern.replaceAll('\\', '/')) ?? [null]).some((glob) => glob === null
+    || glob.includes('..')
+    || /\[[^\]]*\.[^\]]*\]/.test(glob)
+    || glob.split('/').some((part) => part.startsWith('.') && /[*?[(]/.test(part))
+    || (/^([A-Za-z]:|\/)/.test(glob) && outside(glob.split(/[*?[]/)[0])));
   if (!paths.length || paths.some(outside) || escapes) {
     return block('Blind review: read only work/<id>/qa-input/. Reading anything else would unblind you.');
   }

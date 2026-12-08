@@ -55,11 +55,15 @@ const generators = {
       if (models[role.tier]) meta.model = models[role.tier];
       files.set(`.claude/agents/${role.name}.md`, markdown(meta, body(role)));
     }
+    // Every tool that runs a command or writes a file, plus the read tools for
+    // blind QA. Monitor must be named: a "Bash" matcher covers it only from
+    // Claude Code 2.1.314. Skill "!" commands skip PreToolUse altogether.
     files.set('.claude/settings.json', json({
       env: { SHORTFORGE_GENERATED: MARKER },
       hooks: {
-        PreToolUse: group('Bash|PowerShell|Write|Edit|NotebookEdit|Read|Grep|Glob', { command: claudeCommand('pre') }),
-        PostToolUse: group('Write|Edit', { command: claudeCommand('post') }),
+        PreToolUse: group('Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob', { command: claudeCommand('pre') }),
+        PreSkillShellCommand: group('Bash|PowerShell', { command: claudeCommand('pre') }),
+        PostToolUse: group('Write|Edit|MultiEdit|NotebookEdit', { command: claudeCommand('post') }),
       },
     }));
     return files;
@@ -89,7 +93,7 @@ const generators = {
     return files;
   },
 
-  // Gemini CLI, plus .agents/agents/ for Antigravity CLI.
+  // Gemini CLI, plus .agents/agents/ and .agents/hooks.json for Antigravity CLI.
   gemini(root, roles, models) {
     const files = new Map();
     for (const role of roles) {
@@ -100,6 +104,14 @@ const generators = {
       files.set(`.agents/agents/${role.name}.md`, markdown(base, body(role)));
     }
     const guard = (phase) => ({ name: `shortforge-${phase}`, description: STATUS, command: locate('gemini', phase) });
+    // Antigravity CLI keys the file by hook name, which carries the marker.
+    files.set('.agents/hooks.json', json({
+      [STATUS]: {
+        PreToolUse: group('run_command|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content', {
+          command: locate('antigravity', 'pre'), timeout: 30,
+        }),
+      },
+    }));
     files.set('.gemini/settings.json', json({
       hooks: {
         BeforeTool: group('run_shell_command|write_file|replace', guard('pre')),

@@ -23,9 +23,10 @@ State lives in files, so you can stop and resume at any step: read
 6. **Check and blind QA.** Run `shortforge check`, then `shortforge qa-prep <id>`
    and use the `blind-qa` skill in a fresh context that has not seen the script.
    Fix the source and render again if it fails; never edit files in `out/`.
-7. **Gate: the human approves** by writing `approval.json` themselves. You never
-   write it, and nothing is published without it. Publishing is not available in
-   this version.
+7. **Gate: the human approves** by running
+   `shortforge approve <id> --platforms <list> --by <name>` in their own terminal.
+   Give them the command; never run it or write `approval.json`. Nothing is
+   published without it. Publishing is not available in this version.
 
 Run `shortforge check` after each step. Use at most four automatic steps in a row
 before saving state or asking the human.

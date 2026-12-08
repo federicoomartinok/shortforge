@@ -82,8 +82,10 @@ shortforge render venus-day --dir examples/demo-channel --tts kokoro
 | `render <id>` | Builds the video in `work/<id>/out/`: the mp4, a cover, a sheet of still frames and the position of every text. |
 | `qa-prep <id>` | Copies what the blind reviewer may see into `work/<id>/qa-input/`. |
 | `check` | Checks the artifacts, the facts, the approval and the video. |
+| `approve <id> --platforms <list> --by <name>` | Your approval of one video. You run it in your own terminal and type a code ([details](how-it-works.md#approving-a-video)). |
 | `status` (or `estado`) | Lists your videos and where each one is. |
 | `eval --offline` | Runs the example cases that the checks must accept or reject. |
+| `eval --tool <claude\|codex\|gemini>` | Tries the script step inside that tool, using your account. |
 
 `<id>` is the short name of one video, such as `venus-day`.
 

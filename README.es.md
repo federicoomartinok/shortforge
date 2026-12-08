@@ -20,7 +20,8 @@ que no tapan los botones de la app, y **loudness** es cuán fuerte suena. En una
 
 - **Qué hace:** agentes de IA (asistentes que leen archivos y ejecutan comandos)
   investigan con fuentes, escriben el guion y arman el video. Tú eliges la idea y
-  [apruebas el resultado](docs/how-it-works.md#approving-a-video).
+  [apruebas el video](docs/how-it-works.md#approving-a-video) ejecutando
+  `shortforge approve` y escribiendo un código.
 - **Para quién:** quienes usan una herramienta de programación con IA y pueden
   escribir algunos comandos.
 - **Cualquier herramienta y modelo:** las instrucciones son archivos de texto. Por
@@ -85,9 +86,9 @@ caja) y por una revisión.
 
 | Herramienta | Configuración lista | Probado dentro de la herramienta real |
 |---|---|---|
-| Claude Code | sí | solo una parte: que el revisor no lea el guion |
+| Claude Code | sí | en parte: algunas protecciones y el revisor |
 | Codex, Gemini CLI | sí | no |
-| Antigravity CLI | parcial, sin scripts de protección | no |
+| Antigravity CLI | parcial | no |
 | Cursor, OpenCode, Devin / Windsurf, Copilot | todavía no | no |
 
 [Qué recibe y qué impone cada herramienta](docs/support.md).

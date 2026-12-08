@@ -7,6 +7,8 @@ import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const ALLOW = { decision: 'allow' };
+// Regex source for "this word is being run", not merely mentioned.
+export const COMMAND = '(?:^|[;&|\\n({`]\\s*|\\b(?:sudo|nohup|exec|xargs|call|npx)\\s+|-exec\\s+)';
 export const block = (reason) => ({ decision: 'block', reason });
 export const warn = (reason) => ({ decision: 'warn', reason });
 

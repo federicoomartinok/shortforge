@@ -148,8 +148,8 @@
     "es": "Aprobación humana"
    },
    "sub": {
-    "en": "You write it, not the agent.",
-    "es": "La escribes tú, no el agente."
+    "en": "You type a code to approve.",
+    "es": "Escribes un código para aprobar."
    },
    "color": 1,
    "scene": [

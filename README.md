@@ -19,8 +19,9 @@ buttons do not cover, and **loudness** is how loud it sounds. At a **human gate*
 the agent is told to wait for you.
 
 - **What it does:** AI agents (assistants that read files and run commands)
-  research with sources, write the script and build the video. You pick the idea
-  and [approve the result](docs/how-it-works.md#approving-a-video).
+  research with sources, write the script and build the video. You pick the idea,
+  and [you approve the video](docs/how-it-works.md#approving-a-video) by running
+  `shortforge approve` and typing a code.
 - **Who it is for:** people who use an AI coding tool and can type a few commands.
 - **Any tool, any model:** the instructions are plain text files. Ready-made setup
   exists for [some tools](#compatibility) so far.
@@ -82,9 +83,9 @@ review come before the **merge** into the main version.
 
 | Tool | Ready-made setup | Tried inside the real tool |
 |---|---|---|
-| Claude Code | yes | only part: keeping the reviewer away from the script |
+| Claude Code | yes | partly: some safety scripts and the reviewer |
 | Codex, Gemini CLI | yes | no |
-| Antigravity CLI | partial, no safety scripts | no |
+| Antigravity CLI | partial | no |
 | Cursor, OpenCode, Devin / Windsurf, Copilot | not yet | no |
 
 [What each tool gets and enforces](docs/support.md).
