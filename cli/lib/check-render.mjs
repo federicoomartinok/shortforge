@@ -1,6 +1,6 @@
 // Deterministic checks on assets and on the rendered video.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { SILENCE_LUFS, TARGET_LUFS } from '../../engine/audio.mjs';
 import { binary, probe } from '../../engine/ffmpeg.mjs';
@@ -20,6 +20,10 @@ export function checkAssets(projectDir, artifacts, fail) {
         file = inside(projectDir, asset);
       } catch (error) {
         fail('render-plan.json', error.message);
+        continue;
+      }
+      if (existsSync(file) && !statSync(file).isFile()) {
+        fail('render-plan.json', `image "${asset}" is not a file`);
         continue;
       }
       let record = null;
@@ -59,7 +63,13 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   if (boxes && boxes.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) {
     fail('out/textBoxes.json', 'belongs to a different video: render again');
   }
-  binary(); // a missing FFmpeg is a setup error, reported with install steps
+  // A missing FFmpeg is recorded, so the reports of every other item survive.
+  try {
+    binary();
+  } catch (error) {
+    fail('out/video.mp4', `cannot be analyzed. ${error.message}`);
+    return;
+  }
   let info;
   try {
     info = probe(video);
