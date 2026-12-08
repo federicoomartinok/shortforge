@@ -26,8 +26,8 @@ Each rule has a reason. Hooks and `shortforge check` enforce the important ones.
 ## Flow
 
 ```
-idea -> researched -> [HUMAN picks] -> scripted -> contact sheet -> blind QA
-     -> render -> final QA -> [HUMAN approves] -> scheduled -> published -> measured
+idea -> researched -> [HUMAN picks] -> scripted -> render -> check -> blind QA
+     -> [HUMAN approves] -> scheduled -> published -> measured
 ```
 
 `shortforge render <id>` builds the video; `shortforge qa-prep <id>` prepares the

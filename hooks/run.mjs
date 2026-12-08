@@ -15,7 +15,7 @@ export function toNeutral(payload, phase) {
   if (READ_TOOLS.test(tool)) {
     const glob = tool.toLowerCase() === 'glob' ? String(input.pattern ?? '') : '';
     // A Glob without a path searches wherever the fixed part of its pattern says.
-    const fixed = glob.split(/[*?[{]/)[0];
+    const fixed = glob.replaceAll('\\', '/').split(/[*?[{]/)[0];
     const path = input.file_path ?? input.notebook_path ?? input.path ?? fixed.slice(0, fixed.lastIndexOf('/') + 1);
     // Only Claude Code reports the calling subagent (agent_type).
     return phase === 'pre'

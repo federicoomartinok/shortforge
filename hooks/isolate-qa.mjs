@@ -11,11 +11,17 @@ const ALLOWED = [
 
 export function check({ event, agent, cwd = process.cwd(), paths = [], pattern = '' }) {
   if (event !== 'pre-read' || agent !== 'blind-qa') return ALLOW;
-  const outside = !paths.length || paths.some((path) => {
+  const outside = (path) => {
     const full = resolve(cwd, path).replaceAll('\\', '/');
     return !ALLOWED.some((re) => re.test(full));
-  });
-  if (outside || /(^|[\\/])\.\.([\\/]|$)|^([A-Za-z]:|[\\/])/.test(pattern)) {
+  };
+  // A pattern can leave the folder on its own: through "..", through braces that
+  // hold paths, or by being absolute (then its fixed part must be allowed).
+  const glob = pattern.replaceAll('\\', '/');
+  const escapes = glob.includes('..')
+    || /\{[^}]*\//.test(glob)
+    || (/^([A-Za-z]:|\/)/.test(glob) && outside(glob.split(/[*?[{]/)[0]));
+  if (!paths.length || paths.some(outside) || escapes) {
     return block('Blind review: read only work/<id>/qa-input/. Reading anything else would unblind you.');
   }
   return ALLOW;

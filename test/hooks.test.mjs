@@ -98,6 +98,12 @@ test('blind QA isolation: only qa-input, only for that subagent', () => {
   assert.equal(call('blind-qa', 'Read', { file_path: '.claude/skills/blind-qa/SKILL.md' }), 0);
   assert.equal(call('blind-qa', 'Glob', { path: 'work/a/qa-input', pattern: '*' }), 0);
   assert.equal(call('blind-qa', 'Glob', { pattern: 'work/a/qa-input/**/*' }), 0);
+  const input = join(dir, 'work', 'a', 'qa-input').replaceAll('\\', '/');
+  assert.equal(call('blind-qa', 'Glob', { pattern: `${input}/*.jpg` }), 0, 'absolute, inside');
+  assert.equal(call('blind-qa', 'Glob', { pattern: `${dir.replaceAll('\\', '/')}/work/a/*.json` }), 2, 'absolute, outside');
+  for (const pattern of ['{..,x}/*', '{/etc,x}/*', '*/{a,..}']) {
+    assert.equal(call('blind-qa', 'Glob', { path: 'work/a/qa-input', pattern }), 2, pattern);
+  }
   for (const [tool, input] of [
     ['Glob', { pattern: 'work/a/*' }],
     ['Read', { file_path: 'work/a/script.json' }],

@@ -52,14 +52,26 @@ test('rejects an unknown fact and an uncited number', () => {
 test('approval is bound to the video hash', () => {
   const run = (contentAfter) => broken(({ item }) => {
     mkdirSync(join(item, 'out'));
-    writeFileSync(join(item, 'out', 'v.bin'), contentAfter);
+    writeFileSync(join(item, 'out', 'video.mp4'), contentAfter);
     writeFileSync(join(item, 'approval.json'), JSON.stringify({
-      id: 'venus-day', approvedBy: 'owner', approvedAt: '2026-01-01T00:00:00Z', video: 'out/v.bin',
+      id: 'venus-day', approvedBy: 'owner', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4',
       videoSha256: createHash('sha256').update('approved').digest('hex'), platforms: ['youtube'],
     }));
   });
-  assert.equal(run('approved'), '');
+  // The stand-in is not a real video, so only look at the approval errors.
+  assert.doesNotMatch(run('approved'), /approval\.json/);
   assert.match(run('changed'), /changed after approval/);
+});
+
+test('only the verified video can be approved', () => {
+  const errors = broken(({ item }) => {
+    writeFileSync(join(item, 'other.mp4'), 'x');
+    writeFileSync(join(item, 'approval.json'), JSON.stringify({
+      id: 'venus-day', approvedBy: 'owner', approvedAt: '2026-01-01T00:00:00Z', video: 'other.mp4',
+      videoSha256: createHash('sha256').update('x').digest('hex'), platforms: ['youtube'],
+    }));
+  });
+  assert.match(errors, /video must be "out\/video\.mp4"/);
 });
 
 test('rejects a publication without approval', () => {
