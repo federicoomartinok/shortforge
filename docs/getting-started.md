@@ -26,7 +26,8 @@ cd shortforge
 npm ci          # installs the dependencies
 npm link        # makes the `shortforge` command available
 
-mkdir ../my-channel && cd ../my-channel
+mkdir ../my-channel
+cd ../my-channel
 shortforge init --tool claude,codex,gemini
 shortforge doctor
 ```

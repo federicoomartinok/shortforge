@@ -35,7 +35,7 @@
 <text x="555" y="226" class="s">script.json</text>
 <rect x="616" y="60" width="286" height="210" rx="12" class="box"/>
 <text x="634" y="92" class="h l">Render</text>
-<text x="634" y="114" class="s l">Voz, cuadros y codificación.</text>
+<text x="634" y="114" class="s l">Voz e imágenes se vuelven video.</text>
 <use href="#i-audio-lines" x="644" y="162" width="40" height="40" class="i "/>
 <text x="664" y="226" class="s">voz</text>
 <use href="#i-server" x="739" y="162" width="40" height="40" class="i "/>

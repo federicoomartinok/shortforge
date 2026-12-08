@@ -1,678 +1,276 @@
 {
  "style": "platform",
- "width": 1040,
- "height": 632,
+ "large": true,
+ "width": 830,
+ "height": 520,
  "seconds": 6,
  "title": {
-  "en": "One neutral core, generated adapters",
-  "es": "Un núcleo neutro, adaptadores generados"
+  "en": "Write the instructions once",
+  "es": "Escribe las instrucciones una vez"
  },
- "groups": [
-  {
-   "x": 16,
-   "y": 64,
-   "w": 150,
-   "h": 400,
-   "label": {
-    "en": "Sources",
-    "es": "Fuentes"
-   }
-  },
-  {
-   "x": 196,
-   "y": 64,
-   "w": 180,
-   "h": 400,
-   "label": {
-    "en": "Neutral core",
-    "es": "Núcleo neutro"
-   }
-  },
-  {
-   "x": 566,
-   "y": 64,
-   "w": 230,
-   "h": 476,
-   "label": {
-    "en": "Coding tools",
-    "es": "Herramientas de código"
-   }
-  },
-  {
-   "x": 826,
-   "y": 64,
-   "w": 198,
-   "h": 106,
-   "label": {
-    "en": "Output",
-    "es": "Salida"
-   }
-  },
-  {
-   "x": 826,
-   "y": 232,
-   "w": 198,
-   "h": 224,
-   "label": {
-    "en": "Publishing: not built",
-    "es": "Publicar: aún no existe"
-   }
-  },
-  {
-   "x": 16,
-   "y": 512,
-   "w": 520,
-   "h": 96,
-   "label": {
-    "en": "Memory",
-    "es": "Memoria"
-   }
-  }
- ],
  "nodes": [
   {
-   "kind": "row",
-   "x": 28,
-   "y": 130,
-   "w": 126,
-   "h": 52,
-   "icon": "globe",
-   "title": "Web",
-   "sub": {
-    "en": "research",
-    "es": "investigación"
-   }
-  },
-  {
-   "kind": "row",
-   "x": 28,
-   "y": 235,
-   "w": 126,
-   "h": 52,
-   "icon": "user",
-   "title": {
-    "en": "Profile",
-    "es": "Perfil"
-   },
-   "sub": {
-    "en": "your channel",
-    "es": "tu canal"
-   }
-  },
-  {
-   "kind": "row",
-   "x": 28,
-   "y": 340,
-   "w": 126,
-   "h": 52,
-   "icon": "image",
-   "title": {
-    "en": "Assets",
-    "es": "Material"
-   },
-   "sub": {
-    "en": "licensed",
-    "es": "con licencia"
-   }
-  },
-  {
-   "kind": "row",
-   "x": 208,
-   "y": 96,
-   "w": 156,
-   "h": 52,
+   "kind": "panel",
+   "x": 16,
+   "y": 60,
+   "w": 306,
+   "h": 286,
    "icon": "file-text",
-   "title": "AGENTS.md",
-   "sub": {
-    "en": "rules",
-    "es": "reglas"
-   }
-  },
-  {
-   "kind": "row",
-   "x": 208,
-   "y": 168,
-   "w": 156,
-   "h": 52,
-   "icon": "puzzle",
-   "title": "skills",
-   "sub": {
-    "en": "how to do a step",
-    "es": "cómo hacer un paso"
-   }
-  },
-  {
-   "kind": "row",
-   "x": 208,
-   "y": 240,
-   "w": 156,
-   "h": 52,
-   "icon": "users",
-   "title": "roles",
-   "sub": {
-    "en": "who does what",
-    "es": "quién hace qué"
-   }
-  },
-  {
-   "kind": "row",
-   "x": 208,
-   "y": 312,
-   "w": 156,
-   "h": 52,
-   "icon": "braces",
-   "title": "schemas",
-   "sub": {
-    "en": "handoff contracts",
-    "es": "contratos"
-   }
-  },
-  {
-   "kind": "row",
-   "x": 208,
-   "y": 384,
-   "w": 156,
-   "h": 52,
-   "icon": "webhook",
-   "title": "hooks",
-   "sub": {
-    "en": "guard scripts",
-    "es": "scripts de guarda"
-   }
-  },
-  {
-   "x": 406,
-   "y": 222,
-   "w": 130,
-   "h": 108,
-   "icon": "refresh-cw",
-   "title": "sync",
-   "text": [
-    "shortforge",
+   "title": {
+    "en": "Neutral core",
+    "es": "Núcleo neutro"
+   },
+   "rows": [
     {
-     "en": "generates files",
-     "es": "genera archivos"
+     "term": "AGENTS.md",
+     "text": {
+      "en": "rules",
+      "es": "reglas"
+     }
+    },
+    {
+     "term": "skills",
+     "text": {
+      "en": "how-to guides",
+      "es": "guías de pasos"
+     }
+    },
+    {
+     "term": "roles",
+     "text": {
+      "en": "who does what",
+      "es": "quién hace qué"
+     }
+    },
+    {
+     "term": "schemas",
+     "text": {
+      "en": "file formats",
+      "es": "formatos"
+     }
+    },
+    {
+     "term": "hooks",
+     "text": {
+      "en": "safety scripts",
+      "es": "protecciones"
+     }
     }
    ]
   },
   {
-   "kind": "row",
-   "x": 578,
-   "y": 94,
-   "w": 206,
-   "h": 46,
-   "icon": "square-terminal",
-   "title": "Claude Code",
-   "sub": ".claude/"
+   "x": 358,
+   "y": 149,
+   "w": 112,
+   "h": 108,
+   "icon": "refresh-cw",
+   "title": "sync",
+   "text": [
+    {
+     "en": "writes",
+     "es": "escribe los"
+    },
+    {
+     "en": "the files",
+     "es": "archivos"
+    }
+   ]
   },
   {
-   "kind": "row",
-   "x": 578,
-   "y": 148,
-   "w": 206,
-   "h": 46,
+   "kind": "panel",
+   "x": 506,
+   "y": 60,
+   "w": 308,
+   "h": 286,
    "icon": "square-terminal",
-   "title": "Codex",
-   "sub": ".codex/"
+   "title": {
+    "en": "Your AI tool",
+    "es": "Tu herramienta de IA"
+   },
+   "rows": [
+    {
+     "ok": true,
+     "text": "Claude Code"
+    },
+    {
+     "ok": true,
+     "text": "Codex"
+    },
+    {
+     "ok": true,
+     "text": "Gemini CLI"
+    },
+    {
+     "ok": true,
+     "text": {
+      "en": "Antigravity (partial)",
+      "es": "Antigravity (parcial)"
+     }
+    },
+    {
+     "head": true,
+     "text": {
+      "en": "No setup yet:",
+      "es": "Aún sin configuración:"
+     }
+    },
+    {
+     "text": "Cursor, OpenCode,"
+    },
+    {
+     "text": "Devin / Windsurf, Copilot"
+    }
+   ]
   },
   {
-   "kind": "row",
-   "x": 578,
-   "y": 202,
-   "w": 206,
-   "h": 46,
-   "icon": "square-terminal",
-   "title": "Gemini CLI",
-   "sub": ".gemini/"
+   "x": 16,
+   "y": 400,
+   "w": 148,
+   "h": 100,
+   "icon": "globe",
+   "title": {
+    "en": "Sources",
+    "es": "Fuentes"
+   },
+   "text": [
+    {
+     "en": "web, your files",
+     "es": "web, tus archivos"
+    }
+   ]
   },
   {
-   "kind": "row",
-   "x": 578,
-   "y": 256,
-   "w": 206,
-   "h": 46,
-   "icon": "square-terminal",
-   "title": "Antigravity",
-   "sub": ".agents/agents/"
+   "x": 174,
+   "y": 400,
+   "w": 148,
+   "h": 100,
+   "icon": "database",
+   "title": {
+    "en": "Memory",
+    "es": "Memoria"
+   },
+   "text": [
+    {
+     "en": "text notes",
+     "es": "notas de texto"
+    }
+   ]
   },
   {
-   "kind": "later",
-   "x": 578,
-   "y": 310,
-   "w": 206,
-   "h": 46,
-   "icon": "square-terminal",
-   "title": "Cursor",
-   "sub": {
-    "en": "no adapter yet",
-    "es": "sin adaptador aún"
-   }
-  },
-  {
-   "kind": "later",
-   "x": 578,
-   "y": 364,
-   "w": 206,
-   "h": 46,
-   "icon": "square-terminal",
-   "title": "OpenCode",
-   "sub": {
-    "en": "no adapter yet",
-    "es": "sin adaptador aún"
-   }
-  },
-  {
-   "kind": "later",
-   "x": 578,
-   "y": 418,
-   "w": 206,
-   "h": 46,
-   "icon": "square-terminal",
-   "title": "Devin / Windsurf",
-   "sub": {
-    "en": "no adapter yet",
-    "es": "sin adaptador aún"
-   }
-  },
-  {
-   "kind": "later",
-   "x": 578,
-   "y": 472,
-   "w": 206,
-   "h": 46,
-   "icon": "square-terminal",
-   "title": "Copilot",
-   "sub": {
-    "en": "no adapter yet",
-    "es": "sin adaptador aún"
-   }
-  },
-  {
-   "kind": "row",
-   "x": 840,
-   "y": 100,
-   "w": 170,
-   "h": 56,
+   "x": 506,
+   "y": 400,
+   "w": 148,
+   "h": 100,
    "icon": "film",
    "title": "video.mp4",
-   "sub": {
-    "en": "you approve it",
-    "es": "tú lo apruebas"
-   }
+   "text": [
+    {
+     "en": "you approve it",
+     "es": "tú lo apruebas"
+    }
+   ]
   },
   {
-   "kind": "later",
-   "x": 840,
-   "y": 262,
-   "w": 170,
-   "h": 48,
-   "icon": "clapperboard",
-   "title": "YouTube Shorts"
-  },
-  {
-   "kind": "later",
-   "x": 840,
-   "y": 324,
-   "w": 170,
-   "h": 48,
+   "x": 666,
+   "y": 400,
+   "w": 148,
+   "h": 100,
    "icon": "smartphone",
-   "title": "TikTok"
-  },
-  {
-   "kind": "later",
-   "x": 840,
-   "y": 386,
-   "w": 170,
-   "h": 48,
-   "icon": "smartphone",
-   "title": "Reels"
-  },
-  {
-   "kind": "row",
-   "x": 28,
-   "y": 536,
-   "w": 150,
-   "h": 56,
-   "icon": "folder",
-   "title": "work/<id>/",
-   "sub": {
-    "en": "state, artifacts",
-    "es": "estado, artefactos"
-   }
-  },
-  {
-   "kind": "row",
-   "x": 204,
-   "y": 536,
-   "w": 150,
-   "h": 56,
-   "icon": "database",
-   "title": "memory/*.md",
-   "sub": {
-    "en": "plain Markdown",
-    "es": "Markdown plano"
-   }
-  },
-  {
-   "kind": "later",
-   "x": 384,
-   "y": 536,
-   "w": 140,
-   "h": 56,
-   "icon": "notebook-pen",
-   "title": "Obsidian",
-   "sub": {
-    "en": "optional view",
-    "es": "vista opcional"
-   }
+   "title": {
+    "en": "Publishing",
+    "es": "Publicar"
+   },
+   "text": [
+    {
+     "en": "not built yet",
+     "es": "aún no existe"
+    }
+   ],
+   "kind": "dashed"
   }
  ],
  "edges": [
   {
    "points": [
     [
-     536,
-     276
+     322,
+     203
     ],
     [
-     556,
-     276
-    ],
-    [
-     556,
-     333
-    ],
-    [
-     578,
-     333
+     358,
+     203
     ]
    ],
-   "idle": true
+   "repeat": 1
   },
   {
    "points": [
     [
-     536,
-     276
+     470,
+     203
     ],
     [
-     556,
-     276
-    ],
-    [
-     556,
-     387
-    ],
-    [
-     578,
-     387
+     506,
+     203
     ]
    ],
-   "idle": true
+   "repeat": 1
   },
   {
    "points": [
     [
-     536,
-     276
+     90,
+     400
     ],
     [
-     556,
-     276
-    ],
-    [
-     556,
-     441
-    ],
-    [
-     578,
-     441
+     90,
+     346
     ]
    ],
-   "idle": true
-  },
-  {
-   "points": [
-    [
-     536,
-     276
-    ],
-    [
-     556,
-     276
-    ],
-    [
-     556,
-     495
-    ],
-    [
-     578,
-     495
-    ]
-   ],
-   "idle": true
-  },
-  {
-   "points": [
-    [
-     925,
-     156
-    ],
-    [
-     925,
-     232
-    ]
-   ],
-   "idle": true
-  },
-  {
-   "points": [
-    [
-     354,
-     564
-    ],
-    [
-     384,
-     564
-    ]
-   ],
-   "idle": true,
-   "arrow": false
-  },
-  {
-   "points": [
-    [
-     154,
-     156
-    ],
-    [
-     196,
-     156
-    ]
-   ],
-   "repeat": 2,
-   "offset": 0,
+   "repeat": 1.5,
    "color": 1
   },
   {
    "points": [
     [
-     154,
-     261
+     248,
+     400
     ],
     [
-     196,
-     261
+     248,
+     346
     ]
    ],
-   "repeat": 2,
-   "offset": 0.5,
-   "color": 1
+   "repeat": 1.5,
+   "color": 1,
+   "offset": 0.7
   },
   {
    "points": [
     [
-     154,
-     366
+     580,
+     346
     ],
     [
-     196,
-     366
+     580,
+     400
     ]
    ],
-   "repeat": 2,
-   "offset": 1,
-   "color": 1
-  },
-  {
-   "points": [
-    [
-     376,
-     276
-    ],
-    [
-     406,
-     276
-    ]
-   ],
-   "repeat": 1,
-   "color": 0
-  },
-  {
-   "points": [
-    [
-     536,
-     276
-    ],
-    [
-     556,
-     276
-    ],
-    [
-     556,
-     117
-    ],
-    [
-     578,
-     117
-    ]
-   ],
-   "repeat": 2,
-   "offset": 0
-  },
-  {
-   "points": [
-    [
-     536,
-     276
-    ],
-    [
-     556,
-     276
-    ],
-    [
-     556,
-     171
-    ],
-    [
-     578,
-     171
-    ]
-   ],
-   "repeat": 2,
-   "offset": 0.25
-  },
-  {
-   "points": [
-    [
-     536,
-     276
-    ],
-    [
-     556,
-     276
-    ],
-    [
-     556,
-     225
-    ],
-    [
-     578,
-     225
-    ]
-   ],
-   "repeat": 2,
-   "offset": 0.5
-  },
-  {
-   "points": [
-    [
-     536,
-     276
-    ],
-    [
-     556,
-     276
-    ],
-    [
-     556,
-     279
-    ],
-    [
-     578,
-     279
-    ]
-   ],
-   "repeat": 2,
-   "offset": 0.75
-  },
-  {
-   "points": [
-    [
-     796,
-     128
-    ],
-    [
-     840,
-     128
-    ]
-   ],
-   "repeat": 1,
+   "repeat": 1.5,
    "color": 2
   },
   {
    "points": [
     [
-     286,
-     464
+     654,
+     450
     ],
     [
-     286,
-     512
+     666,
+     450
     ]
    ],
-   "repeat": 2,
-   "color": 1
-  }
- ],
- "notes": [
-  {
-   "x": 566,
-   "y": 574,
-   "left": true,
-   "text": {
-    "en": "Dashed: planned or not built yet.",
-    "es": "Punteado: planeado o aún no existe."
-   }
-  },
-  {
-   "x": 566,
-   "y": 592,
-   "left": true,
-   "text": {
-    "en": "AGENTS.md, schemas and hooks are used as they are.",
-    "es": "AGENTS.md, schemas y hooks se usan tal cual."
-   }
+   "idle": true
   }
  ]
 }

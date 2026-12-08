@@ -12,6 +12,12 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
   <img src="assets/diagrams/video-flow.es.svg" alt="Un video de punta a punta: idea, investigación, tú eliges la idea, guion, render, control, QA ciego, tú apruebas. La publicación aún no existe." width="920">
 </picture>
 
+Palabras del dibujo: **orchestrator** es el rol que lleva el trabajo de un paso al
+siguiente. **Render** es armar el video. El **QA ciego** es una revisión hecha por
+un agente que nunca vio el guion. El **área segura** es la parte de la pantalla
+que no tapan los botones de la app, y **loudness** es cuán fuerte suena. En una
+**puerta humana** el agente tiene la instrucción de esperarte.
+
 - **Qué hace:** agentes de IA (asistentes que leen archivos y ejecutan comandos)
   investigan con fuentes, escriben el guion y arman el video. Tú eliges la idea y
   [apruebas el resultado](docs/how-it-works.md#approving-a-video).
@@ -19,7 +25,7 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
   escribir algunos comandos.
 - **Cualquier herramienta y modelo:** las instrucciones son archivos de texto. Por
   ahora hay configuración lista para [algunas herramientas](#compatibilidad).
-- **Sin orquestador obligatorio:** un solo agente puede hacer todo. Un programa
+- **Basta con un agente:** puede hacer todos los pasos. Un programa
   que coordine varios agentes, como Orca, es opcional.
 
 > **Inicial:** todavía no publica videos, no lee estadísticas ni responde
@@ -30,11 +36,14 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
 <img src="assets/demo/venus-day.gif" alt="El video de ejemplo: subtítulos en inglés sobre un día en Venus, con fondos lisos" width="130" align="right">
 
 Necesitas [Node.js](https://nodejs.org) 20.12 o más nuevo, y
-[FFmpeg](docs/getting-started.md#install) 6 o más nuevo para crear videos.
+[FFmpeg](docs/getting-started.md#install) 6 o más nuevo (un programa de video gratuito) para
+crear videos.
 
 ```sh
-git clone https://github.com/federicoomartinok/shortforge.git && cd shortforge
-npm ci && npm link
+git clone https://github.com/federicoomartinok/shortforge.git
+cd shortforge
+npm ci
+npm link
 shortforge init --dir ../mi-canal --tool claude,codex,gemini
 ```
 
@@ -57,13 +66,15 @@ herramienta.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture.es.dark.svg">
-  <img src="assets/diagrams/architecture.es.svg" alt="El núcleo común (reglas, skills, roles, schemas, hooks) pasa por shortforge sync hacia Claude Code, Codex y Gemini CLI o Antigravity. Cursor, OpenCode, Devin o Windsurf y Copilot aún no tienen configuración." width="720">
+  <img src="assets/diagrams/architecture.es.svg" alt="El núcleo neutro (reglas, guías de pasos, roles, formatos, protecciones) pasa por el comando sync a tu herramienta de IA: Claude Code, Codex, Gemini CLI o, en parte, Antigravity. Cursor, OpenCode, Devin, Windsurf y Copilot aún no tienen configuración. Publicar aún no existe." width="830">
 </picture>
 
 ## Cómo se hacen los cambios
 
-Cada cambio en ShortForge se controla en forma automática y se revisa antes de
-incorporarse.
+Un cambio en ShortForge se prepara en una **rama** (una copia aparte) y se
+propone como **pull request**. Antes del **merge** (sumarlo a la versión
+principal) pasa por controles automáticos (**CI**, uno por cada nombre de su
+caja) y por una revisión.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/pr-cycle.es.dark.svg">
@@ -74,7 +85,7 @@ incorporarse.
 
 | Herramienta | Configuración lista | Probado dentro de la herramienta real |
 |---|---|---|
-| Claude Code | sí | solo una parte: la revisión aislada |
+| Claude Code | sí | solo una parte: que el revisor no lea el guion |
 | Codex, Gemini CLI | sí | no |
 | Antigravity CLI | parcial, sin scripts de protección | no |
 | Cursor, OpenCode, Devin / Windsurf, Copilot | todavía no | no |
@@ -86,10 +97,10 @@ incorporarse.
 La documentación detallada está en inglés.
 
 - [Primeros pasos](docs/getting-started.md): instalación, ejemplo, comandos.
-- [Cómo funciona](docs/how-it-works.md): roles, pases entre agentes, aprobación.
-- [Memoria y Obsidian](docs/memory.md): qué se recuerda entre sesiones.
-- [Cómo se detectan los errores](docs/verification.md): controles, hooks,
-  revisiones.
+- [Cómo funciona](docs/how-it-works.md): quién hace qué, cómo se pasa el trabajo,
+  aprobación.
+- [Memoria](docs/memory.md), con la app de notas Obsidian como opción: qué se recuerda entre sesiones.
+- [Cómo se detectan los errores](docs/verification.md): controles y revisiones.
 - [Cómo contribuir](CONTRIBUTING.md), [licencia](LICENSE),
   [licencias de terceros](THIRD_PARTY.md).
 - Diagramas en GIF, para compartir:

@@ -12,13 +12,19 @@ Make short vertical videos with AI agents, and keep the final say.
   <img src="assets/diagrams/video-flow.svg" alt="One video end to end: idea, research, you pick the idea, script, render, check, blind QA, you approve. Publishing is not built yet." width="920">
 </picture>
 
+Words in the picture: **orchestrator** is the role that moves the work from step
+to step. **Render** means building the video. **Blind QA** is a review by an agent
+that never saw the script. **Safe area** is the part of the screen the app's
+buttons do not cover, and **loudness** is how loud it sounds. At a **human gate**
+the agent is told to wait for you.
+
 - **What it does:** AI agents (assistants that read files and run commands)
   research with sources, write the script and build the video. You pick the idea
   and [approve the result](docs/how-it-works.md#approving-a-video).
 - **Who it is for:** people who use an AI coding tool and can type a few commands.
 - **Any tool, any model:** the instructions are plain text files. Ready-made setup
   exists for [some tools](#compatibility) so far.
-- **No orchestrator needed:** one agent can do it all. A program that coordinates
+- **One agent is enough:** it can do every step. A program that coordinates
   several agents, such as Orca, is optional.
 
 > **Early:** it does not publish videos, read statistics or answer comments yet.
@@ -28,11 +34,14 @@ Make short vertical videos with AI agents, and keep the final say.
 <img src="assets/demo/venus-day.gif" alt="The demo video: captions about a day on Venus on plain backgrounds" width="130" align="right">
 
 Needs [Node.js](https://nodejs.org) 20.12+, and
-[FFmpeg](docs/getting-started.md#install) 6+ to build videos.
+[FFmpeg](docs/getting-started.md#install) 6+ (a free video program) to build
+videos.
 
 ```sh
-git clone https://github.com/federicoomartinok/shortforge.git && cd shortforge
-npm ci && npm link
+git clone https://github.com/federicoomartinok/shortforge.git
+cd shortforge
+npm ci
+npm link
 shortforge init --dir ../my-channel --tool claude,codex,gemini
 ```
 
@@ -50,16 +59,19 @@ Each step has its own job, from research to your approval.
 
 ## One core, several tools
 
-You edit one set of files, and `shortforge sync` writes what each tool expects.
+You edit one set of files, and the `shortforge sync` command writes what each AI
+tool expects.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture.dark.svg">
-  <img src="assets/diagrams/architecture.svg" alt="The shared core (rules, skills, roles, schemas, hooks) goes through shortforge sync to Claude Code, Codex and Gemini CLI or Antigravity. Cursor, OpenCode, Devin or Windsurf and Copilot have no setup yet." width="720">
+  <img src="assets/diagrams/architecture.svg" alt="The neutral core (rules, how-to guides, roles, file formats, safety scripts) goes through the sync command to your AI tool: Claude Code, Codex, Gemini CLI or, partly, Antigravity. Cursor, OpenCode, Devin, Windsurf and Copilot have no setup yet. Publishing is not built." width="830">
 </picture>
 
 ## How changes are made
 
-Every change to ShortForge is checked automatically and reviewed before it lands.
+A change to ShortForge is prepared on a **branch** (a separate copy) and proposed
+as a **pull request**. Automatic checks (**CI**, one per name in its box) and a
+review come before the **merge** into the main version.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/pr-cycle.dark.svg">
@@ -70,7 +82,7 @@ Every change to ShortForge is checked automatically and reviewed before it lands
 
 | Tool | Ready-made setup | Tried inside the real tool |
 |---|---|---|
-| Claude Code | yes | only part: the isolated review |
+| Claude Code | yes | only part: keeping the reviewer away from the script |
 | Codex, Gemini CLI | yes | no |
 | Antigravity CLI | partial, no safety scripts | no |
 | Cursor, OpenCode, Devin / Windsurf, Copilot | not yet | no |
@@ -80,9 +92,10 @@ Every change to ShortForge is checked automatically and reviewed before it lands
 ## Learn more
 
 - [Getting started](docs/getting-started.md): install, demo, commands.
-- [How it works](docs/how-it-works.md): roles, handoffs, approval.
-- [Memory and Obsidian](docs/memory.md): what is remembered between sessions.
-- [How mistakes are caught](docs/verification.md): checks, hooks, reviews.
+- [How it works](docs/how-it-works.md): who does what, how work is passed on,
+  approval.
+- [Memory](docs/memory.md), with the optional Obsidian note app: what is remembered between sessions.
+- [How mistakes are caught](docs/verification.md): checks and reviews.
 - [Contributing](CONTRIBUTING.md), [license](LICENSE),
   [third-party licenses](THIRD_PARTY.md).
 - Diagrams as GIF, for sharing: [video](assets/diagrams/gif/video-flow.gif),

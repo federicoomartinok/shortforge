@@ -26,7 +26,7 @@ const TOKENS = {
   },
 };
 
-const style = (c) => [
+const style = (c, large) => [
   `text{font-family:${SANS};fill:${c.text};text-anchor:middle}`,
   `.h{font-size:18px;font-weight:700}.t{font-size:14px;font-weight:600}.s{font-size:12px;fill:${c.muted}}`,
   `.m{font-family:${MONO};font-size:11px;fill:${c.accent}}.g{font-size:12px;font-weight:600;fill:${c.accent}}.l{text-anchor:start}`,
@@ -37,6 +37,8 @@ const style = (c) => [
   `.e{fill:none;stroke:${c.line};stroke-width:1.2;stroke-dasharray:5 5;animation:march 1s linear infinite}`,
   `.x{stroke:${c.idle};animation:none}.a{fill:${c.line}}.ax{fill:${c.idle}}`,
   '@keyframes march{to{stroke-dashoffset:-10}}',
+  // For diagrams that must stay readable: nothing under 16px.
+  large ? '.h{font-size:21px}.t{font-size:18px}.s,.g,.m{font-size:16px}' : '',
 ].join('');
 
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -98,7 +100,7 @@ export function render(spec, language, theme) {
       nodes.push(rect(x, y, w, h, cls));
       nodes.push(icon(name, cx, y + 24, 24, cls === 'gate' ? 'ig' : ''));
       nodes.push(text(cx, y + 56, 't', title));
-      body.forEach((line, i) => nodes.push(text(cx, y + 75 + i * 16, 's', line)));
+      body.forEach((line, i) => nodes.push(text(cx, y + (spec.large ? 80 + i * 20 : 75 + i * 16), 's', line)));
       list.forEach((item, i) => nodes.push(
         `<circle cx="${x + 40}" cy="${y + 78 + i * 21}" r="3.5" fill="${c.ok}"/>`,
         text(x + 52, y + 82 + i * 21, 'm l', item),
@@ -106,6 +108,17 @@ export function render(spec, language, theme) {
       if (file) nodes.push(text(cx, y + h - 12, 'm', file));
     },
     gate(node) { draw.box(node, 'gate'); },
+    dashed(node) { draw.box(node, 'later'); },
+    // A titled list. A row may have a file-like term, a green dot or just text.
+    panel({ x, y, w, h, icon: name, title, rows }) {
+      nodes.push(rect(x, y, w, h, 'box'), icon(name, x + 28, y + 28, 26), text(x + 50, y + 34, 't l', title));
+      rows.forEach((row, i) => {
+        const top = y + 72 + i * 30;
+        if (row.term) nodes.push(text(x + 18, top, 'm l', row.term), text(x + 128, top, 's l', row.text));
+        else if (row.ok) nodes.push(`<circle cx="${x + 24}" cy="${top - 5}" r="4" fill="${c.ok}"/>`, text(x + 38, top, 't l', row.text));
+        else nodes.push(text(x + 18, top, row.head ? 'g l' : 's l', row.text));
+      });
+    },
     // Icon on the left.
     row({ x, y, w, h, icon: name, title, sub }, cls = 'box') {
       nodes.push(rect(x, y, w, h, cls));
@@ -148,7 +161,7 @@ export function render(spec, language, theme) {
   const title = escape(say(spec.title));
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${title}">`,
-    `<title>${title}</title><style>${style(c)}</style>`,
+    `<title>${title}</title><style>${style(c, spec.large)}</style>`,
     `<defs>${symbols.join('')}</defs>`,
     `<rect width="${w}" height="${h}" rx="12" fill="${c.bg}"/>`,
     text(w / 2, 34, 'h', spec.title),
