@@ -14,7 +14,7 @@ live session, unless stated.
 
 | Tool | Hooks | `eval --tool` |
 |---|---|---|
-| Claude Code | simulated events, plus a live run (2.1.337, Windows) | run live |
+| Claude Code | simulated events, plus live runs (2.1.337, Windows): shell, Write and Monitor | run live |
 | Codex | simulated events only | not verified |
 | Gemini CLI | simulated events only | not verified |
 | Antigravity CLI | simulated events only | not implemented |
@@ -40,7 +40,6 @@ without the key, such as CI, cannot verify an approval and rejects it.
 | MCP tools and Claude's experimental code mode may write files without a matched tool call | The `approval` and `render` checks |
 | Commands you type with `!` do not go through hooks | They are yours |
 | Skill `!` commands are guarded only from Claude Code 2.1.332 | `AGENTS.md`; this project's skills have none |
-| Monitor was named in the matcher for older versions, but only tested with simulated events unless stated above | The `approval` check |
 | Codex does not run hooks again for input typed into a running command | `AGENTS.md`, the `approval` check |
 
 ## Limits
