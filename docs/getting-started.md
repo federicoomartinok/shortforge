@@ -49,7 +49,9 @@ npm run demo    # no internet and no accounts needed
 shortforge check --dir examples/demo-channel
 ```
 
-The animation in the README is that demo video (`npm run demo:gif` rebuilds it).
+The animation in the README is the start of that demo video (`npm run demo:gif`
+rebuilds it, plus a local mp4). Its [render plan layers](render-plan.md) draw
+everything without image files.
 
 The demo uses a **silent voice**, which makes a draft: no sound, timing estimated
 from the number of words, and it cannot be approved. For a spoken English voice
@@ -57,7 +59,7 @@ that runs on your own computer:
 
 ```sh
 npm install kokoro-js          # once; the voice model downloads on first use
-shortforge render venus-day --dir examples/demo-channel --tts kokoro
+shortforge render glass-rain --dir examples/demo-channel --tts kokoro
 ```
 
 `check` looks at the finished video:
@@ -87,7 +89,7 @@ shortforge render venus-day --dir examples/demo-channel --tts kokoro
 | `eval --offline` | Runs the example cases that the checks must accept or reject. |
 | `eval --tool <claude\|codex\|gemini>` | Tries the script step inside that tool, using your account. |
 
-`<id>` is the short name of one video, such as `venus-day`.
+`<id>` is the short name of one video, such as `glass-rain`.
 
 ## What is in the repository
 

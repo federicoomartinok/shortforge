@@ -31,7 +31,7 @@ function broken(edit) {
 
 test('the demo channel passes', () => {
   const { items, errors } = checkWork(example);
-  assert.equal(items, 1);
+  assert.equal(items, 2);
   assert.deepEqual(errors, []);
 });
 

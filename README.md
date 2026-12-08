@@ -7,17 +7,6 @@ Make short vertical videos with AI agents, and keep the final say.
 
 [Leer en español](README.es.md)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/video-flow.dark.svg">
-  <img src="assets/diagrams/video-flow.svg" alt="One video end to end: idea, research, you pick the idea, script, render, check, blind QA, you approve. Publishing is not built yet." width="920">
-</picture>
-
-Words in the picture: **orchestrator** is the role that moves the work from step
-to step. **Render** means building the video. **Blind QA** is a review by an agent
-that never saw the script. **Safe area** is the part of the screen the app's
-buttons do not cover, and **loudness** is how loud it sounds. At a **human gate**
-the agent is told to wait for you.
-
 - **What it does:** AI agents (assistants that read files and run commands)
   research with sources, write the script and build the video. You pick the idea,
   and [you approve the video](docs/how-it-works.md#approving-a-video) by running
@@ -30,9 +19,27 @@ the agent is told to wait for you.
 
 > **Early:** it does not publish videos, read statistics or answer comments yet.
 
-## Quick start
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/video-flow.dark.svg">
+  <img src="assets/diagrams/video-flow.svg" alt="One video end to end: idea, research, you pick the idea, script, render, check, blind QA, you approve. Publishing is not built yet." width="920">
+</picture>
 
-<img src="assets/demo/venus-day.gif" alt="The demo video: captions about a day on Venus on plain backgrounds" width="130" align="right">
+Words in the picture: **orchestrator** is the role that moves the work from step
+to step. **Render** means building the video. **Blind QA** is a review by an agent
+that never saw the script. **Safe area** is the part of the screen the app's
+buttons do not cover, and **loudness** is how loud it sounds. At a **human gate**
+the agent is told to wait for you.
+
+## See it in action
+
+<p align="center">
+  <img src="assets/demo/planet-short.gif" alt="The demo video: a blue planet on a dark background under the figure 5,400 mph" width="300">
+</p>
+
+[Watch the demo with sound][demo-video] (15 s, made by the engine; the planet
+is an artist's impression).
+
+## Quick start
 
 Needs [Node.js](https://nodejs.org) 20.12+, and
 [FFmpeg](docs/getting-started.md#install) 6+ (a free video program) to build
@@ -103,3 +110,6 @@ review come before the **merge** into the main version.
   [roles](assets/diagrams/gif/roles-cards.gif),
   [architecture](assets/diagrams/gif/architecture.gif),
   [changes](assets/diagrams/gif/pr-cycle.gif).
+
+<!-- The demo video address lives only here. -->
+[demo-video]: https://github.com/federicoomartinok/shortforge/releases/download/v0.1.0/planet-short.mp4

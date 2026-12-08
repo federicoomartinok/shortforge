@@ -1,0 +1,284 @@
+{
+  "id": "glass-rain",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "voice": {
+    "provider": "silent"
+  },
+  "scenes": [
+    {
+      "scene": "s1",
+      "seconds": 4.7,
+      "audio": "out/audio/1.wav",
+      "layers": [
+        {
+          "type": "background",
+          "color": "#070a16"
+        },
+        {
+          "type": "camera",
+          "zoom": 0.06
+        },
+        {
+          "type": "nebula",
+          "x": 0.92,
+          "y": 0.24,
+          "radius": 820,
+          "color": "#1d4ed8",
+          "strength": 0.2
+        },
+        {
+          "type": "nebula",
+          "x": 0.05,
+          "y": 0.78,
+          "radius": 900,
+          "color": "#0891b2",
+          "strength": 0.13
+        },
+        {
+          "type": "stars",
+          "seed": 11,
+          "count": 90
+        },
+        {
+          "type": "planet",
+          "x": 0.5,
+          "y": 0.53,
+          "color": "#22d3ee",
+          "seed": 7,
+          "period": 18,
+          "storm": true,
+          "radius": 300,
+          "from": {
+            "y": 0.55,
+            "radius": 280
+          },
+          "seconds": 2.5
+        },
+        {
+          "type": "label",
+          "animate": "fade",
+          "delay": 0.1
+        },
+        {
+          "type": "text",
+          "size": 104,
+          "color": "#ffffff",
+          "rule": true
+        },
+        {
+          "type": "caption",
+          "animate": "fade",
+          "delay": 0.45,
+          "plate": false
+        },
+        {
+          "type": "note",
+          "animate": "fade",
+          "delay": 0.6
+        }
+      ]
+    },
+    {
+      "scene": "s2",
+      "seconds": 2.7,
+      "audio": "out/audio/2.wav",
+      "layers": [
+        {
+          "type": "background",
+          "color": "#070a16"
+        },
+        {
+          "type": "camera",
+          "zoom": 0.06
+        },
+        {
+          "type": "nebula",
+          "x": 0.92,
+          "y": 0.24,
+          "radius": 820,
+          "color": "#1d4ed8",
+          "strength": 0.2
+        },
+        {
+          "type": "nebula",
+          "x": 0.05,
+          "y": 0.78,
+          "radius": 900,
+          "color": "#0891b2",
+          "strength": 0.13
+        },
+        {
+          "type": "stars",
+          "seed": 11,
+          "count": 90
+        },
+        {
+          "type": "planet",
+          "x": 0.5,
+          "y": 0.53,
+          "color": "#22d3ee",
+          "seed": 7,
+          "period": 18,
+          "storm": true,
+          "radius": 100,
+          "from": {
+            "radius": 300
+          },
+          "seconds": 1.6
+        },
+        {
+          "type": "label",
+          "animate": "fade",
+          "delay": 0
+        },
+        {
+          "type": "text",
+          "animate": "fade",
+          "delay": 0.15,
+          "size": 104,
+          "color": "#ffffff",
+          "rule": true
+        },
+        {
+          "type": "caption",
+          "animate": "fade",
+          "delay": 0.45,
+          "plate": false
+        },
+        {
+          "type": "note",
+          "animate": "fade",
+          "delay": 0.6
+        }
+      ]
+    },
+    {
+      "scene": "s3",
+      "seconds": 2.7,
+      "audio": "out/audio/3.wav",
+      "layers": [
+        {
+          "type": "background",
+          "color": "#070a16"
+        },
+        {
+          "type": "camera",
+          "zoom": 0.06
+        },
+        {
+          "type": "nebula",
+          "x": 0.92,
+          "y": 0.24,
+          "radius": 820,
+          "color": "#1d4ed8",
+          "strength": 0.2
+        },
+        {
+          "type": "nebula",
+          "x": 0.05,
+          "y": 0.78,
+          "radius": 900,
+          "color": "#0891b2",
+          "strength": 0.13
+        },
+        {
+          "type": "stars",
+          "seed": 11,
+          "count": 90
+        },
+        {
+          "type": "orbit",
+          "x": 0.5,
+          "y": 0.53,
+          "radius": 262,
+          "period": 2.2,
+          "color": "#22d3ee"
+        },
+        {
+          "type": "label",
+          "animate": "fade",
+          "delay": 0
+        },
+        {
+          "type": "text",
+          "animate": "fade",
+          "delay": 0.15,
+          "size": 104,
+          "color": "#ffffff",
+          "rule": true
+        },
+        {
+          "type": "caption",
+          "animate": "fade",
+          "delay": 0.45,
+          "plate": false
+        },
+        {
+          "type": "note",
+          "animate": "fade",
+          "delay": 0.6
+        }
+      ]
+    },
+    {
+      "scene": "s4",
+      "seconds": 2.3,
+      "audio": "out/audio/4.wav",
+      "layers": [
+        {
+          "type": "background",
+          "color": "#070a16"
+        },
+        {
+          "type": "camera",
+          "zoom": 0.06
+        },
+        {
+          "type": "nebula",
+          "x": 0.92,
+          "y": 0.24,
+          "radius": 820,
+          "color": "#1d4ed8",
+          "strength": 0.2
+        },
+        {
+          "type": "nebula",
+          "x": 0.05,
+          "y": 0.78,
+          "radius": 900,
+          "color": "#0891b2",
+          "strength": 0.13
+        },
+        {
+          "type": "stars",
+          "seed": 11,
+          "count": 90
+        },
+        {
+          "type": "logo",
+          "x": 0.5,
+          "y": 0.53,
+          "radius": 220,
+          "color": "#22d3ee",
+          "seconds": 1.1
+        },
+        {
+          "type": "text",
+          "animate": "fade",
+          "delay": 0.55,
+          "size": 104,
+          "color": "#ffffff",
+          "rule": true
+        },
+        {
+          "type": "caption",
+          "animate": "fade",
+          "delay": 0.95,
+          "plate": false
+        }
+      ]
+    }
+  ]
+}

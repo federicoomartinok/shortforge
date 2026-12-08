@@ -7,17 +7,6 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
 
 [Read in English](README.md)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/video-flow.es.dark.svg">
-  <img src="assets/diagrams/video-flow.es.svg" alt="Un video de punta a punta: idea, investigación, tú eliges la idea, guion, render, control, QA ciego, tú apruebas. La publicación aún no existe." width="920">
-</picture>
-
-Palabras del dibujo: **orchestrator** es el rol que lleva el trabajo de un paso al
-siguiente. **Render** es armar el video. El **QA ciego** es una revisión hecha por
-un agente que nunca vio el guion. El **área segura** es la parte de la pantalla
-que no tapan los botones de la app, y **loudness** es cuán fuerte suena. En una
-**puerta humana** el agente tiene la instrucción de esperarte.
-
 - **Qué hace:** agentes de IA (asistentes que leen archivos y ejecutan comandos)
   investigan con fuentes, escriben el guion y arman el video. Tú eliges la idea y
   [apruebas el video](docs/how-it-works.md#approving-a-video) ejecutando
@@ -32,9 +21,27 @@ que no tapan los botones de la app, y **loudness** es cuán fuerte suena. En una
 > **Inicial:** todavía no publica videos, no lee estadísticas ni responde
 > comentarios.
 
-## Inicio rápido
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/video-flow.es.dark.svg">
+  <img src="assets/diagrams/video-flow.es.svg" alt="Un video de punta a punta: idea, investigación, tú eliges la idea, guion, render, control, QA ciego, tú apruebas. La publicación aún no existe." width="920">
+</picture>
 
-<img src="assets/demo/venus-day.gif" alt="El video de ejemplo: subtítulos en inglés sobre un día en Venus, con fondos lisos" width="130" align="right">
+Palabras del dibujo: **orchestrator** es el rol que lleva el trabajo de un paso al
+siguiente. **Render** es armar el video. El **QA ciego** es una revisión hecha por
+un agente que nunca vio el guion. El **área segura** es la parte de la pantalla
+que no tapan los botones de la app, y **loudness** es cuán fuerte suena. En una
+**puerta humana** el agente tiene la instrucción de esperarte.
+
+## Míralo en acción
+
+<p align="center">
+  <img src="assets/demo/planet-short.gif" alt="El video de ejemplo: un planeta azul sobre fondo oscuro bajo la cifra 5,400 mph, en inglés" width="300">
+</p>
+
+[Mira el ejemplo con sonido][demo-video] (15 s, en inglés, hecho por el motor;
+el planeta es una representación artística).
+
+## Inicio rápido
 
 Necesitas [Node.js](https://nodejs.org) 20.12 o más nuevo, y
 [FFmpeg](docs/getting-started.md#install) 6 o más nuevo (un programa de video gratuito) para
@@ -109,3 +116,6 @@ La documentación detallada está en inglés.
   [roles](assets/diagrams/gif/roles-cards.es.gif),
   [arquitectura](assets/diagrams/gif/architecture.es.gif),
   [cambios](assets/diagrams/gif/pr-cycle.es.gif).
+
+<!-- The demo video address lives only here. -->
+[demo-video]: https://github.com/federicoomartinok/shortforge/releases/download/v0.1.0/planet-short.mp4

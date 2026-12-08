@@ -37,9 +37,9 @@
     "snapshot": "node scripts/sync-snapshot.mjs",
     "check": "node cli/index.mjs check --dir examples/demo-channel",
     "evals": "node cli/index.mjs eval --offline",
-    "demo": "node cli/index.mjs render venus-day --dir examples/demo-channel --tts silent",
+    "demo": "node cli/index.mjs render glass-rain --dir examples/demo-channel --tts silent",
     "diagrams": "node scripts/diagrams/build.mjs",
-    "demo:gif": "node scripts/demo-media.mjs",
+    "demo:gif": "node scripts/planet-media.mjs",
     "diagrams:gif": "node scripts/diagrams/capture-gif.mjs"
   },
   "dependencies": {
