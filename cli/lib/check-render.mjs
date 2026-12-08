@@ -37,7 +37,7 @@ export function checkAssets(projectDir, artifacts, fail) {
   }
 }
 
-export function checkRender({ projectDir, dir, id, artifacts, validators, fail, note }) {
+export function checkRender({ projectDir, dir, id, artifacts, validators, fail, note, reported }) {
   const video = join(dir, 'out', 'video.mp4');
   const boxesFile = join(dir, 'out', 'textBoxes.json');
   const hasVideo = existsSync(video);
@@ -67,7 +67,10 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   try {
     binary();
   } catch (error) {
-    fail('out/video.mp4', `cannot be analyzed. ${error.message}`);
+    // The install steps are long: show them for the first item only.
+    const message = reported.has(error.message) ? error.message.split('\n')[0] : error.message;
+    reported.add(error.message);
+    fail('out/video.mp4', `cannot be analyzed. ${message}`);
     return;
   }
   let info;

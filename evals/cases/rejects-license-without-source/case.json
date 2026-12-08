@@ -1,0 +1,5 @@
+{
+  "description": "A license file that does not say where the image came from.",
+  "expect": "fail",
+  "errorMatches": "no license file"
+}

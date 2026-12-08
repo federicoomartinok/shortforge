@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { approve } from '../cli/lib/approve.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
 import { loadPlatform, selectProfile } from '../cli/lib/platforms.mjs';
 import { prepareQa } from '../cli/lib/qa.mjs';
@@ -40,6 +41,16 @@ test('silent render: 1080x1920 files, timing in the plan, check passes with a no
   const { errors, notes } = checkWork(project);
   assert.deepEqual(errors, []);
   assert.match(notes.join(), /silent draft/);
+});
+
+test('approve writes a sealed approval that check accepts', async () => {
+  await renderItem(project, 'venus-day', { tts: 'tone' });
+  const env = { SHORTFORGE_HOME: join(project, 'key') };
+  const code = json('out/textBoxes.json').videoSha256.slice(0, 8);
+  await approve(project, 'venus-day', { platforms: ['youtube'], by: 'test', ask: async () => code, env });
+  assert.deepEqual(checkWork(project, { env }).errors, []);
+  rmSync(join(item, 'approval.json'));
+  await renderItem(project, 'venus-day', { tts: 'silent' });
 });
 
 test('a silent draft cannot be approved', () => {
