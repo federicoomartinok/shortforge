@@ -1,11 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { approve } from '../cli/lib/approve.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
+import { seal } from '../cli/lib/seal.mjs';
+
+// Tests use their own approval key, never the user's.
+process.env.SHORTFORGE_HOME = mkdtempSync(join(tmpdir(), 'sf-key-'));
 
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
 
@@ -53,10 +58,10 @@ test('approval is bound to the video hash', () => {
   const run = (contentAfter) => broken(({ item }) => {
     mkdirSync(join(item, 'out'));
     writeFileSync(join(item, 'out', 'video.mp4'), contentAfter);
-    writeFileSync(join(item, 'approval.json'), JSON.stringify({
+    writeFileSync(join(item, 'approval.json'), JSON.stringify(seal({
       id: 'venus-day', approvedBy: 'owner', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4',
       videoSha256: createHash('sha256').update('approved').digest('hex'), platforms: ['youtube'],
-    }));
+    })));
   });
   // The stand-in is not a real video, so only look at the approval errors.
   assert.doesNotMatch(run('approved'), /approval\.json/);
@@ -66,10 +71,10 @@ test('approval is bound to the video hash', () => {
 test('only the verified video can be approved', () => {
   const errors = broken(({ item }) => {
     writeFileSync(join(item, 'other.mp4'), 'x');
-    writeFileSync(join(item, 'approval.json'), JSON.stringify({
+    writeFileSync(join(item, 'approval.json'), JSON.stringify(seal({
       id: 'venus-day', approvedBy: 'owner', approvedAt: '2026-01-01T00:00:00Z', video: 'other.mp4',
       videoSha256: createHash('sha256').update('x').digest('hex'), platforms: ['youtube'],
-    }));
+    })));
   });
   assert.match(errors, /video must be "out\/video\.mp4"/);
 });
@@ -108,4 +113,61 @@ test('an image asset that is a folder is reported, even while verifying a render
   });
   assert.match(errors, /image "work" is not a file/);
   assert.match(errors, /changed since this render/);
+});
+
+test('the FFmpeg install steps are printed once, however many items need them', () => {
+  const previous = process.env.SHORTFORGE_FFMPEG;
+  process.env.SHORTFORGE_FFMPEG = join(tmpdir(), 'sf-no-ffmpeg');
+  try {
+    const errors = broken(({ item }) => {
+      for (const dir of [item, join(item, '..', 'second')]) {
+        mkdirSync(join(dir, 'out'), { recursive: true });
+        writeFileSync(join(dir, 'out', 'video.mp4'), 'x');
+      }
+    });
+    assert.equal(errors.match(/cannot be analyzed/g).length, 2);
+    assert.equal(errors.match(/brew install ffmpeg/g).length, 1);
+  } finally {
+    if (previous === undefined) delete process.env.SHORTFORGE_FFMPEG;
+    else process.env.SHORTFORGE_FFMPEG = previous;
+  }
+});
+
+const approvalFor = (platforms) => ({
+  id: 'venus-day', approvedBy: 'owner', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4',
+  videoSha256: createHash('sha256').update('v').digest('hex'), platforms,
+});
+const errorsFor = (approval) => broken(({ item }) => {
+  mkdirSync(join(item, 'out'));
+  writeFileSync(join(item, 'out', 'video.mp4'), 'v');
+  writeFileSync(join(item, 'approval.json'), JSON.stringify(approval));
+});
+
+test('an approval written straight to disk is rejected, even with the right hash', () => {
+  const real = seal(approvalFor(['youtube']));
+  assert.doesNotMatch(errorsFor(real), /approval\.json/);
+  for (const forged of [
+    approvalFor(['youtube']),
+    { ...approvalFor(['youtube']), seal: 'a'.repeat(64) },
+    { ...real, platforms: ['youtube', 'tiktok'] },
+  ]) assert.match(errorsFor(forged), /approval\.json: was not written by "shortforge approve"/);
+  const elsewhere = { SHORTFORGE_HOME: join(tmpdir(), 'sf-no-key') };
+  assert.match(errorsFor(seal(approvalFor(['youtube']), { SHORTFORGE_HOME: mkdtempSync(join(tmpdir(), 'sf-key2-')) })), /was not written by/);
+  assert.match(checkWork(example, { env: elsewhere }).errors.join(), /^$/, 'no approval, no key needed');
+});
+
+test('approve needs a person: no terminal, or a wrong code, writes nothing', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sf-approve-'));
+  cpSync(example, dir, { recursive: true, filter: (path) => !/[\\/](out|qa-input)$/.test(path) });
+  const item = join(dir, 'work', 'venus-day');
+  mkdirSync(join(item, 'out'));
+  writeFileSync(join(item, 'out', 'video.mp4'), 'v');
+  const options = { platforms: ['youtube'], by: 'owner' };
+  // The test runner is not a terminal, like an agent's shell.
+  await assert.rejects(approve(dir, 'venus-day', options), /interactive terminal/);
+  await assert.rejects(approve(dir, 'venus-day', { ...options, ask: async () => 'yes' }), /code did not match/);
+  // The right code still does not approve a video that fails check.
+  const code = createHash('sha256').update('v').digest('hex').slice(0, 8);
+  await assert.rejects(approve(dir, 'venus-day', { ...options, ask: async () => code }), /fix these first/);
+  assert.equal(existsSync(join(item, 'approval.json')), false);
 });

@@ -20,6 +20,7 @@ generated demo in `assets/demo/`.
 
 - Code, skills and docs are in English (`README.es.md` is the exception).
 - Skills use only the six Agent Skills frontmatter fields.
+- A rule in `AGENTS.md` that names a control needs a probe in `test/rules.test.mjs`.
 - A guard needs a test in both directions: it blocks the bad case and allows the
   good one.
 - If generator output changes on purpose: `npm run snapshot -- --update`.

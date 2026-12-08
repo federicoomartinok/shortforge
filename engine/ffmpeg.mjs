@@ -1,7 +1,7 @@
 // The only place that talks to FFmpeg, which the user installs: it is not
 // bundled. Nothing here plays media: analysis writes to the null muxer.
 import { spawn, spawnSync } from 'node:child_process';
-import { accessSync, constants, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join } from 'node:path';
 
 const INSTALL = `Install FFmpeg 6 or newer:
@@ -24,6 +24,9 @@ const isProgram = (path) => {
 export function binary(env = process.env) {
   if (env.SHORTFORGE_FFMPEG) {
     if (isProgram(env.SHORTFORGE_FFMPEG)) return env.SHORTFORGE_FFMPEG;
+    if (existsSync(env.SHORTFORGE_FFMPEG) && statSync(env.SHORTFORGE_FFMPEG).isFile()) {
+      throw new Error(`SHORTFORGE_FFMPEG points to a file that is not executable: run chmod +x on it, or point to the ffmpeg program.\n${INSTALL}`);
+    }
     throw new Error(`SHORTFORGE_FFMPEG does not point to a file.\n${INSTALL}`);
   }
   const name = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';

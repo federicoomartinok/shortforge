@@ -13,3 +13,4 @@ memory/sessions/
 .codex/agents/
 .gemini/agents/
 .agents/agents/
+.agents/hooks.json

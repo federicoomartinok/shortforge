@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "approval",
-  "description": "Written by a human only. Valid for exactly one video file.",
+  "description": "Written by \"shortforge approve\", run by a human. Valid for exactly one video file.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -45,6 +45,10 @@
         ]
       },
       "minItems": 1
+    },
+    "seal": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     },
     "notes": {
       "type": "string",

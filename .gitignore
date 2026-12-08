@@ -12,6 +12,7 @@ shortforge-privado/
 /.codex/
 /.gemini/
 /.agents/agents/
+/.agents/hooks.json
 
 # Rendered output and media (see .privacy-allowlist.json before adding any)
 out/
