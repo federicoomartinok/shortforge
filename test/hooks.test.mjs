@@ -89,3 +89,23 @@ test('single hooks follow the neutral stdin/stdout contract', () => {
   assert.equal(result.status, 2);
   assert.equal(JSON.parse(result.stdout).decision, 'block');
 });
+
+test('blind QA isolation: only qa-input, only for that subagent', () => {
+  const call = (agent_type, tool_name, tool_input) => spawnSync(process.execPath, [runner, 'claude', 'pre'], {
+    input: JSON.stringify({ cwd: dir, agent_type, tool_name, tool_input }), encoding: 'utf8',
+  }).status;
+  assert.equal(call('blind-qa', 'Read', { file_path: 'work/a/qa-input/sheet.jpg' }), 0);
+  assert.equal(call('blind-qa', 'Read', { file_path: '.claude/skills/blind-qa/SKILL.md' }), 0);
+  assert.equal(call('blind-qa', 'Glob', { path: 'work/a/qa-input', pattern: '*' }), 0);
+  assert.equal(call('blind-qa', 'Glob', { pattern: 'work/a/qa-input/**/*' }), 0);
+  for (const [tool, input] of [
+    ['Glob', { pattern: 'work/a/*' }],
+    ['Read', { file_path: 'work/a/script.json' }],
+    ['Read', { file_path: 'work/a/qa-input/../script.json' }],
+    ['Grep', { pattern: 'Venus' }],
+    ['Glob', { pattern: '**/*.json' }],
+    ['Glob', { path: 'work/a/qa-input', pattern: '../*.json' }],
+  ]) assert.equal(call('blind-qa', tool, input), 2, `${tool} ${JSON.stringify(input)}`);
+  assert.equal(call('scriptwriter', 'Read', { file_path: 'work/a/script.json' }), 0);
+  assert.equal(call(undefined, 'Read', { file_path: 'work/a/script.json' }), 0);
+});

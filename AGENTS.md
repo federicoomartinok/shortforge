@@ -30,8 +30,9 @@ idea -> researched -> [HUMAN picks] -> scripted -> contact sheet -> blind QA
      -> render -> final QA -> [HUMAN approves] -> scheduled -> published -> measured
 ```
 
-Rendering and publishing tools are not part of this version. Stop after the
-script and say so instead of improvising them.
+`shortforge render <id>` builds the video; `shortforge qa-prep <id>` prepares the
+blind review. Publishing tools are not part of this version: stop at the approval
+gate instead of improvising them.
 
 ## Where things are
 
@@ -39,6 +40,7 @@ script and say so instead of improvising them.
 |---|---|
 | `channel/profile.md` | Brand, tone, language, limits. Read it before writing anything. |
 | `work/<id>/` | `state.json` plus one JSON artifact per handoff. |
+| `channel/platforms/` | Safe area and length limits per platform. |
 | `schemas/` | The contract for each artifact. |
 | `.agents/skills/` | How to do each step. Load only the one you need. |
 | `roles/` | Who does what, with what access. |
