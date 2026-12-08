@@ -1,0 +1,6 @@
+# Roles ask for a tier, never a model. Map tiers to model names per tool.
+# Empty means "use the tool's default".
+models:
+  claude: { small: "", medium: "", large: "" }
+  codex: { small: "", medium: "", large: "" }
+  gemini: { small: "", medium: "", large: "" }
