@@ -69,7 +69,12 @@
           "note": {
             "type": "string",
             "minLength": 1,
-            "description": "Small footnote on screen, for example \"Artist's impression\". Shown by a note layer."
+            "description": "Small footnote on screen, for example a source or \"Artist's impression\". Shown by a note layer."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Short heading above the on-screen figure, for example \"WIND\". Shown by a label layer."
           }
         }
       },

@@ -72,7 +72,7 @@ function checkFacts({ research, script }, fail) {
       }
     }
     // A number is a strong claim: it must point at research.
-    if (/\d/.test(`${scene.narration} ${scene.onScreen ?? ''} ${scene.note ?? ''}`) && !scene.facts?.length) {
+    if (/\d/.test(`${scene.narration} ${scene.onScreen ?? ''} ${scene.note ?? ''} ${scene.label ?? ''}`) && !scene.facts?.length) {
       fail('script.json', `scene ${scene.id} states a number without citing a fact`);
     }
   }

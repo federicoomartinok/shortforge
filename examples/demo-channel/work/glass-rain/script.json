@@ -12,7 +12,8 @@
         "f1",
         "f2"
       ],
-      "note": "Artist's impression"
+      "label": "WIND",
+      "note": "Source: NASA · Artist's impression"
     },
     {
       "id": "s2",
@@ -22,7 +23,8 @@
       "facts": [
         "f3"
       ],
-      "note": "Artist's impression"
+      "label": "DISTANCE",
+      "note": "Source: NASA · Artist's impression"
     },
     {
       "id": "s3",
@@ -31,14 +33,15 @@
       "visual": "A thin orbit around a star, with a dot going round it.",
       "facts": [
         "f4"
-      ]
+      ],
+      "label": "ORBIT",
+      "note": "Source: NASA"
     },
     {
       "id": "s4",
       "narration": "Follow Pocket Orbit for more.",
       "onScreen": "Pocket Orbit",
-      "visual": "The disc again, as the closing.",
-      "note": "Artist's impression"
+      "visual": "The channel mark draws itself, then the name fades up."
     }
   ]
 }

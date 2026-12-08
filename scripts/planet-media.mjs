@@ -28,10 +28,10 @@ if (errors.length) throw new Error(errors.join('\n'));
 const assets = join(root, 'assets', 'demo');
 mkdirSync(assets, { recursive: true });
 copyFileSync(mp4, join(assets, 'planet-short.mp4'));
-// Seven seconds: the first fact and the move to the second.
+// Eight seconds: the first fact and the arrival of the second.
 ffmpeg([
-  '-y', '-t', '7', '-i', mp4,
-  '-vf', 'fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle',
+  '-y', '-t', '8', '-i', mp4,
+  '-vf', 'fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
   '-loop', '0', join(assets, 'planet-short.gif'),
 ]);
 for (const name of ['planet-short.mp4', 'planet-short.gif']) {

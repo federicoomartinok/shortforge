@@ -51,7 +51,8 @@
             "enum": [
               "text",
               "caption",
-              "note"
+              "note",
+              "label"
             ]
           },
           "text": {

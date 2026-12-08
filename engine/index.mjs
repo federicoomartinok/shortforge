@@ -42,14 +42,18 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
     const end = start + planned.seconds;
     // Space scenes center on the frame, as far as the safe area (wider on the
     // right) allows, so text lines up with the planet.
-    const space = ['stars', 'planet', 'orbit'].some(layer);
+    const space = ['stars', 'nebula', 'planet', 'orbit', 'logo'].some(layer);
     const center = (b) => (space ? { ...b, x: Math.max(safe.x, Math.min(Math.round((WIDTH - b.width) / 2), safe.x + safe.width - b.width)) } : b);
     const text = layer('text');
-    const fade = (l) => (l?.animate === 'fade' ? 0.7 : 0);
+    // `animate` fades an element in; `delay` staggers the entrances.
+    const entrance = (l) => ({ fade: l?.animate === 'fade' ? 0.7 : 0, delay: l?.delay ?? 0 });
     const title = text && scene.onScreen ? [{
-      ...layout(measure, scene.onScreen, 'text', safe, { max: text.size }), color: text.color, fade: fade(text), start, end,
+      ...layout(measure, scene.onScreen, 'text', safe, { max: text.size }), color: text.color, rule: text.rule, ...entrance(text), start, end,
     }] : [];
-    const note = layer('note') && scene.note ? [{ ...layout(measure, scene.note, 'note', safe), start, end }] : [];
+    const extra = (kind) => (layer(kind) && scene[kind] ? [{ ...layout(measure, scene[kind], kind, safe), ...entrance(layer(kind)), start, end }] : []);
+    // A label sits right above the figure.
+    const label = extra('label').map((b) => ({ ...b, y: Math.max(safe.y, (title[0]?.y ?? safe.y + 200) - b.height - 4) }));
+    const note = extra('note');
     // Captions move up to leave the footnote its line.
     const above = note.length ? { ...safe, height: safe.height - note[0].height } : safe;
     const caption = layer('caption');
@@ -61,7 +65,8 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
     const captions = parts.map((part) => {
       const block = {
         ...layout(measure, part, 'caption', above, { max: caption.size, look: plain ? 'line' : 'caption' }),
-        fade: fade(caption) / 2,
+        fade: entrance(caption).fade / 2,
+        delay: at === start ? entrance(caption).delay : 0,
         start: at,
         end: at + (planned.seconds * part.length) / letters,
       };
@@ -76,7 +81,7 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       color: layer('background')?.color,
       layers: planned.layers,
       image,
-      blocks: [...title, ...captions, ...note].map(center),
+      blocks: [...label, ...title, ...captions, ...note].map(center),
       audioFile: planned.audio ? inside(workDir, planned.audio) : null,
     });
     start = end;

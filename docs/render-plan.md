@@ -11,18 +11,22 @@ from the plan: the same plan gives the same frames.
 | Layer | What it draws | Fields (all optional) |
 |---|---|---|
 | `background` | Flat color | `color` |
-| `stars` | A few still dots | `seed`, `count` |
-| `planet` | A flat disc with a soft night side | `color`, `x`, `y`, `radius`, `from` (`x`, `y`, `radius` to ease from), `seconds` (length of that move) |
-| `orbit` | A thin path around a star, with a dot going round | `x`, `y`, `radius`, `flatten`, `period` (one lap), `color` (the dot) |
-| `text` | The scene's `onScreen` | `size` (largest font size), `color`, `animate` (`fade`) |
-| `caption` | The scene's `narration`, in chunks | `plate` (`false` gives one clean line), `size`, `animate` (`fade`) |
-| `note` | The scene's `note`, a footnote at the bottom of the safe area | none |
+| `stars` | Dots in three sizes, a few twinkling | `seed`, `count` |
+| `nebula` | A faint distant cloud of light | `x`, `y`, `radius`, `color`, `strength` (up to 0.3) |
+| `planet` | A flat illustrated planet: cloud bands, soft night side, thin atmosphere | `seed` (arranges the bands), `color`, `colors` (up to 3 band tones), `storm` (one oval spot), `period` (one turn), `x`, `y`, `radius`, `from` (`x`, `y`, `radius` to ease from), `seconds` (length of that move) |
+| `orbit` | A thin path with a fine scale around a glowing star, and a dot with a trail | `x`, `y`, `radius`, `flatten`, `period` (one lap), `color` (the dot) |
+| `logo` | The channel mark, drawing itself | `x`, `y`, `radius`, `color`, `seconds` |
+| `camera` | A slow push in on the space layers over the whole video | `zoom` (up to 0.15) |
+| `text` | The scene's `onScreen` | `size` (largest font size), `color`, `rule` (divider below), `animate` (`fade`), `delay` |
+| `label` | The scene's `label`, spaced out above the text | `animate`, `delay` |
+| `caption` | The scene's `narration`, in chunks | `plate` (`false` gives one clean line), `size`, `animate`, `delay` |
+| `note` | The scene's `note`, a footnote at the bottom of the safe area | `animate`, `delay` |
 | `image` | A licensed image | `asset` (required, with `<asset>.license.json`) |
 
-Scenes with `stars`, `planet` or `orbit` center their text on the frame, as far
+Scenes with space layers center their text on the frame, as far
 as the safe area allows.
 
-A scene without `image`, `stars`, `planet` or `orbit` gets a simple default
+A scene without `image` or any space layer gets a simple default
 motif and a progress bar. A scene does not inherit layers: repeat them, and use
 `from` to move the planet between scenes. `shortforge render` keeps the layers
 you wrote.

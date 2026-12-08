@@ -3,7 +3,7 @@
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { fileURLToPath } from 'node:url';
 import { ease } from './motion.mjs';
-import { drawOrbit, drawPlanet, drawStars } from './space.mjs';
+import { drawLogo, drawNebula, drawOrbit, drawPlanet, drawStars } from './space.mjs';
 
 const FONT = 'ShortForge Inter';
 GlobalFonts.registerFromPath(fileURLToPath(new URL('./fonts/Inter-Variable.ttf', import.meta.url)), FONT);
@@ -13,7 +13,8 @@ export const HEIGHT = 1920;
 const MARGIN = 24;
 const STYLE = {
   text: { weight: 800, max: 112, min: 40, lines: 4, color: '#ffd166' },
-  note: { weight: 500, max: 34, min: 28, lines: 1, color: 'rgba(255,255,255,0.5)' },
+  label: { weight: 600, max: 36, min: 28, lines: 1, color: '#67e8f9', spacing: 12 },
+  note: { weight: 500, max: 32, min: 26, lines: 1, color: 'rgba(255,255,255,0.6)' },
   line: { weight: 500, max: 50, min: 36, lines: 1, color: 'rgba(255,255,255,0.82)' },
   caption: { weight: 600, max: 60, min: 34, lines: 3, color: '#ffffff', plate: 'rgba(0,0,0,0.55)', padding: 28 },
 };
@@ -59,6 +60,7 @@ export function layout(ctx, text, kind, safe, { max, look = kind } = {}) {
   const maxWidth = safe.width - 2 * (MARGIN + padding);
   for (let size = max ?? style.max; size >= style.min; size -= 2) {
     ctx.font = `${style.weight} ${size}px "${FONT}"`;
+    ctx.letterSpacing = `${style.spacing ?? 0}px`;
     const lines = balance(ctx, text, maxWidth);
     const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
     if (lines.length <= style.lines && widest <= maxWidth) {
@@ -81,7 +83,7 @@ function drawText(ctx, block, time) {
   ctx.save();
   if (block.fade) {
     // Fades in while sliding up a little, into its final box.
-    const t = ease((time - block.start) / block.fade);
+    const t = ease((time - block.start - (block.delay ?? 0)) / block.fade);
     ctx.globalAlpha = t;
     ctx.translate(0, (1 - t) * 24);
   }
@@ -92,25 +94,47 @@ function drawText(ctx, block, time) {
     ctx.fill();
   }
   ctx.font = `${style.weight} ${block.size}px "${FONT}"`;
+  ctx.letterSpacing = `${style.spacing ?? 0}px`;
   ctx.fillStyle = block.color ?? style.color;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   block.lines.forEach((line, i) => {
     ctx.fillText(line, block.x + block.width / 2, block.y + (style.padding ?? 0) + block.lineHeight * (i + 0.5));
   });
+  if (block.rule) {
+    // A short divider that draws itself out from the middle.
+    const half = 70 * ease((time - block.start - (block.delay ?? 0) - 0.2) / 0.8);
+    ctx.fillStyle = 'rgba(103,232,249,0.8)';
+    ctx.fillRect(block.x + block.width / 2 - half, block.y + block.height + 14, half * 2, 3);
+  }
+  ctx.letterSpacing = '0px';
   ctx.restore();
 }
 
-/** Draws the space layers in plan order. Returns false if the scene has none. */
-function drawSpace(ctx, layers, local) {
+/**
+ * Draws the space layers in plan order. Returns false if the scene has none.
+ * A `camera` layer pushes in slowly over the whole video; text stays still.
+ */
+function drawSpace(ctx, layers, { local, time, total }) {
+  const camera = layers.find((l) => l.type === 'camera');
+  ctx.save();
+  if (camera) {
+    const scale = 1 + (camera.zoom ?? 0.05) * (time / total);
+    ctx.translate(WIDTH / 2, HEIGHT / 2);
+    ctx.scale(scale, scale);
+    ctx.translate(-WIDTH / 2, -HEIGHT / 2);
+  }
   let drawn = false;
   for (const layer of layers) {
-    if (layer.type === 'stars') drawStars(ctx, layer);
-    else if (layer.type === 'planet') drawPlanet(ctx, layer, local);
+    if (layer.type === 'stars') drawStars(ctx, layer, time);
+    else if (layer.type === 'nebula') drawNebula(ctx, layer);
+    else if (layer.type === 'planet') drawPlanet(ctx, layer, local, time);
     else if (layer.type === 'orbit') drawOrbit(ctx, layer, local);
+    else if (layer.type === 'logo') drawLogo(ctx, layer, local);
     else continue;
     drawn = true;
   }
+  ctx.restore();
   return drawn;
 }
 
@@ -120,7 +144,7 @@ export function drawFrame(ctx, { color = '#0b1330', layers = [], image, blocks, 
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   const cx = safe.x + safe.width / 2;
   const cy = safe.y + safe.height * 0.55;
-  const space = drawSpace(ctx, layers, local);
+  const space = drawSpace(ctx, layers, { local, time, total });
   if (image) {
     const box = Math.min(safe.width, safe.height * 0.45);
     const scale = box / Math.max(image.width, image.height);

@@ -7,7 +7,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { loadValidators } from '../cli/lib/schemas.mjs';
 import { drawFrame, layout, safeRect } from '../engine/draw.mjs';
 import { ease } from '../engine/motion.mjs';
-import { drawOrbit, drawPlanet, drawStars, place } from '../engine/space.mjs';
+import { drawLogo, drawNebula, drawOrbit, drawPlanet, drawStars, place } from '../engine/space.mjs';
 
 function frame(draw, width = 540, height = 960) {
   const ctx = createCanvas(width, height).getContext('2d');
@@ -25,8 +25,25 @@ function deterministic(draw, base, ...changed) {
   for (const other of changed) assert.notEqual(frame((ctx) => draw(ctx, other)), first, JSON.stringify(other));
 }
 
-test('dots depend only on the seed', () => {
-  deterministic((ctx, seed) => drawStars(ctx, { seed }), 1, 2);
+test('stars follow the seed and twinkle with time', () => {
+  deterministic((ctx, o) => drawStars(ctx, { seed: o.seed }, o.time), { seed: 1, time: 0 }, { seed: 2, time: 0 }, { seed: 1, time: 1 });
+});
+
+test('nebula', () => {
+  deterministic((ctx, strength) => drawNebula(ctx, { strength }), 0.2, 0.1);
+});
+
+test('logo draws itself and then holds', () => {
+  deterministic((ctx, time) => drawLogo(ctx, {}, time), 0.5, 1);
+  assert.equal(frame((ctx) => drawLogo(ctx, {}, 2)), frame((ctx) => drawLogo(ctx, {}, 3)));
+});
+
+test('camera moves the space layers over the video', () => {
+  const safe = safeRect({ top: 250, right: 180, bottom: 440, left: 60 });
+  const at = (time, layers) => frame((ctx) => drawFrame(ctx, { layers, blocks: [], time, local: 0, total: 10, safe }), 1080, 1920);
+  const still = [{ type: 'nebula', x: 0.2 }];
+  assert.equal(at(1, still), at(8, still));
+  assert.notEqual(at(1, [{ type: 'camera' }, ...still]), at(8, [{ type: 'camera' }, ...still]));
 });
 
 test('planet: color and size change it, and bad colors are refused', () => {
@@ -34,10 +51,21 @@ test('planet: color and size change it, and bad colors are refused', () => {
   assert.throws(() => frame((ctx) => drawPlanet(ctx, { color: 'blue' }, 0)), /#rrggbb/);
 });
 
+test('planet: bands follow the seed, turn with time and come back after one period', () => {
+  const draw = (o) => (ctx) => drawPlanet(ctx, { radius: 200, period: 8, ...o.layer }, 0, o.time);
+  deterministic((ctx, o) => draw(o)(ctx), { layer: { seed: 1 }, time: 1 },
+    { layer: { seed: 2 }, time: 1 },
+    { layer: { seed: 1 }, time: 2 },
+    { layer: { seed: 1, storm: true }, time: 1 },
+    { layer: { seed: 1, colors: ['#ffffff'] }, time: 1 });
+  assert.equal(frame(draw({ layer: {}, time: 9 })), frame(draw({ layer: {}, time: 1 })));
+});
+
 test('orbit: the dot moves and comes back after one period', () => {
   const draw = (time) => (ctx) => drawOrbit(ctx, { radius: 200, period: 4 }, time);
   deterministic((ctx, time) => draw(time)(ctx), 1, 2);
-  assert.equal(frame(draw(5)), frame(draw(1)));
+  // Once the trail is full length, one lap later looks the same.
+  assert.equal(frame(draw(9)), frame(draw(5)));
 });
 
 test('a move eases from its starting place and settles', () => {
@@ -53,9 +81,9 @@ test('text fades in, and a plain caption is a single line', () => {
   const measure = createCanvas(8, 8).getContext('2d');
   const caption = layout(measure, 'It may rain glass here, sideways.', 'caption', safe, { look: 'line' });
   assert.equal(caption.lines.length, 1);
-  const title = { ...layout(measure, '5,400 mph', 'text', safe), start: 0, end: 3, fade: 0.7 };
-  const at = (time) => frame((ctx) => drawFrame(ctx, { blocks: [title], layers: [{ type: 'stars' }], time, total: 3, safe }), 1080, 1920);
-  assert.equal(at(1), at(2));
+  const title = { ...layout(measure, '5,400 mph', 'text', safe), start: 0, end: 3, fade: 0.7, delay: 0.1, rule: true };
+  const at = (time) => frame((ctx) => drawFrame(ctx, { blocks: [title], layers: [{ type: 'nebula' }], time, total: 3, safe }), 1080, 1920);
+  assert.equal(at(1.5), at(2));
   assert.notEqual(at(0.2), at(1));
 });
 
@@ -64,7 +92,7 @@ test('the demo plan matches the schema', () => {
   const valid = loadValidators()['render-plan'];
   assert.ok(valid(plan), JSON.stringify(valid.errors));
   const used = new Set(plan.scenes.flatMap((s) => s.layers.map((l) => l.type)));
-  for (const type of ['stars', 'planet', 'orbit', 'note']) assert.ok(used.has(type), type);
+  for (const type of ['stars', 'nebula', 'planet', 'orbit', 'logo', 'camera', 'label', 'note']) assert.ok(used.has(type), type);
   plan.scenes[0].layers.push({ type: 'rain' });
   assert.ok(!valid(plan));
 });

@@ -118,7 +118,7 @@ function checkSources(boxes, projectDir, artifacts, fail) {
   const flat = (text) => text.split(/\s+/).filter(Boolean).join(' ');
   for (const scene of script.scenes) {
     const layers = plan.scenes.find((s) => s.scene === scene.id)?.layers.map((l) => l.type) ?? [];
-    for (const [kind, expected] of [['text', scene.onScreen], ['caption', scene.narration], ['note', scene.note]]) {
+    for (const [kind, expected] of [['text', scene.onScreen], ['caption', scene.narration], ['note', scene.note], ['label', scene.label]]) {
       if (!expected || !layers.includes(kind)) continue;
       const shown = boxes.boxes.filter((b) => b.scene === scene.id && b.kind === kind).map((b) => b.text).join(' ');
       if (flat(shown) !== flat(expected)) report(`scene ${scene.id}: the ${kind} shown does not match the script`);

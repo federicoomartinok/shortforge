@@ -20,7 +20,10 @@ test('note: rendered below the captions, verified, and numbers in it need a fact
   assert.deepEqual(checkWork(project).errors, []);
   const boxes = json('out/textBoxes.json');
   const note = boxes.boxes.find((b) => b.scene === 's1' && b.kind === 'note');
-  assert.equal(note.text, "Artist's impression");
+  assert.match(note.text, /Artist's impression/);
+  const label = boxes.boxes.find((b) => b.scene === 's1' && b.kind === 'label');
+  const figure = boxes.boxes.find((b) => b.scene === 's1' && b.kind === 'text');
+  assert.ok(label.y + label.height <= figure.y);
   for (const caption of boxes.boxes.filter((b) => b.scene === 's1' && b.kind === 'caption')) {
     assert.ok(caption.y + caption.height <= note.y);
   }
@@ -30,7 +33,7 @@ test('note: rendered below the captions, verified, and numbers in it need a fact
   save('out/textBoxes.json', boxes);
 
   const script = json('script.json');
-  script.scenes[3].note = 'Seen 7 times';
+  script.scenes[3].label = 'TOP 7';
   save('script.json', script);
   const errors = checkWork(project).errors.join('\n');
   assert.match(errors, /changed since this render/);
