@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { diagrams } from '../scripts/diagrams/build.mjs';
+
+test('committed diagrams match their specs and stay self-contained', () => {
+  const files = Object.entries(diagrams());
+  assert.equal(files.length, 16);
+  for (const [name, content] of files) {
+    const committed = readFileSync(new URL(`../assets/diagrams/${name}`, import.meta.url), 'utf8');
+    assert.equal(committed.replace(/\r\n/g, '\n'), content, `${name}: run "npm run diagrams"`);
+    assert.ok(Buffer.byteLength(content) < 60 * 1024, `${name} is over 60 KB`);
+    assert.doesNotMatch(content, /<script|@import|href="(?!#)|url\(/i, `${name} loads something or runs code`);
+    assert.doesNotMatch(content, />undefined<|NaN|\[object/, `${name} has a broken value`);
+  }
+});

@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+// Makes one looping GIF per diagram and language, for places that cannot show
+// an animated SVG. Plays nothing: it seeks the animation and takes stills.
+//
+//   npm ci                               # playwright is a pinned devDependency
+//   npx playwright install chromium      # or pass --channel msedge|chrome
+//   npm run diagrams:gif -- --channel msedge
+//
+// Needs FFmpeg. Uses gifski instead of the FFmpeg palette when it is installed.
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { ffmpegPipe } from '../../engine/ffmpeg.mjs';
+import { fileName, LANGUAGES, specs } from './build.mjs';
+
+const WIDTH = 800;
+const FPS = 12;
+const { values } = parseArgs({ options: { channel: { type: 'string' } } });
+const { chromium } = await import('playwright').catch(() => {
+  throw new Error('playwright is not installed: run npm ci (with dev dependencies)');
+});
+const dir = fileURLToPath(new URL('../../assets/diagrams/', import.meta.url));
+mkdirSync(join(dir, 'gif'), { recursive: true });
+const gifski = spawnSync('gifski', ['--version']).status === 0;
+const browser = await chromium.launch({ channel: values.channel });
+
+for (const spec of specs()) {
+  // Each style is captured in the theme it was designed for.
+  const theme = spec.style === 'cards' ? 'dark' : 'light';
+  for (const language of LANGUAGES) {
+    const frames = mkdtempSync(join(tmpdir(), 'sf-gif-'));
+    const page = await browser.newPage({
+      viewport: { width: WIDTH, height: Math.round((spec.height * WIDTH) / spec.width) },
+      reducedMotion: 'no-preference',
+    });
+    await page.goto(new URL(`../../assets/diagrams/${fileName(spec.name, language, theme)}`, import.meta.url).href);
+    // Fit the SVG to the viewport.
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('width', '100%');
+      document.documentElement.setAttribute('height', '100%');
+    });
+    for (let frame = 0; frame < spec.seconds * FPS; frame += 1) {
+      await page.evaluate((time) => {
+        document.documentElement.pauseAnimations();
+        document.documentElement.setCurrentTime(time);
+        for (const animation of document.getAnimations()) {
+          animation.pause();
+          animation.currentTime = time * 1000;
+        }
+      }, frame / FPS);
+      await page.screenshot({ path: join(frames, `${String(frame).padStart(3, '0')}.png`) });
+    }
+    await page.close();
+
+    const gif = join(dir, 'gif', `${spec.name}${language === 'en' ? '' : `.${language}`}.gif`);
+    if (gifski) {
+      const pngs = readdirSync(frames).map((f) => join(frames, f));
+      const run = spawnSync('gifski', ['--fps', String(FPS), '--width', String(WIDTH), '-o', gif, ...pngs]);
+      if (run.status !== 0) throw new Error(`gifski failed: ${run.stderr}`);
+    } else {
+      const encoder = ffmpegPipe([
+        '-y', '-framerate', String(FPS), '-i', join(frames, '%03d.png'),
+        '-vf', 'split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none:diff_mode=rectangle',
+        '-loop', '0', gif,
+      ]);
+      encoder.stdin.end();
+      await encoder.done;
+    }
+    rmSync(frames, { recursive: true, force: true });
+    console.log(`wrote ${gif.slice(dir.length)} (${Math.round(statSync(gif).size / 1024)} KB, ${gifski ? 'gifski' : 'ffmpeg'})`);
+  }
+}
+await browser.close();
