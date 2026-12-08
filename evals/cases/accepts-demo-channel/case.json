@@ -1,0 +1,5 @@
+{
+  "description": "The example project passes every check.",
+  "project": "../../../examples/demo-channel",
+  "expect": "pass"
+}

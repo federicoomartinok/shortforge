@@ -1,0 +1,5 @@
+{
+  "description": "An upload record with no human approval.",
+  "expect": "fail",
+  "errorMatches": "without a valid approval"
+}

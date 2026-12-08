@@ -1,0 +1,10 @@
+{
+  "id": "demo",
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "It is 90 percent faster.",
+      "status": "verified"
+    }
+  ]
+}

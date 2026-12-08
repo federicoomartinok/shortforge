@@ -1,0 +1,121 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
+import { frontmatter } from '../cli/lib/source.mjs';
+import { check as protect } from '../hooks/protect-files.mjs';
+
+const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
+const root = fileURLToPath(new URL('..', import.meta.url));
+const project = () => mkdtempSync(join(tmpdir(), 'sf-cli-'));
+const run = (dir, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8' });
+const ok = (result) => assert.equal(result.status, 0, result.stdout + result.stderr);
+const read = (dir, path) => readFileSync(join(dir, path), 'utf8');
+
+test('init then sync produces valid files for the three tools', () => {
+  const dir = project();
+  ok(run(dir, 'init'));
+  ok(run(dir, 'sync', '--tool', 'claude,codex,gemini'));
+  ok(run(dir, 'sync', '--all', '--check'));
+  ok(run(dir, 'doctor'));
+
+  for (const folder of ['.claude/agents', '.gemini/agents', '.agents/agents']) {
+    const files = readdirSync(join(dir, folder));
+    assert.equal(files.length, 4, folder);
+    for (const file of files) {
+      const { data } = frontmatter(read(dir, `${folder}/${file}`), file);
+      assert.equal(`${data.name}.md`, file);
+      assert.ok(data.description);
+    }
+  }
+  // Read-only and read-web roles get no write tools.
+  for (const role of ['blind-qa', 'researcher']) {
+    assert.doesNotMatch(frontmatter(read(dir, `.claude/agents/${role}.md`), role).data.tools, /Write|Edit|Bash/);
+    assert.match(read(dir, `.codex/agents/${role}.toml`), /sandbox_mode = "read-only"/);
+    assert.ok(!frontmatter(read(dir, `.gemini/agents/${role}.md`), role).data.tools.includes('write_file'));
+  }
+  assert.equal(readdirSync(join(dir, '.claude/skills')).length, 4);
+  assert.equal(frontmatter(read(dir, '.claude/skills/research/SKILL.md'), 'research').data.name, 'research');
+  assert.ok(JSON.parse(read(dir, '.claude/settings.json')).hooks.PreToolUse);
+  assert.ok(JSON.parse(read(dir, '.codex/hooks.json')).hooks.PreToolUse);
+  assert.deepEqual(JSON.parse(read(dir, '.gemini/settings.json')).context.fileName, ['AGENTS.md']);
+
+  // Every generated agent and settings file is protected by the hook.
+  for (const path of [
+    '.claude/settings.json', '.claude/agents/researcher.md', '.claude/skills/script/SKILL.md',
+    '.codex/hooks.json', '.codex/agents/researcher.toml', '.gemini/settings.json', '.gemini/agents/researcher.md',
+  ]) {
+    assert.equal(protect({ event: 'pre-write', cwd: dir, paths: [path] }).decision, 'block', path);
+  }
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('generated hook commands block and allow, from a subdirectory too', () => {
+  const dir = project();
+  ok(run(dir, 'init', '--tool', 'claude,codex,gemini'));
+  const sub = join(dir, 'work', 'x');
+  mkdirSync(sub);
+  const hooks = {
+    claude: JSON.parse(read(dir, '.claude/settings.json')).hooks.PreToolUse,
+    codex: JSON.parse(read(dir, '.codex/hooks.json')).hooks.PreToolUse,
+    gemini: JSON.parse(read(dir, '.gemini/settings.json')).hooks.BeforeTool,
+  };
+  for (const [tool, [{ hooks: [{ command }] }]] of Object.entries(hooks)) {
+    // Claude Code provides this variable; expand it here the way it would.
+    const text = command.replace('${CLAUDE_PROJECT_DIR}', dir.replaceAll('\\', '/'));
+    const call = (line) => spawnSync(text, {
+      shell: true,
+      cwd: sub,
+      input: JSON.stringify({ tool_name: tool === 'gemini' ? 'run_shell_command' : 'Bash', tool_input: { command: line } }),
+      encoding: 'utf8',
+    });
+    const blocked = call('ffplay a.mp4');
+    assert.equal(blocked.status, 2, `${tool}: ${blocked.stderr}`);
+    assert.equal(call('ls').status, 0, tool);
+  }
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('sync keeps user files, detects drift, removes stale output and applies models', () => {
+  const dir = project();
+  mkdirSync(join(dir, '.claude'), { recursive: true });
+  writeFileSync(join(dir, '.claude/settings.json'), '{"mine":true}');
+  writeFileSync(join(dir, 'AGENTS.md'), 'my rules\n');
+  ok(run(dir, 'init'));
+  assert.equal(read(dir, 'AGENTS.md'), 'my rules\n');
+  const first = run(dir, 'sync', '--tool', 'claude');
+  assert.equal(first.status, 1);
+  assert.match(first.stdout, /kept\s+\.claude\/settings\.json/);
+  assert.equal(read(dir, '.claude/settings.json'), '{"mine":true}');
+  rmSync(join(dir, '.claude/settings.json'));
+
+  writeFileSync(join(dir, 'shortforge.config.yaml'), 'models:\n  claude: { large: my-model }\n');
+  assert.equal(run(dir, 'sync', '--tool', 'claude', '--check').status, 1);
+  ok(run(dir, 'sync', '--tool', 'claude'));
+  assert.match(read(dir, '.claude/agents/scriptwriter.md'), /^model: my-model$/m);
+
+  rmSync(join(dir, 'roles/blind-qa.md'));
+  ok(run(dir, 'sync', '--tool', 'claude'));
+  assert.ok(!existsSync(join(dir, '.claude/agents/blind-qa.md')));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('repository source is valid: portable skills, roles, short AGENTS.md', () => {
+  ok(run(root, 'doctor'));
+  assert.ok(read(root, 'AGENTS.md').split('\n').length < 200);
+  assert.equal(read(root, 'CLAUDE.md').trim(), '@AGENTS.md');
+  assert.ok(parse(read(root, 'shortforge.config.example.yaml')).models.claude);
+});
+
+test('check, status, estado and eval run from the command line', () => {
+  ok(run(root, 'check', '--dir', 'examples/demo-channel'));
+  for (const name of ['status', 'estado']) {
+    assert.match(run(root, name, '--dir', 'examples/demo-channel').stdout, /venus-day\s+scripted/);
+  }
+  ok(run(root, 'eval', '--offline'));
+  assert.equal(run(root, 'sync', '--tool', 'nope').status, 1);
+});
