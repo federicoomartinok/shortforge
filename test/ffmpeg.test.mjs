@@ -5,7 +5,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { binary, version } from '../engine/ffmpeg.mjs';
+import { binary, shortcomings, version } from '../engine/ffmpeg.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'sf-ffmpeg-'));
 const name = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
@@ -46,4 +46,26 @@ test('render and doctor report a missing FFmpeg from the command line', () => {
 test('an installed FFmpeg is reported with its version', () => {
   assert.match(version().version, /\d/);
   rmSync(dir, { recursive: true, force: true });
+});
+
+test('a quoted PATH entry is searched', { skip: process.platform !== 'win32' }, () => {
+  const folder = mkdtempSync(join(tmpdir(), 'sf-quoted-'));
+  writeFileSync(join(folder, name), '');
+  assert.equal(binary({ PATH: `"${folder}"` }), join(folder, name));
+});
+
+test('a file that cannot run does not hide a working one', { skip: process.platform === 'win32' }, () => {
+  const [first, second] = ['sf-noexec-', 'sf-exec-'].map((prefix) => mkdtempSync(join(tmpdir(), prefix)));
+  writeFileSync(join(first, name), '', { mode: 0o644 });
+  writeFileSync(join(second, name), '', { mode: 0o755 });
+  assert.equal(binary({ PATH: `${first}${delimiter}${second}` }), join(second, name));
+});
+
+test('doctor requirements: version 6 or newer and libx264', () => {
+  const x264 = ' V....D libx264  H.264';
+  for (const found of ['6.0', '6.1.1-3ubuntu5', 'n7.0', '9.1-full_build', 'N-12345-gabc', '2026-01-05-git-abc']) {
+    assert.deepEqual(shortcomings(found, x264), [], found);
+  }
+  assert.match(shortcomings('4.4.2', x264).join(), /too old/);
+  assert.match(shortcomings('7.0', ' V....D mpeg4').join(), /libx264/);
 });
