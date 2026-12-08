@@ -1,0 +1,37 @@
+# Contributing
+
+## Setup
+
+```sh
+npm ci
+npm run setup   # enables the git hooks that run the privacy scanner
+npm test
+```
+
+## Pull requests
+
+Every change goes through a branch and a pull request; do not commit to `main`.
+Fill in the template: what changes, why, how it was tested. These checks must
+pass: `tests`, `privacy-scan`, `sync-check`, `evals`.
+
+## Rules
+
+- Code, skills and docs are in English (`README.es.md` is the exception).
+- Skills use only the six Agent Skills frontmatter fields.
+- A guard needs a test in both directions: it blocks the bad case and allows the
+  good one.
+- If generator output changes on purpose: `npm run snapshot -- --update`.
+- Keep dependencies minimal and `AGENTS.md` under 200 lines.
+
+## Privacy
+
+Nothing personal goes in: no names, emails, handles, channel ids, local paths,
+keys or third-party media. Use the fictional demo channel.
+
+- The pre-commit and commit-msg hooks scan for generic patterns. Do not skip them.
+- To also block your own terms, list them (one per line) in a file outside the
+  repository and point `SHORTFORGE_DENYLIST` at it. The default location is
+  `../shortforge-privado/deny.txt`. Never commit that file.
+- Media files need an entry in `.privacy-allowlist.json`:
+  `{ "path": "...", "license": "CC0-1.0", "source": "..." }`.
+- Check your git author email too: it is public in every commit.
