@@ -13,6 +13,7 @@ import { join, resolve, sep } from 'node:path';
 import { mix } from './audio.mjs';
 import { chunks, contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from './draw.mjs';
 import { ffmpegPipe } from './ffmpeg.mjs';
+import { fingerprint } from './fingerprint.mjs';
 
 /** Resolves a project-relative path and refuses to leave the project. */
 export function inside(root, path) {
@@ -118,6 +119,7 @@ export async function render(plan, context) {
   const round = (n) => Math.round(n * 1000) / 1000;
   writeFileSync(join(tmp, 'textBoxes.json'), `${JSON.stringify({
     id: plan.id,
+    sourceSha256: fingerprint(plan, context.script, context.projectDir),
     videoSha256: createHash('sha256').update(readFileSync(video)).digest('hex'),
     width: WIDTH,
     height: HEIGHT,

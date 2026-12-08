@@ -3,18 +3,7 @@
   "fixture": {
     "item": "demo",
     "lufs": -24,
-    "seconds": 4,
-    "boxes": [
-      {
-        "scene": "s1",
-        "kind": "text",
-        "text": "Hello",
-        "x": 300,
-        "y": 600,
-        "width": 400,
-        "height": 140
-      }
-    ]
+    "seconds": 4
   },
   "expect": "fail",
   "errorMatches": "loudness is"

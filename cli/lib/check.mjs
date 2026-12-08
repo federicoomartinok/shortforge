@@ -84,6 +84,8 @@ function checkApproval(dir, artifacts, fail) {
   const uploadsPublic = artifacts['publish-plan']?.posts.some((p) => p.visibility === 'public');
   if (uploadsPublic && !approval) fail('publish-plan.json', 'public visibility without a valid approval.json');
   if (!approval) return;
+  // Only this file gets the video checks, so only it can be approved.
+  if (approval.video !== 'out/video.mp4') fail('approval.json', 'video must be "out/video.mp4", the file that check verifies');
   const video = resolve(dir, approval.video);
   if (!video.startsWith(resolve(dir) + sep)) fail('approval.json', 'video path leaves the work folder');
   else if (existsSync(video)) {

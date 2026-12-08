@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SILENCE_LUFS, TARGET_LUFS } from '../../engine/audio.mjs';
 import { probe } from '../../engine/ffmpeg.mjs';
+import { fingerprint } from '../../engine/fingerprint.mjs';
 import { inside } from '../../engine/index.mjs';
 import { selectProfile } from './platforms.mjs';
 
@@ -49,7 +50,10 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
     fail('out/textBoxes.json', 'does not match its schema');
     boxes = null;
   }
-  if (boxes) checkBoxes(boxes, id, profile, artifacts, fail);
+  if (boxes) {
+    checkBoxes(boxes, id, profile, artifacts, fail);
+    checkSources(boxes, projectDir, artifacts, fail);
+  }
   if (!hasVideo) return;
 
   if (boxes && boxes.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) {
@@ -84,6 +88,30 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   }
 }
 
+/** The render must come from the script and plan as they are now. */
+function checkSources(boxes, projectDir, artifacts, fail) {
+  const report = (message) => fail('out/textBoxes.json', message);
+  const { script } = artifacts;
+  const plan = artifacts['render-plan'];
+  if (!script || !plan) {
+    report('a render needs a valid script.json and render-plan.json to be verified');
+    return;
+  }
+  if (boxes.sourceSha256 !== fingerprint(plan, script, projectDir)) {
+    report('the script, plan or images changed since this render: render again');
+  }
+  // Compare the words too, and make sure no text escaped the safe area check.
+  const flat = (text) => text.split(/\s+/).filter(Boolean).join(' ');
+  for (const scene of script.scenes) {
+    const layers = plan.scenes.find((s) => s.scene === scene.id)?.layers.map((l) => l.type) ?? [];
+    for (const [kind, expected] of [['text', scene.onScreen], ['caption', scene.narration]]) {
+      if (!expected || !layers.includes(kind)) continue;
+      const shown = boxes.boxes.filter((b) => b.scene === scene.id && b.kind === kind).map((b) => b.text).join(' ');
+      if (flat(shown) !== flat(expected)) report(`scene ${scene.id}: the ${kind} shown does not match the script`);
+    }
+  }
+}
+
 function checkBoxes(boxes, id, profile, artifacts, fail) {
   const report = (message) => fail('out/textBoxes.json', message);
   if (boxes.id !== id) report(`id "${boxes.id}" does not match folder "${id}"`);
@@ -91,15 +119,6 @@ function checkBoxes(boxes, id, profile, artifacts, fail) {
   for (const box of boxes.boxes) {
     if (box.x < left || box.y < top || box.x + box.width > boxes.width - right || box.y + box.height > boxes.height - bottom) {
       report(`${box.kind} "${box.text}" is outside the safe area of ${profile.name}`);
-    }
-  }
-  // A text the engine did not report would escape the check.
-  for (const scene of artifacts.script?.scenes ?? []) {
-    const layers = artifacts['render-plan']?.scenes.find((s) => s.scene === scene.id)?.layers.map((l) => l.type) ?? [];
-    for (const [kind, expected] of [['text', scene.onScreen], ['caption', scene.narration]]) {
-      if (expected && layers.includes(kind) && !boxes.boxes.some((b) => b.scene === scene.id && b.kind === kind)) {
-        report(`scene ${scene.id} has no ${kind} box`);
-      }
     }
   }
 }

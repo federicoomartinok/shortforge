@@ -73,7 +73,8 @@ shortforge render venus-day --dir examples/demo-channel --tts kokoro
 `check` verifies resolution, frame rate, length, loudness (-14 LUFS +/- 1) and
 that every text is inside the safe area of the idea's platforms. Safe areas are
 in `channel/platforms/*.json`; they are approximate, so adjust them to what the
-apps show today.
+apps show today. It also rejects a render whose script,
+plan or images changed afterwards.
 
 ## Obsidian as external memory (optional)
 

@@ -1,0 +1,11 @@
+{
+  "description": "A figure was corrected in the script after rendering; the video still shows the old one.",
+  "fixture": {
+    "item": "demo",
+    "lufs": -14,
+    "seconds": 4,
+    "editAfterRender": "The tank holds 244 litres."
+  },
+  "expect": "fail",
+  "errorMatches": "changed since this render|does not match the script"
+}

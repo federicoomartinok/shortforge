@@ -9,7 +9,8 @@
     "videoSha256",
     "width",
     "height",
-    "boxes"
+    "boxes",
+    "sourceSha256"
   ],
   "properties": {
     "id": {
@@ -80,6 +81,11 @@
           }
         }
       }
+    },
+    "sourceSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Hash of the script words, the render plan and its images at render time."
     }
   }
 }

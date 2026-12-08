@@ -38,6 +38,11 @@ export async function renderItem(projectDir, id, { tts, voice } = {}) {
   const provider = getProvider(providerName);
   const voiceName = voice ?? (previous?.voice.provider === providerName ? previous.voice.name : undefined);
 
+  // A render that fails halfway must not leave an older video that still looks valid.
+  for (const stale of ['out/video.mp4', 'out/sheet.jpg', 'out/cover.jpg', 'out/textBoxes.json', 'qa-input']) {
+    rmSync(join(workDir, stale), { recursive: true, force: true });
+  }
+
   const audioDir = join(workDir, 'out', 'audio');
   rmSync(audioDir, { recursive: true, force: true });
   mkdirSync(audioDir, { recursive: true });

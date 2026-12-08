@@ -63,7 +63,7 @@ test('check rejects stale text boxes and a hidden text', () => {
   save('out/textBoxes.json', { ...boxes, videoSha256: '0'.repeat(64), boxes: boxes.boxes.filter((b) => b.scene !== 's2') });
   const errors = checkWork(project).errors.join('\n');
   assert.match(errors, /different video/);
-  assert.match(errors, /scene s2 has no caption box/);
+  assert.match(errors, /scene s2: the caption shown does not match/);
   save('out/textBoxes.json', boxes);
 });
 
@@ -78,6 +78,34 @@ test('voiced render: loudness lands on target and layers chosen earlier are kept
   const { errors, notes } = checkWork(project);
   assert.deepEqual(errors, []);
   assert.deepEqual(notes, []);
+});
+
+test('check rejects a render whose script or plan changed afterwards', () => {
+  const script = json('script.json');
+  const edited = structuredClone(script);
+  edited.scenes[1].narration = edited.scenes[1].narration.replace('243', '244');
+  save('script.json', edited);
+  const errors = checkWork(project).errors.join('\n');
+  assert.match(errors, /changed since this render/);
+  assert.match(errors, /scene s2: the caption shown does not match/);
+  save('script.json', script);
+
+  const plan = json('render-plan.json');
+  save('render-plan.json', { ...plan, scenes: plan.scenes.map((s) => ({ ...s, layers: [...s.layers].reverse() })) });
+  assert.match(checkWork(project).errors.join(), /changed since this render/);
+  save('render-plan.json', plan);
+  assert.deepEqual(checkWork(project).errors, []);
+});
+
+test('a render that fails leaves no old video behind', async () => {
+  const script = json('script.json');
+  const broken = structuredClone(script);
+  broken.scenes[0].narration = 'x'.repeat(400);
+  save('script.json', broken);
+  await assert.rejects(renderItem(project, 'venus-day', { tts: 'silent' }), /does not fit/);
+  for (const file of ['video.mp4', 'textBoxes.json', 'sheet.jpg']) assert.ok(!existsSync(join(item, 'out', file)), file);
+  assert.ok(!existsSync(join(item, 'qa-input')));
+  save('script.json', script);
 });
 
 test('render refuses an image without a license file', async () => {

@@ -80,7 +80,8 @@ shortforge render venus-day --dir examples/demo-channel --tts kokoro
 `check` verifica resolución, cuadros por segundo, duración, loudness (-14 LUFS
 +/- 1) y que todo el texto esté dentro del área segura de las plataformas de la
 idea. Las áreas seguras están en `channel/platforms/*.json`; son aproximadas, así
-que ajustalas a lo que muestren las apps hoy.
+que ajustalas a lo que muestren las apps hoy. También rechaza un render si después
+cambiaron el guion, el plan o las imágenes.
 
 ## Obsidian como memoria externa (opcional)
 

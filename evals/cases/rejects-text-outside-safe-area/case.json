@@ -4,26 +4,7 @@
     "item": "demo",
     "lufs": -14,
     "seconds": 4,
-    "boxes": [
-      {
-        "scene": "s1",
-        "kind": "text",
-        "text": "Hello",
-        "x": 300,
-        "y": 600,
-        "width": 400,
-        "height": 140
-      },
-      {
-        "scene": "s1",
-        "kind": "caption",
-        "text": "Too low",
-        "x": 200,
-        "y": 1780,
-        "width": 600,
-        "height": 100
-      }
-    ]
+    "captionY": 1780
   },
   "expect": "fail",
   "errorMatches": "outside the safe area"

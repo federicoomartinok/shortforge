@@ -12,7 +12,7 @@ const valid = {
   research: { facts: [{ id: 'f1', claim: 'c', status: 'unverified' }] },
   script: { title: 't', language: 'en', scenes: [{ id: 's1', narration: 'n', visual: 'v', seconds: 3 }] },
   'render-plan': { width: 1080, height: 1920, fps: 30, voice: { provider: 'silent' }, scenes: [{ scene: 's1', seconds: 3, layers: [{ type: 'background' }] }] },
-  'text-boxes': { videoSha256: hash, width: 1080, height: 1920, boxes: [] },
+  'text-boxes': { videoSha256: hash, sourceSha256: hash, width: 1080, height: 1920, boxes: [] },
   'qa-report': { video: 'out/a.mp4', verdict: 'pass', checks: [{ question: 'q', answer: 'yes', evidence: 'e' }] },
   approval: { approvedBy: 'owner', approvedAt: at, video: 'out/a.mp4', videoSha256: hash, platforms: ['tiktok'] },
   'publish-plan': { posts: [{ platform: 'youtube', title: 't', visibility: 'private' }] },
