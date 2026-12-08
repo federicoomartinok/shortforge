@@ -11,7 +11,8 @@ const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.ur
 
 function broken(edit) {
   const dir = mkdtempSync(join(tmpdir(), 'sf-check-'));
-  cpSync(example, dir, { recursive: true });
+  // A developer may have rendered the example locally; start from sources only.
+  cpSync(example, dir, { recursive: true, filter: (path) => !/[\\/](out|qa-input)$/.test(path) });
   const item = join(dir, 'work', 'venus-day');
   const json = (name, change) => {
     const file = join(item, `${name}.json`);

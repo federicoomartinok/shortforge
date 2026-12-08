@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { checkAssets, checkRender } from './check-render.mjs';
 import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
 
 const NEEDS_APPROVAL = ['publication'];
@@ -9,8 +10,9 @@ const NEEDS_APPROVAL = ['publication'];
 export function checkWork(projectDir) {
   const workDir = join(projectDir, 'work');
   const errors = [];
+  const notes = [];
   let items = 0;
-  if (!existsSync(workDir)) return { items, errors: [`${workDir}: no work/ folder`] };
+  if (!existsSync(workDir)) return { items, notes, errors: [`${workDir}: no work/ folder`] };
   const validators = loadValidators();
 
   for (const entry of readdirSync(workDir, { withFileTypes: true })) {
@@ -45,8 +47,10 @@ export function checkWork(projectDir) {
     if (!existsSync(join(dir, 'state.json'))) fail('state.json', 'missing');
     checkFacts(artifacts, fail);
     checkApproval(dir, artifacts, fail);
+    checkAssets(projectDir, artifacts, fail);
+    checkRender({ projectDir, dir, id, artifacts, validators, fail, note: (m) => notes.push(`work/${id}: ${m}`) });
   }
-  return { items, errors };
+  return { items, errors, notes };
 }
 
 function checkFacts({ research, script }, fail) {

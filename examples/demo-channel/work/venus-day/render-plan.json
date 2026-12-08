@@ -1,0 +1,75 @@
+{
+  "id": "venus-day",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "voice": {
+    "provider": "silent"
+  },
+  "scenes": [
+    {
+      "scene": "s1",
+      "seconds": 4.7,
+      "audio": "out/audio/1.wav",
+      "layers": [
+        {
+          "type": "background"
+        },
+        {
+          "type": "text"
+        },
+        {
+          "type": "caption"
+        }
+      ]
+    },
+    {
+      "scene": "s2",
+      "seconds": 3.9,
+      "audio": "out/audio/2.wav",
+      "layers": [
+        {
+          "type": "background"
+        },
+        {
+          "type": "text"
+        },
+        {
+          "type": "caption"
+        }
+      ]
+    },
+    {
+      "scene": "s3",
+      "seconds": 3.9,
+      "audio": "out/audio/3.wav",
+      "layers": [
+        {
+          "type": "background"
+        },
+        {
+          "type": "text"
+        },
+        {
+          "type": "caption"
+        }
+      ]
+    },
+    {
+      "scene": "s4",
+      "seconds": 4.7,
+      "audio": "out/audio/4.wav",
+      "layers": [
+        {
+          "type": "background"
+        },
+        {
+          "type": "text"
+        },
+        {
+          "type": "caption"
+        }
+      ]
+    }
+  ]
+}

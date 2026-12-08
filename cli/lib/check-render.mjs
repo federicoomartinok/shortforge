@@ -1,0 +1,105 @@
+// Deterministic checks on assets and on the rendered video.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { SILENCE_LUFS, TARGET_LUFS } from '../../engine/audio.mjs';
+import { probe } from '../../engine/ffmpeg.mjs';
+import { inside } from '../../engine/index.mjs';
+import { selectProfile } from './platforms.mjs';
+
+const LUFS_TOLERANCE = 1;
+
+/** Every image used needs a license file next to it. */
+export function checkAssets(projectDir, artifacts, fail) {
+  for (const scene of artifacts['render-plan']?.scenes ?? []) {
+    for (const { type, asset } of scene.layers) {
+      if (type !== 'image') continue;
+      let file;
+      try {
+        file = inside(projectDir, asset);
+      } catch (error) {
+        fail('render-plan.json', error.message);
+        continue;
+      }
+      let record = null;
+      try {
+        record = JSON.parse(readFileSync(`${file}.license.json`, 'utf8'));
+      } catch { /* reported below */ }
+      if (!record?.license || !record?.source) {
+        fail('render-plan.json', `image "${asset}" has no license file with "license" and "source" (${asset}.license.json)`);
+      }
+    }
+  }
+}
+
+export function checkRender({ projectDir, dir, id, artifacts, validators, fail, note }) {
+  const video = join(dir, 'out', 'video.mp4');
+  const boxesFile = join(dir, 'out', 'textBoxes.json');
+  const hasVideo = existsSync(video);
+  if (!hasVideo && !existsSync(boxesFile)) return;
+  const profile = selectProfile(projectDir, artifacts.idea);
+
+  let boxes = null;
+  try {
+    boxes = JSON.parse(readFileSync(boxesFile, 'utf8'));
+  } catch {
+    fail('out/textBoxes.json', 'missing or unreadable, so the safe area cannot be verified');
+  }
+  if (boxes && !validators['text-boxes'](boxes)) {
+    fail('out/textBoxes.json', 'does not match its schema');
+    boxes = null;
+  }
+  if (boxes) checkBoxes(boxes, id, profile, artifacts, fail);
+  if (!hasVideo) return;
+
+  if (boxes && boxes.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) {
+    fail('out/textBoxes.json', 'belongs to a different video: render again');
+  }
+  let info;
+  try {
+    info = probe(video);
+  } catch (error) {
+    fail('out/video.mp4', `cannot be analyzed: ${error.message.split('\n')[0]}`);
+    return;
+  }
+  const bad = (message) => fail('out/video.mp4', message);
+  if (info.width !== 1080 || info.height !== 1920) bad(`resolution is ${info.width}x${info.height}, expected 1080x1920`);
+  const fps = artifacts['render-plan']?.fps;
+  if (fps ? Math.abs(info.fps - fps) > 0.05 : info.fps < 23.9 || info.fps > 60) bad(`frame rate is ${info.fps} fps${fps ? `, the plan says ${fps}` : ''}`);
+  const { min, max } = profile.seconds;
+  if (info.seconds < min || info.seconds > max) bad(`duration ${info.seconds}s is outside ${min}-${max}s for ${profile.name}`);
+  const planned = artifacts['render-plan']?.scenes.reduce((sum, s) => sum + s.seconds, 0);
+  if (planned && Math.abs(info.seconds - planned) > 0.5) bad(`duration ${info.seconds}s does not match the plan (${planned.toFixed(2)}s): render again`);
+
+  if (!info.hasAudio) {
+    bad('loudness: there is no audio stream');
+    return;
+  }
+  const silentDraft = artifacts['render-plan']?.voice.provider === 'silent' && info.lufs <= SILENCE_LUFS;
+  if (silentDraft) {
+    note('silent draft: loudness not checked, and it cannot be approved');
+    if (artifacts.approval) fail('approval.json', 'a silent draft cannot be approved: render with a real voice');
+  } else if (!(Math.abs(info.lufs - TARGET_LUFS) <= LUFS_TOLERANCE)) {
+    bad(`loudness is ${info.lufs} LUFS, expected ${TARGET_LUFS} +/- ${LUFS_TOLERANCE}`);
+  }
+}
+
+function checkBoxes(boxes, id, profile, artifacts, fail) {
+  const report = (message) => fail('out/textBoxes.json', message);
+  if (boxes.id !== id) report(`id "${boxes.id}" does not match folder "${id}"`);
+  const { top, right, bottom, left } = profile.safeArea;
+  for (const box of boxes.boxes) {
+    if (box.x < left || box.y < top || box.x + box.width > boxes.width - right || box.y + box.height > boxes.height - bottom) {
+      report(`${box.kind} "${box.text}" is outside the safe area of ${profile.name}`);
+    }
+  }
+  // A text the engine did not report would escape the check.
+  for (const scene of artifacts.script?.scenes ?? []) {
+    const layers = artifacts['render-plan']?.scenes.find((s) => s.scene === scene.id)?.layers.map((l) => l.type) ?? [];
+    for (const [kind, expected] of [['text', scene.onScreen], ['caption', scene.narration]]) {
+      if (expected && layers.includes(kind) && !boxes.boxes.some((b) => b.scene === scene.id && b.kind === kind)) {
+        report(`scene ${scene.id} has no ${kind} box`);
+      }
+    }
+  }
+}

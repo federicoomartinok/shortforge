@@ -5,6 +5,8 @@ import { checkWork } from './lib/check.mjs';
 import { doctor } from './lib/doctor.mjs';
 import { runOfflineEvals } from './lib/eval.mjs';
 import { init } from './lib/init.mjs';
+import { prepareQa } from './lib/qa.mjs';
+import { renderItem } from './lib/render.mjs';
 import { status } from './lib/status.mjs';
 import { sync, TOOLS } from './lib/sync.mjs';
 
@@ -15,12 +17,15 @@ const HELP = `shortforge <command> [--dir <project>]
   sync --tool <list>|--all    generate files for ${TOOLS.join(', ')}
        [--check]              only compare; exit 1 if anything is out of date
   doctor                      check the setup, the hooks and generated files
-  check                       validate the artifacts in work/<id>/
+  render <id> [--tts silent|kokoro] [--voice <name>]
+                              voice step, then video, sheet, cover, text boxes
+  qa-prep <id>                build work/<id>/qa-input/ for blind review
+  check                       validate artifacts and rendered video in work/<id>/
   status | estado             list work items
   eval --offline              run the recorded eval cases in evals/
 `;
 
-function main() {
+async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
@@ -30,10 +35,12 @@ function main() {
       check: { type: 'boolean' },
       offline: { type: 'boolean' },
       memory: { type: 'string' },
+      tts: { type: 'string' },
+      voice: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
-  const [command] = positionals;
+  const [command, id] = positionals;
   if (values.help || !command) return console.log(HELP);
 
   const root = resolve(values.dir);
@@ -68,12 +75,21 @@ function main() {
       return;
     }
     case 'check': {
-      const { items, errors } = checkWork(root);
+      const { items, errors, notes } = checkWork(root);
+      for (const note of notes) console.log(`note: ${note}`);
       for (const error of errors) console.log(error);
       console.log(`check: ${items} work item(s), ${errors.length} error(s)`);
       if (errors.length) process.exitCode = 1;
       return;
     }
+    case 'render': {
+      const result = await renderItem(root, id, { tts: values.tts, voice: values.voice });
+      for (const path of Object.values(result)) console.log(`wrote ${path}`);
+      return;
+    }
+    case 'qa-prep':
+      console.log(`wrote ${prepareQa(root, id)}`);
+      return;
     case 'status':
     case 'estado': {
       const items = status(root);
@@ -101,7 +117,7 @@ function main() {
 }
 
 try {
-  main();
+  await main();
 } catch (error) {
   console.error(`shortforge: ${error.message}`);
   process.exitCode = 1;

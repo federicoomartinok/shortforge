@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { binary } from '../../engine/ffmpeg.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
 import { sync, TOOLS } from './sync.mjs';
 
@@ -33,6 +34,14 @@ export function doctor(root) {
   run('model tiers', () => {
     const set = Object.values(loadModels(root)).some((m) => Object.values(m ?? {}).some(Boolean));
     return set ? 'configured' : 'not set: each tool uses its default model';
+  });
+  run('ffmpeg', () => {
+    try {
+      binary();
+    } catch (error) {
+      throw warning(error.message);
+    }
+    return 'available';
   });
   run('hooks', () => {
     const runner = join(root, 'hooks', 'run.mjs');
