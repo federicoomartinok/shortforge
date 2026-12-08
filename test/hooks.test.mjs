@@ -1,0 +1,91 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { check as media } from '../hooks/block-media.mjs';
+import { check as encoding } from '../hooks/check-encoding.mjs';
+import { check as protect, MARKER } from '../hooks/protect-files.mjs';
+
+const shell = (command) => ({ event: 'pre-shell', command });
+
+test('media: blocks players', () => {
+  for (const command of [
+    'ffplay out.mp4', 'cd out && vlc a.mkv', '"/opt/tools/mpv" a.webm', 'sudo aplay a.wav', 'start out.mp4',
+    'start "" clip.mov', 'open render.mp4', 'xdg-open a.mp3', 'Invoke-Item .\\a.mp4', 'ffplay.exe -nodisp a.wav',
+    '(New-Object Media.SoundPlayer "a.wav").Play()',
+  ]) assert.equal(media(shell(command)).decision, 'block', command);
+});
+
+test('media: allows normal work', () => {
+  for (const command of [
+    'ffmpeg -i in.mp4 -frames:v 1 frame.png', 'ffprobe out.mp4', 'rg ffplay docs/', 'grep -r "vlc" .',
+    'echo "do not use ffplay"', 'ls out/*.mp4', 'npm start', 'open README.md', 'git commit -m "block mpv"',
+  ]) assert.equal(media(shell(command)).decision, 'allow', command);
+});
+
+const dir = mkdtempSync(join(tmpdir(), 'sf-hooks-'));
+writeFileSync(join(dir, 'gen.md'), `---\nname: a\n---\n<!-- ${MARKER} -->\n`);
+writeFileSync(join(dir, 'doc.md'), `Files say "${MARKER}" at the top.\n`);
+writeFileSync(join(dir, 'bad.md'), 'cafÃ©');
+writeFileSync(join(dir, 'good.md'), 'café, ÃO, “quoted”');
+const write = (path) => ({ event: 'pre-write', cwd: dir, paths: [path] });
+
+test('protect: blocks approvals and generated files', () => {
+  for (const path of ['work/a/approval.json', 'work\\a\\approval.json', 'work/a/out/v.mp4', 'gen.md']) {
+    assert.equal(protect(write(path)).decision, 'block', path);
+  }
+  for (const command of ['echo {} > work/a/approval.json', 'cp x.json work/a/approval.json', 'Set-Content work\\a\\approval.json x', 'rm work/a/approval.json']) {
+    assert.equal(protect(shell(command)).decision, 'block', command);
+  }
+});
+
+test('protect: allows sources and reading approvals', () => {
+  for (const path of ['work/a/script.json', 'doc.md', 'new-file.md', 'out-notes.md']) {
+    assert.equal(protect(write(path)).decision, 'allow', path);
+  }
+  for (const command of ['cat work/a/approval.json', 'git diff work/a/approval.json', 'echo ok > notes.txt']) {
+    assert.equal(protect(shell(command)).decision, 'allow', command);
+  }
+});
+
+test('encoding: warns on mojibake only', () => {
+  const after = (path) => encoding({ event: 'post-write', cwd: dir, paths: [path] }).decision;
+  assert.equal(after('bad.md'), 'warn');
+  assert.equal(after('good.md'), 'allow');
+});
+
+const runner = fileURLToPath(new URL('../hooks/run.mjs', import.meta.url));
+const run = (tool, phase, tool_name, tool_input) =>
+  spawnSync(process.execPath, [runner, tool, phase], { input: JSON.stringify({ cwd: dir, tool_name, tool_input }), encoding: 'utf8' });
+
+test('runner: translates each tool payload, both directions', () => {
+  const cases = [
+    ['claude', 'Bash', { command: 'ffplay a.mp4' }, { command: 'ls' }],
+    ['claude', 'Write', { file_path: 'work/a/approval.json' }, { file_path: 'work/a/idea.json' }],
+    ['codex', 'Bash', { command: 'ffplay a.mp4' }, { command: 'ls' }],
+    ['codex', 'apply_patch', { command: '*** Begin Patch\n*** Add File: work/a/approval.json\n+{}\n' }, { command: '*** Begin Patch\n*** Add File: notes.md\n+x\n' }],
+    ['gemini', 'run_shell_command', { command: 'vlc a.mp4' }, { command: 'ls' }],
+    ['gemini', 'write_file', { file_path: 'gen.md' }, { file_path: 'doc.md' }],
+  ];
+  for (const [tool, name, bad, good] of cases) {
+    assert.equal(run(tool, 'pre', name, bad).status, 2, `${tool} ${name} bad`);
+    assert.equal(run(tool, 'pre', name, good).status, 0, `${tool} ${name} good`);
+  }
+  assert.match(run('claude', 'post', 'Edit', { file_path: 'bad.md' }).stdout, /encoding/);
+  assert.equal(run('claude', 'post', 'Edit', { file_path: 'good.md' }).stdout, '');
+});
+
+test('runner: a broken payload blocks instead of passing', () => {
+  const result = spawnSync(process.execPath, [runner, 'claude', 'pre'], { input: 'not json', encoding: 'utf8' });
+  assert.equal(result.status, 2);
+});
+
+test('single hooks follow the neutral stdin/stdout contract', () => {
+  const script = fileURLToPath(new URL('../hooks/block-media.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [script], { input: JSON.stringify(shell('ffplay a.mp4')), encoding: 'utf8' });
+  assert.equal(result.status, 2);
+  assert.equal(JSON.parse(result.stdout).decision, 'block');
+});
