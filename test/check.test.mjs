@@ -80,3 +80,32 @@ test('rejects a publication without approval', () => {
   })));
   assert.match(errors, /without a valid approval/);
 });
+
+test('a missing FFmpeg is reported next to the other errors, not instead of them', () => {
+  const previous = process.env.SHORTFORGE_FFMPEG;
+  process.env.SHORTFORGE_FFMPEG = join(tmpdir(), 'sf-no-ffmpeg');
+  try {
+    const errors = broken(({ item, json }) => {
+      json('idea', (d) => { d.id = 'other'; });
+      mkdirSync(join(item, 'out'));
+      writeFileSync(join(item, 'out', 'video.mp4'), 'x');
+    });
+    assert.match(errors, /does not match folder/);
+    assert.match(errors, /video\.mp4: cannot be analyzed\. SHORTFORGE_FFMPEG/);
+  } finally {
+    if (previous === undefined) delete process.env.SHORTFORGE_FFMPEG;
+    else process.env.SHORTFORGE_FFMPEG = previous;
+  }
+});
+
+test('an image asset that is a folder is reported, even while verifying a render', () => {
+  const errors = broken(({ item, json }) => {
+    json('render-plan', (d) => { d.scenes[0].layers.push({ type: 'image', asset: 'work' }); });
+    mkdirSync(join(item, 'out'));
+    writeFileSync(join(item, 'out', 'textBoxes.json'), JSON.stringify({
+      id: 'venus-day', width: 1080, height: 1920, videoSha256: 'a'.repeat(64), sourceSha256: 'a'.repeat(64), boxes: [],
+    }));
+  });
+  assert.match(errors, /image "work" is not a file/);
+  assert.match(errors, /changed since this render/);
+});

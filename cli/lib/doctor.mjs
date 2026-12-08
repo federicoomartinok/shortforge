@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { version } from '../../engine/ffmpeg.mjs';
+import { encoders, shortcomings, version } from '../../engine/ffmpeg.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
 import { sync, TOOLS } from './sync.mjs';
 
@@ -38,6 +38,8 @@ export function doctor(root) {
   run('ffmpeg', () => {
     try {
       const found = version();
+      const problems = shortcomings(found.version, encoders());
+      if (problems.length) throw new Error(problems.join('; '));
       return `${found.version} (${found.path})`;
     } catch (error) {
       // Only rendering needs it, so a project without video work is still fine.
