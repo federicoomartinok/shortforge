@@ -4,16 +4,18 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
 import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
+import { sealProblem } from './seal.mjs';
 
 const NEEDS_APPROVAL = ['publication'];
 
-export function checkWork(projectDir) {
+export function checkWork(projectDir, { env = process.env } = {}) {
   const workDir = join(projectDir, 'work');
   const errors = [];
   const notes = [];
   let items = 0;
   if (!existsSync(workDir)) return { items, notes, errors: [`${workDir}: no work/ folder`] };
   const validators = loadValidators();
+  const reported = new Set(); // setup problems already explained in full
 
   for (const entry of readdirSync(workDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -46,9 +48,9 @@ export function checkWork(projectDir) {
 
     if (!existsSync(join(dir, 'state.json'))) fail('state.json', 'missing');
     checkFacts(artifacts, fail);
-    checkApproval(dir, artifacts, fail);
+    checkApproval(dir, artifacts, fail, env);
     checkAssets(projectDir, artifacts, fail);
-    checkRender({ projectDir, dir, id, artifacts, validators, fail, note: (m) => notes.push(`work/${id}: ${m}`) });
+    checkRender({ projectDir, dir, id, artifacts, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
   }
   return { items, errors, notes };
 }
@@ -76,7 +78,7 @@ function checkFacts({ research, script }, fail) {
   }
 }
 
-function checkApproval(dir, artifacts, fail) {
+function checkApproval(dir, artifacts, fail, env) {
   const { approval, publication } = artifacts;
   for (const name of NEEDS_APPROVAL) {
     if (artifacts[name] && !approval) fail(`${name}.json`, 'exists without a valid approval.json');
@@ -84,6 +86,8 @@ function checkApproval(dir, artifacts, fail) {
   const uploadsPublic = artifacts['publish-plan']?.posts.some((p) => p.visibility === 'public');
   if (uploadsPublic && !approval) fail('publish-plan.json', 'public visibility without a valid approval.json');
   if (!approval) return;
+  const forged = sealProblem(approval, env);
+  if (forged) fail('approval.json', forged);
   for (const post of artifacts['publish-plan']?.posts ?? []) {
     if (post.visibility === 'public' && !approval.platforms.includes(post.platform)) {
       fail('publish-plan.json', `${post.platform}: public, but not a platform the human approved`);

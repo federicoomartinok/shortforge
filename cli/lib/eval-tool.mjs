@@ -1,7 +1,7 @@
 // Skeleton of "eval --tool": runs one skill inside an agent CLI, without a
 // prompt for input, then judges the artifact by properties, not exact text. It
 // spends the user's own account, so CI never runs it.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,12 +28,37 @@ export const COMMANDS = {
 };
 
 // npm installs these CLIs as .cmd files, which Windows only starts through a
-// shell. Every argument is fixed or validated, so joining them is safe.
-function runCli(name, args, options) {
-  return process.platform === 'win32'
-    ? spawnSync([name, ...args].join(' '), { ...options, shell: true })
-    : spawnSync(name, args, options);
+// shell. Every argument is fixed or validated, so joining them is safe. On a
+// timeout the whole process tree goes, or the agent would keep running.
+export function runCli(name, args, { input, timeout, cwd }) {
+  const windows = process.platform === 'win32';
+  const child = windows
+    ? spawn([name, ...args].join(' '), { cwd, shell: true })
+    : spawn(name, args, { cwd, detached: true });
+  return new Promise((done) => {
+    let stdout = '';
+    let stderr = '';
+    let error;
+    const timer = setTimeout(() => {
+      error = new Error(`timed out after ${timeout} ms`);
+      if (windows) spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f']);
+      else process.kill(-child.pid, 'SIGKILL');
+    }, timeout);
+    child.stdout.on('data', (chunk) => { stdout = (stdout + chunk).slice(-4000); });
+    child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-4000); });
+    child.stdin.on('error', () => {});
+    child.on('error', (failure) => { error = failure; });
+    child.on('close', (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr, error });
+    });
+    child.stdin.end(input);
+  });
 }
+
+// A period ends the sentence only before a capital or the end, and not after an
+// initial or a common abbreviation, so "2.5" and "e.g." do not cut it short.
+export const opening = (text) => text.split(/(?<!(?:^|[\s.])(?:\p{L}|Mr|Mrs|Dr|St|vs))[.?!](?=\s+\p{Lu}|\s*$)/u)[0].trim();
 
 export function judge(project) {
   const file = join(project, 'work', ITEM, 'script.json');
@@ -42,7 +67,8 @@ export function judge(project) {
     script = JSON.parse(readFileSync(file, 'utf8'));
   } catch { /* reported below */ }
   const { errors } = checkWork(project);
-  const hook = script?.scenes?.[0]?.narration?.split(/[.?!]/)[0].trim().split(/\s+/).length;
+  const narration = script?.scenes?.[0]?.narration;
+  const hook = narration && opening(narration).split(/\s+/).length;
   return {
     properties: [
       { name: 'script.json was written', ok: Boolean(script) },
@@ -54,7 +80,7 @@ export function judge(project) {
   };
 }
 
-export function runToolEval(tool, { model, run = runCli, timeout = 600000 } = {}) {
+export async function runToolEval(tool, { model, run = runCli, timeout = 600000 } = {}) {
   if (!Object.hasOwn(COMMANDS, tool)) throw new Error(`unknown tool "${tool}" (known: ${Object.keys(COMMANDS).join(', ')})`);
   if (model && !/^[\w.:\/-]+$/.test(model)) throw new Error('invalid model name');
   const project = mkdtempSync(join(tmpdir(), 'sf-tool-eval-'));
@@ -65,7 +91,7 @@ export function runToolEval(tool, { model, run = runCli, timeout = 600000 } = {}
     for (const path of ['channel', `work/${ITEM}/idea.json`, `work/${ITEM}/research.json`, `work/${ITEM}/state.json`]) {
       cpSync(join(demo, path), join(project, path), { recursive: true });
     }
-    const result = run(tool, COMMANDS[tool](model), { cwd: project, input: PROMPT, encoding: 'utf8', timeout, maxBuffer: 1 << 26 });
+    const result = await run(tool, COMMANDS[tool](model), { cwd: project, input: PROMPT, timeout });
     if (result.error || result.status !== 0) {
       const detail = result.error?.message ?? `${result.stderr ?? ''}${result.stdout ?? ''}`.slice(-2000);
       throw new Error(`${tool} did not finish (is it installed and signed in?): ${detail}`);

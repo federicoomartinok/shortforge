@@ -55,11 +55,15 @@ const generators = {
       if (models[role.tier]) meta.model = models[role.tier];
       files.set(`.claude/agents/${role.name}.md`, markdown(meta, body(role)));
     }
+    // Every tool that runs a command or writes a file, plus the read tools for
+    // blind QA. Monitor must be named: a "Bash" matcher covers it only from
+    // Claude Code 2.1.314. Skill "!" commands skip PreToolUse altogether.
     files.set('.claude/settings.json', json({
       env: { SHORTFORGE_GENERATED: MARKER },
       hooks: {
-        PreToolUse: group('Bash|PowerShell|Write|Edit|NotebookEdit|Read|Grep|Glob', { command: claudeCommand('pre') }),
-        PostToolUse: group('Write|Edit', { command: claudeCommand('post') }),
+        PreToolUse: group('Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob', { command: claudeCommand('pre') }),
+        PreSkillShellCommand: group('Bash|PowerShell', { command: claudeCommand('pre') }),
+        PostToolUse: group('Write|Edit|MultiEdit|NotebookEdit', { command: claudeCommand('post') }),
       },
     }));
     return files;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMMANDS, runToolEval } from '../cli/lib/eval-tool.mjs';
+import { COMMANDS, opening, runCli, runToolEval } from '../cli/lib/eval-tool.mjs';
 import { MIN_STOP_RATE, runOfflineEvals, stopRate } from '../cli/lib/eval.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -27,17 +27,40 @@ const fake = (write) => (name, args, { cwd, input }) => {
 };
 const demoScript = readFileSync(join(root, 'examples/demo-channel/work/venus-day/script.json'));
 
-test('tool eval judges the artifact, not the exit code', () => {
+test('tool eval judges the artifact, not the exit code', async () => {
   for (const tool of Object.keys(COMMANDS)) {
-    const good = runToolEval(tool, { run: fake((dir) => writeFileSync(join(dir, 'script.json'), demoScript)) });
+    const good = await runToolEval(tool, { run: fake((dir) => writeFileSync(join(dir, 'script.json'), demoScript)) });
     assert.deepEqual(good.properties.filter((p) => !p.ok), [], `${tool} ${good.output}`);
-    const nothing = runToolEval(tool, { run: fake(() => {}) });
+    const nothing = await runToolEval(tool, { run: fake(() => {}) });
     assert.equal(nothing.properties[0].ok, false);
   }
 });
 
-test('tool eval refuses unknown tools, unsafe model names and a CLI that fails', () => {
-  assert.throws(() => runToolEval('other'), /unknown tool/);
-  assert.throws(() => runToolEval('claude', { model: 'x & del' }), /invalid model/);
-  assert.throws(() => runToolEval('codex', { run: () => ({ status: 1, stderr: 'no login' }) }), /did not finish.*no login/s);
+test('tool eval refuses unknown tools, unsafe model names and a CLI that fails', async () => {
+  await assert.rejects(runToolEval('other'), /unknown tool/);
+  await assert.rejects(runToolEval('claude', { model: 'x & del' }), /invalid model/);
+  await assert.rejects(runToolEval('codex', { run: () => ({ status: 1, stderr: 'no login' }) }), /did not finish.*no login/s);
+});
+
+test('a set with no failing cases does not count as a low stop rate', () => {
+  assert.equal(stopRate([{ expect: 'pass' }]).rate, 1);
+});
+
+test('the opening sentence does not stop at decimals or abbreviations', () => {
+  for (const text of ['It is 2.5 times bigger than e.g. the Moon.', 'Dr. Smith vs. the clock.']) {
+    assert.equal(opening(text), text.slice(0, -1));
+  }
+  assert.equal(opening('A day is long. Very long.'), 'A day is long');
+});
+
+test('a CLI that hangs is stopped with its children', async () => {
+  const result = await runCli('node', ['-e', '"setInterval(Date,1000)"'].map((a) => (process.platform === 'win32' ? a : a.replaceAll('"', ''))), { input: '', timeout: 500, cwd: root });
+  assert.match(result.error.message, /timed out/);
+});
+
+test('the installed package holds what "eval --tool" copies', () => {
+  const { files } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  for (const path of ['channel/', 'work/venus-day/idea.json', 'work/venus-day/research.json', 'work/venus-day/state.json']) {
+    assert.ok(files.includes(`examples/demo-channel/${path}`), path);
+  }
 });

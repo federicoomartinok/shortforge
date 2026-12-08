@@ -49,6 +49,16 @@ const CASES = {
     ['generated output', claude('Write', { file_path: at(OUT), content: '{}' }), claude('Write', { file_path: at(SOURCE), content: '{}' })],
     ['generated output (shell)', claude('Bash', shell(`echo {} > ${OUT}`)), claude('Bash', shell(`cp ${OUT} notes.json`))],
     ['approval', claude('Edit', edit(at(APPROVAL))), claude('Edit', edit(at(SOURCE)))],
+    ['Monitor: media player', claude('Monitor', { command: MEDIA[0], description: 'x', timeout_ms: 1000 }), claude('Monitor', { command: 'tail -f build.log', description: 'x' })],
+    ['Monitor: approval', claude('Monitor', { command: `echo {} > ${APPROVAL}` }), claude('Monitor', { ws: { url: 'wss://example.org/feed' } })],
+    ['approve command', claude('Bash', shell('shortforge approve a --platforms youtube --by x')), claude('Bash', shell('git commit -m "document shortforge approve"'))],
+    ['approve through node', claude('Bash', shell('node cli/index.mjs --dir . approve a')), claude('Bash', shell('node cli/index.mjs check'))],
+    ['approval key', claude('Read', { file_path: at('home/.shortforge/approval.key') }), claude('Read', { file_path: at(SOURCE) })],
+    ['copy with a redirection', claude('Bash', shell('cp x work/a/out/v.mp4 2>/dev/null')), claude('Bash', shell('cp work/a/out/v.mp4 x 2>/dev/null'))],
+    ['FFmpeg with a trailing switch', claude('Bash', shell('ffmpeg -i x work/a/out/v.mp4 -y')), claude('Bash', shell('ffmpeg -i work/a/out/v.mp4 -f null - -y'))],
+    ['find -delete', claude('Bash', shell('find work/a/out -delete')), claude('Bash', shell('find work/a/out -name "*.jpg"'))],
+    ['a writer word as an argument', claude('Bash', shell('rm work/a/out/textBoxes.json')), claude('Bash', shell('grep rm work/a/out/textBoxes.json'))],
+    ['inside the output folder', { ...claude('Bash', shell('echo x > video.mp4')), cwd: at('work/a/out') }, { ...claude('Bash', shell('ls -l 2>/dev/null')), cwd: at('work/a/out') }],
   ],
   codex: [
     ['media player', codex('Bash', MEDIA[0]), codex('Bash', MEDIA[1])],
@@ -60,6 +70,7 @@ const CASES = {
     ['media player', gemini('run_shell_command', shell(MEDIA[0])), gemini('run_shell_command', shell(MEDIA[1]))],
     ['generated output', gemini('write_file', { file_path: OUT, content: '{}' }), gemini('write_file', { file_path: SOURCE, content: '{}' })],
     ['approval', gemini('replace', edit(APPROVAL)), gemini('replace', edit(SOURCE))],
+    ['inside the output folder', gemini('run_shell_command', { command: 'echo x > v.mp4', dir_path: 'work/a/out' }), gemini('run_shell_command', { command: 'echo x > v.txt', dir_path: 'work/a' })],
   ],
   antigravity: [
     ['media player', antigravity('run_command', { CommandLine: MEDIA[0] }), antigravity('run_command', { CommandLine: MEDIA[1] })],
@@ -114,6 +125,16 @@ for (const [tool, cases] of Object.entries(CASES)) {
 
 test('antigravity: a write with no readable path is denied', () => {
   assert.equal(fire('antigravity', antigravity('write_file', { Content: 'x' })), true);
+});
+
+test('claude: skill "!" commands are guarded too', () => {
+  const [{ matcher, hooks }] = read('.claude/settings.json').hooks.PreSkillShellCommand;
+  assert.ok(matches(matcher, 'Bash') && matches(matcher, 'PowerShell'));
+  assert.equal(hooks[0].command, GROUPS.claude()[0].hooks[0].command.replace(project, '${CLAUDE_PROJECT_DIR}'));
+});
+
+test('antigravity: a command call with no command is denied', () => {
+  assert.equal(fire('antigravity', antigravity('run_command', {})), true);
 });
 
 test('the generated hook files are themselves protected', () => {

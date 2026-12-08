@@ -32,6 +32,7 @@ const scene = { id: 's1', narration: 'It weighs 5 kg.', visual: 'x' };
 const PROBES = {
   '1 check approval': () => check({ 'publication.json': { id: 'a', results: [{ platform: 'youtube', status: 'uploaded', at: '2026-01-01T00:00:00Z', videoSha256: '0'.repeat(64) }] } }, /without a valid approval/),
   '2 hook protect-files': () => hook('Write', { file_path: 'work/a/approval.json' }),
+  '2 check approval': () => check({ 'approval.json': { id: 'a', approvedBy: 'x', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256: '0'.repeat(64), platforms: ['youtube'] } }, /shortforge approve/),
   '3 check facts': () => check({ 'script.json': { id: 'a', title: 't', language: 'en', scenes: [scene] } }, /number without citing/),
   '4 check assets': () => check({ 'render-plan.json': { id: 'a', width: 1080, height: 1920, fps: 30, voice: { provider: 'silent' }, scenes: [{ scene: 's1', seconds: 4, layers: [{ type: 'image', asset: 'x.png' }] }] } }, /no license file/),
   '5 hook block-media': () => hook('Bash', { command: 'ffplay a.mp4' }),

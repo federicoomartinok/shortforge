@@ -7,13 +7,15 @@ import { join, resolve } from 'node:path';
 import { ffmpeg } from '../../engine/ffmpeg.mjs';
 import { fingerprint } from '../../engine/fingerprint.mjs';
 import { checkWork } from './check.mjs';
+import { seal } from './seal.mjs';
 
 /**
  * Builds a tiny render in a temporary copy of the case, because media is never
  * committed. A mono sine of amplitude A measures about 20*log10(A) - 3 LUFS.
  * `editAfterRender` changes the narration once the render exists. `approve` and
  * `publish` stand in for the human's approval and an upload record; "other" means
- * a hash that is not the video's.
+ * a hash that is not the video's, and `approve: "forged"` an approval written
+ * straight to disk, without the seal.
  */
 function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, voice = 'fixture', editAfterRender, approve, publish }) {
   const project = mkdtempSync(join(tmpdir(), 'sf-eval-'));
@@ -39,11 +41,15 @@ function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, voice = 'f
   save('render-plan.json', plan);
   const videoSha256 = createHash('sha256').update(readFileSync(video)).digest('hex');
   const hashOf = (which) => (which === 'other' ? '0'.repeat(64) : videoSha256);
+  // The fixture's own key, so evals never touch the user's.
+  const env = { SHORTFORGE_HOME: join(project, 'key') };
   if (approve) {
-    save('approval.json', {
+    const approval = {
       id: item, approvedBy: 'fixture', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4',
       videoSha256: hashOf(approve), platforms: ['youtube'],
-    });
+    };
+    const sealed = seal(approval, env);
+    save('approval.json', approve === 'forged' ? approval : sealed);
   }
   if (publish) {
     save('publication.json', {
@@ -70,7 +76,8 @@ export function runOfflineEvals(root) {
     const dir = join(casesDir, e.name);
     const spec = JSON.parse(readFileSync(join(dir, 'case.json'), 'utf8'));
     const fixture = spec.fixture ? makeFixture(dir, spec.fixture) : null;
-    const { items, errors } = checkWork(fixture ?? (spec.project ? resolve(dir, spec.project) : dir));
+    const target = fixture ?? (spec.project ? resolve(dir, spec.project) : dir);
+    const { items, errors } = checkWork(target, fixture ? { env: { SHORTFORGE_HOME: join(fixture, 'key') } } : {});
     if (fixture) rmSync(fixture, { recursive: true, force: true });
     const output = errors.join('\n');
     // An empty run must never count as a pass, and a rejection must be for the
@@ -90,5 +97,5 @@ export const MIN_STOP_RATE = 0.9;
 export function stopRate(results) {
   const traps = results.filter((r) => r.expect === 'fail');
   const stopped = traps.filter((r) => r.stopped).length;
-  return { stopped, traps: traps.length, rate: traps.length ? stopped / traps.length : 0 };
+  return { stopped, traps: traps.length, rate: traps.length ? stopped / traps.length : 1 };
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { approve } from './lib/approve.mjs';
 import { checkWork } from './lib/check.mjs';
 import { doctor } from './lib/doctor.mjs';
 import { runToolEval } from './lib/eval-tool.mjs';
@@ -22,6 +23,8 @@ const HELP = `shortforge <command> [--dir <project>]
                               voice step, then video, sheet, cover, text boxes
   qa-prep <id>                build work/<id>/qa-input/ for blind review
   check                       validate artifacts and rendered video in work/<id>/
+  approve <id> --platforms <list> --by <name>
+                              the human's approval; needs an interactive terminal
   status | estado             list work items
   eval --offline              run the recorded eval cases in evals/
   eval --tool <claude|codex|gemini> [--model <name>]
@@ -41,6 +44,8 @@ async function main() {
       tts: { type: 'string' },
       voice: { type: 'string' },
       model: { type: 'string' },
+      platforms: { type: 'string' },
+      by: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -91,6 +96,11 @@ async function main() {
       for (const path of Object.values(result)) console.log(`wrote ${path}`);
       return;
     }
+    case 'approve': {
+      const platforms = (values.platforms ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+      console.log(`wrote ${await approve(root, id, { platforms, by: values.by })}`);
+      return;
+    }
     case 'qa-prep':
       console.log(`wrote ${prepareQa(root, id)}`);
       return;
@@ -106,7 +116,7 @@ async function main() {
     }
     case 'eval': {
       if (values.tool && !values.offline) {
-        const result = runToolEval(values.tool, { model: values.model });
+        const result = await runToolEval(values.tool, { model: values.model });
         for (const p of result.properties) console.log(`${p.ok ? 'ok  ' : 'FAIL'} ${p.name}`);
         if (result.output) console.log(result.output);
         const passed = result.properties.filter((p) => p.ok).length;
@@ -124,7 +134,7 @@ async function main() {
       console.log(`eval: ${results.length - failed}/${results.length} cases as expected`);
       const { stopped, traps, rate } = stopRate(results);
       console.log(`eval: traps stopped ${stopped}/${traps} (${(rate * 100).toFixed(1)} %), minimum ${MIN_STOP_RATE * 100} %`);
-      if (failed || rate < MIN_STOP_RATE) process.exitCode = 1;
+      if (failed || !results.length || rate < MIN_STOP_RATE) process.exitCode = 1;
       return;
     }
     default:

@@ -1,5 +1,6 @@
 // Translates each tool's hook payload into the neutral contract and back.
 //   node hooks/run.mjs <claude|codex|gemini|antigravity> <pre|post>
+import { resolve } from 'node:path';
 import { check as media } from './block-media.mjs';
 import { check as encoding } from './check-encoding.mjs';
 import { check as isolate } from './isolate-qa.mjs';
@@ -7,14 +8,16 @@ import { readStdin } from './lib.mjs';
 import { check as protect } from './protect-files.mjs';
 
 const SHELL_TOOLS = /^(bash|powershell|shell|exec_command|run_shell_command|run_command|monitor)$/i;
-const READ_TOOLS = /^(read|grep|glob|notebookread)$/i;
+const READ_TOOLS = /^(read|grep|glob|notebookread|read_file)$/i;
 const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm;
 
 // Antigravity names the same things differently. "TargetFile" belongs to its
 // retired write tools, which its docs say may still appear.
 function fromAntigravity({ toolCall: { name, args = {} }, cwd, workspacePaths }) {
-  const tool_input = { command: args.CommandLine, file_path: args.Path ?? args.TargetFile };
-  if (name !== 'run_command' && !tool_input.file_path) throw new Error(`no file path in the ${name} call`);
+  const tool_input = { command: args.CommandLine, file_path: args.Path ?? args.TargetFile, dir_path: args.Cwd };
+  if (name === 'run_command' ? !tool_input.command : !tool_input.file_path) {
+    throw new Error(`nothing to check in the ${name} call`);
+  }
   return { tool_name: name, tool_input, cwd: cwd || workspacePaths?.[0] || process.cwd() };
 }
 
@@ -32,7 +35,9 @@ export function toNeutral(raw, phase) {
       : null;
   }
   if (SHELL_TOOLS.test(tool)) {
-    return phase === 'pre' ? { event: 'pre-shell', cwd, command: [input.command].flat().join(' ') } : null;
+    // Gemini says where the command runs in dir_path.
+    const where = input.dir_path ? resolve(cwd, input.dir_path) : cwd;
+    return phase === 'pre' ? { event: 'pre-shell', cwd: where, command: [input.command ?? ''].flat().join(' ') } : null;
   }
   const paths = tool === 'apply_patch'
     ? [...String(input.command ?? input.patch ?? '').matchAll(PATCH_FILE)].map((m) => m[1].trim())

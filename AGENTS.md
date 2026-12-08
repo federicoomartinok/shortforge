@@ -12,8 +12,9 @@ are guardrails, not a security boundary.
 1. **Nothing is published without a human approval** (`work/<id>/approval.json`),
    and uploads default to private or draft. A public mistake cannot be undone.
    Control: check `approval`. The private default has no control yet.
-2. **Never create or edit `approval.json`.** Only the human writes it.
-   Control: hook `protect-files`.
+2. **Never create or edit `approval.json`.** Only the human writes it, by running
+   `shortforge approve` themselves. Never run that command or read its key.
+   Control: hook `protect-files`, check `approval`.
 3. **Facts need a source.** Without one, mark the fact `unverified` and do not
    state it. Invented figures destroy trust.
    Control: check `facts` (numbers and cited facts only).
@@ -21,7 +22,9 @@ are guardrails, not a security boundary.
    material with a saved permission. Record license and source per asset.
    Control: check `assets` (images only).
 5. **Never play audio or video on the computer.** Inspect files with probes and
-   contact sheets; someone may be using the machine.
+   contact sheets; someone may be using the machine. This covers every way of running
+   a command, background monitors and skill commands included: no `ffplay`,
+   `vlc`, `mpv`, `afplay`, nor `open` or `start` on a media file.
    Control: hook `block-media`.
 6. **One id, one folder, one owner.** Work in `work/<id>/`; do not touch an item
    whose `state.json` names another owner.
