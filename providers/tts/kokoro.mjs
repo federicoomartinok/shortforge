@@ -23,12 +23,75 @@ async function library(projectDir) {
   }
 }
 
+// kokoro-js tokenizes with truncation on, which silently drops whatever exceeds
+// the model limit. The tokenizer is wrapped to turn that into an error.
+const MAX_TOKENS = 512;
+const CHUNK_CHARS = 300;
+class TooLong extends Error {}
+const guarded = new WeakMap();
+
+function guard(model) {
+  if (!guarded.has(model)) {
+    const original = model.tokenizer;
+    const state = { calls: 0 };
+    model.tokenizer = (text, options) => {
+      state.calls += 1;
+      const encoded = original(text, { ...options, truncation: false });
+      if (encoded.input_ids.dims.at(-1) > MAX_TOKENS) throw new TooLong();
+      return encoded;
+    };
+    guarded.set(model, state);
+  }
+  return guarded.get(model);
+}
+
+/** Groups sentences into pieces of reasonable size, without losing a word. */
+export function split(text, size = CHUNK_CHARS) {
+  const pieces = [];
+  for (const sentence of text.trim().split(/(?<=[.!?;:])\s+/)) {
+    if (pieces.length && pieces.at(-1).length + sentence.length < size) pieces[pieces.length - 1] += ` ${sentence}`;
+    else pieces.push(sentence);
+  }
+  return pieces;
+}
+
+async function speak(model, state, text, voice) {
+  const before = state.calls;
+  try {
+    const audio = await model.generate(text, { voice });
+    // If the library stops using this tokenizer, the guard is blind: stop.
+    if (state.calls === before) throw new Error('kokoro-js changed: cannot verify that the narration is complete');
+    return [audio];
+  } catch (error) {
+    if (!(error instanceof TooLong)) throw error;
+    const words = text.split(/\s+/);
+    if (words.length < 2) throw new Error(`narration has a word too long to speak: "${text.slice(0, 40)}..."`);
+    const half = Math.ceil(words.length / 2);
+    return [
+      ...await speak(model, state, words.slice(0, half).join(' '), voice),
+      ...await speak(model, state, words.slice(half).join(' '), voice),
+    ];
+  }
+}
+
+/** Speaks the whole text, in as many pieces as the model needs. */
+export async function speakAll(model, text, voice = DEFAULT_VOICE) {
+  const state = guard(model);
+  const parts = [];
+  for (const piece of split(text)) parts.push(...await speak(model, state, piece, voice));
+  const samples = new Float32Array(parts.reduce((sum, p) => sum + p.audio.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    samples.set(part.audio, offset);
+    offset += part.audio.length;
+  }
+  return { samples, sampleRate: parts[0].sampling_rate };
+}
+
 export async function synthesize({ text, language = 'en', voice, projectDir }) {
   if (!/^en\b/i.test(language)) {
     throw new Error(`the kokoro provider supports English only, not "${language}"`);
   }
   loading ??= library(projectDir).then(({ KokoroTTS }) => KokoroTTS.from_pretrained(MODEL, { dtype: 'q8', device: 'cpu' }));
-  const model = await loading;
-  const audio = await model.generate(text, { voice: voice || DEFAULT_VOICE });
-  return { samples: audio.audio, sampleRate: audio.sampling_rate };
+  return speakAll(await loading, text, voice || DEFAULT_VOICE);
 }
