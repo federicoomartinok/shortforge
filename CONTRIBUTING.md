@@ -14,7 +14,7 @@ Every change goes through a branch and a pull request; do not commit to `main`.
 Fill in the template: what changes, why, how it was tested. These checks must
 pass: `tests`, `privacy-scan`, `sync-check`, `evals`. The `render` job uploads the
 demo video as a workflow artifact; never commit rendered media. The one
-exception is the generated demo media in `assets/demo/`.
+exception is the demo GIF in the README.
 
 A review gets at most two rounds of fixes. If findings remain after that, the
 repository owner decides whether to merge, keep working or close.

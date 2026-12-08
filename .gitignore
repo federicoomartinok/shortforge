@@ -21,4 +21,5 @@ qa-input/
 *.mov
 *.wav
 *.mp3
-!assets/demo/planet-short.mp4
+# The demo mp4 ships as a release download, not in the repository.
+assets/demo/*.mp4

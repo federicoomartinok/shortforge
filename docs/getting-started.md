@@ -50,7 +50,7 @@ shortforge check --dir examples/demo-channel
 ```
 
 The animation in the README is the start of that demo video (`npm run demo:gif`
-rebuilds it and the mp4). Its [render plan layers](render-plan.md) draw
+rebuilds it, plus a local mp4). Its [render plan layers](render-plan.md) draw
 everything without image files.
 
 The demo uses a **silent voice**, which makes a draft: no sound, timing estimated
