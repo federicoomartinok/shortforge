@@ -1,5 +1,47 @@
 # Tool support
 
+[Back to the README](../README.md)
+
+## One shared core
+
+A **skill** is a file with instructions for one kind of task. A **role** is the
+job description of an agent. A **schema** describes what a data file must contain.
+
+The instructions are written once, in a shared core:
+
+- `AGENTS.md`: the rules every agent follows;
+- skills and roles, as described above;
+- schemas, which describe the artifacts;
+- **hooks**: small scripts that your AI tool runs before or after an action, to
+  block it or warn you. For example, they block common ways of playing sound on
+  your computer or editing your approval. `sync` sets them up for Claude Code,
+  Codex and Gemini CLI only; other tools rely on the instructions.
+
+Each AI tool expects its files in its own places. `shortforge sync` writes them
+for you from the shared core. The part that does this for one tool is called an
+**adapter**.
+
+```mermaid
+flowchart LR
+  subgraph core["Shared core: the only thing you edit"]
+    A["AGENTS.md"]
+    K["skills"]
+    R["roles"]
+    J["schemas"]
+    H["hooks"]
+  end
+  K --> S(["shortforge sync"])
+  R --> S
+  S --> CC["Claude Code<br/>.claude/"]
+  S --> CX["Codex<br/>.codex/"]
+  S --> GM["Gemini CLI<br/>.gemini/"]
+  S --> AG["Antigravity<br/>.agents/agents/"]
+  A -. read directly .-> CC & CX & GM & AG
+  H -. run by each tool .-> CC & CX & GM
+```
+
+## What is generated and tested
+
 What `sync` generates. "Tested" means with simulated events in `test/`, not a
 live session, unless stated.
 

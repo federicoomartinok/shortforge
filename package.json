@@ -19,7 +19,8 @@
     "README.es.md",
     "engine/",
     "providers/",
-    "THIRD_PARTY.md"
+    "THIRD_PARTY.md",
+    "docs/"
   ],
   "engines": {
     "node": ">=20.12"

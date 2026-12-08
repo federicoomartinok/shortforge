@@ -19,6 +19,19 @@ exception is the demo GIF in the README.
 A review gets at most two rounds of fixes. If findings remain after that, the
 repository owner decides whether to merge, keep working or close.
 
+A **pull request** is a proposal to merge your work into the main version.
+**CI** means the automatic checks that run on it.
+
+```mermaid
+flowchart LR
+  B["Your branch"] --> P["Pull request"] --> CI{"Checks pass?"}
+  CI -- no --> F["Fix"]
+  CI -- yes --> RV{"Review<br/>found problems?"}
+  RV -- "yes, up to 2 rounds" --> F
+  F --> P
+  RV -- no --> M["Merge"]
+```
+
 ## Rules
 
 - Code, skills and docs are in English (`README.es.md` and its diagrams are
