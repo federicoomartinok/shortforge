@@ -25,6 +25,8 @@ Make short vertical videos with AI agents, and keep the final say.
 
 ## Quick start
 
+<img src="assets/demo/venus-day.gif" alt="The demo video: captions about a day on Venus on plain backgrounds" width="130" align="right">
+
 Needs [Node.js](https://nodejs.org) 20.12+, and
 [FFmpeg](docs/getting-started.md#install) 6+ to build videos.
 
@@ -37,15 +39,13 @@ shortforge init --dir ../my-channel --tool claude,codex,gemini
 Then open `my-channel` in your AI tool and ask for a video.
 [Full guide and demo](docs/getting-started.md).
 
-<img src="assets/demo/venus-day.gif" alt="The demo video: captions about a day on Venus on plain backgrounds" width="180">
-
 ## Who does what
 
 Each step has its own job, from research to your approval.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/roles-cards.dark.svg">
-  <img src="assets/diagrams/roles-cards.svg" alt="One card per step: research, script, render, blind QA (a review without the script), human approval, and publishing, which is not built yet." width="920">
+  <img src="assets/diagrams/roles-cards.svg" alt="One card per step: research, script, render, blind QA (a review without the script), human approval, and publishing, which is not built yet." width="720">
 </picture>
 
 ## One core, several tools
@@ -54,7 +54,7 @@ You edit one set of files, and `shortforge sync` writes what each tool expects.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture.dark.svg">
-  <img src="assets/diagrams/architecture.svg" alt="The shared core (rules, skills, roles, schemas, hooks) goes through shortforge sync to Claude Code, Codex and Gemini CLI or Antigravity. Cursor, OpenCode, Devin or Windsurf and Copilot have no setup yet." width="920">
+  <img src="assets/diagrams/architecture.svg" alt="The shared core (rules, skills, roles, schemas, hooks) goes through shortforge sync to Claude Code, Codex and Gemini CLI or Antigravity. Cursor, OpenCode, Devin or Windsurf and Copilot have no setup yet." width="720">
 </picture>
 
 ## How changes are made
@@ -63,7 +63,7 @@ Every change to ShortForge is checked automatically and reviewed before it lands
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/pr-cycle.dark.svg">
-  <img src="assets/diagrams/pr-cycle.svg" alt="A change goes from a branch to a pull request, automatic checks, a review, at most two rounds of fixes, and merge." width="920">
+  <img src="assets/diagrams/pr-cycle.svg" alt="A change goes from a branch to a pull request, automatic checks, a review, at most two rounds of fixes, and merge." width="720">
 </picture>
 
 ## Compatibility

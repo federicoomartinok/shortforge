@@ -27,6 +27,8 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
 
 ## Inicio rápido
 
+<img src="assets/demo/venus-day.gif" alt="El video de ejemplo: subtítulos en inglés sobre un día en Venus, con fondos lisos" width="130" align="right">
+
 Necesitas [Node.js](https://nodejs.org) 20.12 o más nuevo, y
 [FFmpeg](docs/getting-started.md#install) 6 o más nuevo para crear videos.
 
@@ -39,15 +41,13 @@ shortforge init --dir ../mi-canal --tool claude,codex,gemini
 Después abre `mi-canal` en tu herramienta de IA y pide un video.
 [Guía completa y ejemplo](docs/getting-started.md) (en inglés).
 
-<img src="assets/demo/venus-day.gif" alt="El video de ejemplo: subtítulos en inglés sobre un día en Venus, con fondos lisos" width="180">
-
 ## Quién hace qué
 
 Cada paso tiene su tarea, desde la investigación hasta tu aprobación.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/roles-cards.es.dark.svg">
-  <img src="assets/diagrams/roles-cards.es.svg" alt="Una tarjeta por paso: investigación, guion, render, QA ciego (una revisión sin ver el guion), aprobación humana y publicación, que aún no existe." width="920">
+  <img src="assets/diagrams/roles-cards.es.svg" alt="Una tarjeta por paso: investigación, guion, render, QA ciego (una revisión sin ver el guion), aprobación humana y publicación, que aún no existe." width="720">
 </picture>
 
 ## Un núcleo, varias herramientas
@@ -57,7 +57,7 @@ herramienta.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture.es.dark.svg">
-  <img src="assets/diagrams/architecture.es.svg" alt="El núcleo común (reglas, skills, roles, schemas, hooks) pasa por shortforge sync hacia Claude Code, Codex y Gemini CLI o Antigravity. Cursor, OpenCode, Devin o Windsurf y Copilot aún no tienen configuración." width="920">
+  <img src="assets/diagrams/architecture.es.svg" alt="El núcleo común (reglas, skills, roles, schemas, hooks) pasa por shortforge sync hacia Claude Code, Codex y Gemini CLI o Antigravity. Cursor, OpenCode, Devin o Windsurf y Copilot aún no tienen configuración." width="720">
 </picture>
 
 ## Cómo se hacen los cambios
@@ -67,7 +67,7 @@ incorporarse.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/pr-cycle.es.dark.svg">
-  <img src="assets/diagrams/pr-cycle.es.svg" alt="Un cambio va de una rama a un pull request, controles automáticos, una revisión, como máximo dos rondas de correcciones, y merge." width="920">
+  <img src="assets/diagrams/pr-cycle.es.svg" alt="Un cambio va de una rama a un pull request, controles automáticos, una revisión, como máximo dos rondas de correcciones, y merge." width="720">
 </picture>
 
 ## Compatibilidad
