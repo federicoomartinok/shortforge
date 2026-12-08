@@ -28,11 +28,10 @@ if (errors.length) throw new Error(errors.join('\n'));
 const assets = join(root, 'assets', 'demo');
 mkdirSync(assets, { recursive: true });
 copyFileSync(mp4, join(assets, 'planet-short.mp4'));
-// Six seconds: the dive, the hook and the first counter. A light denoise and
-// no dithering keep the moving starfield from bloating the file.
+// Seven seconds: the first fact and the move to the second.
 ffmpeg([
-  '-y', '-t', '6', '-i', mp4,
-  '-vf', 'fps=12,scale=480:-1:flags=lanczos,gblur=sigma=0.6,hqdn3d=6:5:6:5,split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle',
+  '-y', '-t', '7', '-i', mp4,
+  '-vf', 'fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle',
   '-loop', '0', join(assets, 'planet-short.gif'),
 ]);
 for (const name of ['planet-short.mp4', 'planet-short.gif']) {

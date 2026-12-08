@@ -30,9 +30,9 @@ test('note: rendered below the captions, verified, and numbers in it need a fact
   save('out/textBoxes.json', boxes);
 
   const script = json('script.json');
-  script.scenes[4].note = 'Seen 7 times';
+  script.scenes[3].note = 'Seen 7 times';
   save('script.json', script);
   const errors = checkWork(project).errors.join('\n');
   assert.match(errors, /changed since this render/);
-  assert.match(errors, /scene s5 states a number without citing/);
+  assert.match(errors, /scene s4 states a number without citing/);
 });

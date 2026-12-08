@@ -33,10 +33,10 @@ the agent is told to wait for you.
 ## See it in action
 
 <p align="center">
-  <img src="assets/demo/planet-short.gif" alt="The demo video: a ringed blue planet in space with the caption It may rain glass" width="300">
+  <img src="assets/demo/planet-short.gif" alt="The demo video: a blue planet on a dark background under the figure 5,400 mph" width="300">
 </p>
 
-[Watch the demo with sound][demo-video] (17 s, made by the engine; the planet
+[Watch the demo with sound][demo-video] (15 s, made by the engine; the planet
 is an artist's impression).
 
 ## Quick start

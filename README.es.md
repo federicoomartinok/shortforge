@@ -35,10 +35,10 @@ que no tapan los botones de la app, y **loudness** es cuán fuerte suena. En una
 ## Míralo en acción
 
 <p align="center">
-  <img src="assets/demo/planet-short.gif" alt="El video de ejemplo: un planeta azul con anillo y el texto en inglés It may rain glass" width="300">
+  <img src="assets/demo/planet-short.gif" alt="El video de ejemplo: un planeta azul sobre fondo oscuro bajo la cifra 5,400 mph, en inglés" width="300">
 </p>
 
-[Mira el ejemplo con sonido][demo-video] (17 s, en inglés, hecho por el motor;
+[Mira el ejemplo con sonido][demo-video] (15 s, en inglés, hecho por el motor;
 el planeta es una representación artística).
 
 ## Inicio rápido

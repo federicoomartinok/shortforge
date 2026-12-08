@@ -1,9 +1,9 @@
 {
   "id": "glass-rain",
   "title": "The planet where it may rain glass",
-  "brief": "A 15 second hook on HD 189733b: possible sideways glass rain, wind speed, distance and year length. Glass rain is a model-based possibility, so always say may.",
+  "brief": "A calm 15 second piece on HD 189733b: possible sideways glass rain and its winds, distance and year length, one fact per scene. Glass rain is a possibility, so always say may.",
   "language": "en",
-  "hypothesis": "Opening on glass rain over a dive into the planet keeps viewers past the first three seconds.",
+  "hypothesis": "One large figure and a quiet frame keep attention better than a busy one.",
   "targetSeconds": 15,
   "platforms": [
     "youtube",

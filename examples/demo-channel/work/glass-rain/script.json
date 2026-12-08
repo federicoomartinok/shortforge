@@ -5,47 +5,39 @@
   "scenes": [
     {
       "id": "s1",
-      "narration": "On this blue planet, it may rain glass.",
-      "onScreen": "IT MAY RAIN GLASS",
-      "visual": "Dive from deep space to a blue banded gas giant.",
+      "narration": "It may rain glass here, sideways. Winds reach about 5,400 mph.",
+      "onScreen": "5,400 mph",
+      "visual": "A flat blue disc with a soft night side.",
       "facts": [
-        "f1"
+        "f1",
+        "f2"
       ],
       "note": "Artist's impression"
     },
     {
       "id": "s2",
-      "narration": "Sideways, in winds of about 5,400 miles an hour.",
-      "onScreen": "5,400 mph",
-      "visual": "Shards streak across the planet while the speed counts up.",
+      "narration": "It is 63 light-years from Earth.",
+      "onScreen": "63 light-years",
+      "visual": "The same disc, small and far.",
       "facts": [
-        "f1",
-        "f2"
-      ]
+        "f3"
+      ],
+      "note": "Artist's impression"
     },
     {
       "id": "s3",
-      "narration": "It is 63 light-years from Earth.",
-      "onScreen": "63 light-years",
-      "visual": "The planet shrinks into the distance; counter.",
-      "facts": [
-        "f3"
-      ]
-    },
-    {
-      "id": "s4",
-      "narration": "And its year lasts just 2.2 days.",
-      "onScreen": "A year: 2.2 days",
-      "visual": "A moon marker laps the planet; counter.",
+      "narration": "Its year lasts just 2.2 days.",
+      "onScreen": "2.2 days",
+      "visual": "A thin orbit around a star, with a dot going round it.",
       "facts": [
         "f4"
       ]
     },
     {
-      "id": "s5",
+      "id": "s4",
       "narration": "Follow Pocket Orbit for more.",
-      "onScreen": "FOLLOW POCKET ORBIT",
-      "visual": "Closing call to action for the fictional channel.",
+      "onScreen": "Pocket Orbit",
+      "visual": "The disc again, as the closing.",
       "note": "Artist's impression"
     }
   ]

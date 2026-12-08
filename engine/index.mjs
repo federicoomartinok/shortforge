@@ -11,7 +11,7 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { mix } from './audio.mjs';
-import { chunks, contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH, wordTimes } from './draw.mjs';
+import { chunks, contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from './draw.mjs';
 import { ffmpegPipe } from './ffmpeg.mjs';
 import { fingerprint } from './fingerprint.mjs';
 
@@ -40,30 +40,32 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       image = await loadImage(readFileSync(file));
     }
     const end = start + planned.seconds;
+    // Space scenes center on the frame, as far as the safe area (wider on the
+    // right) allows, so text lines up with the planet.
+    const space = ['stars', 'planet', 'orbit'].some(layer);
+    const center = (b) => (space ? { ...b, x: Math.max(safe.x, Math.min(Math.round((WIDTH - b.width) / 2), safe.x + safe.width - b.width)) } : b);
     const text = layer('text');
-    const counter = layer('counter');
+    const fade = (l) => (l?.animate === 'fade' ? 0.7 : 0);
     const title = text && scene.onScreen ? [{
-      ...layout(measure, scene.onScreen, 'text', safe, text.size),
-      color: text.color,
-      enter: text.animate === 'pop' ? 0.35 : 0,
-      count: counter ? Math.min(counter.seconds ?? 1.2, planned.seconds * 0.7) : 0,
-      start,
-      end,
+      ...layout(measure, scene.onScreen, 'text', safe, { max: text.size }), color: text.color, fade: fade(text), start, end,
     }] : [];
     const note = layer('note') && scene.note ? [{ ...layout(measure, scene.note, 'note', safe), start, end }] : [];
     // Captions move up to leave the footnote its line.
     const above = note.length ? { ...safe, height: safe.height - note[0].height } : safe;
     const caption = layer('caption');
-    const parts = caption ? chunks(scene.narration) : [];
+    // A plain caption is one line of text with no plate behind it.
+    const plain = caption?.plate === false;
+    const parts = caption ? chunks(scene.narration, plain ? 6 : 7) : [];
     const letters = parts.reduce((sum, p) => sum + p.length, 0);
     let at = start;
     const captions = parts.map((part) => {
-      const block = { ...layout(measure, part, 'caption', above, caption.size), start: at, end: at + (planned.seconds * part.length) / letters };
+      const block = {
+        ...layout(measure, part, 'caption', above, { max: caption.size, look: plain ? 'line' : 'caption' }),
+        fade: fade(caption) / 2,
+        start: at,
+        end: at + (planned.seconds * part.length) / letters,
+      };
       at = block.end;
-      if (caption.karaoke) {
-        block.words = wordTimes(block.lines, block.start, block.end);
-        block.highlight = caption.color ?? '#22d3ee';
-      }
       return block;
     });
     result.push({
@@ -72,10 +74,9 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       start,
       end,
       color: layer('background')?.color,
-      accent: text?.color,
       layers: planned.layers,
       image,
-      blocks: [...title, ...captions, ...note],
+      blocks: [...title, ...captions, ...note].map(center),
       audioFile: planned.audio ? inside(workDir, planned.audio) : null,
     });
     start = end;
@@ -99,7 +100,6 @@ export async function render(plan, context) {
     const scene = sceneAt(time);
     return {
       color: scene.color,
-      accent: scene.accent,
       layers: scene.layers,
       local: time - scene.start,
       image: scene.image,
@@ -134,7 +134,7 @@ export async function render(plan, context) {
     return captions.length ? captions.map((b) => (b.start + b.end) / 2) : [(s.start + s.end) / 2];
   })];
   writeFileSync(join(tmp, 'sheet.jpg'), await contactSheet(moments.map(shotAt), safe).encode('jpeg', 88));
-  // Late in the first scene, once entrances and the opening dive have settled.
+  // Late in the first scene, once its entrances have settled.
   const first = shotAt(scenes[0].seconds * 0.8);
   drawFrame(ctx, { ...first, blocks: first.blocks.filter((b) => b.kind !== 'caption') });
   writeFileSync(join(tmp, 'cover.jpg'), await canvas.encode('jpeg', 92));

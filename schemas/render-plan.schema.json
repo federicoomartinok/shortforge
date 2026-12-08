@@ -73,11 +73,8 @@
                     "text",
                     "caption",
                     "stars",
-                    "glow",
                     "planet",
                     "orbit",
-                    "rain",
-                    "counter",
                     "note"
                   ]
                 },
@@ -93,6 +90,11 @@
                   "type": "integer",
                   "minimum": 0
                 },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 200
+                },
                 "x": {
                   "type": "number"
                 },
@@ -103,24 +105,6 @@
                   "type": "number",
                   "exclusiveMinimum": 0,
                   "maximum": 1500
-                },
-                "strength": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 1
-                },
-                "count": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 2000
-                },
-                "zoom": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "seconds": {
-                  "type": "number",
-                  "exclusiveMinimum": 0
                 },
                 "from": {
                   "type": "object",
@@ -139,35 +123,16 @@
                     }
                   }
                 },
-                "style": {
-                  "enum": [
-                    "bands",
-                    "continents"
-                  ]
-                },
-                "colors": {
-                  "type": "array",
-                  "minItems": 2,
-                  "items": {
-                    "type": "string",
-                    "pattern": "^#[0-9a-fA-F]{6}$"
-                  }
-                },
-                "atmosphere": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "period": {
+                "seconds": {
                   "type": "number",
                   "exclusiveMinimum": 0
                 },
-                "body": {
-                  "enum": [
-                    "moon",
-                    "ring"
-                  ]
+                "flatten": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
                 },
-                "distance": {
+                "period": {
                   "type": "number",
                   "exclusiveMinimum": 0
                 },
@@ -176,27 +141,12 @@
                   "exclusiveMinimum": 0,
                   "maximum": 220
                 },
-                "flatten": {
-                  "type": "number",
-                  "exclusiveMinimum": 0,
-                  "maximum": 1
-                },
-                "tilt": {
-                  "type": "number"
-                },
-                "phase": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "slope": {
-                  "type": "number"
-                },
                 "animate": {
                   "enum": [
-                    "pop"
+                    "fade"
                   ]
                 },
-                "karaoke": {
+                "plate": {
                   "type": "boolean"
                 }
               },
@@ -212,7 +162,7 @@
                   "asset"
                 ]
               },
-              "description": "One layer of a scene. Space layers draw in the order listed; text and captions are always on top. See docs/render-plan.md."
+              "description": "One layer of a scene. Space layers draw in the order listed; text, captions and notes are always on top. See docs/render-plan.md."
             }
           }
         }
