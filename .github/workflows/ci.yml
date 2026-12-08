@@ -75,16 +75,17 @@ jobs:
       # FFmpeg is not bundled.
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
-      # Silent voice: no model, no keys. The demo video is never committed.
+      # Silent voice: no model, no keys. The committed demo in assets/demo is voiced
+      # and made locally, so it is not compared here.
       - run: npm run demo
       - run: npm run check
-      - run: node cli/index.mjs qa-prep venus-day --dir examples/demo-channel
+      - run: node cli/index.mjs qa-prep glass-rain --dir examples/demo-channel
       - uses: actions/upload-artifact@v4
         with:
           name: demo-video
           path: |
-            examples/demo-channel/work/venus-day/out/video.mp4
-            examples/demo-channel/work/venus-day/out/sheet.jpg
-            examples/demo-channel/work/venus-day/out/cover.jpg
-            examples/demo-channel/work/venus-day/out/textBoxes.json
+            examples/demo-channel/work/glass-rain/out/video.mp4
+            examples/demo-channel/work/glass-rain/out/sheet.jpg
+            examples/demo-channel/work/glass-rain/out/cover.jpg
+            examples/demo-channel/work/glass-rain/out/textBoxes.json
           if-no-files-found: error

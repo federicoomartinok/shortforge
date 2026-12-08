@@ -11,7 +11,7 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { mix } from './audio.mjs';
-import { chunks, contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from './draw.mjs';
+import { chunks, contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH, wordTimes } from './draw.mjs';
 import { ffmpegPipe } from './ffmpeg.mjs';
 import { fingerprint } from './fingerprint.mjs';
 
@@ -40,13 +40,27 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       image = await loadImage(readFileSync(file));
     }
     const end = start + planned.seconds;
-    const title = layer('text') && scene.onScreen ? [{ ...layout(measure, scene.onScreen, 'text', safe), start, end }] : [];
-    const parts = layer('caption') ? chunks(scene.narration) : [];
+    const text = layer('text');
+    const counter = layer('counter');
+    const title = text && scene.onScreen ? [{
+      ...layout(measure, scene.onScreen, 'text', safe, text.size),
+      color: text.color,
+      enter: text.animate === 'pop' ? 0.35 : 0,
+      count: counter ? Math.min(counter.seconds ?? 1.2, planned.seconds * 0.7) : 0,
+      start,
+      end,
+    }] : [];
+    const caption = layer('caption');
+    const parts = caption ? chunks(scene.narration) : [];
     const letters = parts.reduce((sum, p) => sum + p.length, 0);
     let at = start;
     const captions = parts.map((part) => {
-      const block = { ...layout(measure, part, 'caption', safe), start: at, end: at + (planned.seconds * part.length) / letters };
+      const block = { ...layout(measure, part, 'caption', safe, caption.size), start: at, end: at + (planned.seconds * part.length) / letters };
       at = block.end;
+      if (caption.karaoke) {
+        block.words = wordTimes(block.lines, block.start, block.end);
+        block.highlight = caption.color ?? '#22d3ee';
+      }
       return block;
     });
     result.push({
@@ -55,6 +69,8 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       start,
       end,
       color: layer('background')?.color,
+      accent: text?.color,
+      layers: planned.layers,
       image,
       blocks: [...title, ...captions],
       audioFile: planned.audio ? inside(workDir, planned.audio) : null,
@@ -80,6 +96,9 @@ export async function render(plan, context) {
     const scene = sceneAt(time);
     return {
       color: scene.color,
+      accent: scene.accent,
+      layers: scene.layers,
+      local: time - scene.start,
       image: scene.image,
       blocks: scene.blocks.filter((b) => time >= b.start - 1e-6 && time < b.end - 1e-6),
       time,
@@ -112,7 +131,8 @@ export async function render(plan, context) {
     return captions.length ? captions.map((b) => (b.start + b.end) / 2) : [(s.start + s.end) / 2];
   })];
   writeFileSync(join(tmp, 'sheet.jpg'), await contactSheet(moments.map(shotAt), safe).encode('jpeg', 88));
-  const first = shotAt(0);
+  // Late in the first scene, once entrances and the opening dive have settled.
+  const first = shotAt(scenes[0].seconds * 0.8);
   drawFrame(ctx, { ...first, blocks: first.blocks.filter((b) => b.kind === 'text') });
   writeFileSync(join(tmp, 'cover.jpg'), await canvas.encode('jpeg', 92));
 

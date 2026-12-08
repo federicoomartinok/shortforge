@@ -1,0 +1,403 @@
+{
+  "id": "glass-rain",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "voice": {
+    "provider": "silent"
+  },
+  "scenes": [
+    {
+      "scene": "s1",
+      "seconds": 3.5,
+      "audio": "out/audio/1.wav",
+      "layers": [
+        {
+          "type": "background",
+          "color": "#070b24"
+        },
+        {
+          "type": "glow",
+          "x": 0.9,
+          "y": 0.2,
+          "radius": 800,
+          "color": "#e879f9",
+          "strength": 0.28
+        },
+        {
+          "type": "glow",
+          "x": 0.05,
+          "y": 0.8,
+          "radius": 900,
+          "color": "#1d4ed8",
+          "strength": 0.4
+        },
+        {
+          "type": "stars",
+          "seed": 7,
+          "zoom": 2.2
+        },
+        {
+          "type": "planet",
+          "seed": 189733,
+          "style": "bands",
+          "period": 14,
+          "x": 0.46,
+          "y": 0.575,
+          "radius": 330,
+          "from": {
+            "y": 0.55,
+            "radius": 80
+          },
+          "seconds": 2.2
+        },
+        {
+          "type": "orbit",
+          "body": "ring",
+          "distance": 1.55,
+          "color": "#f472b6"
+        },
+        {
+          "type": "orbit",
+          "body": "moon",
+          "distance": 1.85,
+          "size": 0.13,
+          "period": 6,
+          "phase": 0.1,
+          "color": "#e879f9"
+        },
+        {
+          "type": "rain",
+          "seed": 3,
+          "count": 60
+        },
+        {
+          "type": "text",
+          "animate": "pop",
+          "size": 150,
+          "color": "#ffffff"
+        },
+        {
+          "type": "caption",
+          "karaoke": true,
+          "color": "#22d3ee",
+          "size": 76
+        }
+      ]
+    },
+    {
+      "scene": "s2",
+      "seconds": 3.9,
+      "audio": "out/audio/2.wav",
+      "layers": [
+        {
+          "type": "background",
+          "color": "#070b24"
+        },
+        {
+          "type": "glow",
+          "x": 0.9,
+          "y": 0.2,
+          "radius": 800,
+          "color": "#e879f9",
+          "strength": 0.28
+        },
+        {
+          "type": "glow",
+          "x": 0.05,
+          "y": 0.8,
+          "radius": 900,
+          "color": "#1d4ed8",
+          "strength": 0.4
+        },
+        {
+          "type": "stars",
+          "seed": 7
+        },
+        {
+          "type": "planet",
+          "seed": 189733,
+          "style": "bands",
+          "period": 14,
+          "x": 0.5,
+          "y": 0.595,
+          "radius": 400,
+          "from": {
+            "x": 0.46,
+            "y": 0.575,
+            "radius": 330
+          },
+          "seconds": 0.8
+        },
+        {
+          "type": "orbit",
+          "body": "ring",
+          "distance": 1.55,
+          "color": "#f472b6"
+        },
+        {
+          "type": "orbit",
+          "body": "moon",
+          "distance": 1.85,
+          "size": 0.13,
+          "period": 6,
+          "phase": 0.1,
+          "color": "#e879f9"
+        },
+        {
+          "type": "rain",
+          "seed": 3,
+          "count": 170
+        },
+        {
+          "type": "text",
+          "animate": "pop",
+          "size": 170,
+          "color": "#f472b6"
+        },
+        {
+          "type": "caption",
+          "karaoke": true,
+          "color": "#22d3ee",
+          "size": 76
+        },
+        {
+          "type": "counter",
+          "seconds": 1.3
+        }
+      ]
+    },
+    {
+      "scene": "s3",
+      "seconds": 2.7,
+      "audio": "out/audio/3.wav",
+      "layers": [
+        {
+          "type": "background",
+          "color": "#070b24"
+        },
+        {
+          "type": "glow",
+          "x": 0.9,
+          "y": 0.2,
+          "radius": 800,
+          "color": "#e879f9",
+          "strength": 0.28
+        },
+        {
+          "type": "glow",
+          "x": 0.05,
+          "y": 0.8,
+          "radius": 900,
+          "color": "#1d4ed8",
+          "strength": 0.4
+        },
+        {
+          "type": "stars",
+          "seed": 7
+        },
+        {
+          "type": "planet",
+          "seed": 189733,
+          "style": "bands",
+          "period": 14,
+          "x": 0.46,
+          "y": 0.565,
+          "radius": 210,
+          "from": {
+            "x": 0.5,
+            "y": 0.595,
+            "radius": 400
+          },
+          "seconds": 1
+        },
+        {
+          "type": "orbit",
+          "body": "ring",
+          "distance": 1.55,
+          "color": "#f472b6"
+        },
+        {
+          "type": "orbit",
+          "body": "moon",
+          "distance": 1.85,
+          "size": 0.13,
+          "period": 6,
+          "phase": 0.1,
+          "color": "#e879f9"
+        },
+        {
+          "type": "text",
+          "animate": "pop",
+          "size": 130,
+          "color": "#22d3ee"
+        },
+        {
+          "type": "caption",
+          "karaoke": true,
+          "color": "#22d3ee",
+          "size": 76
+        },
+        {
+          "type": "counter",
+          "seconds": 1.3
+        }
+      ]
+    },
+    {
+      "scene": "s4",
+      "seconds": 3.1,
+      "audio": "out/audio/4.wav",
+      "layers": [
+        {
+          "type": "background",
+          "color": "#070b24"
+        },
+        {
+          "type": "glow",
+          "x": 0.9,
+          "y": 0.2,
+          "radius": 800,
+          "color": "#e879f9",
+          "strength": 0.28
+        },
+        {
+          "type": "glow",
+          "x": 0.05,
+          "y": 0.8,
+          "radius": 900,
+          "color": "#1d4ed8",
+          "strength": 0.4
+        },
+        {
+          "type": "stars",
+          "seed": 7
+        },
+        {
+          "type": "planet",
+          "seed": 189733,
+          "style": "bands",
+          "period": 14,
+          "x": 0.46,
+          "y": 0.585,
+          "radius": 310,
+          "from": {
+            "x": 0.46,
+            "y": 0.565,
+            "radius": 210
+          },
+          "seconds": 0.8
+        },
+        {
+          "type": "orbit",
+          "body": "ring",
+          "distance": 1.55,
+          "color": "#f472b6"
+        },
+        {
+          "type": "orbit",
+          "body": "moon",
+          "distance": 1.85,
+          "size": 0.13,
+          "period": 6,
+          "phase": 0.1,
+          "color": "#e879f9"
+        },
+        {
+          "type": "text",
+          "animate": "pop",
+          "size": 140,
+          "color": "#f472b6"
+        },
+        {
+          "type": "caption",
+          "karaoke": true,
+          "color": "#22d3ee",
+          "size": 76
+        },
+        {
+          "type": "counter",
+          "seconds": 1.3
+        }
+      ]
+    },
+    {
+      "scene": "s5",
+      "seconds": 2.3,
+      "audio": "out/audio/5.wav",
+      "layers": [
+        {
+          "type": "background",
+          "color": "#070b24"
+        },
+        {
+          "type": "glow",
+          "x": 0.9,
+          "y": 0.2,
+          "radius": 800,
+          "color": "#e879f9",
+          "strength": 0.28
+        },
+        {
+          "type": "glow",
+          "x": 0.05,
+          "y": 0.8,
+          "radius": 900,
+          "color": "#1d4ed8",
+          "strength": 0.4
+        },
+        {
+          "type": "stars",
+          "seed": 7
+        },
+        {
+          "type": "planet",
+          "seed": 189733,
+          "style": "bands",
+          "period": 14,
+          "x": 0.46,
+          "y": 0.575,
+          "radius": 340,
+          "from": {
+            "x": 0.46,
+            "y": 0.585,
+            "radius": 310
+          },
+          "seconds": 0.8
+        },
+        {
+          "type": "orbit",
+          "body": "ring",
+          "distance": 1.55,
+          "color": "#f472b6"
+        },
+        {
+          "type": "orbit",
+          "body": "moon",
+          "distance": 1.85,
+          "size": 0.13,
+          "period": 6,
+          "phase": 0.1,
+          "color": "#e879f9"
+        },
+        {
+          "type": "rain",
+          "seed": 3,
+          "count": 60
+        },
+        {
+          "type": "text",
+          "animate": "pop",
+          "size": 140,
+          "color": "#ffffff"
+        },
+        {
+          "type": "caption",
+          "karaoke": true,
+          "color": "#22d3ee",
+          "size": 76
+        }
+      ]
+    }
+  ]
+}

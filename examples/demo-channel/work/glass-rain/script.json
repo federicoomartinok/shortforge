@@ -1,0 +1,50 @@
+{
+  "id": "glass-rain",
+  "title": "It may rain glass here",
+  "language": "en",
+  "scenes": [
+    {
+      "id": "s1",
+      "narration": "On this blue planet, it may rain glass.",
+      "onScreen": "IT MAY RAIN GLASS",
+      "visual": "Dive from deep space to a blue banded gas giant.",
+      "facts": [
+        "f1"
+      ]
+    },
+    {
+      "id": "s2",
+      "narration": "Sideways, in winds of about 4,500 miles an hour.",
+      "onScreen": "4,500 mph",
+      "visual": "Shards streak across the planet while the speed counts up.",
+      "facts": [
+        "f1",
+        "f2"
+      ]
+    },
+    {
+      "id": "s3",
+      "narration": "It is 63 light-years from Earth.",
+      "onScreen": "63 light-years",
+      "visual": "The planet shrinks into the distance; counter.",
+      "facts": [
+        "f3"
+      ]
+    },
+    {
+      "id": "s4",
+      "narration": "And its year lasts just 2.2 days.",
+      "onScreen": "A year: 2.2 days",
+      "visual": "A moon marker laps the planet; counter.",
+      "facts": [
+        "f4"
+      ]
+    },
+    {
+      "id": "s5",
+      "narration": "Follow Pocket Orbit for more.",
+      "onScreen": "FOLLOW POCKET ORBIT",
+      "visual": "Closing call to action for the fictional channel."
+    }
+  ]
+}

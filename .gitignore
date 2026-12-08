@@ -20,3 +20,4 @@ qa-input/
 *.mov
 *.wav
 *.mp3
+!assets/demo/planet-short.mp4

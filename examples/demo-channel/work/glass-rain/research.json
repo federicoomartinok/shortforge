@@ -1,0 +1,60 @@
+{
+  "id": "glass-rain",
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "HD 189733b is a deep blue planet where it possibly rains glass, sideways. The color comes from a hazy atmosphere with silicate particles, not from oceans.",
+      "status": "verified",
+      "sources": [
+        {
+          "url": "https://science.nasa.gov/missions/hubble/nasa-hubble-finds-a-true-blue-planet/",
+          "title": "NASA Hubble Finds a True Blue Planet (NASA, 2013)",
+          "accessed": "2026-12-08"
+        }
+      ]
+    },
+    {
+      "id": "f2",
+      "claim": "Winds on HD 189733b are about 4,500 mph.",
+      "status": "verified",
+      "sources": [
+        {
+          "url": "https://science.nasa.gov/missions/hubble/nasa-hubble-finds-a-true-blue-planet/",
+          "title": "NASA Hubble Finds a True Blue Planet (NASA, 2013)",
+          "accessed": "2026-12-08"
+        }
+      ],
+      "note": "Other NASA material gives different wind speeds (4,300 mph on 'Blue and Bizarre'). Say about."
+    },
+    {
+      "id": "f3",
+      "claim": "HD 189733b is 63 light-years away.",
+      "status": "verified",
+      "sources": [
+        {
+          "url": "https://science.nasa.gov/missions/hubble/nasa-hubble-finds-a-true-blue-planet/",
+          "title": "NASA Hubble Finds a True Blue Planet (NASA, 2013)",
+          "accessed": "2026-12-08"
+        }
+      ]
+    },
+    {
+      "id": "f4",
+      "claim": "One orbit of HD 189733b takes 2.2 days.",
+      "status": "verified",
+      "sources": [
+        {
+          "url": "https://science.nasa.gov/exoplanet-catalog/hd-189733-b/",
+          "title": "HD 189733 b (NASA Exoplanet Catalog)",
+          "accessed": "2026-12-08"
+        }
+      ]
+    },
+    {
+      "id": "f5",
+      "claim": "Glass rain has been directly observed on HD 189733b.",
+      "status": "unverified",
+      "note": "NASA words it as a possibility. Do not state it."
+    }
+  ]
+}
