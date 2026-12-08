@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 632" width="1040" height="632" role="img" aria-label="Un núcleo neutro, adaptadores generados">
+<title>Un núcleo neutro, adaptadores generados</title><style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:#16283c;text-anchor:middle}.h{font-size:18px;font-weight:700}.t{font-size:14px;font-weight:600}.s{font-size:12px;fill:#55677d}.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;fill:#1d6bc4}.g{font-size:12px;font-weight:600;fill:#1d6bc4}.l{text-anchor:start}.box{fill:#ffffff;stroke:#b9d0ec;stroke-width:1.2}.gate{fill:#fff4d6;stroke:#9a6200;stroke-width:1.8}.later{fill:none;stroke:#c3cedb;stroke-width:1.2;stroke-dasharray:4 4}.group{fill:none;stroke:#7da7da;stroke-width:1;stroke-dasharray:6 4}.i{fill:none;stroke:#1d6bc4;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.ig{stroke:#9a6200}.io{stroke:#55677d}.e{fill:none;stroke:#3b82d6;stroke-width:1.2;stroke-dasharray:5 5;animation:march 1s linear infinite}.x{stroke:#c3cedb;animation:none}.a{fill:#3b82d6}.ax{fill:#c3cedb}@keyframes march{to{stroke-dashoffset:-10}}@media (prefers-reduced-motion:reduce){.e{animation:none}.packet{display:none}}</style>
+<defs><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol><symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol><symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></symbol><symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol><symbol id="i-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></symbol><symbol id="i-webhook" viewBox="0 0 24 24"><path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/><path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06"/><path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8"/></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol><symbol id="i-square-terminal" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></symbol><symbol id="i-film" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></symbol><symbol id="i-clapperboard" viewBox="0 0 24 24"><path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/></symbol><symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol><symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol><symbol id="i-notebook-pen" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol></defs>
+<rect width="1040" height="632" rx="12" fill="#fbfdff"/>
+<text x="520" y="34" class="h">Un núcleo neutro, adaptadores generados</text>
+<rect x="16" y="64" width="150" height="400" rx="10" class="group"/>
+<text x="28" y="84" class="g l">Fuentes</text>
+<rect x="196" y="64" width="180" height="400" rx="10" class="group"/>
+<text x="208" y="84" class="g l">Núcleo neutro</text>
+<rect x="566" y="64" width="230" height="476" rx="10" class="group"/>
+<text x="578" y="84" class="g l">Herramientas de código</text>
+<rect x="826" y="64" width="198" height="106" rx="10" class="group"/>
+<text x="838" y="84" class="g l">Salida</text>
+<rect x="826" y="232" width="198" height="224" rx="10" class="group"/>
+<text x="838" y="252" class="g l">Publicar: aún no existe</text>
+<rect x="16" y="512" width="520" height="96" rx="10" class="group"/>
+<text x="28" y="532" class="g l">Memoria</text>
+<path id="e1" d="M536 276L556 276L556 333L578 333" class="e x"/>
+<path d="M0 0-7-4-7 4Z" class="ax" transform="translate(578 333)rotate(0)"/>
+<path id="e2" d="M536 276L556 276L556 387L578 387" class="e x"/>
+<path d="M0 0-7-4-7 4Z" class="ax" transform="translate(578 387)rotate(0)"/>
+<path id="e3" d="M536 276L556 276L556 441L578 441" class="e x"/>
+<path d="M0 0-7-4-7 4Z" class="ax" transform="translate(578 441)rotate(0)"/>
+<path id="e4" d="M536 276L556 276L556 495L578 495" class="e x"/>
+<path d="M0 0-7-4-7 4Z" class="ax" transform="translate(578 495)rotate(0)"/>
+<path id="e5" d="M925 156L925 232" class="e x"/>
+<path d="M0 0-7-4-7 4Z" class="ax" transform="translate(925 232)rotate(90)"/>
+<path id="e6" d="M354 564L384 564" class="e x"/>
+<path id="e7" d="M154 156L196 156" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(196 156)rotate(0)"/>
+<path id="e8" d="M154 261L196 261" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(196 261)rotate(0)"/>
+<path id="e9" d="M154 366L196 366" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(196 366)rotate(0)"/>
+<path id="e10" d="M376 276L406 276" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(406 276)rotate(0)"/>
+<path id="e11" d="M536 276L556 276L556 117L578 117" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(578 117)rotate(0)"/>
+<path id="e12" d="M536 276L556 276L556 171L578 171" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(578 171)rotate(0)"/>
+<path id="e13" d="M536 276L556 276L556 225L578 225" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(578 225)rotate(0)"/>
+<path id="e14" d="M536 276L556 276L556 279L578 279" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(578 279)rotate(0)"/>
+<path id="e15" d="M796 128L840 128" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(840 128)rotate(0)"/>
+<path id="e16" d="M286 464L286 512" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(286 512)rotate(90)"/>
+<rect x="28" y="130" width="126" height="52" rx="8" class="box"/>
+<use href="#i-globe" x="39" y="145" width="22" height="22" class="i "/>
+<text x="70" y="153" class="t l">Web</text>
+<text x="70" y="170" class="s l">investigación</text>
+<rect x="28" y="235" width="126" height="52" rx="8" class="box"/>
+<use href="#i-user" x="39" y="250" width="22" height="22" class="i "/>
+<text x="70" y="258" class="t l">Perfil</text>
+<text x="70" y="275" class="s l">tu canal</text>
+<rect x="28" y="340" width="126" height="52" rx="8" class="box"/>
+<use href="#i-image" x="39" y="355" width="22" height="22" class="i "/>
+<text x="70" y="363" class="t l">Material</text>
+<text x="70" y="380" class="s l">con licencia</text>
+<rect x="208" y="96" width="156" height="52" rx="8" class="box"/>
+<use href="#i-file-text" x="219" y="111" width="22" height="22" class="i "/>
+<text x="250" y="119" class="t l">AGENTS.md</text>
+<text x="250" y="136" class="s l">reglas</text>
+<rect x="208" y="168" width="156" height="52" rx="8" class="box"/>
+<use href="#i-puzzle" x="219" y="183" width="22" height="22" class="i "/>
+<text x="250" y="191" class="t l">skills</text>
+<text x="250" y="208" class="s l">cómo hacer un paso</text>
+<rect x="208" y="240" width="156" height="52" rx="8" class="box"/>
+<use href="#i-users" x="219" y="255" width="22" height="22" class="i "/>
+<text x="250" y="263" class="t l">roles</text>
+<text x="250" y="280" class="s l">quién hace qué</text>
+<rect x="208" y="312" width="156" height="52" rx="8" class="box"/>
+<use href="#i-braces" x="219" y="327" width="22" height="22" class="i "/>
+<text x="250" y="335" class="t l">schemas</text>
+<text x="250" y="352" class="s l">contratos</text>
+<rect x="208" y="384" width="156" height="52" rx="8" class="box"/>
+<use href="#i-webhook" x="219" y="399" width="22" height="22" class="i "/>
+<text x="250" y="407" class="t l">hooks</text>
+<text x="250" y="424" class="s l">scripts de guarda</text>
+<rect x="406" y="222" width="130" height="108" rx="8" class="box"/>
+<use href="#i-refresh-cw" x="459" y="234" width="24" height="24" class="i "/>
+<text x="471" y="278" class="t">sync</text>
+<text x="471" y="297" class="s">shortforge</text>
+<text x="471" y="313" class="s">genera archivos</text>
+<rect x="578" y="94" width="206" height="46" rx="8" class="box"/>
+<use href="#i-square-terminal" x="589" y="106" width="22" height="22" class="i "/>
+<text x="620" y="114" class="t l">Claude Code</text>
+<text x="620" y="131" class="s l">.claude/</text>
+<rect x="578" y="148" width="206" height="46" rx="8" class="box"/>
+<use href="#i-square-terminal" x="589" y="160" width="22" height="22" class="i "/>
+<text x="620" y="168" class="t l">Codex</text>
+<text x="620" y="185" class="s l">.codex/</text>
+<rect x="578" y="202" width="206" height="46" rx="8" class="box"/>
+<use href="#i-square-terminal" x="589" y="214" width="22" height="22" class="i "/>
+<text x="620" y="222" class="t l">Gemini CLI</text>
+<text x="620" y="239" class="s l">.gemini/</text>
+<rect x="578" y="256" width="206" height="46" rx="8" class="box"/>
+<use href="#i-square-terminal" x="589" y="268" width="22" height="22" class="i "/>
+<text x="620" y="276" class="t l">Antigravity</text>
+<text x="620" y="293" class="s l">.agents/agents/</text>
+<rect x="578" y="310" width="206" height="46" rx="8" class="later"/>
+<use href="#i-square-terminal" x="589" y="322" width="22" height="22" class="i io"/>
+<text x="620" y="330" class="t l">Cursor</text>
+<text x="620" y="347" class="s l">sin adaptador aún</text>
+<rect x="578" y="364" width="206" height="46" rx="8" class="later"/>
+<use href="#i-square-terminal" x="589" y="376" width="22" height="22" class="i io"/>
+<text x="620" y="384" class="t l">OpenCode</text>
+<text x="620" y="401" class="s l">sin adaptador aún</text>
+<rect x="578" y="418" width="206" height="46" rx="8" class="later"/>
+<use href="#i-square-terminal" x="589" y="430" width="22" height="22" class="i io"/>
+<text x="620" y="438" class="t l">Devin / Windsurf</text>
+<text x="620" y="455" class="s l">sin adaptador aún</text>
+<rect x="578" y="472" width="206" height="46" rx="8" class="later"/>
+<use href="#i-square-terminal" x="589" y="484" width="22" height="22" class="i io"/>
+<text x="620" y="492" class="t l">Copilot</text>
+<text x="620" y="509" class="s l">sin adaptador aún</text>
+<rect x="840" y="100" width="170" height="56" rx="8" class="box"/>
+<use href="#i-film" x="851" y="117" width="22" height="22" class="i "/>
+<text x="882" y="125" class="t l">video.mp4</text>
+<text x="882" y="142" class="s l">tú lo apruebas</text>
+<rect x="840" y="262" width="170" height="48" rx="8" class="later"/>
+<use href="#i-clapperboard" x="851" y="275" width="22" height="22" class="i io"/>
+<text x="882" y="291" class="t l">YouTube Shorts</text>
+<rect x="840" y="324" width="170" height="48" rx="8" class="later"/>
+<use href="#i-smartphone" x="851" y="337" width="22" height="22" class="i io"/>
+<text x="882" y="353" class="t l">TikTok</text>
+<rect x="840" y="386" width="170" height="48" rx="8" class="later"/>
+<use href="#i-smartphone" x="851" y="399" width="22" height="22" class="i io"/>
+<text x="882" y="415" class="t l">Reels</text>
+<rect x="28" y="536" width="150" height="56" rx="8" class="box"/>
+<use href="#i-folder" x="39" y="553" width="22" height="22" class="i "/>
+<text x="70" y="561" class="t l">work/&lt;id&gt;/</text>
+<text x="70" y="578" class="s l">estado, artefactos</text>
+<rect x="204" y="536" width="150" height="56" rx="8" class="box"/>
+<use href="#i-database" x="215" y="553" width="22" height="22" class="i "/>
+<text x="246" y="561" class="t l">memory/*.md</text>
+<text x="246" y="578" class="s l">Markdown plano</text>
+<rect x="384" y="536" width="140" height="56" rx="8" class="later"/>
+<use href="#i-notebook-pen" x="395" y="553" width="22" height="22" class="i io"/>
+<text x="426" y="561" class="t l">Obsidian</text>
+<text x="426" y="578" class="s l">vista opcional</text>
+<text x="566" y="574" class="s l">Punteado: planeado o aún no existe.</text>
+<text x="566" y="592" class="s l">AGENTS.md, schemas y hooks se usan tal cual.</text>
+<g class="packet"><circle r="7" fill="#0f9d8a" opacity=".25"/><circle r="3.5" fill="#0f9d8a"/><animateMotion dur="2s" begin="-0s" repeatCount="indefinite"><mpath href="#e7"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#0f9d8a" opacity=".25"/><circle r="3.5" fill="#0f9d8a"/><animateMotion dur="2s" begin="-0.5s" repeatCount="indefinite"><mpath href="#e8"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#0f9d8a" opacity=".25"/><circle r="3.5" fill="#0f9d8a"/><animateMotion dur="2s" begin="-1s" repeatCount="indefinite"><mpath href="#e9"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#1d6bc4" opacity=".25"/><circle r="3.5" fill="#1d6bc4"/><animateMotion dur="1s" begin="-0s" repeatCount="indefinite"><mpath href="#e10"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#1d6bc4" opacity=".25"/><circle r="3.5" fill="#1d6bc4"/><animateMotion dur="2s" begin="-0s" repeatCount="indefinite"><mpath href="#e11"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#1d6bc4" opacity=".25"/><circle r="3.5" fill="#1d6bc4"/><animateMotion dur="2s" begin="-0.25s" repeatCount="indefinite"><mpath href="#e12"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#1d6bc4" opacity=".25"/><circle r="3.5" fill="#1d6bc4"/><animateMotion dur="2s" begin="-0.5s" repeatCount="indefinite"><mpath href="#e13"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#1d6bc4" opacity=".25"/><circle r="3.5" fill="#1d6bc4"/><animateMotion dur="2s" begin="-0.75s" repeatCount="indefinite"><mpath href="#e14"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#d9731f" opacity=".25"/><circle r="3.5" fill="#d9731f"/><animateMotion dur="1s" begin="-0s" repeatCount="indefinite"><mpath href="#e15"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#0f9d8a" opacity=".25"/><circle r="3.5" fill="#0f9d8a"/><animateMotion dur="2s" begin="-0s" repeatCount="indefinite"><mpath href="#e16"/></animateMotion></g>
+</svg>

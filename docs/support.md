@@ -3,6 +3,10 @@
 What `sync` generates. "Tested" means with simulated events in `test/`, not a
 live session, unless stated.
 
+Live so far: in Claude Code, the `blind-qa` subagent was denied `script.json` and
+reviewed from `qa-input/` only. Nothing else has been run in a live session.
+Cursor, OpenCode, Devin/Windsurf and Copilot have no adapter yet.
+
 | | Claude Code | Codex | Gemini CLI | Antigravity CLI |
 |---|---|---|---|---|
 | Rules | `CLAUDE.md` imports `AGENTS.md` | reads `AGENTS.md` | `context.fileName` | reads `AGENTS.md` (unverified) |

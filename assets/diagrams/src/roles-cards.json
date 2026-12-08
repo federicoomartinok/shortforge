@@ -1,0 +1,215 @@
+{
+ "style": "cards",
+ "width": 920,
+ "height": 512,
+ "seconds": 5,
+ "title": {
+  "en": "Who does what",
+  "es": "Quién hace qué"
+ },
+ "nodes": [
+  {
+   "kind": "card",
+   "x": 18,
+   "y": 60,
+   "w": 286,
+   "h": 210,
+   "title": {
+    "en": "Research",
+    "es": "Investigación"
+   },
+   "sub": {
+    "en": "Every fact gets a source.",
+    "es": "Cada dato lleva su fuente."
+   },
+   "color": 0,
+   "scene": [
+    {
+     "icon": "globe",
+     "label": "web"
+    },
+    {
+     "icon": "search",
+     "label": "researcher"
+    },
+    {
+     "icon": "database",
+     "label": "research.json"
+    }
+   ]
+  },
+  {
+   "kind": "card",
+   "x": 317,
+   "y": 60,
+   "w": 286,
+   "h": 210,
+   "title": {
+    "en": "Script",
+    "es": "Guion"
+   },
+   "sub": {
+    "en": "States only verified facts.",
+    "es": "Afirma solo datos verificados."
+   },
+   "color": 1,
+   "scene": [
+    {
+     "icon": "database",
+     "label": {
+      "en": "facts",
+      "es": "datos"
+     }
+    },
+    {
+     "icon": "pen-line",
+     "label": "scriptwriter"
+    },
+    {
+     "icon": "file-text",
+     "label": "script.json"
+    }
+   ]
+  },
+  {
+   "kind": "card",
+   "x": 616,
+   "y": 60,
+   "w": 286,
+   "h": 210,
+   "title": "Render",
+   "sub": {
+    "en": "Voice, frames and encoding.",
+    "es": "Voz, cuadros y codificación."
+   },
+   "color": 2,
+   "scene": [
+    {
+     "icon": "audio-lines",
+     "label": {
+      "en": "voice",
+      "es": "voz"
+     }
+    },
+    {
+     "icon": "server",
+     "label": {
+      "en": "engine",
+      "es": "motor"
+     }
+    },
+    {
+     "icon": "film",
+     "label": "video.mp4"
+    }
+   ]
+  },
+  {
+   "kind": "card",
+   "x": 18,
+   "y": 286,
+   "w": 286,
+   "h": 210,
+   "title": {
+    "en": "Blind QA",
+    "es": "QA ciego"
+   },
+   "sub": {
+    "en": "Reviews without the script.",
+    "es": "Revisa sin ver el guion."
+   },
+   "color": 0,
+   "scene": [
+    {
+     "icon": "images",
+     "label": {
+      "en": "stills",
+      "es": "capturas"
+     }
+    },
+    {
+     "icon": "eye",
+     "label": "blind-qa"
+    },
+    {
+     "icon": "clipboard-check",
+     "label": "qa-report"
+    }
+   ]
+  },
+  {
+   "kind": "card",
+   "x": 317,
+   "y": 286,
+   "w": 286,
+   "h": 210,
+   "title": {
+    "en": "Human approval",
+    "es": "Aprobación humana"
+   },
+   "sub": {
+    "en": "Only you can write it.",
+    "es": "Solo tú puedes escribirla."
+   },
+   "color": 1,
+   "scene": [
+    {
+     "icon": "film",
+     "label": "video"
+    },
+    {
+     "icon": "user-check",
+     "label": {
+      "en": "you",
+      "es": "tú"
+     }
+    },
+    {
+     "icon": "lock",
+     "label": "approval.json"
+    }
+   ],
+   "human": true
+  },
+  {
+   "kind": "card",
+   "x": 616,
+   "y": 286,
+   "w": 286,
+   "h": 210,
+   "title": {
+    "en": "Publish",
+    "es": "Publicar"
+   },
+   "sub": {
+    "en": "Not built yet.",
+    "es": "Aún no existe."
+   },
+   "color": 2,
+   "scene": [
+    {
+     "icon": "lock",
+     "label": {
+      "en": "approval",
+      "es": "aprobación"
+     }
+    },
+    {
+     "icon": "calendar",
+     "label": {
+      "en": "schedule",
+      "es": "agenda"
+     }
+    },
+    {
+     "icon": "smartphone",
+     "label": {
+      "en": "platforms",
+      "es": "plataformas"
+     }
+    }
+   ],
+   "planned": true
+  }
+ ]
+}
