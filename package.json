@@ -1,0 +1,35 @@
+{
+  "name": "shortforge",
+  "version": "0.1.0",
+  "description": "A portable team of AI agents for producing short vertical videos, with human approval before anything is published.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": {
+    "shortforge": "cli/index.mjs"
+  },
+  "files": [
+    "cli/",
+    "roles/",
+    ".agents/skills/",
+    "hooks/",
+    "schemas/",
+    "templates/",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.es.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "node scripts/setup-hooks.mjs",
+    "prepare": "node scripts/setup-hooks.mjs",
+    "privacy": "node scripts/privacy-scan.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "yaml": "^2.9.1"
+  }
+}
