@@ -12,7 +12,8 @@ npm test
 
 Every change goes through a branch and a pull request; do not commit to `main`.
 Fill in the template: what changes, why, how it was tested. These checks must
-pass: `tests`, `privacy-scan`, `sync-check`, `evals`.
+pass: `tests`, `privacy-scan`, `sync-check`, `evals`. The `render` job uploads the
+demo video as a workflow artifact; never commit rendered media.
 
 ## Rules
 

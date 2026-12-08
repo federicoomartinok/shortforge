@@ -16,7 +16,7 @@ metadata:
 2. Open with the payoff or the question, in 12 words or fewer. Viewers leave in
    the first seconds.
 3. One idea per scene. About 2.5 spoken words per second; the total should match
-   `targetSeconds`.
+   `targetSeconds`. Do not set timing: it comes from the voice at render time.
 4. Put fact ids in `facts` on every scene that states one. Unverified facts stay
    out; if one is essential, word it as unconfirmed and set `hedged: true`.
 5. `onScreen` is short enough to read at a glance. `visual` describes material

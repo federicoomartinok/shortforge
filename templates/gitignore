@@ -3,6 +3,7 @@
 secrets/
 *.local.json
 work/*/out/
+work/*/qa-input/
 memory/sessions/
 .obsidian/workspace*.json
 .obsidian/plugins/

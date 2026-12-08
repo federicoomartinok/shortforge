@@ -15,6 +15,7 @@ shortforge-privado/
 
 # Rendered output and media (see .privacy-allowlist.json before adding any)
 out/
+qa-input/
 *.mp4
 *.mov
 *.wav

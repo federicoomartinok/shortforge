@@ -2,14 +2,26 @@
 //   node hooks/run.mjs <claude|codex|gemini> <pre|post>
 import { check as media } from './block-media.mjs';
 import { check as encoding } from './check-encoding.mjs';
+import { check as isolate } from './isolate-qa.mjs';
 import { readStdin } from './lib.mjs';
 import { check as protect } from './protect-files.mjs';
 
 const SHELL_TOOLS = /^(bash|powershell|shell|exec_command|run_shell_command)$/i;
+const READ_TOOLS = /^(read|grep|glob|notebookread)$/i;
 const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm;
 
 export function toNeutral(payload, phase) {
   const { tool_name: tool = '', tool_input: input = {}, cwd = process.cwd() } = payload;
+  if (READ_TOOLS.test(tool)) {
+    const glob = tool.toLowerCase() === 'glob' ? String(input.pattern ?? '') : '';
+    // A Glob without a path searches wherever the fixed part of its pattern says.
+    const fixed = glob.replaceAll('\\', '/').split(/[*?[{]/)[0];
+    const path = input.file_path ?? input.notebook_path ?? input.path ?? fixed.slice(0, fixed.lastIndexOf('/') + 1);
+    // Only Claude Code reports the calling subagent (agent_type).
+    return phase === 'pre'
+      ? { event: 'pre-read', cwd, agent: payload.agent_type, paths: [path].filter(Boolean), pattern: glob }
+      : null;
+  }
   if (SHELL_TOOLS.test(tool)) {
     return phase === 'pre' ? { event: 'pre-shell', cwd, command: [input.command].flat().join(' ') } : null;
   }
@@ -20,7 +32,7 @@ export function toNeutral(payload, phase) {
 }
 
 export function evaluate(neutral) {
-  const results = neutral ? [media(neutral), protect(neutral), encoding(neutral)] : [];
+  const results = neutral ? [media(neutral), protect(neutral), isolate(neutral), encoding(neutral)] : [];
   return results.find((r) => r.decision === 'block') ?? results.find((r) => r.decision === 'warn') ?? { decision: 'allow' };
 }
 

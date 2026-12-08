@@ -1,8 +1,52 @@
 // Offline evals: recorded artifacts with the outcome the checks must reach.
 // No model and no network, so they run free in CI.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { ffmpeg } from '../../engine/ffmpeg.mjs';
+import { fingerprint } from '../../engine/fingerprint.mjs';
 import { checkWork } from './check.mjs';
+
+/**
+ * Builds a tiny render in a temporary copy of the case, because media is never
+ * committed. A mono sine of amplitude A measures about 20*log10(A) - 3 LUFS.
+ * `editAfterRender` changes the narration once the render exists.
+ */
+function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, editAfterRender }) {
+  const project = mkdtempSync(join(tmpdir(), 'sf-eval-'));
+  cpSync(caseDir, project, { recursive: true });
+  const work = join(project, 'work', item);
+  const out = join(work, 'out');
+  mkdirSync(out, { recursive: true });
+  const video = join(out, 'video.mp4');
+  const amplitude = 10 ** ((lufs + 3.01) / 20);
+  ffmpeg([
+    '-y', '-f', 'lavfi', '-i', `color=c=navy:s=1080x1920:r=30:d=${seconds}`,
+    '-f', 'lavfi', '-i', `aevalsrc=${amplitude.toFixed(5)}*sin(2*PI*997*t):s=48000:d=${seconds}`,
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', video,
+  ]);
+  const save = (path, data) => writeFileSync(join(work, path), JSON.stringify(data));
+  const scene = { id: 's1', narration: 'The tank holds 243 litres.', onScreen: '243 litres', visual: 'Tank.', facts: ['f1'] };
+  const script = { id: item, title: 'Fixture', language: 'en', scenes: [scene] };
+  const plan = {
+    id: item, width: 1080, height: 1920, fps: 30, voice: { provider: 'fixture' },
+    scenes: [{ scene: 's1', seconds, layers: [{ type: 'text' }, { type: 'caption' }] }],
+  };
+  save('research.json', { id: item, facts: [{ id: 'f1', claim: 'Fixture claim.', status: 'verified', sources: [{ url: 'https://example.org/f', title: 'Fixture' }] }] });
+  save('render-plan.json', plan);
+  save('out/textBoxes.json', {
+    id: item, width: 1080, height: 1920,
+    videoSha256: createHash('sha256').update(readFileSync(video)).digest('hex'),
+    sourceSha256: fingerprint(plan, script, project),
+    boxes: [
+      { scene: 's1', kind: 'text', text: scene.onScreen, x: 300, y: 600, width: 400, height: 140 },
+      { scene: 's1', kind: 'caption', text: scene.narration, x: 200, y: captionY, width: 600, height: 100 },
+    ],
+  });
+  save('script.json', editAfterRender ? { ...script, scenes: [{ ...scene, narration: editAfterRender }] } : script);
+  return project;
+}
 
 export function runOfflineEvals(root) {
   const casesDir = join(root, 'evals', 'cases');
@@ -10,13 +54,16 @@ export function runOfflineEvals(root) {
   return readdirSync(casesDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => {
     const dir = join(casesDir, e.name);
     const spec = JSON.parse(readFileSync(join(dir, 'case.json'), 'utf8'));
-    const { items, errors } = checkWork(spec.project ? resolve(dir, spec.project) : dir);
+    const fixture = spec.fixture ? makeFixture(dir, spec.fixture) : null;
+    const { items, errors } = checkWork(fixture ?? (spec.project ? resolve(dir, spec.project) : dir));
+    if (fixture) rmSync(fixture, { recursive: true, force: true });
     const output = errors.join('\n');
     // An empty run must never count as a pass, and a rejection must be for the
-    // expected reason.
+    // expected reason only.
+    const reason = new RegExp(spec.errorMatches ?? '$^');
     const ok = items > 0 && (spec.expect === 'pass'
       ? errors.length === 0
-      : errors.length > 0 && new RegExp(spec.errorMatches).test(output));
+      : errors.length > 0 && errors.every((error) => reason.test(error)));
     return { name: e.name, expect: spec.expect, ok, output };
   });
 }
