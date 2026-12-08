@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # FFmpeg is not bundled.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
       - run: npm test
       - run: npm run check
@@ -57,6 +59,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # FFmpeg is not bundled.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
       - run: node cli/index.mjs eval --offline
 
@@ -68,6 +72,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # FFmpeg is not bundled.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
       # Silent voice: no model, no keys. The demo video is never committed.
       - run: npm run demo

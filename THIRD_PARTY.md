@@ -14,24 +14,20 @@ This is a summary, not legal advice.
 | Component | License | Notes |
 |---|---|---|
 | [`@napi-rs/canvas`](https://github.com/Brooooooklyn/canvas) | MIT | Prebuilt Skia (BSD-3-Clause). Draws the frames. |
-| [`ffmpeg-static`](https://github.com/eugeneware/ffmpeg-static) | GPL-3.0-or-later | Downloads an FFmpeg binary when installed. |
-| FFmpeg binary 6.1.1 | GPL v3 | Built with GPL parts, including libx264. |
 | `ajv`, `ajv-formats`, `yaml` | MIT, MIT, ISC | Validation and parsing. |
 
-### About the FFmpeg binary
+## Installed by you: FFmpeg
 
-- This repository does **not** contain or redistribute it. `npm install`
-  downloads it from the `ffmpeg-static` releases. The builds come from
-  [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (Windows),
-  [John Van Sickle](https://johnvansickle.com/ffmpeg/) (Linux),
-  [evermeet.cx](https://evermeet.cx/ffmpeg/) and
-  [osxexperts.net](https://osxexperts.net/) (macOS).
-- ShortForge runs it as a separate program. Videos you make with it are not
-  covered by the GPL.
-- If you **distribute** the binary (for example in a container image or an
-  installer), you must meet the GPL v3 terms, including offering its source.
+[FFmpeg](https://ffmpeg.org/legal.html) is **not** bundled, downloaded or
+redistributed by ShortForge. You install it, and ShortForge runs it as a separate
+program.
+
+- Its license depends on the build: LGPL v2.1 or later, or GPL when it includes
+  GPL parts such as libx264, which rendering here needs.
+- Videos you make with it are not covered by those licenses.
+- If you distribute FFmpeg yourself (for example in a container image), you must
+  meet the license of your build.
 - H.264 and AAC can be subject to patent licensing in some countries.
-- To use your own FFmpeg instead, set `SHORTFORGE_FFMPEG` to its path.
 
 ## Optional local voice (`--tts kokoro`)
 

@@ -24,8 +24,17 @@ checking, no approval, tied to one vendor. ShortForge is the opposite:
 
 ## Quick start
 
-Needs Node 20.12 or newer. `npm ci` downloads an FFmpeg binary, so you install
-nothing else (see [third-party licenses](THIRD_PARTY.md)).
+Needs Node 20.12 or newer. Rendering and video checks also need **FFmpeg 6 or
+newer** with libx264, which is not bundled:
+
+| System | Command |
+|---|---|
+| Windows | `winget install Gyan.FFmpeg` or `choco install ffmpeg` |
+| macOS | `brew install ffmpeg` |
+| Linux | `sudo apt install ffmpeg` |
+
+ShortForge looks for `SHORTFORGE_FFMPEG` (a full path) and then your `PATH`.
+`shortforge doctor` shows what it found. See [third-party licenses](THIRD_PARTY.md).
 
 ```sh
 git clone <this repository> shortforge && cd shortforge

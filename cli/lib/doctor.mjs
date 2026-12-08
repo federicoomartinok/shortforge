@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { binary } from '../../engine/ffmpeg.mjs';
+import { version } from '../../engine/ffmpeg.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
 import { sync, TOOLS } from './sync.mjs';
 
@@ -37,11 +37,12 @@ export function doctor(root) {
   });
   run('ffmpeg', () => {
     try {
-      binary();
+      const found = version();
+      return `${found.version} (${found.path})`;
     } catch (error) {
+      // Only rendering needs it, so a project without video work is still fine.
       throw warning(error.message);
     }
-    return 'available';
   });
   run('hooks', () => {
     const runner = join(root, 'hooks', 'run.mjs');

@@ -1,15 +1,45 @@
-// The only place that talks to the FFmpeg binary. Nothing here plays media:
-// analysis writes to the null muxer.
+// The only place that talks to FFmpeg, which the user installs: it is not
+// bundled. Nothing here plays media: analysis writes to the null muxer.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import ffmpegPath from 'ffmpeg-static';
+import { statSync } from 'node:fs';
+import { delimiter, isAbsolute, join } from 'node:path';
 
-export function binary() {
-  const path = process.env.SHORTFORGE_FFMPEG || ffmpegPath;
-  if (!path || !existsSync(path)) {
-    throw new Error('FFmpeg binary not found. Reinstall dependencies (npm ci) or set SHORTFORGE_FFMPEG.');
+const INSTALL = `Install FFmpeg 6 or newer:
+  Windows  winget install Gyan.FFmpeg   (or: choco install ffmpeg)
+  macOS    brew install ffmpeg
+  Linux    sudo apt install ffmpeg
+Then open a new terminal, or set SHORTFORGE_FFMPEG to the full path of the ffmpeg program.`;
+
+const isFile = (path) => {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
   }
-  return path;
+};
+
+/** SHORTFORGE_FFMPEG if set, otherwise the first ffmpeg on the PATH. */
+export function binary(env = process.env) {
+  if (env.SHORTFORGE_FFMPEG) {
+    if (isFile(env.SHORTFORGE_FFMPEG)) return env.SHORTFORGE_FFMPEG;
+    throw new Error(`SHORTFORGE_FFMPEG does not point to a file.\n${INSTALL}`);
+  }
+  const name = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+  // Relative PATH entries are skipped so a project folder cannot supply the program.
+  const found = (env.PATH ?? env.Path ?? '').split(delimiter)
+    .filter((dir) => isAbsolute(dir))
+    .map((dir) => join(dir, name))
+    .find(isFile);
+  if (found) return found;
+  throw new Error(`FFmpeg was not found.\n${INSTALL}`);
+}
+
+export function version() {
+  const path = binary();
+  const result = spawnSync(path, ['-version'], { encoding: 'utf8' });
+  const match = result.stdout?.match(/^ffmpeg version (\S+)/);
+  if (!match) throw new Error(`${path} did not answer like FFmpeg`);
+  return { path, version: match[1] };
 }
 
 /** Runs FFmpeg and returns its log. */

@@ -28,8 +28,18 @@ proveedor. ShortForge hace lo contrario:
 
 ## Inicio rápido
 
-Necesita Node 20.12 o más nuevo. `npm ci` descarga un binario de FFmpeg, así que
-no tenés que instalar nada más (ver [licencias de terceros](THIRD_PARTY.md)).
+Necesita Node 20.12 o más nuevo. El render y los controles de video además
+necesitan **FFmpeg 6 o más nuevo** con libx264, que no viene incluido:
+
+| Sistema | Comando |
+|---|---|
+| Windows | `winget install Gyan.FFmpeg` o `choco install ffmpeg` |
+| macOS | `brew install ffmpeg` |
+| Linux | `sudo apt install ffmpeg` |
+
+ShortForge busca primero `SHORTFORGE_FFMPEG` (una ruta completa) y después tu
+`PATH`. `shortforge doctor` muestra qué encontró. Ver
+[licencias de terceros](THIRD_PARTY.md).
 
 ```sh
 git clone <este repositorio> shortforge && cd shortforge

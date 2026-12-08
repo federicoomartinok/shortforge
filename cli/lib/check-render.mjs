@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SILENCE_LUFS, TARGET_LUFS } from '../../engine/audio.mjs';
-import { probe } from '../../engine/ffmpeg.mjs';
+import { binary, probe } from '../../engine/ffmpeg.mjs';
 import { fingerprint } from '../../engine/fingerprint.mjs';
 import { inside } from '../../engine/index.mjs';
 import { selectProfile } from './platforms.mjs';
@@ -59,6 +59,7 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   if (boxes && boxes.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) {
     fail('out/textBoxes.json', 'belongs to a different video: render again');
   }
+  binary(); // a missing FFmpeg is a setup error, reported with install steps
   let info;
   try {
     info = probe(video);
