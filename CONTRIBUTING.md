@@ -46,6 +46,8 @@ flowchart LR
   good one.
 - If generator output changes on purpose: `npm run snapshot -- --update`.
 - Keep dependencies minimal and `AGENTS.md` under 200 lines.
+- Commits must not carry AI co-author trailers (`Co-Authored-By:` naming Claude
+  or Anthropic); CI and the commit-msg hook reject them.
 
 ## Privacy
 
