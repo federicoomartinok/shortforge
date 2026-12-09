@@ -74,7 +74,7 @@ tool expects.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture.dark.svg">
-  <img src="assets/diagrams/architecture.svg" alt="The neutral core (rules, how-to guides, roles, file formats, safety scripts) goes through the sync command to your AI tool: Claude Code, Codex, Gemini CLI or, partly, Antigravity. Cursor, OpenCode, Devin, Windsurf and Copilot have no setup yet. Publishing is not built." width="830">
+  <img src="assets/diagrams/architecture.svg" alt="The neutral core (rules, how-to guides, roles, file formats, safety scripts) goes through the sync command to your AI tool: Claude Code, Codex, Gemini CLI, Cursor, OpenCode, Devin or Windsurf, Copilot or, partly, Antigravity. Publishing is not built." width="830">
 </picture>
 
 ## How changes are made
@@ -93,9 +93,8 @@ review come before the **merge** into the main version.
 | Tool | Ready-made setup | Tried inside the real tool |
 |---|---|---|
 | Claude Code | yes | partly: some safety scripts and the reviewer |
-| Codex, Gemini CLI | yes | no |
+| Codex, Gemini CLI, Cursor, OpenCode, Devin / Windsurf, Copilot | yes | no |
 | Antigravity CLI | partial | no |
-| Cursor, OpenCode, Devin / Windsurf, Copilot | not yet | no |
 
 [What each tool gets and enforces](docs/support.md).
 

@@ -94,11 +94,19 @@
     },
     {
      "ok": true,
-     "text": "Codex"
+     "text": "Codex, Gemini CLI"
     },
     {
      "ok": true,
-     "text": "Gemini CLI"
+     "text": "Cursor, OpenCode"
+    },
+    {
+     "ok": true,
+     "text": "Devin / Windsurf"
+    },
+    {
+     "ok": true,
+     "text": "Copilot"
     },
     {
      "ok": true,
@@ -106,19 +114,6 @@
       "en": "Antigravity (partial)",
       "es": "Antigravity (parcial)"
      }
-    },
-    {
-     "head": true,
-     "text": {
-      "en": "No setup yet:",
-      "es": "Aún sin configuración:"
-     }
-    },
-    {
-     "text": "Cursor, OpenCode,"
-    },
-    {
-     "text": "Devin / Windsurf, Copilot"
     }
    ]
   },

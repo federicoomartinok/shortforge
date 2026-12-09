@@ -13,6 +13,11 @@ shortforge-privado/
 /.gemini/
 /.agents/agents/
 /.agents/hooks.json
+/.cursor/
+/.opencode/
+/.devin/
+/.github/agents/
+/.github/hooks/
 
 # Rendered output and media (see .privacy-allowlist.json before adding any)
 out/

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,10 +16,10 @@ const run = (dir, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd:
 const ok = (result) => assert.equal(result.status, 0, result.stdout + result.stderr);
 const read = (dir, path) => readFileSync(join(dir, path), 'utf8');
 
-test('init then sync produces valid files for the three tools', () => {
+test('init then sync produces valid files for every tool', () => {
   const dir = project();
   ok(run(dir, 'init'));
-  ok(run(dir, 'sync', '--tool', 'claude,codex,gemini'));
+  ok(run(dir, 'sync', '--tool', 'all'));
   ok(run(dir, 'sync', '--all', '--check'));
   ok(run(dir, 'doctor'));
 
@@ -38,6 +38,24 @@ test('init then sync produces valid files for the three tools', () => {
     assert.match(read(dir, `.codex/agents/${role}.toml`), /sandbox_mode = "read-only"/);
     assert.ok(!frontmatter(read(dir, `.gemini/agents/${role}.md`), role).data.tools.includes('write_file'));
   }
+  const data = (path) => frontmatter(read(dir, path), path).data;
+  for (const role of ['analyst', 'blind-qa', 'researcher']) {
+    assert.equal(data(`.cursor/agents/${role}.md`).readonly, true);
+    const { mode, permission } = data(`.opencode/agents/${role}.md`);
+    assert.deepEqual([mode, permission.edit, permission.bash], ['subagent', 'deny', 'deny']);
+    assert.doesNotMatch(String(data(`.devin/agents/${role}.md`)['allowed-tools']), /write|edit|exec/);
+    assert.doesNotMatch(String(data(`.github/agents/${role}.agent.md`).tools), /edit|execute/);
+  }
+  assert.equal(data('.cursor/agents/scriptwriter.md').readonly, false);
+  assert.equal(data('.opencode/agents/scriptwriter.md').permission.edit, undefined);
+  assert.equal(data('.opencode/agents/researcher.md').permission.webfetch, undefined);
+  assert.ok(data('.devin/agents/scriptwriter.md')['allowed-tools'].includes('exec'));
+  assert.ok(data('.github/agents/scriptwriter.agent.md').tools.includes('execute'));
+  // These tools read AGENTS.md and .agents/skills/ natively: nothing is copied.
+  for (const path of ['.cursor/rules', '.cursor/skills', '.cursor/mcp.json', '.opencode/skills', '.devin/skills', '.devin/mcp_config.json', '.github/skills', '.github/copilot-instructions.md', 'opencode.json']) {
+    assert.ok(!existsSync(join(dir, path)), path);
+  }
+
   assert.equal(readdirSync(join(dir, '.claude/skills')).length, 6);
   assert.equal(frontmatter(read(dir, '.claude/skills/research/SKILL.md'), 'research').data.name, 'research');
   assert.ok(JSON.parse(read(dir, '.claude/settings.json')).hooks.PreToolUse);
@@ -48,6 +66,10 @@ test('init then sync produces valid files for the three tools', () => {
   for (const path of [
     '.claude/settings.json', '.claude/agents/researcher.md', '.claude/skills/script/SKILL.md',
     '.codex/hooks.json', '.codex/agents/researcher.toml', '.gemini/settings.json', '.gemini/agents/researcher.md',
+    '.cursor/hooks.json', '.opencode/plugins/shortforge.js', '.devin/hooks.v1.json', '.github/hooks/shortforge.json',
+    ...['analyst', 'blind-qa', 'community', 'orchestrator', 'researcher', 'scriptwriter'].flatMap((role) => [
+      `.cursor/agents/${role}.md`, `.opencode/agents/${role}.md`, `.devin/agents/${role}.md`, `.github/agents/${role}.agent.md`,
+    ]),
   ]) {
     assert.equal(protect({ event: 'pre-write', cwd: dir, paths: [path] }).decision, 'block', path);
   }
@@ -65,17 +87,17 @@ test('generated hook commands block and allow, from a subdirectory too', () => {
     gemini: JSON.parse(read(dir, '.gemini/settings.json')).hooks.BeforeTool,
   };
   for (const [tool, [{ hooks: [{ command }] }]] of Object.entries(hooks)) {
-    // Claude Code provides this variable; expand it here the way it would.
-    const text = command.replace('${CLAUDE_PROJECT_DIR}', dir.replaceAll('\\', '/'));
-    const call = (line) => spawnSync(text, {
+    const call = (line) => spawnSync(command, {
       shell: true,
       cwd: sub,
       input: JSON.stringify({ tool_name: tool === 'gemini' ? 'run_shell_command' : 'Bash', tool_input: { command: line } }),
       encoding: 'utf8',
     });
     const blocked = call('ffplay a.mp4');
-    assert.equal(blocked.status, 2, `${tool}: ${blocked.stderr}`);
-    assert.equal(call('ls').status, 0, tool);
+    const denies = (r) => (tool === 'claude' ? r.stdout.includes('"permissionDecision":"deny"') : r.status === 2);
+    assert.ok(denies(blocked), `${tool}: ${blocked.stderr}`);
+    const allowed = call('ls');
+    assert.deepEqual([allowed.status, denies(allowed)], [0, false], tool);
   }
   rmSync(dir, { recursive: true, force: true });
 });
@@ -118,4 +140,23 @@ test('check, status, estado and eval run from the command line', () => {
   }
   ok(run(root, 'eval', '--offline'));
   assert.equal(run(root, 'sync', '--tool', 'nope').status, 1);
+});
+
+test('sync refuses a new tool when the project hooks are older than its adapter', () => {
+  const dir = project();
+  ok(run(dir, 'init'));
+  writeFileSync(join(dir, 'hooks', 'run.mjs'), '// an older runner\n');
+  // A second "init" adds a missing opencode.mjs next to the old run.mjs.
+  ok(run(dir, 'init'));
+  for (const tool of ['cursor', 'opencode', 'devin', 'copilot']) {
+    const result = run(dir, 'sync', '--tool', tool);
+    assert.equal(result.status, 1, tool);
+    assert.match(result.stderr, /older than/);
+  }
+  ok(run(dir, 'sync', '--tool', 'claude'));
+  copyFileSync(fileURLToPath(new URL('../hooks/run.mjs', import.meta.url)), join(dir, 'hooks', 'run.mjs'));
+  ok(run(dir, 'sync', '--tool', 'cursor,opencode,devin,copilot'));
+  rmSync(join(dir, 'hooks', 'opencode.mjs'));
+  assert.equal(run(dir, 'sync', '--tool', 'opencode').status, 1);
+  rmSync(dir, { recursive: true, force: true });
 });

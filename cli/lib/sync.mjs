@@ -5,11 +5,20 @@ import { stringify } from 'yaml';
 import { MARKER } from '../../hooks/protect-files.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
 
-export const TOOLS = ['claude', 'codex', 'gemini'];
+export const TOOLS = ['claude', 'codex', 'gemini', 'cursor', 'opencode', 'devin', 'copilot'];
 
-const READ = { claude: ['Read', 'Grep', 'Glob'], gemini: ['read_file', 'grep_search', 'glob', 'list_directory'] };
-const WEB = { claude: ['WebSearch', 'WebFetch'], gemini: ['google_web_search', 'web_fetch'] };
-const WRITE = { claude: ['Write', 'Edit', 'Bash'], gemini: ['write_file', 'replace', 'run_shell_command'] };
+const READ = {
+  claude: ['Read', 'Grep', 'Glob'], gemini: ['read_file', 'grep_search', 'glob', 'list_directory'],
+  devin: ['read', 'grep', 'glob'], copilot: ['read', 'search'],
+};
+const WEB = {
+  claude: ['WebSearch', 'WebFetch'], gemini: ['google_web_search', 'web_fetch'],
+  devin: ['webfetch', 'web_search'], copilot: ['web'],
+};
+const WRITE = {
+  claude: ['Write', 'Edit', 'Bash'], gemini: ['write_file', 'replace', 'run_shell_command'],
+  devin: ['write', 'edit', 'exec'], copilot: ['edit', 'execute'],
+};
 const writes = (access) => access === 'write-work' || access === 'publish';
 const toolList = (tool, access) => [
   ...READ[tool],
@@ -29,10 +38,14 @@ const markdown = (meta, text) => `---\n${stringify(meta, { lineWidth: 0 })}---\n
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 // Finds the project root from any subdirectory and needs no shell variables, so
-// the same string runs under sh, cmd and PowerShell.
-const locate = (tool, phase) =>
-  `node -e "const p=require('path'),f=require('fs');let d=process.cwd();while(!f.existsSync(p.join(d,'hooks','run.mjs'))&&d!==p.dirname(d))d=p.dirname(d);import(require('url').pathToFileURL(p.join(d,'hooks','run.mjs')))" ${tool} ${phase}`;
-const claudeCommand = (phase) => `node "\${CLAUDE_PROJECT_DIR}/hooks/run.mjs" claude ${phase}`;
+// the same string runs under sh, cmd and PowerShell. `env` names the variable in
+// which the tool reports the root; `mark` puts the marker where JSON has no
+// other safe place for it.
+const locate = (tool, phase, { env, mark } = {}) =>
+  `node -e "${mark ? `/* ${MARKER} */ ` : ''}const p=require('path'),f=require('fs');let d=${env ? `process.env.${env}||` : ''}process.cwd();while(!f.existsSync(p.join(d,'hooks','run.mjs'))&&d!==p.dirname(d))d=p.dirname(d);import(require('url').pathToFileURL(p.join(d,'hooks','run.mjs')))" ${tool} ${phase}`;
+// Cursor, Devin and Copilot also load .claude/settings.json, some of them through
+// PowerShell, where "${CLAUDE_PROJECT_DIR}" would expand to nothing.
+const claudeCommand = (phase) => locate('claude', phase, { env: 'CLAUDE_PROJECT_DIR' });
 
 const group = (matcher, hook) => [{ matcher, hooks: [{ type: 'command', ...hook }] }];
 const STATUS = `shortforge guard (${MARKER})`;
@@ -121,6 +134,112 @@ const generators = {
     }));
     return files;
   },
+
+  // Cursor, now documented as Grok Build's Agents Window. It reads AGENTS.md and
+  // .agents/skills/ natively.
+  //   https://docs.grok.com/build/agents-window/rules
+  //   https://docs.grok.com/build/agents-window/skills
+  //   https://docs.grok.com/build/agents-window/subagents
+  //   https://docs.grok.com/build/agents-window/hooks
+  cursor(root, roles, models) {
+    const files = new Map();
+    for (const role of roles) {
+      const meta = { name: role.name, description: role.description, readonly: !writes(role.access) };
+      if (models[role.tier]) meta.model = models[role.tier];
+      files.set(`.cursor/agents/${role.name}.md`, markdown(meta, body(role)));
+    }
+    const guard = (matcher) => [{
+      command: locate('cursor', 'pre', { env: 'CURSOR_PROJECT_DIR', mark: true }),
+      ...(matcher && { matcher }),
+      timeout: 30,
+      failClosed: true,
+    }];
+    // No post-write warning: afterFileEdit takes no output.
+    files.set('.cursor/hooks.json', json({
+      version: 1,
+      hooks: { beforeShellExecution: guard(), beforeReadFile: guard(), preToolUse: guard('Write|Delete|Grep') },
+    }));
+    return files;
+  },
+
+  // OpenCode reads AGENTS.md and .agents/skills/ natively. The V1 "permission"
+  // field is used because V2 translates it and V1 ignores the V2 one.
+  //   https://opencode.ai/docs/rules/
+  //   https://opencode.ai/docs/skills/
+  //   https://opencode.ai/docs/agents/
+  //   https://opencode.ai/docs/migrate-v1
+  //   https://opencode.ai/docs/plugins/
+  opencode(root, roles, models) {
+    const files = new Map();
+    for (const role of roles) {
+      const permission = {
+        ...(!writes(role.access) && { edit: 'deny', bash: 'deny' }),
+        ...(role.access !== 'read-web' && { webfetch: 'deny', websearch: 'deny' }),
+        task: 'deny',
+      };
+      const meta = { description: role.description, mode: 'subagent', permission };
+      if (models[role.tier]) meta.model = models[role.tier];
+      files.set(`.opencode/agents/${role.name}.md`, markdown(meta, body(role)));
+    }
+    files.set('.opencode/plugins/shortforge.js', `// ${MARKER}\nexport { default } from '../../hooks/opencode.mjs';\n`);
+    return files;
+  },
+
+  // Devin CLI and Devin Desktop (formerly Windsurf). Both read AGENTS.md and
+  // .agents/skills/ natively. Custom subagents are marked experimental.
+  //   https://docs.devin.ai/cli/extensibility/rules
+  //   https://docs.devin.ai/cli/extensibility/skills/overview
+  //   https://docs.devin.ai/cli/subagents
+  //   https://docs.devin.ai/cli/extensibility/hooks/overview
+  devin(root, roles, models) {
+    const files = new Map();
+    for (const role of roles) {
+      const meta = { name: role.name, description: role.description, 'allowed-tools': toolList('devin', role.access) };
+      if (models[role.tier]) meta.model = models[role.tier];
+      files.set(`.devin/agents/${role.name}.md`, markdown(meta, body(role)));
+    }
+    const command = (phase) => ({ command: locate('devin', phase, { env: 'DEVIN_PROJECT_DIR', mark: true }), timeout: 30 });
+    // In this file the events are the top level: there is no "hooks" wrapper.
+    files.set('.devin/hooks.v1.json', json({
+      PreToolUse: group('^(exec|read|grep|glob|write|edit|apply_patch|notebook_edit)$', command('pre')),
+      PostToolUse: group('^(write|edit|apply_patch|notebook_edit)$', command('post')),
+    }));
+    return files;
+  },
+
+  // GitHub Copilot (CLI, cloud agent, VS Code). It reads AGENTS.md and
+  // .agents/skills/ natively.
+  //   https://docs.github.com/en/copilot/reference/custom-instructions-support
+  //   https://docs.github.com/en/copilot/concepts/agents/about-agent-skills
+  //   https://docs.github.com/en/copilot/reference/custom-agents-configuration
+  //   https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
+  //   https://docs.github.com/en/copilot/reference/hooks-configuration
+  copilot(root, roles, models) {
+    const files = new Map();
+    for (const role of roles) {
+      const meta = { name: role.name, description: role.description, tools: toolList('copilot', role.access) };
+      if (models[role.tier]) meta.model = models[role.tier];
+      // Without this a subagent does not get AGENTS.md.
+      meta['include-custom-instructions'] = true;
+      files.set(`.github/agents/${role.name}.agent.md`, markdown(meta, body(role)));
+    }
+    const guard = (phase, matcher) => [{
+      type: 'command',
+      matcher,
+      env: { SHORTFORGE_GENERATED: MARKER },
+      command: locate('copilot', phase),
+      cwd: '.',
+      timeoutSec: 30,
+    }];
+    files.set('.github/hooks/shortforge.json', json({
+      version: 1,
+      hooks: {
+        preToolUse: guard('pre', 'bash|powershell|view|glob|grep|rg|create|edit|apply_patch|str_replace_editor'),
+        postToolUse: guard('post', 'create|edit|apply_patch|str_replace_editor'),
+      },
+    }));
+    return files;
+  },
 };
 
 // Folders where a marked file with no source is stale and gets removed.
@@ -128,7 +247,26 @@ const MANAGED = {
   claude: ['.claude/skills', '.claude/agents'],
   codex: ['.codex/agents'],
   gemini: ['.gemini/agents', '.agents/agents'],
+  cursor: ['.cursor/agents'],
+  opencode: ['.opencode/agents'],
+  devin: ['.devin/agents'],
+  copilot: ['.github/agents'],
 };
+
+// `init` never overwrites, so an older project may hold hooks that do not know
+// these tools. Their guard would then pass everything.
+// Every one of them needs the current run.mjs, which holds the shared checks.
+const NEEDS_HOOKS = ['cursor', 'opencode', 'devin', 'copilot'];
+function checkRunners(root, tools) {
+  for (const tool of tools.filter((t) => NEEDS_HOOKS.includes(t))) {
+    const runner = join(root, 'hooks', 'run.mjs');
+    const current = existsSync(runner) && readFileSync(runner, 'utf8').includes('export const pathsOf')
+      && (tool !== 'opencode' || existsSync(join(root, 'hooks', 'opencode.mjs')));
+    if (!current) {
+      throw new Error(`hooks/ is older than the ${tool} adapter: replace your hooks/ folder with the one from ShortForge`);
+    }
+  }
+}
 
 const sameText = (a, b) => a.toString().replace(/\r\n/g, '\n') === b.toString().replace(/\r\n/g, '\n');
 
@@ -141,6 +279,7 @@ export function sync(root, tools, { check = false } = {}) {
   if (unknown.length) throw new Error(`unknown tool(s): ${unknown.join(', ')} (known: ${TOOLS.join(', ')})`);
   const roles = loadRoles(root);
   if (!roles.length) throw new Error('no roles/ found: run "shortforge init" first');
+  checkRunners(root, tools);
   const models = loadModels(root);
   const result = { written: [], unchanged: [], removed: [], conflicts: [], drift: [] };
 
