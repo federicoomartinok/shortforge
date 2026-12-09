@@ -1,7 +1,7 @@
 // Deterministic checks for work/<id>/ artifacts.
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
 import { looksLikeInstruction } from './comments.mjs';
 import { loadPolicy } from './policy.mjs';
@@ -86,10 +86,16 @@ function checkState(dir, state, fail) {
   if (evidence.step !== state.step) {
     return fail('state.json', `evidence is for step "${evidence.step}", not the current step "${state.step}": record what proves "${state.step}"`);
   }
-  if (evidence.kind !== 'capture') return;
+  if (evidence.kind !== 'capture') return; // a check or test ref is a pointer, not verified
   const file = resolve(dir, evidence.ref);
+  const path = relative(dir, file).replaceAll('\\', '/');
   if (!file.startsWith(resolve(dir) + sep)) fail('state.json', 'evidence capture path leaves the work folder');
-  else if (!existsSync(file)) fail('state.json', `evidence capture "${evidence.ref}" not found in the work folder`);
+  else if (path === 'state.json') fail('state.json', 'evidence capture cannot be state.json itself');
+  // Git ignores these folders, so the proof would be gone on a fresh clone.
+  else if (/^(out|qa-input)\//.test(path)) fail('state.json', `evidence capture "${evidence.ref}" is in a folder git ignores: copy it elsewhere in work/<id>/`);
+  else if (!existsSync(file) || !statSync(file).isFile() || !statSync(file).size) {
+    fail('state.json', `evidence capture "${evidence.ref}" not found in the work folder, or not a non-empty file`);
+  }
 }
 
 // A failed blind QA names what to redo; a QA of another video backs nothing.

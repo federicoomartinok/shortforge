@@ -42,7 +42,7 @@ evidence yourself before you record it.
 
 Limits are in `shortforge.config.yaml` under `limits`: `maxTurns` automatic
 steps in a row before you save state and ask the human, `maxRetries` failed
-blind QA rounds per item, and `maxCostUsd` per item.
+review or blind QA rounds per item, and `maxCostUsd` per item.
 
 When you stop, set `outcome` in `state.json` to how the run ended, and never
 call it done unless it is `success`:

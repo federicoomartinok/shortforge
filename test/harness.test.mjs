@@ -51,6 +51,12 @@ test('check requires evidence for the current step, and accepts it when present'
   assert.match(errorsFor({ step: 'researched', evidence: evidence('researched', 'capture', 'log.txt') }), /"log.txt" not found/);
   assert.match(errorsFor({ step: 'researched', evidence: evidence('researched', 'capture', '../b/log.txt') }), /leaves the work folder/);
   assert.match(errorsFor({ step: 'researched', evidence: evidence('researched', 'guess') }), /evidence\/kind/);
+  const capture = (ref, files) => errorsFor({ step: 'researched', evidence: evidence('researched', 'capture', ref) }, files);
+  assert.match(capture('state.json'), /cannot be state.json/);
+  assert.match(capture('out/sheet.jpg'), /folder git ignores/);
+  assert.match(capture('qa-input/sheet.jpg'), /folder git ignores/);
+  assert.match(capture('empty.txt', { 'empty.txt': '' }), /not a non-empty file/);
+  assert.match(capture('.'), /leaves the work folder|not a non-empty file/);
   // Allows: no step done yet, a discarded item, and real evidence of each kind.
   assert.equal(errorsFor({ step: 'idea' }), '');
   assert.equal(errorsFor({ step: 'discarded' }), '');
@@ -67,6 +73,16 @@ test('loop limits: defaults, the shipped configs agree, bad values fail', () => 
   assert.deepEqual(loadLimits(dir), { ...LIMITS, maxTurns: 6 });
   config('limits:\n  maxTurns: 0\n');
   assert.throws(() => loadLimits(dir), /maxTurns must be a number above 0/);
+  config('limits:\n  maxTurns: .inf\n');
+  assert.throws(() => loadLimits(dir), /maxTurns must be a number above 0/);
+  config('limits:\n  maxRetries: 0.5\n');
+  assert.throws(() => loadLimits(dir), /maxRetries must be a whole number/);
+  config('limits:\n  maxCostUsd: 0.5\n');
+  assert.equal(loadLimits(dir).maxCostUsd, 0.5);
+  for (const bad of ['limits: 10\n', 'limits: false\n', 'limits: [4]\n']) {
+    config(bad);
+    assert.throws(() => loadLimits(dir), /limits must be a mapping/, bad);
+  }
   config('limits:\n  maxSteps: 4\n');
   assert.throws(() => loadLimits(dir), /unknown limit "maxSteps"/);
   rmSync(dir, { recursive: true, force: true });

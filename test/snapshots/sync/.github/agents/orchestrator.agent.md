@@ -33,8 +33,19 @@ Brief for each delegation (fill every line; leave none implied):
 TASK: one step for work/<id>/, in one sentence.
 OUTPUT: the artifact and its schema, e.g. research.json per schemas/research.schema.json.
 TOOLS: what the role's access allows; nothing else.
-BOUNDARY: files it may read (blind-qa: only work/<id>/qa-input/); files it must not touch (OWNERS.md).
-DONE WHEN: shortforge check passes and the evidence is named (a check output, a test, a capture path).
+BOUNDARY: files it may read; files it must not touch (OWNERS.md).
+DONE WHEN: a writing role: shortforge check passes and the evidence is named
+  (a check output, a test, a capture path). A read-only role: it returns the JSON
+  with its proof; you save it and run shortforge check.
+```
+
+For blind-qa use only this fixed brief, so nothing hints at the topic:
+
+```
+TASK: blind QA of the folder <path to qa-input/>, following the blind-qa skill.
+OUTPUT: qa-report JSON per schemas/qa-report.schema.json, returned as text.
+TOOLS: read only. BOUNDARY: that folder only.
+DONE WHEN: every rubric question has an answer with evidence.
 ```
 
 Done when the item is at a human gate, or blocked with a written reason.

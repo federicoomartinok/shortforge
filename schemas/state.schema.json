@@ -79,7 +79,7 @@
           ]
         },
         "kind": {
-          "description": "check: the output of shortforge check. test: a test or eval result. capture: a file inside work/<id>/, such as a contact sheet.",
+          "description": "check: the output of shortforge check. test: a test or eval result. capture: a non-empty file inside work/<id>/, outside the git-ignored out/ and qa-input/, such as a saved log. Only a capture is verified.",
           "enum": [
             "check",
             "test",

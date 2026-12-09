@@ -53,8 +53,11 @@ Sources:
    Prevents: a step marked done that was never run. `state.json` `evidence` names
    what proves the current step: a `check` output, a `test`, or a `capture` path
    inside `work/<id>/`. `shortforge check` rejects a step after `idea` without
-   it, evidence for another step, and a capture that is not there. The qa-report
-   has `evidence` on every answer.
+   it and evidence for another step. Only a capture is verified: it must be a
+   non-empty file in the item folder, not `state.json`, and not in the
+   git-ignored `out/` or `qa-input/`, which a fresh clone lacks. A `check` or
+   `test` ref is a pointer for the reader, not verified. The qa-report has
+   `evidence` on every answer.
    **Do not trust a subagent's "done".** Whoever delegates looks at the evidence
    and runs `shortforge check` before recording the step; a subagent can game its
    task while the main agent follows the rules. Evals:
@@ -98,6 +101,22 @@ When blind QA fails, each failed check names the `unit` to redo (`script`,
 failed QA that names none. Approaches a run dropped go in `state.json`
 `rejected` with `what`, `why` and `evidence`, so a resumed run does not try them
 again.
+
+## Upgrading a project from v0.1.0
+
+`shortforge init` never overwrites, so an older project keeps its old rules and
+schemas, and `check` now fails every item past `idea` until it has `evidence`.
+
+1. Save any edits you made to `AGENTS.md`, `roles/`, `.agents/skills/` or
+   `schemas/`, then delete those and run `shortforge init` to get this
+   version's copies and `OWNERS.md`. Put your edits back.
+2. Run `shortforge sync --tool <your tools>`.
+3. Optional: copy the `limits` block from `templates/shortforge.config.yaml`
+   into your `shortforge.config.yaml`; without it the defaults apply.
+4. Run `shortforge check`. For each item it names, add `evidence` to
+   `state.json` for its current step, for example
+   `{ "step": "scripted", "kind": "check", "ref": "shortforge check: 0 errors" }`
+   after running the check yourself.
 
 ## Build order
 
