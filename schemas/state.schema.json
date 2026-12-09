@@ -49,6 +49,50 @@
     "updatedAt": {
       "type": "string",
       "format": "date-time"
+    },
+    "evidence": {
+      "description": "What proves the current step is done. Required for every step after \"idea\" (except \"discarded\").",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "kind",
+        "ref"
+      ],
+      "properties": {
+        "step": {
+          "description": "The step this proves. It must equal \"step\", so evidence goes stale when the step moves on.",
+          "enum": [
+            "idea",
+            "researched",
+            "chosen",
+            "scripted",
+            "contact-sheet",
+            "blind-qa",
+            "rendered",
+            "final-qa",
+            "approved",
+            "scheduled",
+            "published",
+            "measured",
+            "discarded"
+          ]
+        },
+        "kind": {
+          "description": "check: the output of shortforge check. test: a test or eval result. capture: a file inside work/<id>/, such as a contact sheet.",
+          "enum": [
+            "check",
+            "test",
+            "capture"
+          ]
+        },
+        "ref": {
+          "description": "The output line, the test name, or for a capture its path relative to work/<id>/.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
     }
   }
 }

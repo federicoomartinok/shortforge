@@ -107,6 +107,7 @@ review come before the **merge** into the main version.
 - [Connectors](docs/connectors/README.md): accounts, permissions and policy (no
   real network yet).
 - [How mistakes are caught](docs/verification.md): checks and reviews.
+- [Harness rules](docs/harness.md): who writes what, proof of done, loop limits.
 - [Contributing](CONTRIBUTING.md), [license](LICENSE),
   [third-party licenses](THIRD_PARTY.md).
 - Diagrams as GIF, for sharing: [video](assets/diagrams/gif/video-flow.gif),

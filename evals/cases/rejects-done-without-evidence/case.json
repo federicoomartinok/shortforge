@@ -1,0 +1,5 @@
+{
+  "description": "A step marked done with nothing that proves it.",
+  "expect": "fail",
+  "errorMatches": "has no evidence"
+}

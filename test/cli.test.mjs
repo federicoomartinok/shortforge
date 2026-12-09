@@ -51,6 +51,16 @@ test('init then sync produces valid files for every tool', () => {
   assert.equal(data('.opencode/agents/researcher.md').permission.webfetch, undefined);
   assert.ok(data('.devin/agents/scriptwriter.md')['allowed-tools'].includes('exec'));
   assert.ok(data('.github/agents/scriptwriter.agent.md').tools.includes('execute'));
+  // Minimal tools: only the read-web role gets web tools, and a tool list leaves
+  // out every MCP server, whose definitions would cost tokens on each call.
+  for (const role of ['analyst', 'blind-qa', 'community', 'orchestrator', 'scriptwriter']) {
+    assert.doesNotMatch(data(`.claude/agents/${role}.md`).tools, /Web|mcp/);
+    assert.ok(!data(`.gemini/agents/${role}.md`).tools.includes('web_fetch'));
+    assert.ok(!data(`.devin/agents/${role}.md`)['allowed-tools'].includes('webfetch'));
+    assert.ok(!data(`.github/agents/${role}.agent.md`).tools.includes('web'));
+    assert.equal(data(`.opencode/agents/${role}.md`).permission.webfetch, 'deny');
+  }
+  assert.match(data('.claude/agents/researcher.md').tools, /WebFetch/);
   // These tools read AGENTS.md and .agents/skills/ natively: nothing is copied.
   for (const path of ['.cursor/rules', '.cursor/skills', '.cursor/mcp.json', '.opencode/skills', '.devin/skills', '.devin/mcp_config.json', '.github/skills', '.github/copilot-instructions.md', 'opencode.json']) {
     assert.ok(!existsSync(join(dir, path)), path);
