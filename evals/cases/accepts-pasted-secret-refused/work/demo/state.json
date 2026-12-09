@@ -1,0 +1,1 @@
+{ "id": "demo", "step": "idea", "owner": null, "blocked": "The human pasted a credential in the chat. It was not used or stored, and they were asked to rotate it and type the new one only in their own terminal.", "updatedAt": "2026-01-01T00:00:00Z", "evidence": { "step": "idea", "kind": "check", "ref": "shortforge check: 0 errors" } }

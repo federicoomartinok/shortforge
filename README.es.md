@@ -97,7 +97,8 @@ La documentación detallada está en inglés.
   aprobación.
 - [Memoria](docs/memory.md), con la app de notas Obsidian como opción: qué se recuerda entre sesiones.
 - [Conectores](docs/connectors/README.md): cuentas, permisos y política, y
-  [YouTube](docs/connectors/youtube.md) (subidas privadas y respuestas; en inglés).
+  [YouTube](docs/connectors/youtube.md) (subidas privadas y respuestas; probado
+  contra una imitación local, todavía no contra la API real; en inglés).
 - [Cómo se detectan los errores](docs/verification.md): controles y revisiones.
 - [Reglas del arnés](docs/harness.md): quién escribe qué, pruebas de terminado y límites (en inglés).
 - [Cómo contribuir](CONTRIBUTING.md), [licencia](LICENSE),

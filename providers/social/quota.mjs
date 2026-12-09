@@ -42,6 +42,7 @@ export function quotaMeter({ env = process.env, network, buckets, timeZone = 'UT
   return {
     file,
     used: () => read().used,
+    day: () => read().day,
     spend(cost, what) {
       const data = read();
       for (const [bucket, units] of Object.entries(cost)) {

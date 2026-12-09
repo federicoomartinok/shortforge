@@ -3,7 +3,14 @@
 [Back to connectors](README.md)
 
 ShortForge uploads to your channel with **your own** Google Cloud project and
-OAuth client. It ships no client ID or secret. Read the
+OAuth client. It ships no client ID or secret.
+
+> **Tested against a local mock of Google's endpoints, not yet against the real
+> API.** The first real upload will be the first time it meets YouTube.
+
+An AI agent can walk you through this page one step at a time with the
+`connect-network` skill. It never asks for your secret: you type it in your own
+terminal. Read the
 [connectors page](README.md) first: approval, policy, states and retries work
 the same for every network.
 
@@ -42,7 +49,22 @@ You do this once, in your browser, at [console.cloud.google.com](https://console
    ([native apps](https://developers.google.com/identity/protocols/oauth2/native-app)).
    Choose the channel you want to use when Google asks.
 
-Check it with `shortforge connections`. To change permissions, run
+Check it with `shortforge connections`. `shortforge doctor` also says where the
+YouTube setup stands (`--json` for a machine-readable form, `--online` to try the
+stored token once):
+
+| `stage` | Meaning |
+|---|---|
+| `no-client` | Nothing connected, and no `SHORTFORGE_YOUTUBE_CLIENT_ID` set. |
+| `client-ready` | A client ID is set; run `connect`. |
+| `connected` | A connection is stored (and works, with `--online`). |
+| `token-refused` | Google answered `invalid_grant` (in the last run, or to `--online`). |
+| `token-may-have-expired` | Connected more than 7 days ago: in Testing, Google ends it. |
+| `quota-cap-reached` | Today's local count is at a cap, or cannot be read. |
+| `keychain-locked` | The system keychain could not be read. |
+
+It prints no secret: only whether a client ID is set, the account, the
+permissions and dates. To change permissions, run
 `shortforge disconnect youtube`, then connect again.
 
 ## Permissions and scopes

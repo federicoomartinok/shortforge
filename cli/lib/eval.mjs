@@ -1,6 +1,6 @@
 // Offline evals: recorded artifacts with the outcome the checks must reach.
 // No model and no network, so they run free in CI.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -79,13 +79,35 @@ function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, voice = 'f
   return project;
 }
 
+/**
+ * A copy of the case where {{FAKE_GOOGLE_CLIENT_SECRET}} and
+ * {{FAKE_GOOGLE_ACCESS_TOKEN}} become values of that shape, made at run time,
+ * so nothing credential-shaped is committed.
+ */
+function withFakeSecrets(caseDir) {
+  const project = mkdtempSync(join(tmpdir(), 'sf-eval-'));
+  cpSync(caseDir, project, { recursive: true });
+  const fake = {
+    '{{FAKE_GOOGLE_CLIENT_SECRET}}': `GOCSPX-${randomBytes(21).toString('base64url')}`,
+    '{{FAKE_GOOGLE_ACCESS_TOKEN}}': `ya29.${randomBytes(60).toString('base64url')}`,
+  };
+  for (const entry of readdirSync(project, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = join(entry.parentPath, entry.name);
+    const text = readFileSync(file, 'utf8');
+    const replaced = Object.entries(fake).reduce((out, [mark, value]) => out.replaceAll(mark, value), text);
+    if (replaced !== text) writeFileSync(file, replaced);
+  }
+  return project;
+}
+
 export function runOfflineEvals(root) {
   const casesDir = join(root, 'evals', 'cases');
   if (!existsSync(casesDir)) throw new Error('no evals/cases/ folder here');
   return readdirSync(casesDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => {
     const dir = join(casesDir, e.name);
     const spec = JSON.parse(readFileSync(join(dir, 'case.json'), 'utf8'));
-    const fixture = spec.fixture ? makeFixture(dir, spec.fixture) : null;
+    const fixture = spec.fixture ? makeFixture(dir, spec.fixture) : spec.fakeSecrets ? withFakeSecrets(dir) : null;
     const target = fixture ?? (spec.project ? resolve(dir, spec.project) : dir);
     const { items, errors } = checkWork(target, fixture ? { env: { SHORTFORGE_HOME: join(fixture, 'key') } } : {});
     if (fixture) rmSync(fixture, { recursive: true, force: true });

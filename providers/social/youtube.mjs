@@ -142,6 +142,16 @@ export function youtubeAt({
       };
     },
 
+    /** Today's local count and caps, without spending. Throws on an unreadable count. */
+    quotaStatus(env) {
+      const m = meter(env);
+      return {
+        day: m.day(),
+        used: m.used(),
+        caps: { units: capFrom(env, 'SHORTFORGE_YOUTUBE_QUOTA_CAP', 10_000), uploads: capFrom(env, 'SHORTFORGE_YOUTUBE_UPLOAD_CAP', 100) },
+      };
+    },
+
     /**
      * Spends the quota of one upload or reply before the action is logged, so a
      * cap (or a bad cap setting) stops it without counting as an attempt.

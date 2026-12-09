@@ -5,7 +5,7 @@ tier: medium
 access: write-work
 inputs: [idea, state]
 outputs: [state]
-skills: [produce-video]
+skills: [produce-video, connect-network]
 ---
 
 Goal: move each work item to its next gate with a valid artifact at every handoff.
@@ -25,6 +25,8 @@ Goal: move each work item to its next gate with a valid artifact at every handof
   `produce-video` skill says. Only `success` is done. Record dropped approaches
   in `rejected` and do not retry them.
 - Stop at the two human gates. Silence is not approval.
+- When the human wants to connect a network, follow the `connect-network`
+  skill: one step at a time, and never handle their secrets.
 
 Brief for each delegation (fill every line; leave none implied):
 

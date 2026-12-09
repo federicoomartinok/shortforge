@@ -78,7 +78,9 @@ export function checkWork(projectDir, { env = process.env } = {}) {
     if (artifacts.insights && !artifacts.metrics) fail('insights.json', 'no valid metrics.json to back it');
     checkAssets(projectDir, artifacts, fail);
     checkRender({ projectDir, dir, id, artifacts, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
+    checkCredentials(dir, fail);
   }
+  checkCredentials(join(projectDir, 'memory'), (file, message) => errors.push(`memory/${file}: ${message}`));
   return { items, errors, notes };
 }
 
@@ -223,5 +225,27 @@ function checkApproval(dir, artifacts, fail, env, policy) {
   for (const result of byHand.filter((r) => r.status !== 'failed')) {
     if (!approval.platforms.includes(result.platform)) fail('publication.json', `${result.platform}: not a platform the human approved`);
     if (result.videoSha256 !== approval.videoSha256) fail('publication.json', `${result.platform}: uploaded file is not the approved one`);
+  }
+}
+
+// A credential pasted in a chat must not end up in the project, where it is
+// committed, shared and read by every agent. The message never repeats it.
+const CREDENTIALS = [
+  ['a Google OAuth client secret', /GOCSPX-[\w-]{10,}/],
+  ['a Google access token', /\bya29\.[\w.-]{20,}/],
+  ['a Google refresh token', /(?<![\w/])1\/\/0[\w-]{20,}/],
+  ['a Google API key', /AIza[\w-]{30,}/],
+  ['a client secret', /["']?client_secret["']?\s*[:=]\s*["']?(?![<{$])[^"'\s,}]{8,}/i],
+];
+const TEXT = /\.(json|md|txt|log|csv|ya?ml)$/i;
+
+function checkCredentials(dir, fail) {
+  if (!existsSync(dir)) return;
+  for (const file of readdirSync(dir).filter((f) => TEXT.test(f))) {
+    const path = join(dir, file);
+    if (!statSync(path).isFile()) continue;
+    const text = readFileSync(path, 'utf8');
+    const found = CREDENTIALS.find(([, shape]) => shape.test(text));
+    if (found) fail(file, `holds what looks like ${found[0]}: delete it, rotate it on the network, and type credentials only in your own terminal`);
   }
 }
