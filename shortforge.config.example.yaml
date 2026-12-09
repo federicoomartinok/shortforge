@@ -9,3 +9,10 @@ models:
   opencode: { small: "", medium: "", large: "" }
   devin: { small: "", medium: "", large: "" }
   copilot: { small: "", medium: "", large: "" }
+
+# Every loop has an exit. At a cap, the agent stops, sets "blocked" in
+# state.json and reports. Instructions only: no code counts turns or cost.
+limits:
+  maxTurns: 4      # automatic steps in a row before saving state and asking the human
+  maxRetries: 2    # failed review or blind QA rounds per item
+  maxCostUsd: 5    # model spend per item, as the tool reports it

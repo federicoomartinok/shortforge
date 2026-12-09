@@ -15,6 +15,7 @@
     "schemas/",
     "templates/",
     "AGENTS.md",
+    "OWNERS.md",
     "CLAUDE.md",
     "README.es.md",
     "engine/",
