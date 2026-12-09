@@ -56,7 +56,22 @@ export function loadRoles(root) {
   });
 }
 
-export function loadModels(root) {
+const readConfig = (root) => {
   const file = join(root, 'shortforge.config.yaml');
-  return existsSync(file) ? parse(readFileSync(file, 'utf8'))?.models ?? {} : {};
+  return existsSync(file) ? parse(readFileSync(file, 'utf8')) ?? {} : {};
+};
+
+export function loadModels(root) {
+  return readConfig(root).models ?? {};
+}
+
+// Loop exits for agents. A missing value falls back to the default.
+export const LIMITS = { maxTurns: 4, maxRetries: 2, maxCostUsd: 5 };
+export function loadLimits(root) {
+  const limits = { ...LIMITS, ...readConfig(root).limits };
+  for (const [key, value] of Object.entries(limits)) {
+    if (!Object.hasOwn(LIMITS, key)) throw new Error(`shortforge.config.yaml: unknown limit "${key}" (known: ${Object.keys(LIMITS).join(', ')})`);
+    if (typeof value !== 'number' || !(value > 0)) throw new Error(`shortforge.config.yaml: limits.${key} must be a number above 0`);
+  }
+  return limits;
 }

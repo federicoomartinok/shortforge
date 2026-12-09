@@ -1,0 +1,5 @@
+{
+  "description": "A step moved on, but the evidence still proves the previous one.",
+  "expect": "fail",
+  "errorMatches": "evidence is for step"
+}

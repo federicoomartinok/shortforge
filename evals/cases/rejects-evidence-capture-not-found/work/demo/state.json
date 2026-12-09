@@ -1,0 +1,12 @@
+{
+  "id": "demo",
+  "step": "researched",
+  "owner": "researcher",
+  "blocked": null,
+  "updatedAt": "2026-01-01T00:00:00Z",
+  "evidence": {
+    "step": "researched",
+    "kind": "capture",
+    "ref": "logs/research-check.txt"
+  }
+}

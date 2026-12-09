@@ -111,6 +111,7 @@ La documentación detallada está en inglés.
 - [Conectores](docs/connectors/README.md): cuentas, permisos y política (todavía
   sin ninguna red real; en inglés).
 - [Cómo se detectan los errores](docs/verification.md): controles y revisiones.
+- [Reglas del arnés](docs/harness.md): quién escribe qué, pruebas de terminado y límites (en inglés).
 - [Cómo contribuir](CONTRIBUTING.md), [licencia](LICENSE),
   [licencias de terceros](THIRD_PARTY.md).
 - Diagramas en GIF, para compartir:
