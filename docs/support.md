@@ -200,7 +200,7 @@ network exists so far. See [connectors](connectors/README.md).
 | A program running as your user could read the key, or drive a fake terminal, and approve | `AGENTS.md` forbids it and the hook blocks the plain commands; no real network can be connected yet |
 | A script file, a program of your own, an alias or a function does the deleting or writing | The `approval` check for approvals, the `render` check for outputs |
 | Tools the path rule does not read, such as `rsync --delete`, `robocopy /mir`, `git reset --hard`, `git apply` or `tar --remove-files` | The same checks; git history |
-| A search or copy of your whole home folder can read `~/.shortforge/` without naming it | `AGENTS.md` |
+| A program the guard does not know reads a folder that holds `~/.shortforge/` | `AGENTS.md` |
 | A player started from inside a script or another program | `AGENTS.md` only |
 | MCP tools and Claude's experimental code mode may write files without a matched tool call | The `approval` and `render` checks |
 | Commands you type with `!` do not go through hooks | They are yours |

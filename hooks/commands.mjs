@@ -5,7 +5,7 @@ import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname } from 'node:path';
 import { LITERAL_DOLLAR, parse, Unreadable } from './parse.mjs';
-import { budget, globRegExp, isSecret, PROTECTED_NAME, REASONS, removalReason, SECRET_NAME, targets, unquoted, Unresolved, walk, writeReason } from './paths.mjs';
+import { budget, canonical, globRegExp, holdsSecrets, isSecret, PROTECTED_NAME, REASONS, removalReason, SECRET_NAME, targets, unquoted, Unresolved, walk, writeReason } from './paths.mjs';
 
 const REMOVE = /^(?:rm|del|erase|rmdir|rd|remove-item|ri|unlink|shred|rimraf)$/;
 const WINDOWS_STYLE = /^(?:del|erase|rmdir|rd|move|ren|rename|copy)$/;
@@ -320,9 +320,7 @@ function shell(name, args, cwds, context) {
 
 // Every word of every command: the secrets are not even to be printed.
 function secrecy(words, cwds) {
-  const near = cwds.some((cwd) => cwd !== null && isSecret(cwd));
   for (const word of words) {
-    if (!near && !/connections|shortforge|approval\.key|[*?[$~%]/i.test(word)) continue;
     const value = word.replace(/^(?:[\w-]+=@|-{1,2}[\w-]+[=:]|[A-Za-z_]\w*=|@)/, '');
     let paths;
     try {
@@ -335,6 +333,39 @@ function secrecy(words, cwds) {
       continue;
     }
     if (!value.startsWith('-') && paths.some(isSecret)) throw new Blocked(REASONS.secret);
+  }
+}
+
+// Programs that take a whole folder along, secrets included, without naming them.
+const ARCHIVERS = /^(?:tar|zip|7z|compress-archive|rg)$/;
+const COPIES_FOLDERS = /^(?:rsync|scp|robocopy|xcopy)$/;
+
+function sweeping(name, args, cwds, piped) {
+  const flagged = (pattern) => args.some((arg) => pattern.test(arg));
+  const copies = COPIES_FOLDERS.test(name) || (COPY.test(name) && flagged(/^-[a-zA-Z]*[rRa]|^--(?:recursive|archive)$|^-rec/i));
+  const searches = name === 'grep' && flagged(/^-[a-zA-Z]*[rR]|^--(?:dereference-)?recursive$/);
+  const lists = /^(?:ls|dir|gci|get-childitem)$/.test(name) && piped && flagged(/^-[a-zA-Z]*R|^-rec|^\/s$/i);
+  const finds = name === 'find' && flagged(/^-(?:exec|execdir|ok|okdir|fprint\w*)$/);
+  if (!copies && !searches && !lists && !finds && !ARCHIVERS.test(name)) return;
+  const words = args.filter((arg) => !arg.startsWith('-') && !/^\/[a-z](?::\w*)?$/i.test(arg));
+  // The last word of a copy is where it goes, not what is taken.
+  if (copies && words.length > 1) {
+    if (/^(?:robocopy|xcopy)$/.test(name)) words.splice(1);
+    else words.pop();
+  }
+  // A search with no folder, only a pattern, looks where it stands.
+  if ((searches || name === 'rg') && words.length < 2) words.push('.');
+  if (lists && !words.length) words.push('.');
+  for (const word of words) {
+    let paths;
+    try {
+      paths = targets(word, cwds);
+    } catch (error) {
+      if (error instanceof RangeError) throw new Blocked(error.message);
+      if (error instanceof Unresolved) continue;
+      throw error;
+    }
+    if (paths.some((path) => holdsSecrets(canonical(path)))) throw new Blocked(REASONS.secret);
   }
 }
 
@@ -404,6 +435,7 @@ function command(words, cwds, context) {
     }
   }
 
+  sweeping(name, args, cwds, context.after === '|');
   // The file names would arrive on standard input.
   if (fed && (REMOVE.test(name) || MOVE.test(name) || RENAME.test(name))) throw unknown(`"xargs ${name}" takes its targets from a pipe`);
   if (REMOVE.test(name)) removing(name, args, cwds, context.piped);
@@ -468,6 +500,10 @@ function run(segments, start, depth, line) {
     secrecy([...words, ...redirects.map((redirect) => redirect.target)], cwds);
     const upstream = before === '|' ? previous : null;
     previous = segment;
+    // Reading counts too when the line names a secret.
+    if (words.some((word) => /\[(?:System\.)?IO\.\w+\]::/i.test(word)) && (SECRET_NAME.test(line) || /keychain\.json/i.test(line))) {
+      throw new Blocked(REASONS.secret);
+    }
     if (words.some((word) => DOTNET.test(word)) && (PROTECTED_NAME.test(line) || /work[\\/]|channel/i.test(line))) {
       throw new Blocked('This .NET call writes or removes a protected file.');
     }
@@ -492,7 +528,7 @@ function run(segments, start, depth, line) {
       }
       continue;
     }
-    command(words, cwds, { depth, line, words, redirects, upstream, piped: before === '|', heredoc });
+    command(words, cwds, { depth, line, words, redirects, upstream, after, piped: before === '|', heredoc });
   }
 }
 

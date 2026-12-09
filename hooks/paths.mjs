@@ -15,7 +15,7 @@ const GENERATED = /\/work\/[^/]+\/(?:out|qa-input)(?:\/|$)/i;
 
 // The approval key and the stored connections live outside the project, in
 // ~/.shortforge or SHORTFORGE_HOME. Nothing here reads, moves or writes them.
-export const SECRET_NAME = /connections\.(?:enc|key)|connections\.\*|approval\.key/i;
+export const SECRET_NAME = /connections.(?:enc|key|lock)|connections\.\*|approval\.key/i;
 const secretHomes = () => [process.env.SHORTFORGE_HOME, join(homedir(), '.shortforge')].filter(Boolean).map(canonical);
 const same = (path) => (WINDOWS ? path.toLowerCase() : path);
 
@@ -25,7 +25,7 @@ export function isSecret(path) {
   return secretHomes().some((home) => same(full) === same(home)
     || (same(dirname(full)) === same(home) && /^(?:connections\.|approval\.key|keychain\.json)/i.test(basename(full))));
 }
-const holdsSecrets = (full) => secretHomes().some((home) => existsSync(home) && same(home).startsWith(`${same(full).replace(/\/$/, '')}/`));
+export const holdsSecrets = (full) => secretHomes().some((home) => existsSync(home) && same(home).startsWith(`${same(full).replace(/\/$/, '')}/`));
 
 export const REASONS = {
   secret: 'The approval key and the connection tokens belong to the human.',
