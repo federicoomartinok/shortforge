@@ -41,7 +41,8 @@
           "youtube",
           "tiktok",
           "instagram",
-          "facebook"
+          "facebook",
+          "fake"
         ]
       },
       "minItems": 1

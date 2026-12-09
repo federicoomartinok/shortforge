@@ -11,6 +11,8 @@ are guardrails, not a security boundary.
 
 1. **Nothing is published without a human approval** (`work/<id>/approval.json`),
    and uploads default to private or draft. A public mistake cannot be undone.
+   The one exception: an action the human set to `auto` in `channel/policy.yaml`.
+   Never edit that file or an `actions.log`; `connect` and `disconnect` are theirs.
    Control: check `approval`. The private default has no control yet.
 2. **Never create or edit `approval.json`.** Only the human writes it, by running
    `shortforge approve` themselves. Never run that command or read its key.
@@ -44,8 +46,8 @@ idea -> researched -> [HUMAN picks] -> scripted -> render -> check -> blind QA
 ```
 
 `shortforge render <id>` builds the video; `shortforge qa-prep <id>` prepares the
-blind review. Publishing tools are not part of this version: stop at the approval
-gate instead of improvising them.
+blind review. No real network can be connected yet: stop at the approval gate
+instead of improvising publishing tools.
 
 Once the human has published, `shortforge metrics import`, `report` and
 `comments triage` only read. Replies are drafts: nothing here sends them.

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "schedule",
+  "description": "Written by \"shortforge schedule\". It asks for a publication; the policy decides at run time.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "entries"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["network", "at", "status"],
+        "properties": {
+          "network": { "type": "string", "pattern": "^[a-z]+$" },
+          "at": { "type": "string", "format": "date-time" },
+          "status": { "enum": ["pending", "running", "done", "failed"] },
+          "waiting": { "type": "string" },
+          "error": { "type": "string" },
+          "url": { "type": "string" }
+        }
+      }
+    }
+  }
+}

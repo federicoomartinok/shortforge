@@ -45,6 +45,7 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
+    "@napi-rs/keyring": "^2.1.2",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "yaml": "^2.9.1"
