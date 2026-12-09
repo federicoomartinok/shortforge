@@ -12,5 +12,8 @@ memory/sessions/
 .claude/agents/
 .codex/agents/
 .gemini/agents/
+.cursor/agents/
+.opencode/agents/
+.devin/agents/
 .agents/agents/
 .agents/hooks.json

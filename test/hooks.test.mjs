@@ -61,6 +61,14 @@ const runner = fileURLToPath(new URL('../hooks/run.mjs', import.meta.url));
 const run = (tool, phase, tool_name, tool_input) =>
   spawnSync(process.execPath, [runner, tool, phase], { input: JSON.stringify({ cwd: dir, tool_name, tool_input }), encoding: 'utf8' });
 
+// Claude Code gets a JSON decision (plus exit 2 outside Windows); the rest, exit 2.
+const denied = (tool, result) => {
+  if (tool !== 'claude') return result.status === 2;
+  const decision = result.stdout && JSON.parse(result.stdout).hookSpecificOutput?.permissionDecision;
+  assert.equal(result.status, decision === 'deny' && process.platform !== 'win32' ? 2 : 0, result.stderr);
+  return decision === 'deny';
+};
+
 test('runner: translates each tool payload, both directions', () => {
   const cases = [
     ['claude', 'Bash', { command: 'ffplay a.mp4' }, { command: 'ls' }],
@@ -71,8 +79,8 @@ test('runner: translates each tool payload, both directions', () => {
     ['gemini', 'write_file', { file_path: 'gen.md' }, { file_path: 'doc.md' }],
   ];
   for (const [tool, name, bad, good] of cases) {
-    assert.equal(run(tool, 'pre', name, bad).status, 2, `${tool} ${name} bad`);
-    assert.equal(run(tool, 'pre', name, good).status, 0, `${tool} ${name} good`);
+    assert.equal(denied(tool, run(tool, 'pre', name, bad)), true, `${tool} ${name} bad`);
+    assert.equal(denied(tool, run(tool, 'pre', name, good)), false, `${tool} ${name} good`);
   }
   assert.match(run('claude', 'post', 'Edit', { file_path: 'bad.md' }).stdout, /encoding/);
   assert.equal(run('claude', 'post', 'Edit', { file_path: 'good.md' }).stdout, '');
@@ -80,7 +88,7 @@ test('runner: translates each tool payload, both directions', () => {
 
 test('runner: a broken payload blocks instead of passing', () => {
   const result = spawnSync(process.execPath, [runner, 'claude', 'pre'], { input: 'not json', encoding: 'utf8' });
-  assert.equal(result.status, 2);
+  assert.equal(denied('claude', result), true);
 });
 
 test('single hooks follow the neutral stdin/stdout contract', () => {
@@ -91,9 +99,10 @@ test('single hooks follow the neutral stdin/stdout contract', () => {
 });
 
 test('blind QA isolation: only qa-input, only for that subagent', () => {
-  const call = (agent_type, tool_name, tool_input) => spawnSync(process.execPath, [runner, 'claude', 'pre'], {
+  // 2 stands for "denied", whatever the platform does with the exit code.
+  const call = (agent_type, tool_name, tool_input) => (denied('claude', spawnSync(process.execPath, [runner, 'claude', 'pre'], {
     input: JSON.stringify({ cwd: dir, agent_type, tool_name, tool_input }), encoding: 'utf8',
-  }).status;
+  })) ? 2 : 0);
   assert.equal(call('blind-qa', 'Read', { file_path: 'work/a/qa-input/sheet.jpg' }), 0);
   assert.equal(call('blind-qa', 'Read', { file_path: '.claude/skills/blind-qa/SKILL.md' }), 0);
   assert.equal(call('blind-qa', 'Glob', { path: 'work/a/qa-input', pattern: '*' }), 0);

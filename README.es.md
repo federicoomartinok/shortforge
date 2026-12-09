@@ -74,7 +74,7 @@ herramienta.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture.es.dark.svg">
-  <img src="assets/diagrams/architecture.es.svg" alt="El núcleo neutro (reglas, guías de pasos, roles, formatos, protecciones) pasa por el comando sync a tu herramienta de IA: Claude Code, Codex, Gemini CLI o, en parte, Antigravity. Cursor, OpenCode, Devin, Windsurf y Copilot aún no tienen configuración. Publicar aún no existe." width="830">
+  <img src="assets/diagrams/architecture.es.svg" alt="El núcleo neutro (reglas, guías de pasos, roles, formatos, protecciones) pasa por el comando sync a tu herramienta de IA: Claude Code, Codex, Gemini CLI, Cursor, OpenCode, Devin o Windsurf, Copilot o, en parte, Antigravity. Publicar aún no existe." width="830">
 </picture>
 
 ## Cómo se hacen los cambios
@@ -94,9 +94,8 @@ caja) y por una revisión.
 | Herramienta | Configuración lista | Probado dentro de la herramienta real |
 |---|---|---|
 | Claude Code | sí | en parte: algunas protecciones y el revisor |
-| Codex, Gemini CLI | sí | no |
+| Codex, Gemini CLI, Cursor, OpenCode, Devin / Windsurf, Copilot | sí | no |
 | Antigravity CLI | parcial | no |
-| Cursor, OpenCode, Devin / Windsurf, Copilot | todavía no | no |
 
 [Qué recibe y qué impone cada herramienta](docs/support.md).
 
