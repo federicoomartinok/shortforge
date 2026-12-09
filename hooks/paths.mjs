@@ -15,7 +15,7 @@ const GENERATED = /\/work\/[^/]+\/(?:out|qa-input)(?:\/|$)/i;
 
 // The approval key and the stored connections live outside the project, in
 // ~/.shortforge or SHORTFORGE_HOME. Nothing here reads, moves or writes them.
-export const SECRET_NAME = /connections.(?:enc|key|lock)|connections\.\*|approval\.key/i;
+export const SECRET_NAME = /connections\.(?:enc|key|lock)|connections\.\*|approval\.key/i;
 const secretHomes = () => [process.env.SHORTFORGE_HOME, join(homedir(), '.shortforge')].filter(Boolean).map(canonical);
 const same = (path) => (WINDOWS ? path.toLowerCase() : path);
 

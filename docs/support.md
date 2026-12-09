@@ -165,7 +165,9 @@ globs (against the real files), `$PWD`, `~` and one level of `bash -c`,
 
 A shell fed from the line itself (a here-document, `echo ... | bash`) has its
 commands read the same way; fed from a file, a download or another program
-(`curl ... | sh`), it is refused. A `work/` or `channel/` that is a link is
+(`curl ... | sh`), it is refused. The same goes for what any program not known
+to read plain data is fed on its input, and for `node` or `python` code fed that
+way that could change files or run programs. A `work/` or `channel/` that is a link is
 protected under both its names.
 
 A folder that holds any of these is protected as a whole. **When a target cannot

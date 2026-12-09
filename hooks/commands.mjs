@@ -16,8 +16,19 @@ const WRITE = /^(?:tee|tee-object|set-content|sc|add-content|ac|out-file|new-ite
 const CD = /^(?:cd|chdir|pushd|popd|set-location|sl|push-location|pop-location)$/;
 const SHELLS = /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd)$/;
 const EVALS = /^(?:eval|iex|invoke-expression)$/;
+const RUNNERS = /^(?:docker|podman|kubectl|ssh|su|chroot|nsenter|lxc|vagrant)$/;
+// Programs known to treat what they are fed as data. Any other is read as a shell.
+const DATA = /^(?::|true|cat|tee|grep|egrep|fgrep|rg|sed|awk|jq|yq|git|gh|curl|wget|wc|sort|uniq|head|tail|tr|cut|diff|read|mapfile|readarray|base64|xxd|column|nl|rev|envsubst|echo|printf|less|more|set-content|add-content|out-file|tee-object|write-output|select-string|convertfrom-json)$/;
+const STDIN = /^(?:-|\/dev\/stdin|\/dev\/fd\/0|\/proc\/self\/fd\/0)$/;
+const OTHER_SHELLS = /^(?:su|fish|ksh|ash|csh|tcsh|parallel|\$\{?(?:shell|0)\}?)$/;
+const CODE = /^(?:node|deno|bun|python[\d.]*|py|ruby|perl)$/;
+const SHELL_NAMED = /\b(?:bash|sh|zsh|dash|pwsh|powershell|source|iex)\b/i;
+// A command whose name only exists at run time.
+const HIDDEN_COMMAND = /(?:^|[;&|\n]|\bthen\b|\bdo\b)[ \t]*"?(?:\$\(|`|\$\{?[A-Za-z_@*0-9]\w*\}?(?![\w}])(?![ \t]*[-+*/]?=|[.[:]))/;
+// Code for node, python and the like that could change files or run programs.
+const CODE_CHANGES = /writeFile|appendFile|createWriteStream|truncate|unlink|rmSync|rmdir|rmtree|renameSync|\.rename\(|copyFile|cpSync|write_text|write_bytes|child_process|subprocess|shutil|\bos\.(?:remove|replace|rename|system|popen|exec\w*|spawn\w*)|\bopen\s*\([^)\n]*,\s*(?:mode\s*=\s*)?['"][^'"]*[wax+]|__import__|\b(?:eval|exec|execSync|spawnSync|spawn)\s*\(|\bfs\.(?:rm|rename|cp|write|open)\b|File\.(?:delete|write|rename)|(?:^|[;&|\n])[ \t]*(?:rm|del|rmdir|mv|remove-item|move-item)[ \t]/i;
 const INTERPRETERS = /^(?:node|deno|bun|python3?|py|ruby|perl|pwsh|powershell)$/;
-const WRAPPERS = /^(?:bunx|--|sudo|doas|nohup|env|exec|call|npx|time|timeout|nice|busybox|command|builtin|then|do|else|elif|if|while|until|!|&)$/;
+const WRAPPERS = /^(?:wsl|stdbuf|setsid|chronic|bunx|--|sudo|doas|nohup|env|exec|call|npx|time|timeout|nice|busybox|command|builtin|then|do|else|elif|if|while|until|!|&)$/;
 // The options of each wrapper that take the next word as their value.
 const WRAPPER_VALUES = { sudo: /^-[ugpCrtU]$/, doas: /^-[uC]$/, nice: /^-n$/, timeout: /^-[sk]$/, xargs: /^-[InPLdEas]$/, env: /^-[uC]$/ };
 const DOTNET = /^(?:\$[\w:]+=)?\[(?:System\.)?IO\.(?:File|Directory)\]::(?:Delete|Move|Replace|Write|Append|Create|Copy|Open)/i;
@@ -262,7 +273,9 @@ function git(args, cwds, context) {
 }
 
 // A script handed to another shell is read too, one level deep.
-function script(text, cwds, context) {
+// "surely" is false when the program is not known to be a shell at all.
+function script(text, cwds, context, surely = true) {
+  if (surely && HIDDEN_COMMAND.test(unquoted(text))) throw unknown('what it runs is only known at run time');
   if (context.depth >= 1) {
     if (/\b(?:rm|del|erase|rmdir|rd|ri|mi|mv|move|ren|remove-item|move-item|rename-item|find|git|shortforge)\b|index\.mjs|>/i.test(text)) {
       throw unknown('shells are nested more than one level');
@@ -281,41 +294,94 @@ function written({ words, heredoc }) {
   return words.length === 1 && /\s/.test(words[0]) ? words[0] : null;
 }
 
+// The text a command is fed on standard input: a string, null when it cannot be
+// read, or undefined when nothing is fed.
+function input(context) {
+  const here = context.redirects.find((redirect) => redirect.op === '<<<');
+  if (here) return here.target;
+  if (context.heredoc !== undefined) return context.heredoc;
+  if (context.redirects.some((redirect) => redirect.op === '<')) return null;
+  if (context.piped) return context.upstream ? written(context.upstream) : null;
+  return undefined;
+}
+
+// Written into the line itself, so it is fed whatever the arguments say.
+const inline = (context) => context.heredoc !== undefined || context.redirects.some((redirect) => redirect.op === '<<<');
+
 // A shell that takes its commands from standard input: read them, or refuse.
 function fromInput(name, cwds, context) {
-  const here = context.words.findIndex((word) => word.startsWith('<<<'));
-  if (here >= 0) script(context.words[here].slice(3) || context.words[here + 1] || '', cwds, context);
-  else if (context.heredoc !== undefined) script(context.heredoc, cwds, context);
-  else if (context.redirects.some((redirect) => redirect.op === '<')) throw unknown(`"${name}" reads its commands from a file or a substitution`);
-  else if (context.piped) {
-    const text = context.upstream ? written(context.upstream) : null;
-    if (text === null) throw unknown(`"${name}" reads its commands from a pipe`);
-    script(text, cwds, context);
-  }
+  const text = input(context);
+  if (text === null) throw unknown(`"${name}" reads its commands from a file, a download or another program`);
+  if (text !== undefined) script(text, cwds, context);
 }
 
 function shell(name, args, cwds, context) {
   const cmd = name === 'cmd';
   const powershell = /^(?:pwsh|powershell)$/.test(name);
   if (powershell && args.some((arg) => /^-(?:e|ec|en|enc|enco\w*)$/i.test(arg))) throw unknown('the command is encoded');
-  const command = powershell ? /^-c(?:o(?:m(?:m(?:a(?:nd?)?)?)?)?)?$/i : cmd ? /^\/{1,2}[ck]$/i : /^-[a-z]*c$/i;
-  const flag = args.findIndex((arg) => command.test(arg));
-  if (flag >= 0) {
-    const rest = args.slice(flag + 1);
-    if (powershell && rest.join(' ') === '-') fromInput(name, cwds, context);
-    else script(/^(?:bash|sh|zsh|dash)$/.test(name) ? rest[0] ?? '' : rest.join(' '), cwds, context);
+  // Walk the options to find the command, the script file, or neither.
+  let i = 0;
+  let command = false;
+  let stdin = false;
+  let file = false;
+  for (; i < args.length; i += 1) {
+    const arg = args[i];
+    if (cmd) {
+      if (/^\/{1,2}[ck]$/i.test(arg)) { command = true; i += 1; break; }
+      if (!arg.startsWith('/')) break;
+    } else if (powershell) {
+      if (/^-c(?:o(?:m(?:m(?:a(?:nd?)?)?)?)?)?$/i.test(arg)) { command = true; i += 1; break; }
+      if (/^-f(?:i(?:le?)?)?$/i.test(arg)) { file = args[i + 1] !== '-'; stdin = !file; break; }
+      if (!arg.startsWith('-') || arg === '-') break;
+      if (/^-(?:ex\w*|ep|w\w*|v\w*|inputformat|outputformat)$/i.test(arg)) i += 1;
+    } else {
+      if (arg === '--') { i += 1; break; }
+      if (!/^[-+]./.test(arg)) break;
+      if (arg.startsWith('--')) {
+        if (/^--(?:rcfile|init-file)$/.test(arg)) i += 1;
+        continue;
+      }
+      if (/^-[a-zA-Z]*c/.test(arg)) command = true;
+      if (/^-[a-zA-Z]*s/.test(arg)) stdin = true;
+      // "-o errexit", "-euo pipefail", "+O name": the value is not a script.
+      if (/[oO]$/.test(arg)) i += 1;
+    }
+  }
+  const rest = args.slice(i);
+  if (command) {
+    const text = cmd || powershell ? rest.join(' ') : rest[0] ?? '';
+    if (powershell && text === '-') fromInput(name, cwds, context);
+    else {
+      script(text, cwds, context);
+      // The command may itself read what the line feeds.
+      if (inline(context)) fromInput(name, cwds, context);
+    }
     return;
   }
-  // The first word that is neither an option nor an option's value.
-  let first = 0;
-  while (first < args.length && (args[first].startsWith('-') && args[first] !== '-' || (cmd && /^\/\w$/.test(args[first])))) {
-    if (powershell && /^-f(?:i(?:le?)?)?$/i.test(args[first])) return; // a script file
-    first += powershell && /^-(?:ex\w*|ep|w\w*|v\w*|inputformat|outputformat)$/i.test(args[first]) ? 2 : 1;
-  }
-  const operand = args.includes('-s') || args[first]?.startsWith('<<<') ? undefined : args[first];
-  if (operand === undefined || operand === '-' || operand === '/dev/stdin') fromInput(name, cwds, context);
+  stdin ||= !file && (rest[0] === undefined || STDIN.test(rest[0]));
+  if (stdin || inline(context)) fromInput(name, cwds, context);
   // PowerShell runs a bare argument as a command.
-  else if (powershell) script(args.slice(first).join(' '), cwds, context);
+  else if (powershell && !file) script(rest.join(' '), cwds, context);
+}
+
+// node, python and the like cannot be followed: code they are fed is refused
+// when it cannot be read, or could change files or run programs.
+function code(name, args, context) {
+  let operand;
+  let given = false;
+  for (let i = 0; i < args.length && operand === undefined; i += 1) {
+    if (/^(?:-e|-p|-c|-m|--eval|--print)$/.test(args[i])) given = true;
+    if (/^(?:-W|-X|-r|--require|--import)$/.test(args[i])) i += 1;
+    else if (!args[i].startsWith('-') || args[i] === '-') operand = args[i];
+  }
+  const reads = !given && (operand === undefined || operand === '-' || operand === '/dev/stdin');
+  if (!reads && !inline(context)) return;
+  const text = input(context);
+  if (text === undefined) return;
+  if (text === null) throw unknown(`"${name}" reads its program from a file, a download or another program`);
+  if (CODE_CHANGES.test(text) || SECRET_NAME.test(text) || SENSITIVE.test(text) || PROTECTED_NAME.test(text)) {
+    throw unknown(`the program fed to "${name}" could change protected files; save it as a file and name it`);
+  }
 }
 
 // Every word of every command: the secrets are not even to be printed.
@@ -412,7 +478,7 @@ function command(words, cwds, context) {
     const word = words[i];
     if (/^\$[\w:]+$/.test(word) && /^\+?=$/.test(words[i + 1] ?? '')) i += 2;
     else if (/^\$[\w:]+\+?=/.test(word) || /^[A-Za-z_]\w*=/.test(word)) i += 1;
-    else if (WRAPPERS.test(word.toLowerCase())) { i += 1; wrapped = word.toLowerCase(); }
+    else if (WRAPPERS.test(word.toLowerCase()) || WRAPPERS.test(base(word))) { i += 1; wrapped = base(word); }
     // "npm rm" removes a package, but "npm exec" and "yarn shortforge" run a program.
     else if (/^(?:npm|pnpm|yarn)$/.test(base(word)) && /^(?:exec|dlx|x|shortforge)$/.test(words[i + 1] ?? '')) {
       i += words[i + 1] === 'shortforge' ? 1 : 2;
@@ -422,7 +488,10 @@ function command(words, cwds, context) {
     else if (wrapped && (word.startsWith('-') || /^(?:\d+[smhd]?|\{\})$/.test(word))) i += WRAPPER_VALUES[wrapped]?.test(word) ? 2 : 1;
     else break;
   }
-  if (i >= words.length) return;
+  if (i >= words.length) {
+    if (wrapped) fromInput(wrapped, cwds, context);
+    return;
+  }
   const name = words[i] === '.' ? '.' : base(words[i]);
   const args = words.slice(i + 1);
   if (/^shortforge(?:@[\w.-]+)?$/.test(name)) shortforge(args, fed || context.piped);
@@ -461,6 +530,16 @@ function command(words, cwds, context) {
   // A program named by a variable could be a remover: judge what it names.
   else if (words[i].startsWith('$') && args.length && words[i] !== '$()') {
     for (const arg of args) if (!arg.startsWith('-') && !/[$=]/.test(arg)) remove(arg, cwds);
+  }
+  if (CODE.test(name)) code(name, args, context);
+  const handled = SHELLS.test(name) || EVALS.test(name) || CODE.test(name) || name === '.' || name === 'source';
+  const data = DATA.test(name) && !(name === 'awk' && args.includes('-'));
+  // "su <<EOF", "ssh host <<EOF", "echo ... | fish": read what an unknown program is fed.
+  if (!handled && !data) {
+    const text = input(context);
+    const shellLike = OTHER_SHELLS.test(name) || (RUNNERS.test(name) && args.some((arg) => SHELLS.test(base(arg))));
+    if (typeof text === 'string') script(text, context.cwds, context, shellLike);
+    else if (text === null && shellLike) fromInput(name, context.cwds, context);
   }
   if (INTERPRETERS.test(name) && args.some((arg) => SECRET_NAME.test(arg))) throw new Blocked(REASONS.secret);
   if (INTERPRETERS.test(name) && args.some((arg) => FILE_API.test(arg) && SENSITIVE.test(arg))) {
@@ -528,7 +607,9 @@ function run(segments, start, depth, line) {
       }
       continue;
     }
-    command(words, cwds, { depth, line, words, redirects, upstream, after, piped: before === '|', heredoc });
+    // "{ bash; } <<EOF": what feeds a group reaches the shells inside it.
+    if (!words.length && SHELL_NAMED.test(line)) fromInput('the shell', cwds, { depth, redirects, heredoc, piped: false });
+    command(words, cwds, { depth, line, cwds, words, redirects, upstream, after, piped: before === '|', heredoc });
   }
 }
 

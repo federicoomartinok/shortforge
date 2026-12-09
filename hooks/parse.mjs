@@ -112,12 +112,12 @@ export function parse(text, powershell, { marks = false } = {}) {
         if (duplicate) i += duplicate[0].length;
         else {
           if (text[i + 1] === '&') i += 1;
-          redirect = c;
+          redirect = text.slice(i - 2, i + 1) === '<<<' ? '<<<' : c;
         }
       } else if (marks && c === '&' && next === '>') add(c);
       else if (!marks && (c === '>' || c === '<') && next === '&') { add(c + next); i += 1; } else if (!marks && c === '&' && next === '>') add(c);
       else if (c === '<' && next === '<' && (marks || !powershell) && text[i + 2] !== '<' && text[i - 1] !== '<') {
-        const word = text.slice(i).match(/^<<-?[ \t]*(['"]?)([\w-]+)\1/);
+        const word = text.slice(i).match(marks ? /^<<-?[ \t]*\\?(['"]?)([\w-]+)\1/ : /^<<-?[ \t]*(['"]?)([\w-]+)\1/);
         if (!word) throw new Unreadable('unknown here-document');
         heredocs.push({ word: word[2] });
         i += word[0].length - 1;
@@ -127,7 +127,9 @@ export function parse(text, powershell, { marks = false } = {}) {
         for (const { word, owner } of heredocs.splice(0)) {
           const body = text.slice(i + 1).match(new RegExp(`(?:^|\\n)[ \\t]*${word}[ \\t]*(?=\\r?\\n|$)`));
           if (!body) throw new Unreadable('unterminated here-document');
-          if (owner) owner.heredoc = text.slice(i + 1, i + 1 + body.index);
+          const content = text.slice(i + 1, i + 1 + body.index);
+          if (owner) owner.heredoc = content;
+          else if (marks) found.push({ words: [], redirects: [], before: '', after: ';', heredoc: content });
           i += body.index + body[0].length;
         }
       } else if (braces && /[;\n]/.test(c)) finish();

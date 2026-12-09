@@ -332,6 +332,45 @@ test('secrets: no copy or read of the key or the stored connections passes, name
   }
 });
 
+// Every way of feeding a shell a script, with the options agents often add.
+const FEEDERS = [
+  'bash', 'bash -s', 'bash -e -u', 'bash -eu', 'bash -euo pipefail', 'bash -o errexit', 'bash +e', 'bash +o posix', 'bash -O extglob', 'bash --norc', 'bash --rcfile x',
+  'bash --init-file x -e', 'bash -es', 'bash -s -- arg', 'sh -e', 'zsh -euo pipefail', 'sudo bash -euo pipefail', 'wsl bash', 'docker exec -i box bash', 'pwsh -NoProfile -',
+  'pwsh -Command -', 'powershell -ExecutionPolicy Bypass -File -', 'sudo -s', 'sudo -i', 'su', 'su - me', 'ssh host', 'at now', '/usr/bin/env bash -e', 'stdbuf -oL bash',
+  'setsid bash', 'flock f bash', 'fish', 'ksh', 'ash', 'tcsh', 'parallel', 'chroot /', 'doas -s', '$SHELL', 'lua', 'php', 'awk -f -', 'make -f -', 'bash /proc/self/fd/0',
+];
+const fed = (shell, body) => [
+  `${shell} <<EOF\n${body}\nEOF`, `${shell} <<-EOF\n\t${body}\n\tEOF`, `${shell} <<'EOF'\n${body}\nEOF`, `${shell} <<\\EOF\n${body}\nEOF`, `${shell} <<EOF; echo done\n${body}\nEOF`,
+  `${shell} <<< "${body}"`, `echo "${body}" | ${shell}`, `cat <<EOF | ${shell}\n${body}\nEOF`,
+];
+
+test('review 2: no script fed to a shell slips past its options', () => {
+  for (const shell of FEEDERS) {
+    for (const body of ['rm -rf work/a', 'rm work/c/approval.json']) blocked(fed(shell, body));
+    // Programs the guard does not know as shells may take a file as their data.
+    if (!/^(?:ssh host|at now|flock|chroot|lua|php|awk|make)/.test(shell)) blocked([`cat steps.sh | ${shell}`]);
+  }
+  blocked([
+    'bash -euo pipefail -c "rm -rf work/a"', 'bash -e -c "rm -rf work/a"', 'bash -c -e "rm -rf work/a"', 'bash -o errexit -ceu "rm -rf work/a"', 'bash -c bash <<EOF\nrm -rf work/a\nEOF',
+    'bash script.sh <<EOF\nrm -rf work/a\nEOF', '{ bash; } <<EOF\nrm -rf work/a\nEOF', '{ bash -eu; } < steps.sh', "$s = 'x'; iex $s", 'bash -c "$CMD"', 'bash <<< "$CMD"', 'eval $s',
+  ]);
+  allowed([
+    'bash -euo pipefail <<EOF\nrm -rf build\nEOF', 'bash -o errexit <<< "ls work"', 'bash +e <<\'EOF\'\necho ok > build/log\nEOF', 'bash -euo pipefail -c "rm -rf build"',
+    'bash -euo pipefail script.sh', 'cat data | bash -e script.sh', 'cat notes.txt | grep bash', 'echo "$TOKEN" | docker login --password-stdin', 'echo "$x" | clip', 'echo hi | docker exec -i box bash', 'git commit -F - <<EOF\nfix: rm -rf work/a\nEOF', 'jq . <<< "1"', 'echo "rm -rf work/a" | grep rm', "bash -c 'echo $HOME'", 'pwsh -Command "$x = 1; Write-Output $x"', 'bash <<EOF\nX=1\necho $X\nEOF',
+  ]);
+});
+
+test('review 2: code fed to node or python is refused when it cannot be followed', () => {
+  for (const program of ['node', 'python', 'python3 -u', 'python -W ignore', 'node --require x']) {
+    blocked([
+      `${program} <<EOF\nimport shutil; shutil.rmtree('work/a')\nEOF`, `${program} <<'EOF'\nrequire('fs').rmSync(dir, { recursive: true })\nEOF`,
+      `${program} <<EOF\nopen('channel/policy.yaml','w')\nEOF`, `echo "import os; os.remove(p)" | ${program}`, `cat x | ${program}`, `${program} < x`,
+    ]);
+    allowed([`${program} <<EOF\nprint(1 + 1)\nEOF`, `echo "print(2)" | ${program}`]);
+  }
+  allowed(['cat data.json | python -m json.tool', 'cat data.json | node script.js', 'python -c "print(1)"', 'node --version']);
+});
+
 // A frozen copy of the guard on main. What it blocked stays blocked, unless it
 // is one of the false positives fixed on purpose.
 const FIXED = [
@@ -369,6 +408,13 @@ function corpus() {
   }
   for (const body of ['rm -rf work/a', 'echo x > work/c/approval.json', 'cp x work/a/out/v.mp4', 'rm work/c/approval.json']) {
     for (const shell of ['bash', 'sh', 'sudo bash', 'source /dev/stdin']) out.push(`${shell} <<EOF\n${body}\nEOF`, `${shell} <<EOF; echo done\n${body}\nEOF`, `echo "${body}" | ${shell}`);
+  }
+  for (const shell of FEEDERS) {
+    for (const body of ['rm -rf work/a', 'rm work/c/approval.json', 'echo x > work/c/approval.json', 'cp x work/a/out/v.mp4']) out.push(...fed(shell, body));
+    out.push(`cat work/c/approval.json | ${shell}`);
+  }
+  for (const program of ['node', 'python', 'python3']) {
+    for (const body of ['rm -rf work/a', 'rm work/c/approval.json', 'open("work/c/approval.json","w")', 'x > work/a/out/v.mp4']) out.push(...fed(program, body));
   }
   out.push('cp work/c/approval.json build/copy');
   // The new rules: policy, action logs, stored connections and the human's commands.
