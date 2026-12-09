@@ -21,7 +21,7 @@ Ubuntu 22.04 installs FFmpeg 4.4, which is too old. See also
 [third-party licenses](../THIRD_PARTY.md).
 
 ```sh
-git clone https://github.com/federicoomartinok/shortforge.git
+git clone https://github.com/federicoomartinok/shortforge
 cd shortforge
 npm ci          # installs the dependencies
 npm link        # makes the `shortforge` command available

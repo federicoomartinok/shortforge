@@ -73,6 +73,16 @@ function loadDenyList() {
 }
 
 const deny = loadDenyList();
+
+// Exact URLs the deny list may not flag, from { "exact": "https://..." } entries in
+// .privacy-allowlist.json. Only that whole string is exempt: the same text
+// followed by more of a URL or a name (a path, ".git", "-fork") is still checked.
+let exact = [];
+function loadExact(allowlist) {
+  exact = allowlist.filter((e) => typeof e.exact === 'string' && /^https:\/\/[^\s/]+\/\S+$/.test(e.exact))
+    .map((e) => new RegExp(`(?<![\\p{L}\\p{N}._/-])${escapeRegex(e.exact.normalize('NFC'))}(?![\\p{L}\\p{N}._/?#%~+=&@:-])`, 'gu'));
+}
+const unexempt = (line) => exact.reduce((out, re) => out.replace(re, (m) => ' '.repeat(m.length)), line);
 const mask = (text) => deny.reduce((out, re) => out.replace(re, '***'), text.normalize('NFC'));
 const findings = [];
 const report = (file, line, rule) => findings.push(`${mask(file)}:${line}: ${rule}`);
@@ -89,9 +99,10 @@ function scanText(file, text) {
       }
     }
     for (const [name, re] of SECRETS) if (re.test(line)) report(file, n, name);
+    const checked = unexempt(line);
     deny.forEach((re, index) => {
       re.lastIndex = 0;
-      if (re.test(line)) report(file, n, `private deny-list entry #${index + 1}`);
+      if (re.test(checked)) report(file, n, `private deny-list entry #${index + 1}`);
     });
   });
 }
@@ -119,6 +130,7 @@ function main() {
   } catch (error) {
     if (error.code !== 'ENOENT') report('.privacy-allowlist.json', 1, 'allowlist is not valid JSON');
   }
+  loadExact(allowlist);
   const licensed = new Set(allowlist.filter((e) => e.path && e.license).map((e) => e.path));
 
   for (const file of files) {
