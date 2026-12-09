@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -87,17 +87,17 @@ test('generated hook commands block and allow, from a subdirectory too', () => {
     gemini: JSON.parse(read(dir, '.gemini/settings.json')).hooks.BeforeTool,
   };
   for (const [tool, [{ hooks: [{ command }] }]] of Object.entries(hooks)) {
-    // Claude Code provides this variable; expand it here the way it would.
-    const text = command.replace('${CLAUDE_PROJECT_DIR}', dir.replaceAll('\\', '/'));
-    const call = (line) => spawnSync(text, {
+    const call = (line) => spawnSync(command, {
       shell: true,
       cwd: sub,
       input: JSON.stringify({ tool_name: tool === 'gemini' ? 'run_shell_command' : 'Bash', tool_input: { command: line } }),
       encoding: 'utf8',
     });
     const blocked = call('ffplay a.mp4');
-    assert.equal(blocked.status, 2, `${tool}: ${blocked.stderr}`);
-    assert.equal(call('ls').status, 0, tool);
+    const denies = (r) => (tool === 'claude' ? r.stdout.includes('"permissionDecision":"deny"') : r.status === 2);
+    assert.ok(denies(blocked), `${tool}: ${blocked.stderr}`);
+    const allowed = call('ls');
+    assert.deepEqual([allowed.status, denies(allowed)], [0, false], tool);
   }
   rmSync(dir, { recursive: true, force: true });
 });
@@ -146,12 +146,17 @@ test('sync refuses a new tool when the project hooks are older than its adapter'
   const dir = project();
   ok(run(dir, 'init'));
   writeFileSync(join(dir, 'hooks', 'run.mjs'), '// an older runner\n');
-  rmSync(join(dir, 'hooks', 'opencode.mjs'));
+  // A second "init" adds a missing opencode.mjs next to the old run.mjs.
+  ok(run(dir, 'init'));
   for (const tool of ['cursor', 'opencode', 'devin', 'copilot']) {
     const result = run(dir, 'sync', '--tool', tool);
     assert.equal(result.status, 1, tool);
     assert.match(result.stderr, /older than/);
   }
   ok(run(dir, 'sync', '--tool', 'claude'));
+  copyFileSync(fileURLToPath(new URL('../hooks/run.mjs', import.meta.url)), join(dir, 'hooks', 'run.mjs'));
+  ok(run(dir, 'sync', '--tool', 'cursor,opencode,devin,copilot'));
+  rmSync(join(dir, 'hooks', 'opencode.mjs'));
+  assert.equal(run(dir, 'sync', '--tool', 'opencode').status, 1);
   rmSync(dir, { recursive: true, force: true });
 });

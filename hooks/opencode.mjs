@@ -3,7 +3,7 @@
 //   https://opencode.ai/docs/build/plugins/server
 //   https://opencode.ai/docs/build/plugins/migrate-v1
 //   https://github.com/anomalyco/opencode/blob/v1.19.6/packages/plugin/src/index.ts
-import { evaluate, toNeutral } from './run.mjs';
+import { evaluate, pathsOf, toNeutral } from './run.mjs';
 
 const SHELL = ['bash', 'shell'];
 const READS = ['read', 'grep', 'glob'];
@@ -12,16 +12,8 @@ const PATCHES = ['apply_patch', 'patch'];
 // Returns the decision for one tool call. V1 and V2 name some things differently.
 function judge(phase, tool, args, cwd, agent) {
   if (![...SHELL, ...READS, ...PATCHES, 'edit', 'write'].includes(tool)) return { decision: 'allow' };
-  const file = args.filePath ?? (READS.includes(tool) && tool !== 'read' ? undefined : args.path);
-  const tool_input = {
-    command: args.command,
-    dir_path: args.workdir,
-    file_path: file,
-    path: args.path,
-    pattern: args.pattern,
-    patch: args.patchText,
-  };
-  const needed = SHELL.includes(tool) ? args.command : PATCHES.includes(tool) ? args.patchText : READS.includes(tool) || file;
+  const tool_input = { ...args, dir_path: args.workdir, patch: args.patchText };
+  const needed = SHELL.includes(tool) ? args.command : READS.includes(tool) || PATCHES.includes(tool) || pathsOf(args).length;
   // A guard that cannot read the call must not pass it silently.
   if (!needed) return { decision: 'block', reason: `shortforge: nothing to check in the ${tool} call` };
   return evaluate(toNeutral({ tool_name: tool, tool_input, cwd, agent_type: agent }, phase));

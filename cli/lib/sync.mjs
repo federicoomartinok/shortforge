@@ -157,7 +157,7 @@ const generators = {
     // No post-write warning: afterFileEdit takes no output.
     files.set('.cursor/hooks.json', json({
       version: 1,
-      hooks: { beforeShellExecution: guard(), beforeReadFile: guard(), preToolUse: guard('Write|Delete') },
+      hooks: { beforeShellExecution: guard(), beforeReadFile: guard(), preToolUse: guard('Write|Delete|Grep') },
     }));
     return files;
   },
@@ -255,11 +255,13 @@ const MANAGED = {
 
 // `init` never overwrites, so an older project may hold hooks that do not know
 // these tools. Their guard would then pass everything.
-const RUNNERS = { cursor: 'run.mjs', devin: 'run.mjs', copilot: 'run.mjs', opencode: 'opencode.mjs' };
+// Every one of them needs the current run.mjs, which holds the shared checks.
+const NEEDS_HOOKS = ['cursor', 'opencode', 'devin', 'copilot'];
 function checkRunners(root, tools) {
-  for (const tool of tools.filter((t) => RUNNERS[t])) {
-    const file = join(root, 'hooks', RUNNERS[tool]);
-    const current = existsSync(file) && (tool === 'opencode' || readFileSync(file, 'utf8').includes(`from${tool[0].toUpperCase()}${tool.slice(1)}`));
+  for (const tool of tools.filter((t) => NEEDS_HOOKS.includes(t))) {
+    const runner = join(root, 'hooks', 'run.mjs');
+    const current = existsSync(runner) && readFileSync(runner, 'utf8').includes('export const pathsOf')
+      && (tool !== 'opencode' || existsSync(join(root, 'hooks', 'opencode.mjs')));
     if (!current) {
       throw new Error(`hooks/ is older than the ${tool} adapter: replace your hooks/ folder with the one from ShortForge`);
     }

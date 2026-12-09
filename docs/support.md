@@ -70,7 +70,7 @@ run.
 | Rules | native [1] | native [4] | native [7] | native [10] |
 | Skills | native [2] | native [5] | native [8] | native [11] |
 | Agents | `.cursor/agents/*.md` (`readonly`) [3] | `.opencode/agents/*.md` (`permission`) [6] | `.devin/agents/*.md` (`allowed-tools`), experimental in Devin [9] | `.github/agents/*.agent.md` (`tools`) [12] |
-| Hooks | `.cursor/hooks.json`: simulated [13] | `.opencode/plugins/shortforge.js`: simulated [14] | `.devin/hooks.v1.json`: simulated [15] | `.github/hooks/shortforge.json`: simulated [16] |
+| Hooks | `.cursor/hooks.json` (shell, read, write, delete, search): simulated [13] | `.opencode/plugins/shortforge.js`: simulated [14] | `.devin/hooks.v1.json`: simulated [15] | `.github/hooks/shortforge.json`: simulated [16] |
 | Blind review isolation | not supported: file hooks do not name the caller [13] | simulated [14] | not supported: payload does not name the caller [15] | simulated, see below [16] |
 | Broken-encoding warning | not supported: `afterFileEdit` takes no output [13] | simulated, V1 plugin API only | simulated | simulated |
 | `eval --tool` | not implemented | not implemented | not implemented | not implemented |
@@ -81,7 +81,10 @@ Not verified, tool by tool:
   tools) and Copilot (`edit`, `create`, `apply_patch`) do not document them.
   The guard accepts `file_path`, `filePath`, `path` and `target_file`, and
   **blocks a write in which it finds none**. If every write is blocked, that is
-  the cause: please report the tool and version.
+  the cause: please report the tool and version. The same holds for the folder
+  a search names: under another argument name it is not checked.
+- **Patches.** Only the `*** ... File:` format is understood; any other patch is
+  blocked.
 - **Copilot isolation** assumes `agentType` carries the agent's name; the docs
   only say it is reported "when known".
 - **Shell and working directory** of hook commands are not documented for every
@@ -101,8 +104,7 @@ Not verified, tool by tool:
 Things to know when you sync several tools:
 
 - Cursor, Devin and Copilot also load `.claude/settings.json`, so with `claude`
-  synced too, both guards run. Through PowerShell the Claude one reports a block
-  as exit code 1 rather than 2.
+  synced too, both guards run.
 - Devin reads `.agents/agents/` too, which `--tool gemini` fills with agents that
   have no tool limits. Which of two same-named agents wins is not documented.
 - Copilot's cloud agent only sees committed files: commit `.github/` and
@@ -199,3 +201,7 @@ out: { "decision": "allow|warn|block", "reason"? }     exit code 2 when blocking
 
 `hooks/run.mjs` translates each tool's payload to this and back;
 `hooks/opencode.mjs` does the same for OpenCode, which runs plugins.
+
+For Claude Code a block is a JSON `permissionDecision: "deny"`
+(https://code.claude.com/docs/en/hooks#pretooluse-decision-control), which also
+works through PowerShell; outside Windows it exits 2 as well.

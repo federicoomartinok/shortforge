@@ -11,12 +11,18 @@ import { check as protect } from './protect-files.mjs';
 const SHELL_TOOLS = /^(bash|powershell|shell|exec|exec_command|run_shell_command|run_command|monitor)$/i;
 const READ_TOOLS = /^(read|grep|glob|notebookread|read_file)$/i;
 const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm;
+const PATCH_TOOLS = /^(apply_patch|patch)$/;
+
+// Every argument that may name a file. All of them are checked: which one the
+// tool really uses is not always documented.
+const PATH_KEYS = ['file_path', 'filePath', 'path', 'target_file', 'notebook_path'];
+export const pathsOf = (input) => PATH_KEYS.map((key) => input[key]).filter((v) => typeof v === 'string' && v);
 
 // Antigravity names the same things differently. "TargetFile" belongs to its
 // retired write tools, which its docs say may still appear.
 function fromAntigravity({ toolCall: { name, args = {} }, cwd, workspacePaths }) {
-  const tool_input = { command: args.CommandLine, file_path: args.Path ?? args.TargetFile, dir_path: args.Cwd };
-  if (name === 'run_command' ? !tool_input.command : !tool_input.file_path) {
+  const tool_input = { command: args.CommandLine, file_path: args.Path, target_file: args.TargetFile, dir_path: args.Cwd };
+  if (name === 'run_command' ? !tool_input.command : !pathsOf(tool_input).length) {
     throw new Error(`nothing to check in the ${name} call`);
   }
   return { tool_name: name, tool_input, cwd: cwd || workspacePaths?.[0] || process.cwd() };
@@ -24,18 +30,15 @@ function fromAntigravity({ toolCall: { name, args = {} }, cwd, workspacePaths })
 
 // The docs of Cursor, Devin and Copilot name few file-tool arguments, so the
 // likely spellings are all accepted. A write with none of them is blocked.
-const pathOf = (input) => input.file_path ?? input.filePath ?? input.path ?? input.target_file;
-
 function fileTool(tool_name, input, cwd, extra = {}) {
   const shell = SHELL_TOOLS.test(tool_name);
-  const reads = READ_TOOLS.test(tool_name);
-  const patch = tool_name === 'apply_patch' ? input.patch ?? input.input ?? input.command : undefined;
   const tool_input = shell
     ? { command: input.command, dir_path: input.working_directory ?? input.workdir }
-    : { file_path: reads && tool_name !== 'read' ? undefined : pathOf(input), path: input.path, pattern: input.pattern, patch };
-  if (shell ? !tool_input.command : !reads && !tool_input.file_path && !patch) {
-    throw new Error(`nothing to check in the ${tool_name} call`);
-  }
+    : input;
+  const readable = shell
+    ? tool_input.command
+    : READ_TOOLS.test(tool_name) || PATCH_TOOLS.test(tool_name) || pathsOf(input).length;
+  if (!readable) throw new Error(`nothing to check in the ${tool_name} call`);
   return { tool_name, tool_input, cwd, ...extra };
 }
 
@@ -83,10 +86,11 @@ export function toNeutral(raw, phase, from) {
     const glob = tool.toLowerCase() === 'glob' ? String(input.pattern ?? '') : '';
     // A Glob without a path searches wherever the fixed part of its pattern says.
     const fixed = glob.replaceAll('\\', '/').split(/[*?[{]/)[0];
-    const path = input.file_path ?? input.notebook_path ?? input.path ?? fixed.slice(0, fixed.lastIndexOf('/') + 1);
+    const named = pathsOf(input);
+    const paths = named.length ? named : [fixed.slice(0, fixed.lastIndexOf('/') + 1)].filter(Boolean);
     // Claude Code, Copilot and OpenCode report the calling subagent.
     return phase === 'pre'
-      ? { event: 'pre-read', cwd, agent: payload.agent_type, paths: [path].filter(Boolean), pattern: glob }
+      ? { event: 'pre-read', cwd, agent: payload.agent_type, paths, pattern: glob }
       : null;
   }
   if (SHELL_TOOLS.test(tool)) {
@@ -94,10 +98,16 @@ export function toNeutral(raw, phase, from) {
     const where = input.dir_path ? resolve(cwd, input.dir_path) : cwd;
     return phase === 'pre' ? { event: 'pre-shell', cwd: where, command: [input.command ?? ''].flat().join(' ') } : null;
   }
-  const patch = tool === 'apply_patch' || tool === 'patch' ? String(input.command ?? input.patch ?? '') : '';
-  const paths = patch
-    ? [...patch.matchAll(PATCH_FILE)].map((m) => m[1].trim())
-    : [input.file_path ?? input.notebook_path].filter(Boolean);
+  const paths = pathsOf(input);
+  if (PATCH_TOOLS.test(tool)) {
+    const texts = [input.patch, input.input, input.command].filter((v) => typeof v === 'string' && v);
+    const headers = texts.map((text) => [...text.matchAll(PATCH_FILE)].map((m) => m[1].trim()));
+    // A patch in a format we cannot read could write anywhere.
+    if (phase === 'pre' && (headers.some((found) => !found.length) || (!texts.length && !paths.length))) {
+      throw new Error(`cannot tell which files the ${tool} call changes`);
+    }
+    paths.push(...headers.flat());
+  }
   return paths.length ? { event: `${phase}-write`, cwd, paths } : null;
 }
 
@@ -130,6 +140,22 @@ const VERDICTS = {
   },
 };
 
+// Claude Code: a JSON "deny" does not depend on the exit code. "powershell
+// -Command" turns 2 into 1, which does not block, and not every runner restores
+// it. Outside Windows exit 2 stays as a second layer. "decision" is for Devin,
+// which also loads .claude/settings.json.
+//   https://code.claude.com/docs/en/hooks#pretooluse-decision-control
+//   https://code.claude.com/docs/en/hooks#exit-code-output
+function denyClaude(reason) {
+  process.stdout.write(JSON.stringify({
+    decision: 'block',
+    reason,
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
+  }));
+  process.stderr.write(reason);
+  if (process.platform !== 'win32') process.exitCode = 2;
+}
+
 function answer(result) {
   const verdict = VERDICTS[tool](result);
   if (verdict) process.stdout.write(JSON.stringify(verdict));
@@ -140,6 +166,8 @@ if (['claude', 'codex', 'gemini', ...Object.keys(VERDICTS)].includes(tool) && ['
     const result = evaluate(toNeutral(await readStdin(), phase, tool));
     if (VERDICTS[tool]) {
       answer(result);
+    } else if (result.decision === 'block' && tool === 'claude') {
+      denyClaude(result.reason);
     } else if (result.decision === 'block') {
       process.stderr.write(result.reason);
       process.exitCode = 2;
@@ -151,8 +179,12 @@ if (['claude', 'codex', 'gemini', ...Object.keys(VERDICTS)].includes(tool) && ['
   } catch (error) {
     // A guard that cannot run must not pass silently.
     const reason = `shortforge hook failed: ${error.message}`;
-    process.stderr.write(reason);
-    if (VERDICTS[tool] && phase === 'pre') answer({ decision: 'block', reason });
-    else process.exitCode = phase === 'pre' ? 2 : 1;
+    if (tool === 'claude' && phase === 'pre') {
+      denyClaude(reason);
+    } else {
+      process.stderr.write(reason);
+      if (VERDICTS[tool] && phase === 'pre') answer({ decision: 'block', reason });
+      else process.exitCode = phase === 'pre' ? 2 : 1;
+    }
   }
 }

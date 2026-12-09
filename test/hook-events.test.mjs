@@ -163,6 +163,12 @@ function fire(tool, event) {
     // Devin and Copilot stay silent to let a call through.
     return result.stdout ? DENIES[tool](JSON.parse(result.stdout)) : false;
   }
+  if (tool === 'claude') {
+    const decision = result.stdout ? JSON.parse(result.stdout).hookSpecificOutput?.permissionDecision : undefined;
+    const denied = decision === 'deny';
+    assert.equal(result.status, denied && process.platform !== 'win32' ? 2 : 0, result.stderr);
+    return denied;
+  }
   assert.ok([0, 2].includes(result.status), result.stderr);
   if (result.status === 2) assert.ok(result.stderr, 'a block needs a reason');
   return result.status === 2;
@@ -221,6 +227,64 @@ test('devin and copilot: broken text encoding is reported after a write', () => 
   assert.match(post(hook.command, copilot('create', { path: broken })).additionalContext, /encoding/);
 });
 
+// Review findings on the guards, each in both directions.
+const diff = (path) => `--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-a\n+b\n`;
+
+test('a patch with no readable file header is blocked', () => {
+  for (const [tool, bad, good] of [
+    ['codex', codex('apply_patch', diff(OUT)), codex('apply_patch', patch(`Update File: ${SOURCE}`))],
+    ['codex', codex('apply_patch', ''), codex('apply_patch', patch(`Add File: ${SOURCE}`))],
+    ['copilot', copilot('apply_patch', diff(OUT)), copilot('apply_patch', patch(`Update File: ${SOURCE}`))],
+    ['devin', devin('apply_patch', { patch: diff(OUT) }), devin('apply_patch', { patch: patch(`Update File: ${SOURCE}`) })],
+    // One readable text does not excuse another.
+    ['devin', devin('apply_patch', { patch: patch(`Update File: ${SOURCE}`), input: diff(OUT) }), devin('apply_patch', { input: patch(`Update File: ${SOURCE}`) })],
+  ]) {
+    assert.equal(fire(tool, bad), true, `${tool}: not blocked`);
+    assert.equal(fire(tool, good), false, `${tool}: blocked a good patch`);
+  }
+});
+
+test('every path argument is checked, notebook_path included', () => {
+  for (const [tool, make] of [
+    ['cursor', (input) => cursorTool('Write', input)],
+    ['devin', (input) => devin('edit', input)],
+    ['copilot', (input) => copilot('edit', input)],
+    ['claude', (input) => claude('Write', input)],
+  ]) {
+    assert.equal(fire(tool, make({ path: 'README.md', target_file: OUT })), true, `${tool}: second key missed`);
+    assert.equal(fire(tool, make({ file_path: SOURCE, filePath: APPROVAL })), true, `${tool}: second key missed`);
+    assert.equal(fire(tool, make({ path: 'README.md', target_file: SOURCE })), false, tool);
+  }
+  assert.equal(fire('devin', devin('notebook_edit', { notebook_path: OUT })), true);
+  assert.equal(fire('devin', devin('notebook_edit', { notebook_path: 'work/a/notes.ipynb' })), false);
+});
+
+test('cursor searches are hooked: the key folder is off limits', () => {
+  assert.equal(fire('cursor', cursorTool('Grep', { pattern: 'x', path: at('home/.shortforge') })), true);
+  assert.equal(fire('cursor', cursorTool('Grep', { pattern: 'x', path: at('work') })), false);
+  assert.equal(fire('cursor', cursorTool('Grep', { pattern: 'x' })), false);
+});
+
+test('the generated folders themselves cannot be deleted', () => {
+  for (const folder of ['work/a/out', 'work/a/qa-input', 'work/a/out/']) {
+    assert.equal(fire('cursor', cursorTool('Delete', { path: at(folder) })), true, folder);
+  }
+  for (const other of ['work/a/outline', 'work/a/qa-input.md', 'work/a/notes']) {
+    assert.equal(fire('cursor', cursorTool('Delete', { path: at(other) })), false, other);
+  }
+});
+
+test('claude: a block is a JSON deny that does not rely on the exit code', () => {
+  const [{ hooks }] = GROUPS.claude();
+  const run = (event) => spawnSync(hooks[0].command, { shell: true, cwd: project, input: JSON.stringify(event), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: project } });
+  const out = JSON.parse(run(claude('Bash', shell(MEDIA[0]))).stdout);
+  assert.equal(out.hookSpecificOutput.hookEventName, 'PreToolUse');
+  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+  assert.ok(out.hookSpecificOutput.permissionDecisionReason);
+  const good = run(claude('Bash', shell(MEDIA[1])));
+  assert.deepEqual([good.status, good.stdout], [0, '']);
+});
+
 // The generated plugin is imported and its hooks are called as OpenCode would.
 async function opencode() {
   writeFileSync(at('.opencode/package.json'), '{"type":"module"}');
@@ -239,6 +303,8 @@ test('opencode V1: tool.execute.before blocks by throwing, and passes good calls
     ['edit', { filePath: at(APPROVAL) }, { filePath: at(SOURCE) }],
     ['apply_patch', { patchText: patch(`Add File: ${APPROVAL}`) }, { patchText: patch(`Add File: ${SOURCE}`) }],
     ['read', { filePath: at(KEYFILE) }, { filePath: at(SOURCE) }],
+    ['apply_patch', { patchText: diff(OUT) }, { patchText: patch(`Update File: ${SOURCE}`) }],
+    ['write', { filePath: at(SOURCE), path: at(OUT) }, { filePath: at(SOURCE), path: at(SOURCE) }],
   ];
   for (const [tool, bad, good] of cases) {
     await assert.rejects(call(tool, bad), Error, `${tool} bad`);
