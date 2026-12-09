@@ -61,4 +61,7 @@ Report problems; do not fix them.
 
 Save the report as `work/<id>/qa-report.json`. Then check every item in
 `claimsSeen` against the verified facts in `research.json`. A claim with no
-verified fact fails the video.
+verified fact fails the video: add a check to the report with `answer: "no"`,
+`blocking: true`, `unit: "script"` and the claim as evidence, and set
+`verdict: "fail"`, so `shortforge check` accepts the report and the script is
+what goes back.

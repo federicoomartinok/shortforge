@@ -88,4 +88,6 @@ Once the human has published, `shortforge metrics import`, `report` and
 - After saving an artifact, update `state.json` (`step`, `evidence`, `owner`,
   `updatedAt`).
 - If you cannot continue, set `blocked` to the reason and ask the human.
+- `outcome` and `blocked` change together: delete both when a run resumes, set
+  both when it stops.
 - Windows: never `git <command> --help` or `git help` (they open a browser); use `git <command> -h`, and avoid commands that open windows.
