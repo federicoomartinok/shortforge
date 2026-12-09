@@ -328,11 +328,12 @@ export async function runDue(root, {
               continue;
             }
             if (answer?.found !== false) {
-              wait(`not sent, because ${failure}: look on ${network}, then use "schedule --confirm-absent"`);
+              wait(`not sent, because ${answer?.detail ?? failure}: look on ${network}, then use "schedule --confirm-absent"`);
               continue;
             }
-            // A network lists an upload late: "not there" right after an attempt proves nothing.
-            if (tooSoon(attempts(root, network).get(ready.key), provider.settleMs)) {
+            // A network lists an upload late: "not there" right after an attempt
+            // proves nothing, unless the network said it failed.
+            if (!answer.refused && tooSoon(attempts(root, network).get(ready.key), provider.settleMs)) {
               wait(`an earlier upload to ${network} is too recent for "not there" to prove anything: run again later`);
               continue;
             }

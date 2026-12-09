@@ -91,7 +91,7 @@ export async function mockGoogle() {
     }
     if (url.pathname === `${api}/videos`) {
       const ids = (q.get('id') ?? '').split(',');
-      return json(200, { items: state.videos.filter((v) => ids.includes(v.id)).map((v) => ({ id: v.id, snippet: v.snippet })) }), true;
+      return json(200, { items: state.videos.filter((v) => ids.includes(v.id)).map((v) => ({ id: v.id, snippet: v.snippet, ...(q.get('part')?.includes('status') && { status: { uploadStatus: 'uploaded', ...v.status } }) })) }), true;
     }
     if (url.pathname === `${api}/commentThreads`) {
       const thread = state.threads.get(q.get('id'));

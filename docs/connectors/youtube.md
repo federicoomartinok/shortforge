@@ -103,11 +103,22 @@ shortforge schedule run
 
 Each upload carries a tag like `sf-3f2a…` (32 hex characters), made from the item
 id, the video's SHA-256 and the network. Before any upload, and before any retry,
-`schedule run` lists your channel's uploads (newest first) and looks for that tag.
-Found means `confirmed`, and nothing is sent. "Not there" counts only after the
-whole list was read and the last attempt is at least 30 minutes old, also before
-an upload that follows a `failed` one; anything less waits, and `unknown` never
-counts as published.
+`schedule run` lists your channel's uploads (newest first) and looks for a video
+whose tags include exactly that tag:
+
+- one match: `confirmed`, and nothing is sent;
+- more than one: nobody can tell which is ours, so nothing is sent and it waits
+  for you; delete the extra ones in Studio and the next run finds the one left;
+- a match YouTube failed to process or rejected: no video landed, so it counts
+  as a clear failure and is uploaded again at once;
+- none: "not there", which counts only after the whole list was read and the
+  last attempt is at least 30 minutes old (the settle time), also before an
+  upload that follows a `failed` one.
+
+The settle time is skipped only when the last attempt was clearly refused
+before any bytes left (for example a `400` when the upload session is opened),
+or when YouTube confirmed the processing failed. Anything less certain waits,
+and `unknown` never counts as published.
 
 Why a tag: tags are not shown on the watch page, and they survive editing the
 title or description and making the video public. **Do not delete the `sf-`
@@ -131,10 +142,15 @@ shortforge reply <id> --network youtube
   sends only the ones you confirm by typing the random code it shows. The
   comment shown is the one YouTube has (fetched by id), without invisible or
   direction characters, not the text in `replies.json`.
+- The reply shown is exactly the reply sent (normalized to NFC). A draft with a
+  character a reader cannot see (zero-width, direction or other format
+  characters) is refused by `shortforge check` and skipped by `reply`, under
+  `auto` too; the provider refuses any text whose SHA-256 is not that of the
+  approved one.
 - Under `reply: auto` it sends every draft without asking. Think first: drafts
   are written by an agent.
-- Either way: only drafts, only to top-level comments under the video that
-  `publication.json` lists for this item (with its `remoteId`), never a comment
+- Either way: only drafts, only to top-level comments under a video that
+  `publication.json` lists for this item (any render, by its `remoteId`), never a comment
   that reads like an instruction, and at most **one reply per comment**. Before
   sending, ShortForge looks for a reply from your channel under that comment; if
   there is one, even one you wrote by hand, nothing is sent.
@@ -200,6 +216,7 @@ caps.
 | `oauth2.googleapis.com answered 401 (invalid_client)` | Wrong client ID or secret, or the client is not a Desktop app. Disconnect and connect again. |
 | `www.googleapis.com answered 403 (quotaExceeded)` | Google's own count says the project is out of quota. Wait for the reset. |
 | `it may be on youtube … nothing is sent until a lookup settles it` | Normal after a timeout. Run `schedule run` again later. |
+| `… videos on YouTube carry this upload's key` | Two uploads carry the same tag. Delete the extra ones in Studio; the next run confirms the one left. |
 | `the lookup could not tell` | Look in Studio. If the video is not there, `shortforge schedule <id> --at <time> --network youtube --confirm-absent`. |
 | `publish-plan.json changed after approval` | Approve again, after reading the new texts. |
 
@@ -207,6 +224,9 @@ caps.
 
 Only against a local mock of Google's endpoints (`test/youtube.test.mjs`): the
 OAuth flow, an upload interrupted and resumed, a timeout settled by a lookup with
-exactly one upload, an expired session, the quota caps, refusals without
+exactly one upload, an expired session, the settle time (skipped after a clear
+refusal or a failed processing, kept otherwise), several or no exact key
+matches, the quota caps, refusals without
 approval, with a changed video, plan or QA, `auto`, token refresh, rotation and
-revocation, and replies. No test or CI run contacts Google.
+revocation, and replies (invisible characters refused, the text sent equal to
+the text approved, a comment under an earlier render). No test or CI run contacts Google.

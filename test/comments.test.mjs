@@ -183,6 +183,19 @@ test('a draft with a link is rejected', (t) => {
   assert.equal(errors('Thanks.More soon, e.g. next week.'), '');
 });
 
+test('a draft with a character a reader cannot see is rejected', (t) => {
+  const root = project(t);
+  const errors = (draft) => {
+    const reply = { platform: 'youtube', commentId: '1', comment: 'Nice', category: 'praise', status: 'draft', draft };
+    writeFileSync(join(root, 'work/venus-day/replies.json'), JSON.stringify({ id: 'venus-day', replies: [reply] }));
+    return checkWork(root).errors.join('\n');
+  };
+  for (const [draft, code] of [['Thanks\u202E!', '202E'], ['Tha\u200Bnks', '200B'], ['Thanks\u2066 friend', '2066'], ['Thanks\uFEFF', 'FEFF'], ['Than\u00ADks', '00AD']]) {
+    assert.match(errors(draft), new RegExp(`cannot see \\(U\\+${code}\\)`), JSON.stringify(draft));
+  }
+  assert.equal(errors('Gracias, ¡qué bueno! 👍🏽 日本'), '', 'accents, emoji and other scripts are visible');
+});
+
 test('--id cannot move rows of another work item', async (t) => {
   const root = project(t);
   await assert.rejects(triage(root, { path: join(demo, 'exports/comments.csv'), id: 'venus-day' }), /work id "glass-rain"/);

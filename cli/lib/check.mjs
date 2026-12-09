@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
-import { looksLikeInstruction } from './comments.mjs';
+import { INVISIBLE, looksLikeInstruction } from './comments.mjs';
 import { actionKey } from './external.mjs';
 import { loadPolicy } from './policy.mjs';
 import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
@@ -165,6 +165,10 @@ function checkReplies({ replies, research }, fail) {
   const verified = new Set((research?.facts ?? []).filter((f) => f.status === 'verified').map((f) => f.id));
   for (const reply of replies?.replies ?? []) {
     const name = `comment "${reply.commentId}"`;
+    if (reply.draft && INVISIBLE.test(reply.draft)) {
+      const code = reply.draft.match(INVISIBLE)[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+      fail('replies.json', `${name}: the draft holds a character a reader cannot see (U+${code}): remove it`);
+    }
     if (looksLikeInstruction(reply.comment) && (reply.status !== 'needs-human' || reply.draft)) {
       fail('replies.json', `${name} contains an instruction: it must be "needs-human" with no draft`);
     }

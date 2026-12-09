@@ -52,6 +52,8 @@ export function attempts(root, network, action = 'publish') {
       legacy: Boolean(line.legacy),
       // A person said it is not there, and nothing happened since.
       cleared: line.reset === true,
+      // Failed by a clear refusal: nothing reached the network.
+      refused: line.state === 'failed' && line.refused === true,
       who: line.who,
       url: line.url,
       submittedAt: line.state === 'submitted' ? line.at : last.submittedAt,
@@ -66,15 +68,15 @@ export function attempts(root, network, action = 'publish') {
  * An earlier attempt was sent so recently that "not listed" proves nothing yet.
  * No declared settle time means it never does.
  */
-export const tooSoon = (attempt, settleMs) => Boolean(attempt?.submittedAt)
+export const tooSoon = (attempt, settleMs) => Boolean(attempt?.submittedAt) && !attempt.refused
   && !(Date.now() - Date.parse(attempt.submittedAt) >= settleMs);
 
 /** It may be on the network, and nothing has settled it. */
 export const unresolved = (attempt) => ['submitted', 'unknown'].includes(attempt?.state);
 
 let validate;
-export function transition(root, { who, action, network, id, key, videoSha256, state, url, detail, reset }) {
-  const line = { who, action, network, id, key, videoSha256, state, url: url && cleanUrl(url), detail: detail && redact(detail), reset };
+export function transition(root, { who, action, network, id, key, videoSha256, state, url, detail, reset, refused }) {
+  const line = { who, action, network, id, key, videoSha256, state, url: url && cleanUrl(url), detail: detail && redact(detail), reset, refused: refused || undefined };
   validate ??= loadValidators()['action-state'];
   const record = JSON.parse(JSON.stringify({ at: new Date().toISOString(), ...line }));
   if (!validate(record)) throw new Error(`invalid action state: ${validate.errors.map((e) => `${e.instancePath} ${e.message}`).join('; ')}`);
@@ -100,7 +102,7 @@ export async function submit(root, base, send) {
     const refused = error.notSent === true || (error.status >= 400 && error.status < 500 && !AMBIGUOUS.has(error.status));
     const state = refused ? 'failed' : 'unknown';
     const detail = redact(error.message);
-    transition(root, { ...base, state, detail });
+    transition(root, { ...base, state, detail, refused });
     return { state, detail };
   }
 }
@@ -130,8 +132,13 @@ export async function reconcile(root, attempt, { find, settleMs, who = 'schedule
     transition(root, { ...base, state: 'confirmed', url, detail: 'found by lookup' });
     return { state: 'confirmed', remoteId: redact(answer.remoteId), url };
   }
-  if (answer?.found !== false) return unknown('the lookup could not tell');
+  if (answer?.found !== false) return unknown(answer?.detail ?? 'the lookup could not tell');
   if (attempt.legacy) return unknown('it was sent without a key, so a lookup cannot rule it out');
+  // The network says it failed (a processing failure): nothing to wait for.
+  if (answer.refused) {
+    transition(root, { ...base, state: 'failed', detail: answer.detail ?? 'lookup: failed on the network', refused: true });
+    return { state: 'failed' };
+  }
   // No settle time declared means absence is never proof.
   if (!(Date.now() - Date.parse(attempt.submittedAt) >= settleMs)) return unknown('not listed yet, which is too soon to be sure');
   transition(root, { ...base, state: 'failed', detail: 'lookup: not on the network' });

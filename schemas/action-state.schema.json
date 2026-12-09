@@ -16,6 +16,7 @@
     "state": { "enum": ["planned", "submitted", "confirmed", "unknown", "failed"] },
     "url": { "type": "string", "pattern": "^https?://" },
     "detail": { "type": "string" },
-    "reset": { "type": "boolean" }
+    "reset": { "type": "boolean" },
+    "refused": { "type": "boolean", "description": "failed by a clear refusal: nothing reached the network, so a retry need not wait" }
   }
 }
