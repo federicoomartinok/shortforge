@@ -92,6 +92,10 @@ function checkReplies({ replies, research }, fail) {
     for (const ref of reply.facts ?? []) {
       if (!verified.has(ref)) fail('replies.json', `${name} cites "${ref}", which is not a verified fact`);
     }
+    // A link in a draft is what an injected comment would be after.
+    if (reply.draft && /https?:|www\.|\b[\w-]+\.(com|net|org|io|ly|gg|me|co|xyz|ru|info|link|app)\b/i.test(reply.draft)) {
+      fail('replies.json', `${name}: the draft contains a link; the human adds links when sending`);
+    }
     if (reply.draft && /\d/.test(reply.draft) && !reply.facts?.length) {
       fail('replies.json', `${name}: the draft states a number without citing a fact`);
     }

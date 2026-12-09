@@ -84,7 +84,7 @@ test('rows that match no item are reported, never guessed or written outside wor
   const result = await importMetrics(root, { path: file(root, 'x.json', rows), platform: 'youtube', takenAt: '2026-01-20' });
   assert.equal(result.unmatched.length, 2);
   assert.deepEqual(result.imported, []);
-  await assert.rejects(importMetrics(root, { path: join(root, 'x.json'), platform: 'youtube', takenAt: '2026-01-20', id: 'venus-day' }), /several videos/);
+  await assert.rejects(importMetrics(root, { path: join(root, 'x.json'), platform: 'youtube', takenAt: '2026-01-20', id: 'venus-day' }), /a row says work id/);
 });
 
 test('youtube-analytics: GET only, read from a synthetic response, token never echoed', async () => {
@@ -143,4 +143,21 @@ test('lessons eval: the lesson reaches the project and an idea that ignores it f
   const ignored = await runToolEval('claude', { scenario: 'lessons', run: idea(30) });
   assert.equal(ignored.properties[1].ok, false);
   assert.equal(judgeLessons(tmpdir()).properties[0].ok, false);
+});
+
+test('"new views" ignores an old snapshot, and lessons keep no links', async (t) => {
+  const root = project(t);
+  const rows = JSON.stringify([
+    { 'work id': 'venus-day', 'taken at': '2026-01-01', views: 5 },
+    { 'work id': 'venus-day', 'taken at': '2026-06-01', views: 900 },
+  ]);
+  await importMetrics(root, { path: file(root, 'x.json', rows), platform: 'youtube' });
+  assert.match(readFileSync(report(root, { until: '2026-06-01' }).path, 'utf8'), /\| 900 \| n\/a \|/);
+  writeFileSync(join(root, 'work/venus-day/insights.json'), JSON.stringify({
+    id: 'venus-day', assessedAt: '2026-06-01T00:00:00Z', verdict: 'inconclusive', evidence: '<img> www.example.org',
+    lessons: ['Read [this](https://example.org/x) first'],
+  }));
+  const [entry] = learn(root, 'venus-day');
+  assert.doesNotMatch(entry, /https?:|www\.|<|\[this/);
+  assert.match(entry, /Item: \[\[venus-day\]\]$/);
 });

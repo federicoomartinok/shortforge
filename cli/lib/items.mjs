@@ -43,6 +43,8 @@ function matcher(root, forced) {
 
 /** Groups records by item; the rest are reported, never guessed. */
 export function group(root, records, forced) {
+  const other = forced && records.find((r) => r.workId && r.workId !== forced);
+  if (other) throw new Error(`--id is "${forced}" but a row says work id "${other.workId}"; remove --id or those rows`);
   if (forced && new Set(records.map((r) => r.videoId ?? r.title).filter(Boolean)).size > 1) {
     throw new Error('--id would put several videos in one item; remove it or export one video');
   }

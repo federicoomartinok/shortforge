@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { redact } from '../providers/redact.mjs';
 import { approve } from './lib/approve.mjs';
 import { checkWork } from './lib/check.mjs';
 import { triage } from './lib/comments.mjs';
@@ -40,6 +41,12 @@ const HELP = `shortforge <command> [--dir <project>]
   eval --tool <claude|codex|gemini> [--model <name>] [--scenario script|lessons]
                               run a skill in that CLI (uses your account)
 `;
+
+// Nothing printed may carry a credential, whatever path it took to get here.
+for (const name of ['log', 'warn', 'error']) {
+  const print = console[name].bind(console);
+  console[name] = (...parts) => print(...parts.map((part) => redact(part)));
+}
 
 async function main() {
   const { values, positionals } = parseArgs({

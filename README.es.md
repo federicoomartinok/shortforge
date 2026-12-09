@@ -20,7 +20,7 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
 
 > **Inicial:** todavía no publica videos ni envía respuestas. Puede leer
 > [estadísticas](docs/metrics.md) y ordenar [comentarios](docs/comments.md) de
-> archivos que exportás, y dejarte borradores para que los envíes vos.
+> archivos que exportas, y dejarte borradores para que los envíes tú.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/video-flow.es.dark.svg">

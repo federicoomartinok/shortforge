@@ -27,7 +27,12 @@ export function readRows(path, columns) {
   const text = readFileSync(path, 'utf8').replace(/^﻿/, '');
   let raw;
   if (/\.json$/i.test(path)) {
-    const data = JSON.parse(text);
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error('JSON export: the file is not valid JSON');
+    }
     raw = Array.isArray(data) ? data : data.rows;
     if (!Array.isArray(raw)) throw new Error('JSON export: expected an array, or an object with "rows"');
   } else if (/\.csv$/i.test(path)) {

@@ -82,7 +82,8 @@ SHORTFORGE_YOUTUBE_TOKEN=<access token> shortforge metrics import \
 
 The call is one `GET` to
 [`reports.query`](https://developers.google.com/youtube/analytics/reference/reports/query).
-The token goes in a header, redirects are refused and errors do not print it.
+The token goes in a header, redirects are refused, and messages mask anything
+that looks like a credential, showing at most its first 4 characters.
 Whether this scope alone is enough was read in the docs, not tried live.
 
 ## TikTok and Meta

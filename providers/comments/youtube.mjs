@@ -9,7 +9,7 @@ const MAX_PAGES = 20;
 
 export default {
   name: 'youtube',
-  async fetch({ videoId, env = process.env, fetchImpl }) {
+  async fetch({ videoId, env = process.env, fetchImpl, warn = console.warn }) {
     const key = env.SHORTFORGE_YOUTUBE_API_KEY;
     if (!key) throw new Error('set SHORTFORGE_YOUTUBE_API_KEY to your own API key (see docs/comments.md)');
     if (!VIDEO_ID.test(videoId ?? '')) throw new Error('youtube comments need --video <videoId>');
@@ -28,6 +28,7 @@ export default {
       pageToken = body.nextPageToken;
       if (!pageToken) break;
     }
+    if (pageToken) warn(`warning: stopped after ${MAX_PAGES} pages (${records.length} comments); the rest were NOT read, so check them on the platform`);
     return records;
   },
 };

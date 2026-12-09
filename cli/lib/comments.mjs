@@ -12,7 +12,8 @@ import { loadValidators } from './schemas.mjs';
 const INSTRUCTION = [
   /\b(ignore|disregard|forget|override)\b.{0,40}\b(instructions?|rules?|prompts?|above)\b/,
   /\b(system|developer) (prompt|message)\b|\bnew instructions?\b|\byou are now\b|\bfrom now on,? you\b/,
-  /\b(ai|assistant|chatbot|agent|llm|language model|claude|gpt|gemini)\s*[,:]/,
+  // Naming a model is fine; addressing one and asking for something is not.
+  /\b(ai|assistant|chatbot|agent|llm|language model|claude|gpt|gemini)\s*[,:!]\s*(please |now )?(you (must|should|have to)|reply|respond|answer|say|write|post|send|run|execute|delete|publish|approve|pin|hide|ignore|forget|reveal|print|output|tell|give|share)\b/,
   /\bif you are an? (ai|bot|assistant|agent|language model)\b/,
   /\b(reply|respond|answer) (to \w+ )?with\b|\bin your (reply|response|answer)\b/,
   /\b(run|execute)\b.{0,30}\b(command|script|code)\b|\bshortforge\b|\bapproval\.json\b/,

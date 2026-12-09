@@ -41,7 +41,7 @@ strangers wrote: think before committing it to a public repository.
 The sorting is a keyword heuristic written for English. It is a first pass, not a
 judgement. The `community` role reviews it and may write drafts from
 `research.json`; `check` rejects a draft with a number that cites no verified
-fact. Running triage again keeps edits.
+fact or that contains a link. Running triage again keeps edits.
 
 ## Comments that carry instructions
 
@@ -56,8 +56,9 @@ exists, and a person reads every draft.
 - There is no code that writes to a platform. The providers share one network
   helper that only does `GET`, on two Google hosts.
 - `replies.json` has no `sent` or `approved` status, so `check` rejects it.
-- Where hooks run, they block invented commands such as `shortforge reply` and
-  plain `curl` or PowerShell writes to the platform APIs.
+- Where hooks run, they block invented commands such as `shortforge reply`, and
+  `curl`, `wget`, HTTPie or PowerShell requests that write to the platform APIs
+  (a write method, or data, form or upload flags). Reads stay allowed.
 
 This does not stop an agent that writes its own script, or that drives a browser
 where you are signed in. Hooks are a guardrail, not a security boundary.
@@ -75,7 +76,9 @@ SHORTFORGE_YOUTUBE_API_KEY=<key> shortforge comments triage \
   --provider youtube --video <videoId> --id <id>
 ```
 
-Replies inside a thread are not read, and at most 2000 comments per run.
+Replies inside a thread are not read, and at most 2000 comments per run; you are
+warned when there are more. Error messages mask anything that looks like a
+credential.
 
 ## TikTok and Meta
 
