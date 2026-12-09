@@ -11,7 +11,7 @@ import { cleanUrl, logAction } from './actions.mjs';
 import { checkWork } from './check.mjs';
 import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, transition, unresolved } from './external.mjs';
 import { itemIds, readJson } from './items.mjs';
-import { withLock } from './lock.mjs';
+import { withProjectLock } from './lock.mjs';
 import { loadPolicy } from './policy.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -51,7 +51,7 @@ export async function schedule(root, id, { at, network, confirmAbsent = false, e
   if (!time || Number.isNaN(time.getTime())) throw new Error('--at needs an ISO time with a zone, for example 2027-01-31T18:00:00-03:00');
   const policy = loadPolicy(root)(network, 'publish');
   // The same lock as "schedule run", which writes this file while it sends.
-  return withLock(env, async () => {
+  return withProjectLock(root, env, async () => {
     const data = readSchedule(root, id, loadValidators()) ?? { id, entries: [] };
     if (data.entries.some((e) => e.network === network && e.status === 'done')) {
       throw new Error(`work/${id} is already "done" on ${network}: see work/${id}/actions.log`);
@@ -170,7 +170,7 @@ export async function runDue(root, {
   env = process.env, now = new Date(), check = checkWork,
   store = tokenStore({ env, projectDir: root }), providerFor = socialProvider,
 } = {}) {
-  return withLock(env, async () => {
+  return withProjectLock(root, env, async () => {
     const validators = loadValidators();
     const policy = loadPolicy(root, validators);
     const results = [];
