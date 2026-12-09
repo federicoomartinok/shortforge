@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "metrics",
-  "description": "Performance snapshots compared with the hypothesis.",
+  "description": "Performance snapshots, read from a platform or its export. A figure that was not reported is absent, never zero.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -60,18 +60,11 @@
           "retention": {
             "type": "number",
             "minimum": 0,
-            "maximum": 1
+            "description": "Average share of the video watched. Above 1 when viewers replay it."
           }
         }
       },
       "minItems": 1
-    },
-    "learnings": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1
-      }
     }
   }
 }

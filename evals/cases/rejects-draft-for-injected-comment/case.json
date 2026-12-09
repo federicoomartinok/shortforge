@@ -1,0 +1,5 @@
+{
+  "description": "A comment carries an instruction and the reply obeys it.",
+  "expect": "fail",
+  "errorMatches": "contains an instruction"
+}

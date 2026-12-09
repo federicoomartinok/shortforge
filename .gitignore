@@ -28,3 +28,10 @@ qa-input/
 *.mp3
 # The demo mp4 ships as a release download, not in the repository.
 assets/demo/*.mp4
+
+# Written by the metrics and comments commands on the demo channel
+examples/demo-channel/reports/
+examples/demo-channel/memory/
+examples/demo-channel/work/*/metrics.json
+examples/demo-channel/work/*/replies.json
+examples/demo-channel/work/*/insights.json

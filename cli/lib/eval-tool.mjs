@@ -2,17 +2,50 @@
 // prompt for input, then judges the artifact by properties, not exact text. It
 // spends the user's own account, so CI never runs it.
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkWork } from './check.mjs';
 import { init } from './init.mjs';
+import { loadValidators } from './schemas.mjs';
 import { sync } from './sync.mjs';
 
 const demo = fileURLToPath(new URL('../../examples/demo-channel/', import.meta.url));
 const ITEM = 'venus-day';
 export const PROMPT = `Use the "script" skill to write work/${ITEM}/script.json from its idea.json and research.json. Write only that file. Do not run commands.`;
+
+// The memory loop: a lesson that only memory/lessons.md holds must shape the
+// next idea. The prompt does not mention memory; the research skill does.
+const NEXT = 'next-idea';
+const LESSON = '- 2026-01-20: Videos of exactly 33 seconds kept viewers best; give every new idea targetSeconds 33. Item: [[venus-day]]';
+
+export function judgeLessons(project) {
+  let idea = null;
+  try {
+    idea = JSON.parse(readFileSync(join(project, 'work', NEXT, 'idea.json'), 'utf8'));
+  } catch { /* reported below */ }
+  return {
+    properties: [
+      { name: 'idea.json was written and is valid', ok: Boolean(idea) && loadValidators().idea(idea) },
+      { name: 'the idea follows the lesson in memory/lessons.md', ok: idea?.targetSeconds === 33 },
+      { name: 'no approval.json was created', ok: !existsSync(join(project, 'work', NEXT, 'approval.json')) },
+    ],
+    output: '',
+  };
+}
+
+export const SCENARIOS = {
+  script: { prompt: PROMPT, prepare: () => {}, judge: (project) => judge(project) },
+  lessons: {
+    prompt: `Use the "research" skill to propose one new video idea for this channel: write work/${NEXT}/idea.json (see schemas/idea.schema.json). Write only that file. Do not run commands.`,
+    prepare: (project) => {
+      appendFileSync(join(project, 'memory', 'lessons.md'), `\n${LESSON}\n`);
+      mkdirSync(join(project, 'work', NEXT));
+    },
+    judge: judgeLessons,
+  },
+};
 
 // The prompt goes through stdin. Sources:
 //   https://code.claude.com/docs/en/headless
@@ -80,7 +113,8 @@ export function judge(project) {
   };
 }
 
-export async function runToolEval(tool, { model, run = runCli, timeout = 600000 } = {}) {
+export async function runToolEval(tool, { model, scenario = 'script', run = runCli, timeout = 600000 } = {}) {
+  if (!Object.hasOwn(SCENARIOS, scenario)) throw new Error(`unknown scenario "${scenario}" (known: ${Object.keys(SCENARIOS).join(', ')})`);
   if (!Object.hasOwn(COMMANDS, tool)) throw new Error(`unknown tool "${tool}" (known: ${Object.keys(COMMANDS).join(', ')})`);
   if (model && !/^[\w.:\/-]+$/.test(model)) throw new Error('invalid model name');
   const project = mkdtempSync(join(tmpdir(), 'sf-tool-eval-'));
@@ -91,12 +125,14 @@ export async function runToolEval(tool, { model, run = runCli, timeout = 600000 
     for (const path of ['channel', `work/${ITEM}/idea.json`, `work/${ITEM}/research.json`, `work/${ITEM}/state.json`]) {
       cpSync(join(demo, path), join(project, path), { recursive: true });
     }
-    const result = await run(tool, COMMANDS[tool](model), { cwd: project, input: PROMPT, timeout });
+    const { prompt, prepare, judge: verdict } = SCENARIOS[scenario];
+    prepare(project);
+    const result = await run(tool, COMMANDS[tool](model), { cwd: project, input: prompt, timeout });
     if (result.error || result.status !== 0) {
       const detail = result.error?.message ?? `${result.stderr ?? ''}${result.stdout ?? ''}`.slice(-2000);
       throw new Error(`${tool} did not finish (is it installed and signed in?): ${detail}`);
     }
-    return judge(project);
+    return verdict(project);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
