@@ -103,7 +103,7 @@ export function parse(text, powershell, { marks = false } = {}) {
         braces += 1;
         add('@{');
         i += 1;
-      } else if (c === '{' && !started && !(marks && !powershell && /[^\s]/.test(next ?? ' '))) { groups += 1; split(); } else if (c === '}' && braces) { braces -= 1; add(c); } else if (c === '}' && (groups || !started)) { groups -= 1; split(); }
+      } else if (c === '{' && !started && !(marks && !powershell && /[^\s]/.test(next ?? ' '))) { groups += 1; split(); if (marks) found.push({ brace: 1, piped: before === '|' }); } else if (c === '}' && braces) { braces -= 1; add(c); } else if (c === '}' && (groups || !started)) { groups -= 1; split(); if (marks) found.push({ brace: -1 }); }
       else if (marks && (c === '>' || (c === '<' && !(next === '<' && text[i + 2] !== '<')))) {
         // "2>", "*>" and "&>" belong to the operator, not to the words.
         if (/^(?:\d|\*|&)$/.test(token)) { token = ''; started = false; } else finish();

@@ -49,6 +49,12 @@ function corpus() {
       for (const pre of ['', 'echo a; ', '# it\'s\n']) for (const tail of ['', ' 2>&1', ' $(x)']) out.push(`${pre}${program} ${words}${tail}`);
     }
   }
+  // Fed to node, sed or a compound command.
+  for (const send of [`curl -X POST ${U}`, 'shortforge publish a']) {
+    for (const feeder of ['node --input-type module', 'node /dev/fd/0', 'tsx', 'sed -n e', 'sed e', 'if true; then bash; fi', '{ true; bash; }']) {
+      out.push(`${feeder} <<EOF\n${send}\nEOF`, `cat <<EOF | ${feeder}\n${send}\nEOF`);
+    }
+  }
   return [...out, ...FIXED, ...METHOD_GET, ...MUST_BLOCK, ...MUST_ALLOW];
 }
 

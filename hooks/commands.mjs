@@ -21,13 +21,17 @@ const RUNNERS = /^(?:docker|podman|kubectl|ssh|su|chroot|nsenter|lxc|vagrant)$/;
 const DATA = /^(?::|true|cat|tee|grep|egrep|fgrep|rg|sed|awk|jq|yq|git|gh|curl|wget|wc|sort|uniq|head|tail|tr|cut|diff|read|mapfile|readarray|base64|xxd|column|nl|rev|envsubst|echo|printf|less|more|set-content|add-content|out-file|tee-object|write-output|select-string|convertfrom-json)$/;
 const STDIN = /^(?:-|\/dev\/stdin|\/dev\/fd\/0|\/proc\/self\/fd\/0)$/;
 const OTHER_SHELLS = /^(?:su|fish|ksh|ash|csh|tcsh|parallel|\$\{?(?:shell|0)\}?)$/;
-const CODE = /^(?:node|deno|bun|python[\d.]*|py|ruby|perl)$/;
+const CODE = /^(?:node|nodejs|tsx|ts-node|deno|bun|python[\d.]*|py|ruby|perl)$/;
+// Commands that hold others, so a pipe into one feeds all of them.
+const OPENS = /^(?:if|while|until|for|select|case)$/;
+const CLOSES = /^(?:fi|done|esac)$/;
+// Keywords that run nothing themselves.
+const HEADERS = /^(?:fi|done|esac|for|select|case)$/;
 const SHELL_NAMED = /\b(?:bash|sh|zsh|dash|pwsh|powershell|source|iex)\b/i;
 // A command whose name only exists at run time.
 const HIDDEN_COMMAND = /(?:^|[;&|\n]|\bthen\b|\bdo\b)[ \t]*"?(?:\$\(|`|\$\{?[A-Za-z_@*0-9]\w*\}?(?![\w}])(?![ \t]*[-+*/]?=|[.[:]))/;
 // Code for node, python and the like that could change files or run programs.
 const CODE_CHANGES = /writeFile|appendFile|createWriteStream|truncate|unlink|rmSync|rmdir|rmtree|renameSync|\.rename\(|copyFile|cpSync|write_text|write_bytes|child_process|subprocess|shutil|\bos\.(?:remove|replace|rename|system|popen|exec\w*|spawn\w*)|\bopen\s*\([^)\n]*,\s*(?:mode\s*=\s*)?['"][^'"]*[wax+]|__import__|\b(?:eval|exec|execSync|spawnSync|spawn)\s*\(|\bfs\.(?:rm|rename|cp|write|open)\b|File\.(?:delete|write|rename)|(?:^|[;&|\n])[ \t]*(?:rm|del|rmdir|mv|remove-item|move-item)[ \t]/i;
-const INTERPRETERS = /^(?:node|deno|bun|python3?|py|ruby|perl|pwsh|powershell)$/;
 const WRAPPERS = /^(?:wsl|stdbuf|setsid|chronic|bunx|--|sudo|doas|nohup|env|exec|call|npx|time|timeout|nice|busybox|command|builtin|then|do|else|elif|if|while|until|!|&)$/;
 // The options of each wrapper that take the next word as their value.
 const WRAPPER_VALUES = { sudo: /^-[ugpCrtU]$/, doas: /^-[uC]$/, nice: /^-n$/, timeout: /^-[sk]$/, xargs: /^-[InPLdEas]$/, env: /^-[uC]$/ };
@@ -370,18 +374,47 @@ function code(name, args, context) {
   let operand;
   let given = false;
   for (let i = 0; i < args.length && operand === undefined; i += 1) {
-    if (/^(?:-e|-p|-c|-m|--eval|--print)$/.test(args[i])) given = true;
-    if (/^(?:-W|-X|-r|--require|--import)$/.test(args[i])) i += 1;
+    if (/^(?:-e|-p|-pe|-c|-m|--eval|--print)(?:=|$)/.test(args[i])) given = true;
+    if (/^(?:-W|-X|-r|-C|--require|--import|--input-type|--loader|--experimental-loader|--conditions|--env-file|--title)$/.test(args[i])) i += 1;
     else if (!args[i].startsWith('-') || args[i] === '-') operand = args[i];
   }
-  const reads = !given && (operand === undefined || operand === '-' || operand === '/dev/stdin');
-  if (!reads && !inline(context)) return;
   const text = input(context);
   if (text === undefined) return;
-  if (text === null) throw unknown(`"${name}" reads its program from a file, a download or another program`);
+  if (text === null) {
+    const reads = args.some((arg) => STDIN.test(arg)) || (!given && operand === undefined);
+    if (reads) throw unknown(`"${name}" reads its program from a file, a download or another program`);
+    return;
+  }
+  // Text written into the line is judged whatever the options say.
   if (CODE_CHANGES.test(text) || SECRET_NAME.test(text) || SENSITIVE.test(text) || PROTECTED_NAME.test(text)) {
     throw unknown(`the program fed to "${name}" could change protected files; save it as a file and name it`);
   }
+}
+
+// GNU sed runs commands: "e", "e command" and the "e" flag of "s".
+const ADDRESS = String.raw`(?:(?:\d+|\$|\/(?:\\.|[^/\\])*\/)(?:,[+~]?(?:\d+|\$|\/(?:\\.|[^/\\])*\/))?)?[ \t]*!?[ \t]*`;
+const SED_RUNS = new RegExp(String.raw`(?:^|[;{}\n])[ \t]*${ADDRESS}e(?:[ \t]+([^\n]*)|(?=[ \t]*(?:[;}\n]|$)))`);
+const SED_FLAG = new RegExp(String.raw`(?:^|[;{}\n])[ \t]*${ADDRESS}s([^\w\s\\])(?:\\.|(?!\1)[^\\])*\1(?:\\.|(?!\1)[^\\])*\1[gpiImM0-9]*e`);
+
+// Returns true when what sed or awk is fed gets run as commands.
+function runsItsInput(name, args, cwds, context) {
+  if (/^(?:g|m|n)?awk$/.test(name)) return args.some((arg) => /\bsystem[ \t]*\(|\|[ \t]*"(?:\/bin\/)?(?:ba|z)?sh"/.test(arg));
+  if (name !== 'sed' && name !== 'gsed') return false;
+  const given = args.flatMap((arg, i) => {
+    const attached = arg.match(/^(?:--expression=|-[a-zA-Z]*e(?=.))(.*)$/s);
+    if (attached) return [attached[1]];
+    return /^(?:-[a-zA-Z]*e|--expression)$/.test(arg) ? [args[i + 1] ?? ''] : [];
+  });
+  const scripts = given.length ? given : args.filter((arg) => !arg.startsWith('-')).slice(0, 1);
+  let runs = false;
+  for (const text of scripts.map(unquoted)) {
+    if (SED_FLAG.test(text)) throw unknown('"sed" runs a command it builds while reading');
+    const found = text.match(SED_RUNS);
+    if (!found) continue;
+    if (found[1]) script(found[1], cwds, context);
+    else runs = true;
+  }
+  return runs;
 }
 
 // Every word of every command: the secrets are not even to be printed.
@@ -411,11 +444,16 @@ function sweeping(name, args, cwds, piped) {
   const copies = COPIES_FOLDERS.test(name) || (COPY.test(name) && flagged(/^-[a-zA-Z]*[rRa]|^--(?:recursive|archive)$|^-rec/i));
   const searches = name === 'grep' && flagged(/^-[a-zA-Z]*[rR]|^--(?:dereference-)?recursive$/);
   const lists = /^(?:ls|dir|gci|get-childitem)$/.test(name) && piped && flagged(/^-[a-zA-Z]*R|^-rec|^\/s$/i);
-  const finds = name === 'find' && flagged(/^-(?:exec|execdir|ok|okdir|fprint\w*)$/);
+  const finds = name === 'find' && (piped || flagged(/^-(?:exec|execdir|ok|okdir|fprint\w*)$/));
   if (!copies && !searches && !lists && !finds && !ARCHIVERS.test(name)) return;
-  const words = args.filter((arg) => !arg.startsWith('-') && !/^\/[a-z](?::\w*)?$/i.test(arg));
+  // "-t dir" names where a copy goes, so every other word is taken.
+  const into = copies ? args.findIndex((arg) => /^-[a-zA-Z]*t$|^--target-directory$/.test(arg)) : -1;
+  const targeted = into >= 0 || (copies && flagged(/^--target-directory=/));
+  const words = args.filter((arg, at) => !arg.startsWith('-') && !/^\/[a-z](?::\w*)?$/i.test(arg) && !(into >= 0 && at === into + 1));
+  // "--directory=x" and "-Cx" name a folder too.
+  if (!copies) words.push(...args.flatMap((arg) => arg.match(/^(?:--(?!exclude)[\w-]+=|-C(?=.))(.+)$/)?.slice(1) ?? []));
   // The last word of a copy is where it goes, not what is taken.
-  if (copies && words.length > 1) {
+  if (copies && !targeted && words.length > 1) {
     if (/^(?:robocopy|xcopy)$/.test(name)) words.splice(1);
     else words.pop();
   }
@@ -496,7 +534,7 @@ function command(words, cwds, context) {
   const args = words.slice(i + 1);
   if (/^shortforge(?:@[\w.-]+)?$/.test(name)) shortforge(args, fed || context.piped);
   else if (/^(?:index\.mjs)$/.test(name)) shortforge(args, fed || context.piped);
-  else if (/^(?:node|bun|deno)$/.test(name)) {
+  else if (/^(?:node|nodejs|tsx|ts-node|bun|deno)$/.test(name)) {
     const entry = args.findIndex((arg) => /(?:^|[\\/])(?:index\.mjs|shortforge)$/i.test(arg));
     if (entry >= 0) shortforge(args.slice(entry + 1), fed || context.piped);
     if (args.some((arg) => /\brunDue\b|lib[\\/](?:schedule|connect)\.mjs|social[\\/]store\.mjs/.test(arg) && /import|require/.test(arg))) {
@@ -533,7 +571,10 @@ function command(words, cwds, context) {
   }
   if (CODE.test(name)) code(name, args, context);
   const handled = SHELLS.test(name) || EVALS.test(name) || CODE.test(name) || name === '.' || name === 'source';
-  const data = DATA.test(name) && !(name === 'awk' && args.includes('-'));
+  const runs = runsItsInput(name, args, context.cwds, context);
+  // A bare "e" runs every line it reads, from a file too.
+  if (runs && typeof input(context) !== 'string') throw unknown(`"${name}" runs the lines it reads`);
+  const data = !runs && DATA.test(name) && !(name === 'awk' && args.includes('-'));
   // "su <<EOF", "ssh host <<EOF", "echo ... | fish": read what an unknown program is fed.
   if (!handled && !data) {
     const text = input(context);
@@ -541,8 +582,8 @@ function command(words, cwds, context) {
     if (typeof text === 'string') script(text, context.cwds, context, shellLike);
     else if (text === null && shellLike) fromInput(name, context.cwds, context);
   }
-  if (INTERPRETERS.test(name) && args.some((arg) => SECRET_NAME.test(arg))) throw new Blocked(REASONS.secret);
-  if (INTERPRETERS.test(name) && args.some((arg) => FILE_API.test(arg) && SENSITIVE.test(arg))) {
+  if ((CODE.test(name) || /^(?:pwsh|powershell)$/.test(name)) && args.some((arg) => SECRET_NAME.test(arg))) throw new Blocked(REASONS.secret);
+  if ((CODE.test(name) || /^(?:pwsh|powershell)$/.test(name)) && args.some((arg) => FILE_API.test(arg) && SENSITIVE.test(arg))) {
     throw new Blocked('This script writes or removes a protected file.');
   }
 }
@@ -570,15 +611,25 @@ function run(segments, start, depth, line) {
   const stack = [];
   const scopes = [];
   let previous = null;
+  // The commands a pipe feeds: set at a compound command, kept until it ends.
+  const feeds = [];
   for (const segment of segments) {
+    if (segment.brace) {
+      if (segment.brace > 0) feeds.push(segment.piped ? previous : feeds.at(-1) ?? null);
+      else feeds.pop();
+      continue;
+    }
     if (segment.open) { scopes.push([cwds, fallback]); continue; }
     if (segment.close) { [cwds, fallback] = scopes.pop(); continue; }
     const { words, redirects, before, after, heredoc } = segment;
     if (before !== '&&' && fallback.length) { cwds = union(cwds, fallback); fallback = []; }
     for (const redirect of redirects) if (redirect.op === '>') write(redirect.target, cwds);
     secrecy([...words, ...redirects.map((redirect) => redirect.target)], cwds);
-    const upstream = before === '|' ? previous : null;
-    previous = segment;
+    const upstream = before === '|' ? previous : feeds.at(-1) ?? null;
+    if (OPENS.test(words[0] ?? '')) feeds.push(upstream);
+    else if (CLOSES.test(words[0] ?? '')) feeds.pop();
+    // Keywords pass the pipe on; they are not what feeds the next command.
+    if (!feeds.length || before === '|') previous = segment;
     // Reading counts too when the line names a secret.
     if (words.some((word) => /\[(?:System\.)?IO\.\w+\]::/i.test(word)) && (SECRET_NAME.test(line) || /keychain\.json/i.test(line))) {
       throw new Blocked(REASONS.secret);
@@ -609,7 +660,8 @@ function run(segments, start, depth, line) {
     }
     // "{ bash; } <<EOF": what feeds a group reaches the shells inside it.
     if (!words.length && SHELL_NAMED.test(line)) fromInput('the shell', cwds, { depth, redirects, heredoc, piped: false });
-    command(words, cwds, { depth, line, cwds, words, redirects, upstream, after, piped: before === '|', heredoc });
+    const feed = HEADERS.test(words[0] ?? '') ? null : upstream;
+    command(words, cwds, { depth, line, cwds, words, redirects, upstream: feed, after, piped: before === '|' || feed !== null, heredoc });
   }
 }
 
