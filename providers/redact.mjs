@@ -1,0 +1,38 @@
+// Masks anything that looks like a credential before it reaches a message: a
+// mis-pasted token can surface as a header, a file name, a flag or a cell.
+const SHAPES = [
+  /ya29\.[\w.-]+/g, // Google access token
+  /1\/\/[\w-]{20,}/g, // Google refresh token
+  /AIza[\w-]{10,}/g, // Google API key
+  /GOCSPX-[\w-]+/g,
+  /\bEAA[A-Za-z0-9]{20,}/g, // Meta
+  /\b(?:gh[pousr]_|github_pat_|sk-|xox[abprs]-|hf_|act\.)[\w-]{16,}/g,
+  /\beyJ[\w-]{8,}(?:\.[\w-]+){1,2}/g, // JWT
+  /(?<=\bBearer\s+)[^\s"']{8,}/gi,
+  // Any long run mixing upper case, lower case and digits. Hashes and work ids do not.
+  /(?<![\w-])(?=[\w-]*[a-z])(?=[\w-]*[A-Z])(?=[\w-]*\d)[\w-]{32,}/g,
+];
+const SECRETS = ['SHORTFORGE_YOUTUBE_TOKEN', 'SHORTFORGE_YOUTUBE_API_KEY'];
+
+const mask = (value) => `${value.slice(0, 4)}…(len ${value.length})`;
+
+export function redact(text, env = process.env) {
+  // Your own credentials, whatever their shape, also when a wrapped paste split them.
+  const own = SECRETS.flatMap((name) => String(env[name] ?? '').split(/\s+/))
+    .filter((part) => part.length >= 8)
+    .sort((a, b) => b.length - a.length);
+  const out = own.reduce((value, secret) => value.replaceAll(secret, mask(secret)), String(text));
+  return SHAPES.reduce((value, shape) => value.replace(shape, mask), out);
+}
+
+/** A provider whose errors carry no credential, and no original cause that might. */
+export const guarded = (provider) => ({
+  name: provider.name,
+  async fetch(options = {}) {
+    try {
+      return await provider.fetch(options);
+    } catch (error) {
+      throw new Error(redact(error.message, options.env));
+    }
+  },
+});

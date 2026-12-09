@@ -18,7 +18,8 @@ const valid = {
   'publish-plan': { posts: [{ platform: 'youtube', title: 't', visibility: 'private' }] },
   publication: { results: [{ platform: 'youtube', status: 'uploaded', at, videoSha256: hash }] },
   metrics: { snapshots: [{ platform: 'youtube', takenAt: at, views: 1 }] },
-  replies: { replies: [{ platform: 'youtube', commentId: '1', comment: 'c', category: 'question', status: 'draft' }] },
+  replies: { replies: [{ platform: 'youtube', commentId: '1', comment: 'c', category: 'question', status: 'draft', draft: 'd' }] },
+  insights: { assessedAt: at, verdict: 'inconclusive', evidence: 'e', lessons: ['l'] },
   state: { step: 'idea', owner: null, blocked: null, updatedAt: at },
 };
 

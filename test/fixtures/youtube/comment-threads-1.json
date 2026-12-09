@@ -1,0 +1,7 @@
+{
+  "kind": "youtube#commentThreadListResponse",
+  "nextPageToken": "page2",
+  "items": [
+    { "snippet": { "topLevelComment": { "id": "demo-t1", "snippet": { "textOriginal": "Great video", "authorDisplayName": "A made-up viewer" } } } }
+  ]
+}
