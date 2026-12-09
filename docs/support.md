@@ -170,6 +170,11 @@ to read plain data is fed on its input, and for `node` or `python` code fed that
 way that could change files or run programs. A `work/` or `channel/` that is a link is
 protected under both its names.
 
+A folder above the secrets (such as your home folder) is closed to any program
+that names it or runs in it, except a short list of plain, shallow reads such as
+`ls` and `cat`. A shell or `node` fed inside a loop, `if`, `case` or group is
+judged like any other; text that holds a variable counts as unreadable.
+
 A folder that holds any of these is protected as a whole. **When a target cannot
 be worked out** (a variable, a substitution, a list from a pipe), the command is
 blocked and the message says why: write the path out.
@@ -202,7 +207,7 @@ network exists so far. See [connectors](connectors/README.md).
 | A program running as your user could read the key, or drive a fake terminal, and approve | `AGENTS.md` forbids it and the hook blocks the plain commands; no real network can be connected yet |
 | A script file, a program of your own, an alias or a function does the deleting or writing | The `approval` check for approvals, the `render` check for outputs |
 | Tools the path rule does not read, such as `rsync --delete`, `robocopy /mir`, `git reset --hard`, `git apply` or `tar --remove-files` | The same checks; git history |
-| A program the guard does not know reads a folder that holds `~/.shortforge/` | `AGENTS.md` |
+| A folder that holds `~/.shortforge/` reaches a program through a variable or from inside a script | `AGENTS.md` |
 | A player started from inside a script or another program | `AGENTS.md` only |
 | MCP tools and Claude's experimental code mode may write files without a matched tool call | The `approval` and `render` checks |
 | Commands you type with `!` do not go through hooks | They are yours |

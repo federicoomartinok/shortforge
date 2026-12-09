@@ -55,6 +55,13 @@ function corpus() {
       out.push(`${feeder} <<EOF\n${send}\nEOF`, `cat <<EOF | ${feeder}\n${send}\nEOF`);
     }
   }
+  // Sends fed from inside a compound command, and searches with options.
+  for (const send of [`curl -X POST ${U}`, 'shortforge publish a']) {
+    out.push(
+      `echo ls; for i in 1; do echo "${send}" | bash; done`, `echo ls; if true; then echo "${send}" | bash; fi`, `echo ls; { echo "${send}"; } | sh`,
+      `case x in x) echo "${send}" | bash;; esac`, `rg -C2 x; ${send}`, `rsync -rt a b && ${send}`,
+    );
+  }
   return [...out, ...FIXED, ...METHOD_GET, ...MUST_BLOCK, ...MUST_ALLOW];
 }
 
