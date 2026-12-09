@@ -163,6 +163,11 @@ globs (against the real files), `$PWD`, `~` and one level of `bash -c`,
 | `approval.json`, `channel/policy.yaml`, `work/<id>/actions.log`, `memory/actions.log` | blocked | blocked, appending included |
 | `~/.shortforge/` (or `SHORTFORGE_HOME`): the approval key and `connections.*` | blocked | blocked, and reading too |
 
+A shell fed from the line itself (a here-document, `echo ... | bash`) has its
+commands read the same way; fed from a file, a download or another program
+(`curl ... | sh`), it is refused. A `work/` or `channel/` that is a link is
+protected under both its names.
+
 A folder that holds any of these is protected as a whole. **When a target cannot
 be worked out** (a variable, a substitution, a list from a pipe), the command is
 blocked and the message says why: write the path out.

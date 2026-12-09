@@ -1,5 +1,5 @@
 // What must not be lost, and how a word in a command becomes a real path.
-import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { LITERAL_DOLLAR } from './parse.mjs';
@@ -34,6 +34,7 @@ export const REASONS = {
   log: 'actions.log is append-only and written by shortforge itself.',
   generated: 'Files in work/<id>/out/ and qa-input/ are generated. Change the source and run shortforge render or qa-prep.',
   item: 'This is, holds or sits inside a work item with output, an approval, the publishing policy or an action log. Leave it to the human, or name only files outside it.',
+  link: 'This goes through a link whose target cannot be resolved.',
   large: 'This folder is too big to check for protected files. Name the files or a smaller folder.',
 };
 
@@ -50,11 +51,32 @@ export function canonical(path) {
   } catch {
     // A path we may not read keeps its spelling.
   }
-  const full = join(head, ...tail).replaceAll('\\', '/');
+  return spelled(join(head, ...tail));
+}
+
+/** The path as written, made absolute and comparable, with no link followed. */
+function spelled(path) {
+  const full = resolve(path).replaceAll('\\', '/');
   if (!WINDOWS) return full;
   // Windows ignores trailing dots and spaces, and "name::$DATA" is the file itself.
   return full.split('/').map((part, i) => (i === 0 || part === '..' ? part : part.replace(/:.*$/, '').replace(/[. ]+$/, ''))).join('/');
 }
+
+// A link whose target cannot be worked out could lead anywhere.
+function brokenLink(path) {
+  for (let head = resolve(path); head !== dirname(head); head = dirname(head)) {
+    let link = false;
+    try {
+      link = lstatSync(head).isSymbolicLink();
+      if (link) realpathSync(head);
+    } catch (error) {
+      if (link || !['ENOENT', 'ENOTDIR', 'EINVAL'].includes(error.code)) return true;
+    }
+  }
+  return false;
+}
+// As written and as resolved: a "work" that is a link elsewhere is still "work".
+const forms = (path) => [...new Set([spelled(path), canonical(path)])];
 
 const isFolder = (path) => {
   try {
@@ -67,15 +89,29 @@ const hasOutput = (item) => ['out', 'qa-input'].some((name) => existsSync(`${ite
 const insideItem = (path) => [...path.matchAll(/\/work\/[^/]+(?=\/|$)/gi)]
   .some((match) => hasOutput(path.slice(0, match.index + match[0].length)));
 
-/** Why writing this file is not allowed, or null. */
-export function writeReason(path) {
-  const full = canonical(path);
-  if (isSecret(full)) return REASONS.secret;
+function namedReason(full) {
   if (APPROVAL.test(full)) return REASONS.approval;
   if (POLICY.test(full)) return REASONS.policy;
   if (LOG.test(full)) return REASONS.log;
   return GENERATED.test(full) ? REASONS.generated : null;
 }
+
+/** Why writing this file is not allowed, or null. */
+export function writeReason(path) {
+  if (isSecret(path)) return REASONS.secret;
+  return forms(path).map(namedReason).find(Boolean) ?? (brokenLink(path) ? REASONS.link : null);
+}
+
+// Wildcards share one allowance, so a hook never runs into its tool's timeout.
+let deadline = Infinity;
+const expanded = new Map();
+export function budget(milliseconds) {
+  deadline = Date.now() + milliseconds;
+  expanded.clear();
+}
+const onTime = () => {
+  if (Date.now() > deadline) throw new RangeError(REASONS.large);
+};
 
 const SKIP = new Set(['node_modules', '.git']);
 const LIMIT = 50000;
@@ -91,9 +127,12 @@ export function* walk(folder, seen = { count: 0 }) {
   for (const entry of entries) {
     if (SKIP.has(entry.name)) continue;
     if ((seen.count += 1) > LIMIT) throw new RangeError(REASONS.large);
+    onTime();
     const path = `${folder.replace(/\/$/, '')}/${entry.name}`;
-    yield [path, entry.isDirectory()];
-    if (entry.isDirectory()) yield* walk(path, seen);
+    // Links are followed only where one could stand for a protected folder.
+    const linked = entry.isSymbolicLink() && (/^(?:work|channel|memory)$/i.test(entry.name) || /(?:^|\/)work$/i.test(folder)) && isFolder(path);
+    yield [path, entry.isDirectory() || linked];
+    if (entry.isDirectory() || linked) yield* walk(path, seen);
   }
 }
 
@@ -101,14 +140,16 @@ const guards = (path) => APPROVAL.test(path) || POLICY.test(path) || LOG.test(pa
 
 /** Why this path may not be deleted, moved or renamed: it is, holds or is inside a protected one. */
 export function removalReason(path) {
-  const full = canonical(path);
-  if (isSecret(full) || holdsSecrets(full)) return REASONS.secret;
-  if (guards(full)) return writeReason(full);
-  if (insideItem(full)) return REASONS.item;
+  const all = forms(path);
+  if (all.some((full) => isSecret(full) || holdsSecrets(full))) return REASONS.secret;
+  const named = all.filter(guards).map(namedReason).find(Boolean);
+  if (named) return named;
+  if (all.some(insideItem)) return REASONS.item;
+  if (brokenLink(path)) return REASONS.link;
   // Installed packages hold nothing of ours, and are too many to walk.
-  if (!isFolder(full) || /\/node_modules$/i.test(full)) return null;
+  const folders = all.filter((full) => isFolder(full) && !/\/node_modules$/i.test(full));
   try {
-    for (const [child] of walk(full)) if (guards(child)) return REASONS.item;
+    for (const folder of folders) for (const [child] of walk(folder)) if (guards(child)) return REASONS.item;
   } catch (error) {
     if (error instanceof RangeError) return error.message;
     throw error;
@@ -152,14 +193,20 @@ export function globRegExp(pattern, anyCase = WINDOWS) {
 
 // Matches on the real filesystem. A pattern that matches nothing stays as written.
 function expandGlob(path) {
+  if (!expanded.has(path)) expanded.set(path, matches(path));
+  return expanded.get(path);
+}
+
+function matches(path) {
   const parts = path.split('/');
   const first = parts.findIndex((part) => WILD.test(part));
   if (first < 0) return [path];
-  let matches = [parts.slice(0, first).join('/') || '/'];
+  let found = [parts.slice(0, first).join('/') || '/'];
   for (const [i, part] of parts.slice(first).entries()) {
     if (part === '') continue;
     const next = [];
-    for (const base of matches) {
+    for (const base of found) {
+      onTime();
       if (/^\*\*+$/.test(part)) {
         next.push(base);
         for (const [child, folder] of walk(base)) if (folder || first + i === parts.length - 1) next.push(child);
@@ -167,16 +214,22 @@ function expandGlob(path) {
         if (existsSync(`${base}/${part}`)) next.push(`${base}/${part}`);
       } else if (isFolder(base)) {
         const pattern = globRegExp(part);
-        for (const name of readdirSync(base)) {
+        let names;
+        try {
+          names = readdirSync(base);
+        } catch {
+          continue; // a folder we may not list matches nothing, as in the shells
+        }
+        for (const name of names) {
           // Like the shells, a wildcard skips hidden names unless it starts with a dot.
           if (pattern.test(name) && (part.startsWith('.') || !name.startsWith('.'))) next.push(`${base}/${name}`);
         }
       }
     }
-    if (next.length > LIMIT) throw new Unresolved('the pattern matches too many files');
-    matches = next;
+    if (next.length > LIMIT) throw new RangeError(REASONS.large);
+    found = next;
   }
-  return matches.length ? matches : [path];
+  return found.length ? found : [path];
 }
 
 /**

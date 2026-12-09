@@ -14,17 +14,17 @@ export function parse(text, powershell, { marks = false } = {}) {
   let i = 0;
   let substitutions = 0;
 
-  const inner = (close, depth) => {
+  const inner = (close, depth, opening) => {
     if (depth > 6) throw new Unreadable('nested too deeply');
     substitutions += 1;
     if (marks) found.push({ open: true });
-    read(close, depth + 1);
+    read(close, depth + 1, opening);
     if (marks) found.push({ close: true });
     return '$()';
   };
 
   // Reads commands up to the closing character (null for the end of the line).
-  function read(close, depth) {
+  function read(close, depth, opening = '') {
     let tokens = [];
     let token = '';
     let started = false;
@@ -34,7 +34,7 @@ export function parse(text, powershell, { marks = false } = {}) {
     const add = (value) => { token += value; started = true; };
     let redirects = [];
     let redirect = null;
-    let before = '';
+    let before = opening;
     const finish = () => {
       if (!started) return;
       if (redirect) redirects.push({ op: redirect, target: token });
@@ -49,7 +49,9 @@ export function parse(text, powershell, { marks = false } = {}) {
       if (!marks) {
         if (tokens.length) found.push(tokens);
       } else if (tokens.length || redirects.length) {
-        found.push({ words: tokens, redirects, before, after: operator });
+        const entry = { words: tokens, redirects, before, after: operator };
+        found.push(entry);
+        for (const heredoc of heredocs) heredoc.owner ??= entry;
         before = operator;
       } else if (operator !== ';' && before !== '|') before = operator;
       tokens = [];
@@ -91,7 +93,8 @@ export function parse(text, powershell, { marks = false } = {}) {
         i = stop;
       } else if (c === '(') {
         i += 1;
-        add(inner(')', depth));
+        // "| ( bash )" reads the pipe too.
+        add(inner(')', depth, tokens.length || started ? '' : before));
       } else if (c === ')') throw new Unreadable('unbalanced parenthesis');
       else if (c === '`') {
         i += 1;
@@ -116,15 +119,14 @@ export function parse(text, powershell, { marks = false } = {}) {
       else if (c === '<' && next === '<' && (marks || !powershell) && text[i + 2] !== '<' && text[i - 1] !== '<') {
         const word = text.slice(i).match(/^<<-?[ \t]*(['"]?)([\w-]+)\1/);
         if (!word) throw new Unreadable('unknown here-document');
-        heredocs.push(word[2]);
+        heredocs.push({ word: word[2] });
         i += word[0].length - 1;
       } else if (c === '\n' && heredocs.length) {
         split();
         // The body is data: skip it. The floor still sees plain commands in it.
-        for (const word of heredocs.splice(0)) {
+        for (const { word, owner } of heredocs.splice(0)) {
           const body = text.slice(i + 1).match(new RegExp(`(?:^|\\n)[ \\t]*${word}[ \\t]*(?=\\r?\\n|$)`));
           if (!body) throw new Unreadable('unterminated here-document');
-          const owner = marks && found.findLast((entry) => entry.words);
           if (owner) owner.heredoc = text.slice(i + 1, i + 1 + body.index);
           i += body.index + body[0].length;
         }
