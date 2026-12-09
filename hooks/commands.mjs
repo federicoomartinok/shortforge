@@ -480,7 +480,8 @@ function runsItsInput(name, args, cwds, context) {
     if (attached) return [attached[1]];
     return /^(?:-[a-zA-Z]*e|--expression)$/.test(arg) ? [args[i + 1] ?? ''] : [];
   });
-  const scripts = given.length ? given : args.filter((arg) => !arg.startsWith('-')).slice(0, 1);
+  const fromFile = args.some((arg) => /^-[a-zA-Z]*f|^--file/.test(arg));
+  const scripts = given.length || fromFile ? given : args.filter((arg) => !arg.startsWith('-')).slice(0, 1);
   let runs = false;
   for (const text of scripts.map(unquoted)) {
     const found = sedCommands(text);
@@ -516,6 +517,8 @@ const RECURSIVE_COPY = /^-[a-zA-Z]*[rRa]|^--(?:recursive|archive)$|^-rec/i;
 // Windows programs, where "/c" is a switch and not drive C.
 const SWITCHES = /^(?:cmd|robocopy|xcopy|dir|del|erase|rmdir|rd|move|ren|copy|findstr|where|tasklist|taskkill|icacls|attrib|schtasks)$/;
 
+const ABOVE = `${REASONS.secret} This folder holds them, so only plain reads such as "ls" and "cat" are allowed on it or from it. Work in a folder below.`;
+
 function harmlessAbove(name, args) {
   const flagged = (pattern) => args.some((arg) => pattern.test(arg));
   // Plain copies and moves skip folders; moving one is judged as a removal.
@@ -528,7 +531,7 @@ function harmlessAbove(name, args) {
 function above(name, words, args, cwds) {
   if (harmlessAbove(name, args)) return;
   // Where the command stands counts: many programs look there without a word.
-  if (cwds.some((cwd) => cwd !== null && holdsSecrets(canonical(cwd)))) throw new Blocked(REASONS.secret);
+  if (cwds.some((cwd) => cwd !== null && holdsSecrets(canonical(cwd)))) throw new Blocked(ABOVE);
   for (const word of words) {
     // A lone backslash is what PowerShell's reading leaves of "\;".
     if (!word || word === '\\' || (SWITCHES.test(name) && /^\/{1,2}[a-z?](?::\S*)?$/i.test(word))) continue;
@@ -544,7 +547,7 @@ function above(name, words, args, cwds) {
         if (error instanceof Unresolved) continue;
         throw error;
       }
-      if (paths.some((path) => holdsSecrets(canonical(path)))) throw new Blocked(REASONS.secret);
+      if (paths.some((path) => holdsSecrets(canonical(path)))) throw new Blocked(ABOVE);
     }
   }
 }
@@ -603,7 +606,8 @@ function command(words, cwds, context) {
     else break;
   }
   if (i >= words.length) {
-    if (wrapped) fromInput(wrapped, cwds, context);
+    // "do" or "then" on a line of its own reads nothing.
+    if (wrapped && !words.every((word) => KEYWORDS.test(word))) fromInput(wrapped, cwds, context);
     return;
   }
   const name = words[i] === '.' ? '.' : base(words[i]);
@@ -745,6 +749,7 @@ function run(segments, start, depth, line) {
     if (segment.close) {
       [cwds, fallback] = scopes.pop();
       closed = leave();
+      if (segment.substitution) closed = { text: null };
       continue;
     }
     const { words, redirects, before, after, heredoc } = segment;
@@ -763,9 +768,11 @@ function run(segments, start, depth, line) {
       groups.at(-1)?.out.push(closed.text);
     } else if (words.length) {
       previous = segment;
-      if (after !== '|' && !redirects.some((redirect) => redirect.op === '>')) {
+      if (after !== '|') {
         const first = words.find((word) => !KEYWORDS.test(word)) ?? '';
-        groups.at(-1)?.out.push(SILENT.test(first) ? '' : written(segment));
+        // A redirection may send anything anywhere ("2>&1", ">&2"): unreadable.
+        const moved = redirects.some((redirect) => redirect.op === '>');
+        groups.at(-1)?.out.push(SILENT.test(first) ? '' : moved ? null : written(segment));
       }
     }
     // Reading counts too when the line names a secret.
