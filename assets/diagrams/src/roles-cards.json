@@ -1,19 +1,19 @@
 {
- "style": "cards",
- "width": 920,
- "height": 512,
- "seconds": 5,
+ "style": "flow",
+ "width": 720,
+ "height": 398,
+ "seconds": 8,
  "title": {
   "en": "Who does what",
   "es": "Quién hace qué"
  },
- "nodes": [
+ "pill": {
+  "en": 96,
+  "es": 106
+ },
+ "steps": [
   {
-   "kind": "card",
-   "x": 18,
-   "y": 60,
-   "w": 286,
-   "h": 210,
+   "icon": "search",
    "title": {
     "en": "Research",
     "es": "Investigación"
@@ -21,95 +21,29 @@
    "sub": {
     "en": "Every fact gets a source.",
     "es": "Cada dato lleva su fuente."
-   },
-   "color": 0,
-   "scene": [
-    {
-     "icon": "globe",
-     "label": "web"
-    },
-    {
-     "icon": "search",
-     "label": "researcher"
-    },
-    {
-     "icon": "database",
-     "label": "research.json"
-    }
-   ]
+   }
   },
   {
-   "kind": "card",
-   "x": 317,
-   "y": 60,
-   "w": 286,
-   "h": 210,
+   "icon": "pen-line",
    "title": {
     "en": "Script",
     "es": "Guion"
    },
    "sub": {
     "en": "States only verified facts.",
-    "es": "Afirma solo datos verificados."
-   },
-   "color": 1,
-   "scene": [
-    {
-     "icon": "database",
-     "label": {
-      "en": "facts",
-      "es": "datos"
-     }
-    },
-    {
-     "icon": "pen-line",
-     "label": "scriptwriter"
-    },
-    {
-     "icon": "file-text",
-     "label": "script.json"
-    }
-   ]
+    "es": "Solo datos verificados."
+   }
   },
   {
-   "kind": "card",
-   "x": 616,
-   "y": 60,
-   "w": 286,
-   "h": 210,
+   "icon": "film",
    "title": "Render",
    "sub": {
-    "en": "Voice and pictures become video.",
-    "es": "Voz e imágenes se vuelven video."
-   },
-   "color": 2,
-   "scene": [
-    {
-     "icon": "audio-lines",
-     "label": {
-      "en": "voice",
-      "es": "voz"
-     }
-    },
-    {
-     "icon": "server",
-     "label": {
-      "en": "engine",
-      "es": "motor"
-     }
-    },
-    {
-     "icon": "film",
-     "label": "video.mp4"
-    }
-   ]
+    "en": "Voice and images to video.",
+    "es": "Voz e imágenes a video."
+   }
   },
   {
-   "kind": "card",
-   "x": 18,
-   "y": 286,
-   "w": 286,
-   "h": 210,
+   "icon": "eye",
    "title": {
     "en": "Blind QA",
     "es": "QA ciego"
@@ -117,99 +51,36 @@
    "sub": {
     "en": "Reviews without the script.",
     "es": "Revisa sin ver el guion."
-   },
-   "color": 0,
-   "scene": [
-    {
-     "icon": "images",
-     "label": {
-      "en": "stills",
-      "es": "capturas"
-     }
-    },
-    {
-     "icon": "eye",
-     "label": "blind-qa"
-    },
-    {
-     "icon": "clipboard-check",
-     "label": "qa-report"
-    }
-   ]
+   }
   },
   {
-   "kind": "card",
-   "x": 317,
-   "y": 286,
-   "w": 286,
-   "h": 210,
+   "icon": "lock",
+   "done": "circle-check",
+   "gate": true,
    "title": {
     "en": "Human approval",
     "es": "Aprobación humana"
    },
    "sub": {
-    "en": "You type a code to approve.",
-    "es": "Escribes un código para aprobar."
+    "en": "You approve with a code.",
+    "es": "Apruebas con un código."
    },
-   "color": 1,
-   "scene": [
-    {
-     "icon": "film",
-     "label": "video"
-    },
-    {
-     "icon": "user-check",
-     "label": {
-      "en": "you",
-      "es": "tú"
-     }
-    },
-    {
-     "icon": "lock",
-     "label": "approval.json"
-    }
-   ],
-   "human": true
+   "hold": 1.5
   },
   {
-   "kind": "card",
-   "x": 616,
-   "y": 286,
-   "w": 286,
-   "h": 210,
+   "icon": "smartphone",
+   "soon": {
+    "en": "coming soon",
+    "es": "próximamente"
+   },
    "title": {
     "en": "Publish",
     "es": "Publicar"
-   },
-   "sub": {
-    "en": "Not built yet.",
-    "es": "Aún no existe."
-   },
-   "color": 2,
-   "scene": [
-    {
-     "icon": "lock",
-     "label": {
-      "en": "approval",
-      "es": "aprobación"
-     }
-    },
-    {
-     "icon": "calendar",
-     "label": {
-      "en": "schedule",
-      "es": "agenda"
-     }
-    },
-    {
-     "icon": "smartphone",
-     "label": {
-      "en": "platforms",
-      "es": "plataformas"
-     }
-    }
-   ],
-   "planned": true
+   }
   }
- ]
+ ],
+ "fonts": {
+  "t": 17,
+  "s": 14
+ }
 }
