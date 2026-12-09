@@ -95,7 +95,7 @@ test('text, comments, redirections and name filters are not targets', () => {
 test('"cd", variables, home and wrapper shells are followed', () => {
   blocked([
     'cd work && rm -rf a', 'cd work; rm -rf a', 'pushd work/a && rm script.json', 'Set-Location work; Remove-Item -Recurse a', 'cd build && cd .. && rm -rf work',
-    '(cd /tmp); rm -rf work', 'cd /tmp || true; rm -rf work', 'cd missing; rm -rf work', 'cd missing && true; rm -rf work', 'rm -rf $PWD/work', 'rm -rf "${PWD}/work/a"',
+    '(cd /tmp); rm -rf work', 'cd missing || true; rm -rf work', 'cd missing; rm -rf work', 'cd missing && true; rm -rf work', 'rm -rf $PWD/work', 'rm -rf "${PWD}/work/a"',
     'bash -c "rm -rf work/a"', "sh -c 'cd work && rm -rf a'", 'bash -lc "rm -rf $PWD/work"', 'pwsh -Command "Remove-Item -Recurse work/a"', 'powershell -c Remove-Item work\\a',
     'cmd /c "rmdir /s /q work\\a"', 'cmd //c del work\\c\\approval.json', "eval 'rm -rf work/a'", 'bash <<EOF\nrm -rf work/a\nEOF',
   ]);
