@@ -33,8 +33,9 @@ export function checkWork(projectDir, { env = process.env } = {}) {
   if (!existsSync(workDir)) return { items, notes, errors: [`${workDir}: no work/ folder`] };
   const validators = loadValidators();
   const reported = new Set(); // setup problems already explained in full
+  let policy = () => 'approve';
   try {
-    loadPolicy(projectDir, validators);
+    policy = loadPolicy(projectDir, validators);
   } catch (error) {
     errors.push(error.message);
   }
@@ -72,7 +73,7 @@ export function checkWork(projectDir, { env = process.env } = {}) {
     checkState(dir, artifacts.state, fail);
     checkQa(dir, artifacts, fail, (m) => notes.push(`work/${id}: ${m}`));
     checkFacts(artifacts, fail);
-    checkApproval(dir, artifacts, fail, env);
+    checkApproval(dir, artifacts, fail, env, policy);
     checkReplies(artifacts, fail);
     if (artifacts.insights && !artifacts.metrics) fail('insights.json', 'no valid metrics.json to back it');
     checkAssets(projectDir, artifacts, fail);
@@ -180,11 +181,11 @@ function checkReplies({ replies, research }, fail) {
   }
 }
 
-function checkApproval(dir, artifacts, fail, env) {
+function checkApproval(dir, artifacts, fail, env, policy) {
   const { approval, publication } = artifacts;
   const log = itemLog(dir);
-  // "schedule run" logs a transition only after its own gate, which under "auto"
-  // asks for no approval.
+  // Under "auto", what "schedule run" sent needs no approval: it logged it, after
+  // its own gate. Under "approve" every publication needs one.
   const sent = new Set();
   for (const result of publication?.results ?? []) {
     const lines = log.filter((l) => l.network === result.platform && l.videoSha256 === result.videoSha256);
@@ -192,7 +193,7 @@ function checkApproval(dir, artifacts, fail, env) {
       fail('publication.json', `${result.platform}: reported as ${result.status}, but actions.log does not confirm it`);
     }
     const key = actionKey({ id: publication.id, videoSha256: result.videoSha256, network: result.platform });
-    if (result.key === key && lines.some((l) => l.key === key && l.state === 'submitted')) sent.add(result);
+    if (policy(result.platform, 'publish') === 'auto' && result.key === key && lines.some((l) => l.key === key && l.who === 'policy:auto')) sent.add(result);
   }
   const byHand = (publication?.results ?? []).filter((r) => !sent.has(r));
   if (byHand.length && !approval) fail('publication.json', 'exists without a valid approval.json');
@@ -214,7 +215,8 @@ function checkApproval(dir, artifacts, fail, env) {
     const hash = createHash('sha256').update(readFileSync(video)).digest('hex');
     if (hash !== approval.videoSha256) fail('approval.json', 'video changed after approval (hash mismatch)');
   } else if (!publication) fail('approval.json', 'approved video file not found');
-  for (const result of byHand) {
+  // A failed upload put nothing on the network, so there is no file to compare.
+  for (const result of byHand.filter((r) => r.status !== 'failed')) {
     if (!approval.platforms.includes(result.platform)) fail('publication.json', `${result.platform}: not a platform the human approved`);
     if (result.videoSha256 !== approval.videoSha256) fail('publication.json', `${result.platform}: uploaded file is not the approved one`);
   }

@@ -97,23 +97,41 @@ sending a video; replying will use the same ones.
 | `unknown` | No clear answer: a timeout, a lost or server-error answer, a run that stopped halfway. It may be on the network. |
 | `failed` | It did not arrive: the network refused it, or a lookup proved it is not there. |
 
-An `unknown` action is never sent again blindly. The next `schedule run` first
-**looks it up** on the network by its key, built from the item, the video and the
-network (the connector uses it as the idempotency key, or writes it where it can
-be searched):
+**Before any upload**, `schedule run` looks the video up on the network by its
+key, built from the item, the video and the network (the connector uses it as the
+idempotency key, or writes it where it can be searched). So an upload is not
+repeated just because the local records were lost. Found means `confirmed`, and
+nothing is sent. If the network cannot answer, nothing is sent.
+
+An `unknown` action is settled by that lookup, on a later run:
 
 - found: it is marked `confirmed` and not sent again;
-- proven absent: it is sent again, if every condition above still holds;
+- proven absent: it is sent again, if every condition above still holds, your
+  approval of that exact video included;
 - cannot tell, or too soon after sending: it stays `unknown`.
 
-A video is sent at most 3 times. When a lookup cannot tell, or after the third
-time, look on the network yourself and run
+It also stays `unknown`, whatever the lookup says, for records written before
+actions had a key, and when a schedule entry says something was sent and no log
+explains it.
+
+A video is sent at most 3 times to a network. When a lookup cannot tell, when the
+network cannot be searched, or after the third time, look there yourself and run
 `shortforge schedule <id> --at <time> --network <network> --confirm-absent`. It
 asks you to type an answer in your terminal.
 
-`work/<id>/publication.json` says what happened: `status` is `uploaded` only when
-the state is `confirmed`, and `shortforge check` rejects anything claimed beyond
-the log.
+`work/<id>/publication.json` says what happened. ShortForge writes `uploaded` only
+for a `confirmed` upload. After you make a video public on the network you may
+change it to `published` yourself. `shortforge check` rejects a video reported as
+on the network when the log does not confirm it. Under `approve` a publication
+needs `approval.json`; only under `auto` does the log of an automatic upload
+replace it, so switching back to `approve` makes `check` ask for an approval of
+the videos sent that way.
+
+**What can still go wrong.** A video can be uploaded twice if every local record
+of it is lost (both logs, `publication.json` and the schedule entry) and the
+network does not list the first upload yet; if the item is also renamed and the
+records lost, the lookup uses another key; and two computers, or two
+`SHORTFORGE_HOME` folders, running at the same moment do not see each other.
 
 ## Action log
 

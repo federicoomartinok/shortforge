@@ -159,7 +159,8 @@ test('auto never sends a video that blind QA rejected, did not see or never revi
   p.review({ videoSha256: undefined });
   await waits(/not about this video/);
   p.review();
-  assert.equal((await p.run())[0].status, 'done');
+  const [sent] = await p.run();
+  assert.equal(sent.status, 'done', sent.detail);
 });
 
 test('a discarded item is never sent, approved or auto', async () => {
@@ -303,6 +304,162 @@ test('a later failure does not erase what is already on the network', async () =
   const { results } = JSON.parse(p.read('work/a/publication.json'));
   assert.deepEqual(results.map((r) => r.status), ['uploaded', 'failed']);
   assert.equal(checkWork(p.root, { env: p.env }).errors.filter((e) => e.includes('publication.json')).length, 0);
+});
+
+const lose = (p, ...files) => files.forEach((file) => rmSync(join(p.root, file), { force: true }));
+const sendLost = async (options = { policy: auto }) => {
+  const p = await project(options);
+  if (!options.policy) p.approve();
+  await p.schedule();
+  mock.upload = 'lost';
+  await p.run();
+  mock.upload = null;
+  return p;
+};
+
+test('a lost memory log, or every local record, does not upload twice', async () => {
+  for (const files of [
+    ['memory/actions.log'],
+    ['memory/actions.log', 'work/a/actions.log'],
+    ['memory/actions.log', 'work/a/actions.log', 'work/a/publication.json'],
+  ]) {
+    mock.uploads = [];
+    const p = await sendLost();
+    lose(p, ...files);
+    assert.equal((await p.run())[0].status, 'done', files.join());
+    assert.equal(mock.uploads.length, 1, files.join());
+  }
+  // Even a fresh entry, with nothing left locally, asks the network first.
+  mock.uploads = [];
+  const p = await sendLost();
+  lose(p, 'memory/actions.log', 'work/a/actions.log', 'work/a/publication.json', 'work/a/schedule.json');
+  await p.schedule();
+  assert.equal((await p.run())[0].status, 'done');
+  assert.equal(mock.uploads.length, 1);
+});
+
+test('records lost and the video not listed: it waits for a person', async () => {
+  const p = await sendLost();
+  mock.uploads = []; // the network does not list it (yet)
+  lose(p, 'memory/actions.log', 'work/a/actions.log');
+  const waits = async () => {
+    const [result] = await p.run();
+    assert.equal(result.status, 'unknown');
+    assert.match(result.detail, /no record explains it/);
+    assert.equal(mock.uploads.length, 0);
+  };
+  await waits(); // publication.json and the entry still show it
+  lose(p, 'work/a/publication.json');
+  await p.schedule(); // scheduling again does not forget it
+  await waits();
+  await p.schedule({ confirmAbsent: true, ask: async () => 'not there' });
+  assert.equal((await p.run())[0].status, 'done');
+});
+
+test('records without a key, as written before, never count as absent', async () => {
+  for (const result of ['ok', 'sending', 'unknown', 'failed', 'not-published']) {
+    const p = await project({ policy: auto });
+    logAction(p.root, { who: 'policy:auto', action: 'publish', network: 'fake', id: 'a', result, videoSha256: sha });
+    await p.schedule();
+    const [held] = await p.run();
+    assert.equal(held.status, 'unknown', result);
+    assert.match(held.detail, /without a key/);
+    assert.equal(mock.uploads.length, 0, result);
+  }
+});
+
+test('nothing is sent when the network cannot be asked first', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  for (const find of [undefined, async () => ({}), async () => { throw new Error('offline'); }]) {
+    const [result] = await p.run({ ...fake, find });
+    assert.equal(result.status, 'waiting');
+    assert.equal(mock.uploads.length, 0);
+  }
+  await p.schedule({ confirmAbsent: true, ask: async () => 'not there' });
+  assert.equal((await p.run({ ...fake, find: undefined }))[0].status, 'done');
+});
+
+test('reconciling never sends without the approval of this exact video', async () => {
+  for (const [change, reason] of [
+    [(p) => lose(p, 'work/a/approval.json'), /needs your approval|without a valid approval/],
+    [(p) => p.approve({ videoSha256: '0'.repeat(64) }), /check" fails|changed after approval/],
+    [(p) => p.approve({ platforms: ['youtube'] }), /does not include fake|check" fails/],
+  ]) {
+    mock.uploads = [];
+    const p = await project();
+    p.approve();
+    await p.schedule();
+    mock.upload = 'dropped';
+    await p.run();
+    mock.upload = null;
+    change(p);
+    const [result] = await p.run(); // proven absent, but the gate still applies
+    assert.equal(result.status, 'waiting');
+    assert.match(result.detail, reason);
+    assert.equal(mock.uploads.length, 0);
+  }
+});
+
+test('reconciling never sends other bytes than the approved ones', async () => {
+  const p = await project();
+  p.approve();
+  await p.schedule();
+  mock.upload = 'dropped';
+  await p.run();
+  mock.upload = null;
+  writeFileSync(join(p.item, 'out', 'video.mp4'), 'edited after approval');
+  assert.match((await p.run())[0].detail, /changed after approval/);
+  assert.equal(mock.uploads.length, 0);
+});
+
+test('under approve, a logged upload does not replace approval.json', async () => {
+  const p = await sendLost({});
+  const errors = () => checkWork(p.root, { env: p.env }).errors.join('\n');
+  assert.doesNotMatch(errors(), /publication\.json/);
+  lose(p, 'work/a/approval.json');
+  assert.match(errors(), /publication\.json: exists without a valid approval/);
+});
+
+test('a video listed by hand is not sent, and the record is kept', async () => {
+  const p = await project({ policy: auto });
+  const hand = { platform: 'fake', status: 'published', at: past, videoSha256: sha };
+  writeFileSync(join(p.item, 'publication.json'), JSON.stringify({ id: 'a', results: [hand] }));
+  await p.schedule();
+  assert.match((await p.run())[0].detail, /already lists/);
+  assert.equal(mock.uploads.length, 0);
+  assert.deepEqual(p.publication(), hand);
+});
+
+test('confirming absence never touches a confirmed upload, and a renamed copy keeps the count', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  mock.upload = 'dropped';
+  await p.run();
+  await p.run();
+  mock.upload = null;
+  await p.run();
+  assert.equal(p.entry().status, 'done');
+  await assert.rejects(p.schedule({ confirmAbsent: true }), /already "done"/);
+  lose(p, 'work/a/schedule.json');
+  await assert.rejects(p.schedule({ confirmAbsent: true }), /nothing to confirm|asked/);
+  assert.equal(p.publication().status, 'uploaded');
+
+  const capped = await project({ policy: auto });
+  for (let i = 0; i < 3; i += 1) {
+    transition(capped.root, { who: 'policy:auto', action: 'publish', network: 'fake', id: 'old-name', key: actionKey({ id: 'old-name', videoSha256: sha, network: 'fake' }), videoSha256: sha, state: 'submitted' });
+  }
+  transition(capped.root, { who: 'cli', action: 'publish', network: 'fake', id: 'old-name', key: actionKey({ id: 'old-name', videoSha256: sha, network: 'fake' }), videoSha256: sha, state: 'failed' });
+  await capped.schedule();
+  assert.match((await capped.run())[0].detail, /3 times/);
+});
+
+test('a line cut short by a crash does not swallow the next one', () => {
+  const root = temp();
+  mkdirSync(join(root, 'memory'));
+  writeFileSync(join(root, 'memory', 'actions.log'), '{"at":"2026-01-01T');
+  logAction(root, { who: 'cli', action: 'connect', network: 'fake', result: 'ok' });
+  assert.equal(JSON.parse(readFileSync(join(root, 'memory', 'actions.log'), 'utf8').trim().split('\n')[1]).result, 'ok');
 });
 
 test('check accepts what the scheduler recorded, and nothing claimed beyond the log', async () => {

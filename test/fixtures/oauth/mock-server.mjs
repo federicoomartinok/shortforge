@@ -35,6 +35,8 @@ export async function mockNetwork() {
   };
 
   const server = createServer(async (request, response) => {
+    // On a slow machine a reused idle connection closes under the client.
+    response.setHeader('connection', 'close');
     const url = new URL(request.url, 'http://127.0.0.1');
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);

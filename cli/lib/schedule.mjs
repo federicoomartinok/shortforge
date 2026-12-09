@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 import { redact } from '../../providers/redact.mjs';
 import { socialProvider } from '../../providers/social/index.mjs';
 import { tokenStore } from '../../providers/social/store.mjs';
-import { logAction } from './actions.mjs';
+import { cleanUrl, logAction } from './actions.mjs';
 import { checkWork } from './check.mjs';
 import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, transition, unresolved } from './external.mjs';
 import { itemIds, readJson } from './items.mjs';
@@ -56,20 +56,26 @@ export async function schedule(root, id, { at, network, confirmAbsent = false, e
     if (data.entries.some((e) => e.network === network && e.status === 'done')) {
       throw new Error(`work/${id} is already "done" on ${network}: see work/${id}/actions.log`);
     }
+    const previous = data.entries.find((e) => e.network === network);
+    // Scheduling again does not forget an upload that may have arrived.
+    const held = !confirmAbsent && ['running', 'unknown'].includes(previous?.status);
     if (confirmAbsent) {
       // The way out when a lookup cannot tell, or after too many attempts.
       const video = join(dir, 'out', 'video.mp4');
       const sha = existsSync(video) ? digest(video) : null;
-      const stuck = related(attempts(root, network), id, sha).filter((a) => unresolved(a) || a.count >= MAX_ATTEMPTS);
-      if (!stuck.length) throw new Error(`nothing to confirm for work/${id} on ${network}`);
+      const open = related(attempts(root, network), id, sha).filter((a) => a.state !== 'confirmed');
+      if (sha && !open.some((a) => a.id === id && a.videoSha256 === sha)) {
+        open.push({ id, network, videoSha256: sha, key: actionKey({ id, videoSha256: sha, network }) });
+      }
+      if (!open.length) throw new Error(`nothing to confirm for work/${id} on ${network}`);
       const answer = await ask(`Look for work/${id} on ${network}. If it is NOT there, type "not there": `);
       if (answer.trim().toLowerCase() !== 'not there') throw new Error('not scheduled');
-      for (const a of stuck) {
+      for (const a of open) {
         transition(root, { who: 'cli', action: 'publish', network, id: a.id, key: a.key, videoSha256: a.videoSha256, state: 'failed', detail: 'a person says it is not there', reset: true });
         record(root, a, { state: 'failed' });
       }
     }
-    const entry = { network, at: time.toISOString(), status: 'pending' };
+    const entry = { network, at: time.toISOString(), status: held ? 'unknown' : 'pending' };
     data.entries = [...data.entries.filter((e) => e.network !== network), entry];
     save(root, data);
     logAction(root, { who: 'cli', action: 'schedule', network, id, result: 'ok', detail: `at ${entry.at}` });
@@ -80,14 +86,23 @@ export async function schedule(root, id, { at, network, confirmAbsent = false, e
 /** Actions about this item, or about the same video under another one. */
 const related = (all, id, sha) => [...all.values()].filter((a) => a.id === id || (sha && a.videoSha256 === sha));
 
+const ON_NETWORK = ['uploaded', 'scheduled', 'published'];
+
+const listed = (root, id, network, sha) => (readJson(join(root, 'work', id, 'publication.json'))?.results ?? [])
+  .filter((r) => r.platform === network && r.videoSha256 === sha);
+
 // What publication.json may say for each state: only "confirmed" is on the network.
 const STATUS = { confirmed: 'uploaded', unknown: 'unknown', failed: 'failed' };
 
 function record(root, { id, network, key, videoSha256 }, { state, remoteId, url }) {
   if (!existsSync(join(root, 'work', id))) return;
   const file = join(root, 'work', id, 'publication.json');
-  // An earlier render that is on the network stays listed.
-  const others = (readJson(file)?.results ?? []).filter((r) => r.platform !== network || (r.videoSha256 !== videoSha256 && r.state === 'confirmed'));
+  const results = readJson(file)?.results ?? [];
+  const mine = (r) => r.platform === network && r.videoSha256 === videoSha256;
+  // What says this video is on the network is only replaced by a confirmation.
+  if (state !== 'confirmed' && results.some((r) => mine(r) && ON_NETWORK.includes(r.status))) return;
+  // Earlier renders that are on the network stay listed.
+  const others = results.filter((r) => r.platform !== network || (!mine(r) && ON_NETWORK.includes(r.status)));
   const result = {
     platform: network, status: STATUS[state], state, key, at: new Date().toISOString(), videoSha256,
     ...(remoteId && { remoteId }), ...(url && { url }),
@@ -137,11 +152,18 @@ function gate(root, id, network, { policy, env, check, validators }) {
   if (related(all, id, sha).some((a) => a.videoSha256 === sha && a.state === 'confirmed')) {
     return { wait: `this video was already published on ${network}` };
   }
+  if (listed(root, id, network, sha).some((r) => ON_NETWORK.includes(r.status))) {
+    return { wait: `publication.json already lists this video on ${network}` };
+  }
   const key = actionKey({ id, videoSha256: sha, network });
-  if (all.get(key)?.count >= MAX_ATTEMPTS) {
+  // Counted by video, so copying or renaming the item does not restart it.
+  const sent = [...all.values()].filter((a) => a.videoSha256 === sha).reduce((sum, a) => sum + a.count, 0);
+  if (sent >= MAX_ATTEMPTS) {
     return { stop: `sent ${MAX_ATTEMPTS} times without success: look on ${network}, then use "schedule --confirm-absent"` };
   }
-  return { video, sha, key, who };
+  const cleared = Boolean(all.get(key)?.cleared);
+  const unanswered = !all.has(key) && listed(root, id, network, sha).some((r) => r.status === 'unknown');
+  return { video, sha, key, who, cleared, unanswered };
 }
 
 export async function runDue(root, {
@@ -184,9 +206,13 @@ export async function runDue(root, {
 
         const video = join(root, 'work', id, 'out', 'video.mp4');
         const current = existsSync(video) ? digest(video) : null;
-        const open = related(attempts(root, network), id, current).filter(unresolved);
+        const all = attempts(root, network);
+        const open = related(all, id, current).filter(unresolved);
+        // The entry says something was sent, and no record says what: a lost log.
+        const orphan = ['running', 'unknown'].includes(entry.status) && !open.length
+          && !(current && all.has(actionKey({ id, videoSha256: current, network })));
         // Kept as "unknown" until a lookup settles it.
-        const held = open.length ? 'unknown' : 'pending';
+        const held = open.length || orphan ? 'unknown' : 'pending';
 
         let provider;
         let accessToken;
@@ -239,8 +265,40 @@ export async function runDue(root, {
             result('failed', ready.stop);
             continue;
           }
-          if (ready.wait) { wait(ready.wait); continue; }
+          if (ready.wait) { wait(ready.wait, orphan ? 'unknown' : 'pending'); continue; }
           if (!await signIn()) continue;
+
+          // The local records may be lost or incomplete: ask the network too.
+          let answer = {};
+          let failure = 'the lookup could not tell';
+          if (!provider.find) failure = `${network} cannot be searched`;
+          else {
+            try {
+              answer = await provider.find(ready.key, { accessToken, action: 'publish', env });
+            } catch (error) {
+              failure = `the lookup failed: ${error.message}`;
+            }
+          }
+          const action = { who: ready.who, action: 'publish', network, id, key: ready.key, videoSha256: ready.sha };
+          if (answer?.found === true && answer.remoteId) {
+            const url = cleanUrl(answer.url);
+            transition(root, { ...action, state: 'confirmed', url, detail: 'found by lookup' });
+            record(root, action, { state: 'confirmed', remoteId: redact(answer.remoteId), url });
+            settle('done', url ? { url } : {});
+            result('done', 'found on the network, not sent again', url);
+            continue;
+          }
+          // A person who looked outweighs a lookup that cannot tell.
+          if (!ready.cleared) {
+            if (orphan || ready.unanswered) {
+              wait(`an upload to ${network} may have arrived and no record explains it: look there, then use "schedule --confirm-absent"`, 'unknown');
+              continue;
+            }
+            if (answer?.found !== false) {
+              wait(`not sent, because ${failure}: look on ${network}, then use "schedule --confirm-absent"`);
+              continue;
+            }
+          }
         } catch (error) {
           wait(error.message, held);
           continue;

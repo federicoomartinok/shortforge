@@ -22,11 +22,23 @@ export function actionKey({ id, videoSha256, network, action = 'publish', target
   return `sf-${createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 32)}`;
 }
 
+// Lines written before actions had a key: what was sent then carries none, so a
+// lookup cannot find it. Whatever they said, a person has to settle them.
+const LEGACY = new Set(['ok', 'sending', 'unknown', 'failed', 'not-published']);
+
+function normalize(line) {
+  if (line.key && line.state) return line;
+  if (line.key || !line.videoSha256 || !line.id || !LEGACY.has(line.result)) return null;
+  return { ...line, key: actionKey(line), state: 'unknown', legacy: true };
+}
+
 /** The current state of each action of this kind on this network, by key. */
 export function attempts(root, network, action = 'publish') {
   const found = new Map();
-  for (const line of readActions(root)) {
-    if (line.network !== network || line.action !== action || !line.key || !line.state) continue;
+  for (const raw of readActions(root)) {
+    if (raw.network !== network || raw.action !== action) continue;
+    const line = normalize(raw);
+    if (!line) continue;
     const last = found.get(line.key) ?? { count: 0 };
     // Confirmed is final.
     if (last.state === 'confirmed') continue;
@@ -37,6 +49,9 @@ export function attempts(root, network, action = 'publish') {
       key: line.key,
       videoSha256: line.videoSha256,
       state: line.state,
+      legacy: Boolean(line.legacy),
+      // A person said it is not there, and nothing happened since.
+      cleared: line.reset === true,
       who: line.who,
       url: line.url,
       submittedAt: line.state === 'submitted' ? line.at : last.submittedAt,
@@ -108,6 +123,7 @@ export async function reconcile(root, attempt, { find, settleMs, who = 'schedule
     return { state: 'confirmed', remoteId: redact(answer.remoteId), url };
   }
   if (answer?.found !== false) return unknown('the lookup could not tell');
+  if (attempt.legacy) return unknown('it was sent without a key, so a lookup cannot rule it out');
   // No settle time declared means absence is never proof.
   if (!(Date.now() - Date.parse(attempt.submittedAt) >= settleMs)) return unknown('not listed yet, which is too soon to be sure');
   transition(root, { ...base, state: 'failed', detail: 'lookup: not on the network' });
