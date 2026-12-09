@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "insights",
+  "description": "What the Analyst learned from the metrics of one video.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "assessedAt",
+    "verdict",
+    "evidence",
+    "lessons"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "assessedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verdict": {
+      "enum": [
+        "supported",
+        "refuted",
+        "inconclusive"
+      ],
+      "description": "About the hypothesis in idea.json."
+    },
+    "evidence": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      }
+    }
+  }
+}

@@ -18,8 +18,9 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
 - **Basta con un agente:** puede hacer todos los pasos. Un programa
   que coordine varios agentes, como Orca, es opcional.
 
-> **Inicial:** todavía no publica videos, no lee estadísticas ni responde
-> comentarios.
+> **Inicial:** todavía no publica videos ni envía respuestas. Puede leer
+> [estadísticas](docs/metrics.md) y ordenar [comentarios](docs/comments.md) de
+> archivos que exportás, y dejarte borradores para que los envíes vos.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/video-flow.es.dark.svg">

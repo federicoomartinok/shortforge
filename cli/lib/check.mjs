@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
+import { looksLikeInstruction } from './comments.mjs';
 import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
 import { sealProblem } from './seal.mjs';
 
@@ -49,6 +50,8 @@ export function checkWork(projectDir, { env = process.env } = {}) {
     if (!existsSync(join(dir, 'state.json'))) fail('state.json', 'missing');
     checkFacts(artifacts, fail);
     checkApproval(dir, artifacts, fail, env);
+    checkReplies(artifacts, fail);
+    if (artifacts.insights && !artifacts.metrics) fail('insights.json', 'no valid metrics.json to back it');
     checkAssets(projectDir, artifacts, fail);
     checkRender({ projectDir, dir, id, artifacts, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
   }
@@ -74,6 +77,23 @@ function checkFacts({ research, script }, fail) {
     // A number is a strong claim: it must point at research.
     if (/\d/.test(`${scene.narration} ${scene.onScreen ?? ''} ${scene.note ?? ''} ${scene.label ?? ''}`) && !scene.facts?.length) {
       fail('script.json', `scene ${scene.id} states a number without citing a fact`);
+    }
+  }
+}
+
+// A comment that carries instructions goes to a person, with nothing drafted.
+function checkReplies({ replies, research }, fail) {
+  const verified = new Set((research?.facts ?? []).filter((f) => f.status === 'verified').map((f) => f.id));
+  for (const reply of replies?.replies ?? []) {
+    const name = `comment "${reply.commentId}"`;
+    if (looksLikeInstruction(reply.comment) && (reply.status !== 'needs-human' || reply.draft)) {
+      fail('replies.json', `${name} contains an instruction: it must be "needs-human" with no draft`);
+    }
+    for (const ref of reply.facts ?? []) {
+      if (!verified.has(ref)) fail('replies.json', `${name} cites "${ref}", which is not a verified fact`);
+    }
+    if (reply.draft && /\d/.test(reply.draft) && !reply.facts?.length) {
+      fail('replies.json', `${name}: the draft states a number without citing a fact`);
     }
   }
 }

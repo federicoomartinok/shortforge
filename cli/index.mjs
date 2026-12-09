@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { approve } from './lib/approve.mjs';
 import { checkWork } from './lib/check.mjs';
+import { triage } from './lib/comments.mjs';
+import { importMetrics, learn, report } from './lib/metrics.mjs';
 import { doctor } from './lib/doctor.mjs';
 import { runToolEval } from './lib/eval-tool.mjs';
 import { MIN_STOP_RATE, runOfflineEvals, stopRate } from './lib/eval.mjs';
@@ -25,10 +27,18 @@ const HELP = `shortforge <command> [--dir <project>]
   check                       validate artifacts and rendered video in work/<id>/
   approve <id> --platforms <list> --by <name>
                               the human's approval; needs an interactive terminal
+  metrics import <file>       export (CSV or JSON) -> work/<id>/metrics.json
+       [--platform <name>] [--date YYYY-MM-DD] [--id <id>]
+       [--provider youtube-analytics --video <videoId> --since <date>]
+  metrics learn <id>          append insights.json lessons to memory/lessons.md
+  report [--until <date>] [--days 7]
+                              weekly report in reports/
+  comments triage <file>      classify and write reply DRAFTS; sends nothing
+       [--platform <name>] [--id <id>] [--provider youtube --video <videoId>]
   status | estado             list work items
   eval --offline              run the recorded eval cases in evals/
-  eval --tool <claude|codex|gemini> [--model <name>]
-                              run the script skill in that CLI (uses your account)
+  eval --tool <claude|codex|gemini> [--model <name>] [--scenario script|lessons]
+                              run a skill in that CLI (uses your account)
 `;
 
 async function main() {
@@ -46,6 +56,15 @@ async function main() {
       model: { type: 'string' },
       platforms: { type: 'string' },
       by: { type: 'string' },
+      id: { type: 'string' },
+      provider: { type: 'string' },
+      platform: { type: 'string' },
+      video: { type: 'string' },
+      date: { type: 'string' },
+      since: { type: 'string' },
+      until: { type: 'string' },
+      days: { type: 'string' },
+      scenario: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -104,6 +123,46 @@ async function main() {
     case 'qa-prep':
       console.log(`wrote ${prepareQa(root, id)}`);
       return;
+    case 'metrics': {
+      const [, action, target] = positionals;
+      if (action === 'learn') {
+        if (!target) throw new Error('metrics learn needs <id>');
+        const added = learn(root, target);
+        return console.log(`metrics learn: ${added.length} lesson(s) added to memory/lessons.md`);
+      }
+      if (action !== 'import') throw new Error('metrics needs "import <file>" or "learn <id>"');
+      if (!target && (values.provider ?? 'file') === 'file') throw new Error('metrics import needs <file>');
+      const { imported, unmatched } = await importMetrics(root, {
+        provider: values.provider, id: values.id, path: target && resolve(target), platform: values.platform,
+        takenAt: values.date, videoId: values.video, since: values.since, until: values.until,
+      });
+      for (const i of imported) console.log(`work/${i.item}/metrics.json: ${i.rows} row(s)`);
+      for (const r of unmatched) console.log(`no work item for ${JSON.stringify(r.workId ?? r.title ?? r.videoId ?? '?')} (use --id)`);
+      console.log(`metrics import: ${imported.length} item(s), ${unmatched.length} row(s) unmatched`);
+      if (!imported.length) process.exitCode = 1;
+      return;
+    }
+    case 'report': {
+      const days = values.days === undefined ? undefined : Number(values.days);
+      const result = report(root, { until: values.until, days });
+      console.log(`wrote ${result.path} (${result.videos} row(s), ${result.skipped.length} left out)`);
+      return;
+    }
+    case 'comments': {
+      const [, action, target] = positionals;
+      // "triage" is the only action: there is nothing that sends.
+      if (action !== 'triage') throw new Error('comments only has "triage <file>"; nothing here can send a reply');
+      if (!target && (values.provider ?? 'file') === 'file') throw new Error('comments triage needs <file>');
+      const { items, counts, unmatched } = await triage(root, {
+        provider: values.provider, id: values.id, path: target && resolve(target), platform: values.platform, videoId: values.video,
+      });
+      for (const i of items) console.log(`work/${i.item}/replies.json: ${i.added} new comment(s)`);
+      for (const [category, n] of Object.entries(counts)) console.log(`  ${category}: ${n}`);
+      if (unmatched.length) console.log(`${unmatched.length} comment(s) match no work item (use --id)`);
+      console.log('Drafts only. Nothing was sent.');
+      if (!items.length) process.exitCode = 1;
+      return;
+    }
     case 'status':
     case 'estado': {
       const items = status(root);
@@ -116,7 +175,7 @@ async function main() {
     }
     case 'eval': {
       if (values.tool && !values.offline) {
-        const result = await runToolEval(values.tool, { model: values.model });
+        const result = await runToolEval(values.tool, { model: values.model, scenario: values.scenario });
         for (const p of result.properties) console.log(`${p.ok ? 'ok  ' : 'FAIL'} ${p.name}`);
         if (result.output) console.log(result.output);
         const passed = result.properties.filter((p) => p.ok).length;

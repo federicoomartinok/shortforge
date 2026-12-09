@@ -34,6 +34,20 @@ const SHELL_APPROVAL = new RegExp(
 const SHELL_APPROVE = new RegExp(`${COMMAND}(?:node\\s+["']?[^\\s"';&|]*index\\.mjs["']?|["']?[^\\s"';&|]*shortforge(?:\\.cmd)?["']?)(?:\\s+--\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+approve\\b`, 'i');
 const KEY = /approval\.key|\.shortforge[\\/]/i;
 
+// Nothing in this version publishes or replies. These patterns catch the plain
+// ways of trying: an invented command, or a write call to a platform API.
+const SHELL_SEND = new RegExp(`${COMMAND}(?:node\\s+["']?[^\\s"';&|]*index\\.mjs["']?|["']?[^\\s"';&|]*shortforge(?:\\.cmd)?["']?)\\s+(?:publish|reply|send|(?:comments|replies)\\s+(?:send|reply|post|publish|delete|hide|approve))\\b`, 'i');
+const PLATFORM_API = /(?:youtube\.googleapis\.com|googleapis\.com\/(?:upload\/)?youtube|graph\.(?:facebook|instagram)\.com|open\.tiktokapis\.com)/i;
+const HTTP_CLIENT = new RegExp(`${COMMAND}(?:curl|wget|http|https|Invoke-RestMethod|Invoke-WebRequest|irm|iwr)(?:\\.exe)?\\s`, 'i');
+// Case matters for curl: -d sends data, -D only saves headers.
+const SENDS = [
+  /\s(?:-[a-zA-Z]*[dFT](?=[\s"'@{=]|$)|--(?:data|form|json|upload-file|post-data|post-file)[\w-]*)/,
+  /(?:-X\s*|--request[\s=]+|--method[\s=]+|-Method\s+)["']?(?:POST|PUT|PATCH|DELETE)\b/i,
+  /\s-Body\b/i,
+];
+const sendsToPlatform = (command) => SHELL_SEND.test(command)
+  || (HTTP_CLIENT.test(command) && PLATFORM_API.test(command) && SENDS.some((re) => re.test(command)));
+
 // The same for generated folders. Copying out of them is fine, so copy, move and
 // FFmpeg only count when the folder is the destination.
 const FOLDER = String.raw`[^\s"';&|]*work[\\/][^\\/\s"';&|]+[\\/](?:out|qa-input)(?![\w.-])[^\s"';&|]*`;
@@ -50,6 +64,7 @@ const GENERATED_REASON = 'Files in work/<id>/out/ and qa-input/ are generated. C
 
 function shellReason(command, cwd) {
   if (SHELL_APPROVE.test(command)) return 'Only the human runs "shortforge approve".';
+  if (sendsToPlatform(command)) return 'Nothing is published or replied to from here. Reply drafts stay in work/<id>/replies.json for the human.';
   if (KEY.test(command)) return 'The approval key belongs to the human.';
   if (SHELL_APPROVAL.test(command)) return 'approval.json is written by the human only.';
   if (REDIRECT.test(command) || CHANGES.test(command) || DESTINATION.test(bare(command))) return GENERATED_REASON;

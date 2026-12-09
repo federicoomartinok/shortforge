@@ -1,0 +1,5 @@
+{
+  "description": "A metrics snapshot with its main figure missing.",
+  "expect": "fail",
+  "errorMatches": "metrics\\.json: /snapshots/0 must have required property .views."
+}

@@ -17,7 +17,9 @@ Make short vertical videos with AI agents, and keep the final say.
 - **One agent is enough:** it can do every step. A program that coordinates
   several agents, such as Orca, is optional.
 
-> **Early:** it does not publish videos, read statistics or answer comments yet.
+> **Early:** it does not publish videos or send replies. It can read
+> [statistics](docs/metrics.md) and sort [comments](docs/comments.md) from files
+> you export, and draft answers for you to send.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/video-flow.dark.svg">

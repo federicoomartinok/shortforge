@@ -25,7 +25,7 @@ test('init then sync produces valid files for the three tools', () => {
 
   for (const folder of ['.claude/agents', '.gemini/agents', '.agents/agents']) {
     const files = readdirSync(join(dir, folder));
-    assert.equal(files.length, 4, folder);
+    assert.equal(files.length, 6, folder);
     for (const file of files) {
       const { data } = frontmatter(read(dir, `${folder}/${file}`), file);
       assert.equal(`${data.name}.md`, file);
@@ -33,12 +33,12 @@ test('init then sync produces valid files for the three tools', () => {
     }
   }
   // Read-only and read-web roles get no write tools.
-  for (const role of ['blind-qa', 'researcher']) {
+  for (const role of ['analyst', 'blind-qa', 'researcher']) {
     assert.doesNotMatch(frontmatter(read(dir, `.claude/agents/${role}.md`), role).data.tools, /Write|Edit|Bash/);
     assert.match(read(dir, `.codex/agents/${role}.toml`), /sandbox_mode = "read-only"/);
     assert.ok(!frontmatter(read(dir, `.gemini/agents/${role}.md`), role).data.tools.includes('write_file'));
   }
-  assert.equal(readdirSync(join(dir, '.claude/skills')).length, 4);
+  assert.equal(readdirSync(join(dir, '.claude/skills')).length, 6);
   assert.equal(frontmatter(read(dir, '.claude/skills/research/SKILL.md'), 'research').data.name, 'research');
   assert.ok(JSON.parse(read(dir, '.claude/settings.json')).hooks.PreToolUse);
   assert.ok(JSON.parse(read(dir, '.codex/hooks.json')).hooks.PreToolUse);

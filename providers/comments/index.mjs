@@ -1,0 +1,13 @@
+// Comment providers only read. Interface: { name, fetch(options) -> records },
+// where a record is { platform, commentId, text, workId?, videoId?, title? }.
+import file from './file.mjs';
+import { meta, tiktok } from './stubs.mjs';
+import youtube from './youtube.mjs';
+
+const PROVIDERS = [file, youtube, tiktok, meta];
+
+export function commentsProvider(name = 'file') {
+  const found = PROVIDERS.find((p) => p.name === name);
+  if (!found) throw new Error(`unknown comments provider "${name}" (known: ${PROVIDERS.map((p) => p.name).join(', ')})`);
+  return found;
+}
