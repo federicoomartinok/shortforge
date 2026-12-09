@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { ffmpeg } from '../../engine/ffmpeg.mjs';
 import { fingerprint } from '../../engine/fingerprint.mjs';
 import { checkWork } from './check.mjs';
+import { actionKey } from './external.mjs';
 import { seal } from './seal.mjs';
 
 /**
@@ -15,7 +16,8 @@ import { seal } from './seal.mjs';
  * `editAfterRender` changes the narration once the render exists. `approve` and
  * `publish` stand in for the human's approval and an upload record; "other" means
  * a hash that is not the video's, and `approve: "forged"` an approval written
- * straight to disk, without the seal.
+ * straight to disk, without the seal. `publish.logged` writes the actions.log
+ * transition the scheduler would have left.
  */
 function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, voice = 'fixture', editAfterRender, approve, publish }) {
   const project = mkdtempSync(join(tmpdir(), 'sf-eval-'));
@@ -52,9 +54,17 @@ function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, voice = 'f
     save('approval.json', approve === 'forged' ? approval : sealed);
   }
   if (publish) {
+    const sha = hashOf(publish.hash);
     save('publication.json', {
-      id: item, results: [{ platform: publish.platform, status: 'uploaded', at: '2026-01-01T00:00:00Z', videoSha256: hashOf(publish.hash) }],
+      id: item, results: [{ platform: publish.platform, status: publish.status ?? 'uploaded', at: '2026-01-01T00:00:00Z', videoSha256: sha }],
     });
+    if (publish.logged) {
+      const line = {
+        at: '2026-01-01T00:00:00Z', who: 'fixture', action: 'publish', network: publish.platform, id: item,
+        key: actionKey({ id: item, videoSha256: sha, network: publish.platform }), videoSha256: sha, state: publish.logged,
+      };
+      writeFileSync(join(work, 'actions.log'), `${JSON.stringify(line)}\n`);
+    }
   }
   save('out/textBoxes.json', {
     id: item, width: 1080, height: 1920,

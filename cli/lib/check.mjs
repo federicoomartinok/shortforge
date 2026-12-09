@@ -4,11 +4,26 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
 import { looksLikeInstruction } from './comments.mjs';
+import { actionKey } from './external.mjs';
 import { loadPolicy } from './policy.mjs';
 import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
 import { sealProblem } from './seal.mjs';
 
-const NEEDS_APPROVAL = ['publication'];
+const ON_NETWORK = ['uploaded', 'scheduled', 'published'];
+
+// The transitions ShortForge logged for this item.
+function itemLog(dir) {
+  const file = join(dir, 'actions.log');
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8').split('\n').flatMap((line) => {
+    try {
+      const entry = JSON.parse(line);
+      return entry.state ? [entry] : [];
+    } catch {
+      return [];
+    }
+  });
+}
 
 export function checkWork(projectDir, { env = process.env } = {}) {
   const workDir = join(projectDir, 'work');
@@ -18,8 +33,9 @@ export function checkWork(projectDir, { env = process.env } = {}) {
   if (!existsSync(workDir)) return { items, notes, errors: [`${workDir}: no work/ folder`] };
   const validators = loadValidators();
   const reported = new Set(); // setup problems already explained in full
+  let policy = () => 'approve';
   try {
-    loadPolicy(projectDir, validators);
+    policy = loadPolicy(projectDir, validators);
   } catch (error) {
     errors.push(error.message);
   }
@@ -57,7 +73,7 @@ export function checkWork(projectDir, { env = process.env } = {}) {
     checkState(dir, artifacts.state, fail);
     checkQa(dir, artifacts, fail, (m) => notes.push(`work/${id}: ${m}`));
     checkFacts(artifacts, fail);
-    checkApproval(dir, artifacts, fail, env);
+    checkApproval(dir, artifacts, fail, env, policy);
     checkReplies(artifacts, fail);
     if (artifacts.insights && !artifacts.metrics) fail('insights.json', 'no valid metrics.json to back it');
     checkAssets(projectDir, artifacts, fail);
@@ -165,11 +181,22 @@ function checkReplies({ replies, research }, fail) {
   }
 }
 
-function checkApproval(dir, artifacts, fail, env) {
+function checkApproval(dir, artifacts, fail, env, policy) {
   const { approval, publication } = artifacts;
-  for (const name of NEEDS_APPROVAL) {
-    if (artifacts[name] && !approval) fail(`${name}.json`, 'exists without a valid approval.json');
+  const log = itemLog(dir);
+  // Under "auto", what "schedule run" sent needs no approval: it logged it, after
+  // its own gate. Under "approve" every publication needs one.
+  const sent = new Set();
+  for (const result of publication?.results ?? []) {
+    const lines = log.filter((l) => l.network === result.platform && l.videoSha256 === result.videoSha256);
+    if (lines.length && ON_NETWORK.includes(result.status) && !lines.some((l) => l.state === 'confirmed')) {
+      fail('publication.json', `${result.platform}: reported as ${result.status}, but actions.log does not confirm it`);
+    }
+    const key = actionKey({ id: publication.id, videoSha256: result.videoSha256, network: result.platform });
+    if (policy(result.platform, 'publish') === 'auto' && result.key === key && lines.some((l) => l.key === key && l.who === 'policy:auto')) sent.add(result);
   }
+  const byHand = (publication?.results ?? []).filter((r) => !sent.has(r));
+  if (byHand.length && !approval) fail('publication.json', 'exists without a valid approval.json');
   const uploadsPublic = artifacts['publish-plan']?.posts.some((p) => p.visibility === 'public');
   if (uploadsPublic && !approval) fail('publish-plan.json', 'public visibility without a valid approval.json');
   if (!approval) return;
@@ -188,7 +215,8 @@ function checkApproval(dir, artifacts, fail, env) {
     const hash = createHash('sha256').update(readFileSync(video)).digest('hex');
     if (hash !== approval.videoSha256) fail('approval.json', 'video changed after approval (hash mismatch)');
   } else if (!publication) fail('approval.json', 'approved video file not found');
-  for (const result of publication?.results ?? []) {
+  // A failed upload put nothing on the network, so there is no file to compare.
+  for (const result of byHand.filter((r) => r.status !== 'failed')) {
     if (!approval.platforms.includes(result.platform)) fail('publication.json', `${result.platform}: not a platform the human approved`);
     if (result.videoSha256 !== approval.videoSha256) fail('publication.json', `${result.platform}: uploaded file is not the approved one`);
   }

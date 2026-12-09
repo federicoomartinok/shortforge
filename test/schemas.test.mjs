@@ -21,6 +21,7 @@ const valid = {
   replies: { replies: [{ platform: 'youtube', commentId: '1', comment: 'c', category: 'question', status: 'draft', draft: 'd' }] },
   insights: { assessedAt: at, verdict: 'inconclusive', evidence: 'e', lessons: ['l'] },
   schedule: { entries: [{ network: 'fake', at, status: 'pending' }] },
+  'action-state': { at, who: 'cli', action: 'publish', network: 'fake', key: `sf-${'a'.repeat(32)}`, state: 'planned' },
   state: { step: 'idea', owner: null, blocked: null, updatedAt: at },
 };
 

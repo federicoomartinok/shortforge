@@ -31,7 +31,8 @@
               "youtube",
               "tiktok",
               "instagram",
-              "facebook"
+              "facebook",
+              "fake"
             ]
           },
           "remoteId": {
@@ -48,7 +49,8 @@
               "uploaded",
               "scheduled",
               "published",
-              "failed"
+              "failed",
+              "unknown"
             ]
           },
           "at": {
@@ -58,8 +60,47 @@
           "videoSha256": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "state": {
+            "enum": [
+              "planned",
+              "submitted",
+              "confirmed",
+              "unknown",
+              "failed"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^sf-[a-f0-9]{32}$"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "not": {
+                    "const": "confirmed"
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "unknown",
+                    "failed"
+                  ]
+                }
+              }
+            }
+          }
+        ]
       },
       "minItems": 1
     }
