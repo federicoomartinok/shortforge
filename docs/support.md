@@ -133,6 +133,30 @@ Sources (read 2026-12-08):
 15. https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks
 16. https://docs.github.com/en/copilot/reference/hooks-configuration
 
+## Tool limits per role
+
+A role gets only the tools its `access` needs (`read-only`, `read-web`,
+`write-work`); there is no separate tools field. Fewer tool definitions also
+cost fewer tokens on each call ([harness](harness.md)). No role needs an MCP
+server, so a generated tool list names none. What each adapter writes, and
+whether the tool then loads only those tools:
+
+| Tool | Field `sync` writes | Only the listed tools load |
+|---|---|---|
+| Claude Code | `tools` | yes |
+| Gemini CLI | `tools` | yes |
+| Devin / Windsurf | `allowed-tools` | yes, experimental in Devin |
+| GitHub Copilot | `tools` | yes |
+| OpenCode | `permission`: denies edit, shell, web and `task` as `access` says | no: denied tools are refused, the rest load |
+| Codex | `sandbox_mode` | no: the sandbox limits writes, not which tools load |
+| Cursor | `readonly` | no: a read-only switch only |
+| Antigravity CLI | nothing (`.agents/agents/`) | no |
+
+"Yes" means the tool's docs describe the field as the list of allowed tools. That
+unused definitions are left out of the context, and so cost nothing, was not
+measured here. `test/cli.test.mjs` checks that only the `read-web` role gets web
+tools.
+
 ## MCP
 
 ShortForge ships no MCP server yet, so `sync` writes no MCP configuration for any

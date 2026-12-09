@@ -3,5 +3,10 @@
   "step": "scripted",
   "owner": null,
   "blocked": null,
-  "updatedAt": "2026-12-08T23:00:00Z"
+  "updatedAt": "2026-12-08T23:00:00Z",
+  "evidence": {
+    "step": "scripted",
+    "kind": "check",
+    "ref": "shortforge check: 0 errors"
+  }
 }
