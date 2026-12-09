@@ -54,6 +54,7 @@ export function checkWork(projectDir, { env = process.env } = {}) {
     }
 
     if (!existsSync(join(dir, 'state.json'))) fail('state.json', 'missing');
+    checkEvidence(dir, artifacts.state, fail);
     checkFacts(artifacts, fail);
     checkApproval(dir, artifacts, fail, env);
     checkReplies(artifacts, fail);
@@ -62,6 +63,24 @@ export function checkWork(projectDir, { env = process.env } = {}) {
     checkRender({ projectDir, dir, id, artifacts, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
   }
   return { items, errors, notes };
+}
+
+// Steps that need no proof: nothing is done yet, or nothing will be.
+const NO_EVIDENCE = ['idea', 'discarded'];
+const EVIDENCE_HINT = 'add "evidence": { "step", "kind": "check" | "test" | "capture", "ref" } to state.json (items made before evidence was required need it too)';
+
+// "Done" needs something a person can check, recorded next to the step it proves.
+function checkEvidence(dir, state, fail) {
+  if (!state || NO_EVIDENCE.includes(state.step)) return;
+  const { evidence } = state;
+  if (!evidence) return fail('state.json', `step "${state.step}" has no evidence: ${EVIDENCE_HINT}`);
+  if (evidence.step !== state.step) {
+    return fail('state.json', `evidence is for step "${evidence.step}", not the current step "${state.step}": record what proves "${state.step}"`);
+  }
+  if (evidence.kind !== 'capture') return;
+  const file = resolve(dir, evidence.ref);
+  if (!file.startsWith(resolve(dir) + sep)) fail('state.json', 'evidence capture path leaves the work folder');
+  else if (!existsSync(file)) fail('state.json', `evidence capture "${evidence.ref}" not found in the work folder`);
 }
 
 function checkFacts({ research, script }, fail) {

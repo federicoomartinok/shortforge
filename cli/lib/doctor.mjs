@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { encoders, shortcomings, version } from '../../engine/ffmpeg.mjs';
-import { loadModels, loadRoles, loadSkills } from './source.mjs';
+import { loadLimits, loadModels, loadRoles, loadSkills } from './source.mjs';
 import { outdatedHooks, sync, TOOLS } from './sync.mjs';
 
 const GENERATED = {
@@ -39,6 +39,7 @@ export function doctor(root) {
     const set = Object.values(loadModels(root)).some((m) => Object.values(m ?? {}).some(Boolean));
     return set ? 'configured' : 'not set: each tool uses its default model';
   });
+  run('loop limits', () => Object.entries(loadLimits(root)).map(([key, value]) => `${key} ${value}`).join(', '));
   run('ffmpeg', () => {
     try {
       const found = version();

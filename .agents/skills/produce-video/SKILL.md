@@ -27,5 +27,15 @@ State lives in files, so you can stop and resume at any step: read
    Give them the command; never run it or write `approval.json`. Nothing is
    published without it. Publishing is not available in this version.
 
-Run `shortforge check` after each step. Use at most four automatic steps in a row
-before saving state or asking the human.
+Run `shortforge check` after each step. When a step is done, set `step` in
+`state.json` and its `evidence`: what proves it (`check` with the output line,
+`test` with its name, or `capture` with a path inside `work/<id>/`).
+
+When you hand a step to a subagent, give it the brief in `roles/orchestrator.md`
+(TASK, OUTPUT, TOOLS, BOUNDARY, DONE WHEN). Its "done" is a claim: check the
+evidence yourself before you record it.
+
+Limits are in `shortforge.config.yaml` under `limits`: `maxTurns` automatic
+steps in a row before you save state and ask the human, `maxRetries` failed
+blind QA rounds per item, and `maxCostUsd` per item. At a cap, stop, set
+`blocked` to which cap and why, and report.

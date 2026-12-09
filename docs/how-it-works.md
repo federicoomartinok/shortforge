@@ -103,8 +103,10 @@ action you set to `auto` in `channel/policy.yaml`. The default is `approve`.
 video and the other conditions still apply. No real network can be connected yet.
 See [connectors](connectors/README.md).
 
-An agent working alone should save its progress or ask you after at most four
-steps in a row. This is an instruction it is given; no code enforces it.
+An agent working alone saves its progress and asks you after the number of
+steps in a row set by `limits.maxTurns` in `shortforge.config.yaml`, and stops
+at the other caps there. These are instructions it is given; no code counts
+turns or cost. See [harness rules](harness.md).
 
 ## Why it works this way
 
