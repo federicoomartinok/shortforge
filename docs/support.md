@@ -150,6 +150,36 @@ tool. When it does, these are the project files to generate:
 
 The first three links were not re-read for this table.
 
+## What the guard protects
+
+The delete, move, rename and write rules work on **resolved paths**, not on the
+text of the command: quotes, comments, redirections, continued lines, `cd`,
+globs (against the real files), `$PWD`, `~` and one level of `bash -c`,
+`sh -c`, `pwsh -Command` or `cmd /c` are followed first.
+
+| Protected | Delete, move, rename | Write |
+|---|---|---|
+| A work item with `out/` or `qa-input/`, and everything in it | blocked | only `out/`, `qa-input/` and the files below |
+| `approval.json`, `channel/policy.yaml`, `work/<id>/actions.log`, `memory/actions.log` | blocked | blocked, appending included |
+| `~/.shortforge/` (or `SHORTFORGE_HOME`): the approval key and `connections.*` | blocked | blocked, and reading too |
+
+A shell fed from the line itself (a here-document, `echo ... | bash`) has its
+commands read the same way; fed from a file, a download or another program
+(`curl ... | sh`), it is refused. The same goes for what any program not known
+to read plain data is fed on its input, and for `node` or `python` code fed that
+way that could change files or run programs. A `work/` or `channel/` that is a link is
+protected under both its names.
+
+A folder that holds any of these is protected as a whole. **When a target cannot
+be worked out** (a variable, a substitution, a list from a pipe), the command is
+blocked and the message says why: write the path out.
+
+Three `shortforge` commands are the human's and are blocked:
+`schedule run` (it publishes what is due, without asking when the policy says
+`auto`), `connect` (grants permissions on an account) and `disconnect` (destroys
+the stored token). `schedule <id> --at` stays allowed: it only writes a pending
+entry. The CLI's own appends to the logs do not go through hooks.
+
 ## Approval
 
 `shortforge approve` is the only writer of `approval.json`. It needs an
@@ -170,8 +200,9 @@ network exists so far. See [connectors](connectors/README.md).
 | Gap | What still covers it |
 |---|---|
 | A program running as your user could read the key, or drive a fake terminal, and approve | `AGENTS.md` forbids it and the hook blocks the plain commands; no real network can be connected yet |
-| `channel/policy.yaml`, the action logs and `connect`, `disconnect` and `schedule run` are not guarded by the hooks yet | `AGENTS.md`; no real network can be connected yet |
-| Shell commands are matched by pattern: scripts, aliases, partial wildcards (`work/a*`) or `cd` then a relative write or removal get through | The `approval` check for approvals, the `render` check for outputs |
+| A script file, a program of your own, an alias or a function does the deleting or writing | The `approval` check for approvals, the `render` check for outputs |
+| Tools the path rule does not read, such as `rsync --delete`, `robocopy /mir`, `git reset --hard`, `git apply` or `tar --remove-files` | The same checks; git history |
+| A program the guard does not know reads a folder that holds `~/.shortforge/` | `AGENTS.md` |
 | A player started from inside a script or another program | `AGENTS.md` only |
 | MCP tools and Claude's experimental code mode may write files without a matched tool call | The `approval` and `render` checks |
 | Commands you type with `!` do not go through hooks | They are yours |
@@ -185,8 +216,11 @@ network exists so far. See [connectors](connectors/README.md).
 - OpenCode only logs a plugin that fails to load, and carries on unguarded.
 - Antigravity's docs do not say which folder a hook command runs in, nor what
   happens when it crashes. The command assumes it starts inside the project.
-- Shell writes are matched by pattern. `cd work/<id>/out` followed by a relative
-  write is not caught.
+- The path guard reads a command as both bash and PowerShell, so it can refuse a
+  line only one of them would act on.
+- A line in a patch that looks like a `*** ... File:` header is checked like one,
+  even when it is only context, so a patch to a document that quotes one can be
+  refused.
 - Hooks are a guardrail, not a security boundary: a determined shell command can
   get around a pattern match. `shortforge check` verifies approvals and hashes.
 - `access` limits the tools of a subagent. It does not limit the main agent.
@@ -203,7 +237,7 @@ network exists so far. See [connectors](connectors/README.md).
 Each script in `hooks/` reads JSON on stdin and writes JSON on stdout:
 
 ```
-in:  { "event": "pre-shell|pre-read|pre-write|post-write", "cwd", "agent"?, "command"?, "paths"? }
+in:  { "event": "pre-shell|pre-read|pre-write|post-write", "cwd", "agent"?, "command"?, "paths"?, "deletes"? }
 out: { "decision": "allow|warn|block", "reason"? }     exit code 2 when blocking
 ```
 

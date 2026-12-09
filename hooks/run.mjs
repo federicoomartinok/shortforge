@@ -110,11 +110,13 @@ export function toNeutral(raw, phase, from) {
     const headers = texts.map((text) => [...text.matchAll(PATCH_FILE)].map((m) => m[1].trim()));
     // A patch in a format we cannot read could write anywhere.
     if (phase === 'pre' && (!texts.length || headers.some((found) => !found.length))) {
-      throw new Error(`cannot tell which files the ${tool} call changes`);
+      throw new Error(`cannot tell which files the ${tool} call changes (a line that looks like a patch header counts as one, even as context)`);
     }
     paths.push(...headers.flat());
   }
-  return paths.length ? { event: `${phase}-write`, cwd, paths } : null;
+  // A delete takes whatever it names, a folder included.
+  const deletes = /delete|remove/i.test(tool);
+  return paths.length ? { event: `${phase}-write`, cwd, paths, ...(deletes && { deletes }) } : null;
 }
 
 export function evaluate(neutral) {
