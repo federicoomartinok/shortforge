@@ -10,7 +10,9 @@ const WINDOWS = process.platform === 'win32';
 const APPROVAL = /(?:^|\/)approval\.json$/i;
 const POLICY = /\/channel\/policy\.yaml$/i;
 const LOG = /\/(?:work\/[^/]+|memory)\/actions\.log$/i;
-export const PROTECTED_NAME = /approval\.json|policy\.yaml|actions\.log/i;
+// Held by "schedule" and "schedule run" while they write the logs.
+const LOCK = /\/memory\/actions\.lock$/i;
+export const PROTECTED_NAME = /approval\.json|policy\.yaml|actions\.lo(?:g|ck)/i;
 const GENERATED = /\/work\/[^/]+\/(?:out|qa-input)(?:\/|$)/i;
 
 // The approval key and the stored connections live outside the project, in
@@ -32,6 +34,7 @@ export const REASONS = {
   approval: 'approval.json is written by the human only.',
   policy: 'channel/policy.yaml is changed by the human only.',
   log: 'actions.log is append-only and written by shortforge itself.',
+  lock: 'memory/actions.lock is created and released by shortforge itself while it publishes.',
   generated: 'Files in work/<id>/out/ and qa-input/ are generated. Change the source and run shortforge render or qa-prep.',
   item: 'This is, holds or sits inside a work item with output, an approval, the publishing policy or an action log. Leave it to the human, or name only files outside it.',
   link: 'This goes through a link whose target cannot be resolved.',
@@ -93,6 +96,7 @@ function namedReason(full) {
   if (APPROVAL.test(full)) return REASONS.approval;
   if (POLICY.test(full)) return REASONS.policy;
   if (LOG.test(full)) return REASONS.log;
+  if (LOCK.test(full)) return REASONS.lock;
   return GENERATED.test(full) ? REASONS.generated : null;
 }
 
@@ -136,7 +140,7 @@ export function* walk(folder, seen = { count: 0 }) {
   }
 }
 
-const guards = (path) => APPROVAL.test(path) || POLICY.test(path) || LOG.test(path) || GENERATED.test(path);
+const guards = (path) => APPROVAL.test(path) || POLICY.test(path) || LOG.test(path) || LOCK.test(path) || GENERATED.test(path);
 
 /** Why this path may not be deleted, moved or renamed: it is, holds or is inside a protected one. */
 export function removalReason(path) {

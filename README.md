@@ -21,10 +21,7 @@ Make short vertical videos with AI agents, and keep the final say.
 > [statistics](docs/metrics.md) and sort [comments](docs/comments.md) from files
 > you export, and draft answers for you to send.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/video-flow.dark.svg">
-  <img src="assets/diagrams/video-flow.svg" alt="One video end to end: idea, research, you pick the idea, script, render, check, blind QA, you approve. Publishing is not built yet." width="920">
-</picture>
+<img src="assets/diagrams/video-flow.svg" alt="One video end to end: idea, research, you pick the idea, script, render, check, blind QA, you approve. Publishing comes later." width="720">
 
 Words in the picture: **orchestrator** is the role that moves the work from step
 to step. **Render** means building the video. **Blind QA** is a review by an agent
@@ -62,20 +59,14 @@ Then open `my-channel` in your AI tool and ask for a video.
 
 Each step has its own job, from research to your approval.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/roles-cards.dark.svg">
-  <img src="assets/diagrams/roles-cards.svg" alt="One card per step: research, script, render, blind QA (a review without the script), human approval, and publishing, which is not built yet." width="720">
-</picture>
+<img src="assets/diagrams/roles-cards.svg" alt="Six numbered steps in order: research, script, render, blind QA (a review without the script), human approval, where you unlock the video, and publishing, which is coming soon." width="720">
 
 ## One core, several tools
 
 You edit one set of files, and the `shortforge sync` command writes what each AI
 tool expects.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture.dark.svg">
-  <img src="assets/diagrams/architecture.svg" alt="The neutral core (rules, how-to guides, roles, file formats, safety scripts) goes through the sync command to your AI tool: Claude Code, Codex, Gemini CLI, Cursor, OpenCode, Devin or Windsurf, Copilot or, partly, Antigravity. Publishing is not built." width="830">
-</picture>
+<img src="assets/diagrams/architecture.svg" alt="The neutral core (rules, how-to guides, roles, file formats, safety scripts) goes through the sync command to your AI tool: Claude Code, Codex, Gemini CLI, Cursor, OpenCode, Devin or Windsurf, Copilot or, partly, Antigravity. Publishing is coming soon." width="830">
 
 ## How changes are made
 
@@ -83,10 +74,7 @@ A change to ShortForge is prepared on a **branch** (a separate copy) and propose
 as a **pull request**. Automatic checks (**CI**, one per name in its box) and a
 review come before the **merge** into the main version.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/pr-cycle.dark.svg">
-  <img src="assets/diagrams/pr-cycle.svg" alt="A change goes from a branch to a pull request, automatic checks, a review, at most two rounds of fixes, and merge." width="720">
-</picture>
+<img src="assets/diagrams/pr-cycle.svg" alt="A change goes from a branch to a pull request, automatic checks, a review, at most two rounds of fixes, and merge." width="720">
 
 ## Compatibility
 

@@ -43,7 +43,7 @@ const DOTNET = /^(?:\$[\w:]+=)?\[(?:System\.)?IO\.(?:File|Directory)\]::(?:Delet
 // Cmdlets and aliases only PowerShell has: no POSIX reading for them.
 const CMDLET = /-|^(?:ri|mi|cpi|rni|sc|ac|ni|clc)$/;
 const FILE_API = /(?:write|append|unlink|remove|rename|rm|rmdir|truncate)(?:File)?(?:Sync)?\s*\(|rmtree|::(?:Delete|Move|Replace|WriteAll\w*|AppendAll\w*|Create)\s*\(/i;
-const SENSITIVE = /approval\.json|policy\.yaml|actions\.log|work[\\/][^\\/"'\s]+[\\/](?:out|qa-input)/i;
+const SENSITIVE = /approval\.json|policy\.yaml|actions\.lo(?:g|ck)|work[\\/][^\\/"'\s]+[\\/](?:out|qa-input)/i;
 // PowerShell parameters whose value is not a file to act on.
 const OTHER_VALUE = ['include', 'exclude', 'filter', 'erroraction', 'warningaction', 'credential', 'value', 'encoding', 'itemtype', 'inputobject', 'stream', 'delimiter', 'width'];
 const NULL_DEVICE = /^(?:\/dev\/(?:null|stdout|stderr|tty)|nul|\$null)$/i;
@@ -241,9 +241,9 @@ function restoring(path, cwds) {
   }
   // ":/" and ":(top)" start at the top of the repository, wherever that is.
   const top = /^:(?:\/|\(top\))/.test(path);
-  const covered = (folder) => ['channel/policy.yaml', 'memory/actions.log'].some((file) => existsSync(`${folder}/${file}`))
+  const covered = (folder) => ['channel/policy.yaml', 'memory/actions.log', 'memory/actions.lock'].some((file) => existsSync(`${folder}/${file}`))
     || (/\/channel$/i.test(folder) && existsSync(`${folder}/policy.yaml`))
-    || (/\/memory$/i.test(folder) && existsSync(`${folder}/actions.log`));
+    || (/\/memory$/i.test(folder) && ['actions.log', 'actions.lock'].some((file) => existsSync(`${folder}/${file}`)));
   for (let folder of resolved(top ? '.' : path, cwds)) {
     folder = folder.replace(/\/$/, '');
     for (;;) {
@@ -812,7 +812,7 @@ function run(segments, start, depth, line) {
   }
 }
 
-const COULD_CHANGE = /\b(?:rm|rmdir|rd|del|erase|ri|mi|mv|move|ren|rimraf|remove-item|move-item|rename-item|find|git\s+(?:rm|mv|clean))\b|approval\.json|policy\.yaml|actions\.log|qa-input|work[\\/]|schedule|disconnect|connections\./i;
+const COULD_CHANGE = /\b(?:rm|rmdir|rd|del|erase|ri|mi|mv|move|ren|rimraf|remove-item|move-item|rename-item|find|git\s+(?:rm|mv|clean))\b|approval\.json|policy\.yaml|actions\.lo(?:g|ck)|qa-input|work[\\/]|schedule|disconnect|connections\./i;
 
 // Both readings are judged: bash and PowerShell disagree on "\" and "`".
 function inspect(line, cwds, depth) {

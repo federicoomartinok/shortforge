@@ -177,8 +177,8 @@
    },
    "text": [
     {
-     "en": "not built yet",
-     "es": "aún no existe"
+     "en": "coming soon",
+     "es": "próximamente"
     }
    ],
    "kind": "dashed"
@@ -222,8 +222,7 @@
      346
     ]
    ],
-   "repeat": 1.5,
-   "color": 1
+   "repeat": 1.5
   },
   {
    "points": [
@@ -237,7 +236,6 @@
     ]
    ],
    "repeat": 1.5,
-   "color": 1,
    "offset": 0.7
   },
   {
@@ -251,8 +249,7 @@
      400
     ]
    ],
-   "repeat": 1.5,
-   "color": 2
+   "repeat": 1.5
   },
   {
    "points": [

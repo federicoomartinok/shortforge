@@ -104,7 +104,10 @@ sending a reply.
 key, built from the item, the video and the network (the connector uses it as the
 idempotency key, or writes it where it can be searched). So an upload is not
 repeated just because the local records were lost. Found means `confirmed`, and
-nothing is sent. If the network cannot answer, nothing is sent.
+nothing is sent. If the network cannot answer, nothing is sent. A network that
+cannot be searched never sends on its own, not even the first time: each upload
+waits until you look there and confirm it is absent (below). Keep that in mind
+when connecting a real network.
 
 An `unknown` action is settled by that lookup, on a later run:
 
@@ -133,8 +136,12 @@ the videos sent that way.
 **What can still go wrong.** A video can be uploaded twice if every local record
 of it is lost (both logs, `publication.json` and the schedule entry) and the
 network does not list the first upload yet; if the item is also renamed and the
-records lost, the lookup uses another key; and two computers, or two
-`SHORTFORGE_HOME` folders, running at the same moment do not see each other.
+records lost, the lookup uses another key; and two computers running at the
+same moment on copies of the project do not see each other. On one computer, a
+run takes two locks: `connections.lock` in `SHORTFORGE_HOME` (the tokens are per
+user) and `memory/actions.lock` next to the logs (the logs are per project), so
+two runs on one project see each other even with different `SHORTFORGE_HOME`
+folders. If a run was killed, delete the lock file it names.
 
 ## Action log
 

@@ -5,6 +5,7 @@
 //   npm ci                               # playwright is a pinned devDependency
 //   npx playwright install chromium      # or pass --channel msedge|chrome
 //   npm run diagrams:gif -- --channel msedge
+//   npm run diagrams:gif -- --only roles-cards --out <dir>   # a preview
 //
 // Needs FFmpeg. Uses gifski instead of the FFmpeg palette when it is installed.
 import { spawnSync } from 'node:child_process';
@@ -18,25 +19,26 @@ import { fileName, LANGUAGES, specs } from './build.mjs';
 
 const WIDTH = 800;
 const FPS = 12;
-const { values } = parseArgs({ options: { channel: { type: 'string' } } });
+const { values } = parseArgs({
+  options: { channel: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' } },
+});
 const { chromium } = await import('playwright').catch(() => {
   throw new Error('playwright is not installed: run npm ci (with dev dependencies)');
 });
 const dir = fileURLToPath(new URL('../../assets/diagrams/', import.meta.url));
-mkdirSync(join(dir, 'gif'), { recursive: true });
+const out = values.out ?? join(dir, 'gif');
+mkdirSync(out, { recursive: true });
 const gifski = spawnSync('gifski', ['--version']).status === 0;
 const browser = await chromium.launch({ channel: values.channel });
 
-for (const spec of specs()) {
-  // Each style is captured in the theme it was designed for.
-  const theme = spec.style === 'cards' ? 'dark' : 'light';
+for (const spec of specs().filter((s) => !values.only || s.name === values.only)) {
   for (const language of LANGUAGES) {
     const frames = mkdtempSync(join(tmpdir(), 'sf-gif-'));
     const page = await browser.newPage({
       viewport: { width: WIDTH, height: Math.round((spec.height * WIDTH) / spec.width) },
       reducedMotion: 'no-preference',
     });
-    await page.goto(new URL(`../../assets/diagrams/${fileName(spec.name, language, theme)}`, import.meta.url).href);
+    await page.goto(new URL(`../../assets/diagrams/${fileName(spec.name, language)}`, import.meta.url).href);
     // Fit the SVG to the viewport.
     await page.evaluate(() => {
       document.documentElement.setAttribute('width', '100%');
@@ -55,7 +57,7 @@ for (const spec of specs()) {
     }
     await page.close();
 
-    const gif = join(dir, 'gif', `${spec.name}${language === 'en' ? '' : `.${language}`}.gif`);
+    const gif = join(out, `${spec.name}${language === 'en' ? '' : `.${language}`}.gif`);
     if (gifski) {
       const pngs = readdirSync(frames).map((f) => join(frames, f));
       const run = spawnSync('gifski', ['--fps', String(FPS), '--width', String(WIDTH), '-o', gif, ...pngs]);
@@ -70,7 +72,7 @@ for (const spec of specs()) {
       await encoder.done;
     }
     rmSync(frames, { recursive: true, force: true });
-    console.log(`wrote ${gif.slice(dir.length)} (${Math.round(statSync(gif).size / 1024)} KB, ${gifski ? 'gifski' : 'ffmpeg'})`);
+    console.log(`wrote ${gif} (${Math.round(statSync(gif).size / 1024)} KB, ${gifski ? 'gifski' : 'ffmpeg'})`);
   }
 }
 await browser.close();
