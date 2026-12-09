@@ -1,6 +1,11 @@
 # Roles ask for a tier, never a model. Map tiers to model names per tool.
-# Empty means "use the tool's default".
+# Empty means "use the tool's default". Use the names your tool accepts
+# (OpenCode wants provider/model).
 models:
   claude: { small: "", medium: "", large: "" }
   codex: { small: "", medium: "", large: "" }
   gemini: { small: "", medium: "", large: "" }
+  cursor: { small: "", medium: "", large: "" }
+  opencode: { small: "", medium: "", large: "" }
+  devin: { small: "", medium: "", large: "" }
+  copilot: { small: "", medium: "", large: "" }

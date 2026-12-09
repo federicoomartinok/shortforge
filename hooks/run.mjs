@@ -1,5 +1,6 @@
 // Translates each tool's hook payload into the neutral contract and back.
-//   node hooks/run.mjs <claude|codex|gemini|antigravity> <pre|post>
+//   node hooks/run.mjs <claude|codex|gemini|antigravity|cursor|devin|copilot> <pre|post>
+// OpenCode runs plugins instead of commands: see hooks/opencode.mjs.
 import { resolve } from 'node:path';
 import { check as media } from './block-media.mjs';
 import { check as encoding } from './check-encoding.mjs';
@@ -7,7 +8,7 @@ import { check as isolate } from './isolate-qa.mjs';
 import { readStdin } from './lib.mjs';
 import { check as protect } from './protect-files.mjs';
 
-const SHELL_TOOLS = /^(bash|powershell|shell|exec_command|run_shell_command|run_command|monitor)$/i;
+const SHELL_TOOLS = /^(bash|powershell|shell|exec|exec_command|run_shell_command|run_command|monitor)$/i;
 const READ_TOOLS = /^(read|grep|glob|notebookread|read_file)$/i;
 const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm;
 
@@ -21,15 +22,69 @@ function fromAntigravity({ toolCall: { name, args = {} }, cwd, workspacePaths })
   return { tool_name: name, tool_input, cwd: cwd || workspacePaths?.[0] || process.cwd() };
 }
 
-export function toNeutral(raw, phase) {
-  const payload = raw.toolCall ? fromAntigravity(raw) : raw;
+// The docs of Cursor, Devin and Copilot name few file-tool arguments, so the
+// likely spellings are all accepted. A write with none of them is blocked.
+const pathOf = (input) => input.file_path ?? input.filePath ?? input.path ?? input.target_file;
+
+function fileTool(tool_name, input, cwd, extra = {}) {
+  const shell = SHELL_TOOLS.test(tool_name);
+  const reads = READ_TOOLS.test(tool_name);
+  const patch = tool_name === 'apply_patch' ? input.patch ?? input.input ?? input.command : undefined;
+  const tool_input = shell
+    ? { command: input.command, dir_path: input.working_directory ?? input.workdir }
+    : { file_path: reads && tool_name !== 'read' ? undefined : pathOf(input), path: input.path, pattern: input.pattern, patch };
+  if (shell ? !tool_input.command : !reads && !tool_input.file_path && !patch) {
+    throw new Error(`nothing to check in the ${tool_name} call`);
+  }
+  return { tool_name, tool_input, cwd, ...extra };
+}
+
+// https://docs.grok.com/build/agents-window/hooks (cursor.com/docs/hooks redirects there)
+function fromCursor(raw) {
+  const root = process.env.CURSOR_PROJECT_DIR || raw.workspace_roots?.[0] || process.cwd();
+  const cwd = raw.cwd || root;
+  switch (raw.hook_event_name) {
+    case 'beforeShellExecution': return fileTool('shell', raw, cwd);
+    case 'beforeReadFile': return fileTool('read', raw, cwd);
+    case 'preToolUse': return fileTool(String(raw.tool_name).toLowerCase(), raw.tool_input ?? {}, cwd);
+    default: throw new Error(`unexpected Cursor event "${raw.hook_event_name}"`);
+  }
+}
+
+// https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks (no cwd in the payload)
+function fromDevin(raw) {
+  const cwd = raw.cwd || process.env.DEVIN_PROJECT_DIR || process.cwd();
+  return fileTool(raw.tool_name, raw.tool_input ?? {}, cwd);
+}
+
+// https://docs.github.com/en/copilot/reference/hooks-configuration (camelCase payload)
+function fromCopilot(raw) {
+  let args = raw.toolArgs ?? {};
+  if (typeof args === 'string') {
+    try {
+      args = JSON.parse(args);
+    } catch {
+      args = { patch: args }; // apply_patch may hand over the patch itself
+    }
+  }
+  let tool = raw.toolName;
+  if (tool === 'view' || (tool === 'str_replace_editor' && args.command === 'view')) tool = 'read';
+  if (tool === 'rg') tool = 'grep';
+  // agentType is reported "when known" for calls made inside a subagent.
+  return fileTool(tool, args, raw.cwd || process.cwd(), { agent_type: raw.agentType });
+}
+
+const ADAPTERS = { cursor: fromCursor, devin: fromDevin, copilot: fromCopilot };
+
+export function toNeutral(raw, phase, from) {
+  const payload = ADAPTERS[from] ? ADAPTERS[from](raw) : raw.toolCall ? fromAntigravity(raw) : raw;
   const { tool_name: tool = '', tool_input: input = {}, cwd = process.cwd() } = payload;
   if (READ_TOOLS.test(tool)) {
     const glob = tool.toLowerCase() === 'glob' ? String(input.pattern ?? '') : '';
     // A Glob without a path searches wherever the fixed part of its pattern says.
     const fixed = glob.replaceAll('\\', '/').split(/[*?[{]/)[0];
     const path = input.file_path ?? input.notebook_path ?? input.path ?? fixed.slice(0, fixed.lastIndexOf('/') + 1);
-    // Only Claude Code reports the calling subagent (agent_type).
+    // Claude Code, Copilot and OpenCode report the calling subagent.
     return phase === 'pre'
       ? { event: 'pre-read', cwd, agent: payload.agent_type, paths: [path].filter(Boolean), pattern: glob }
       : null;
@@ -39,8 +94,9 @@ export function toNeutral(raw, phase) {
     const where = input.dir_path ? resolve(cwd, input.dir_path) : cwd;
     return phase === 'pre' ? { event: 'pre-shell', cwd: where, command: [input.command ?? ''].flat().join(' ') } : null;
   }
-  const paths = tool === 'apply_patch'
-    ? [...String(input.command ?? input.patch ?? '').matchAll(PATCH_FILE)].map((m) => m[1].trim())
+  const patch = tool === 'apply_patch' || tool === 'patch' ? String(input.command ?? input.patch ?? '') : '';
+  const paths = patch
+    ? [...patch.matchAll(PATCH_FILE)].map((m) => m[1].trim())
     : [input.file_path ?? input.notebook_path].filter(Boolean);
   return paths.length ? { event: `${phase}-write`, cwd, paths } : null;
 }
@@ -52,14 +108,38 @@ export function evaluate(neutral) {
 
 // The last two arguments, so this also works when imported from `node -e`.
 const [tool, phase] = process.argv.slice(-2);
-// Antigravity reads the decision from stdout; exit codes are not documented.
-const decide = (decision, reason) => process.stdout.write(JSON.stringify({ decision, reason }));
 
-if (['claude', 'codex', 'gemini', 'antigravity'].includes(tool) && ['pre', 'post'].includes(phase)) {
+// Tools that read the decision from stdout. It does not depend on the exit code
+// surviving the shell that runs the command.
+const VERDICTS = {
+  // Antigravity does not document exit codes.
+  antigravity: ({ decision, reason }) => ({ decision: decision === 'block' ? 'deny' : 'allow', reason }),
+  // Cursor's permission hooks need an answer either way when failClosed is set.
+  cursor: ({ decision, reason }) => (decision === 'block'
+    ? { permission: 'deny', user_message: reason, agent_message: reason }
+    : { permission: 'allow' }),
+  devin: ({ decision, reason }) => {
+    if (decision === 'block') return { decision, reason };
+    if (decision === 'warn') return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: reason } };
+    return null;
+  },
+  copilot: ({ decision, reason }) => {
+    if (decision === 'block') return { permissionDecision: 'deny', permissionDecisionReason: reason };
+    if (decision === 'warn') return { additionalContext: reason };
+    return null;
+  },
+};
+
+function answer(result) {
+  const verdict = VERDICTS[tool](result);
+  if (verdict) process.stdout.write(JSON.stringify(verdict));
+}
+
+if (['claude', 'codex', 'gemini', ...Object.keys(VERDICTS)].includes(tool) && ['pre', 'post'].includes(phase)) {
   try {
-    const result = evaluate(toNeutral(await readStdin(), phase));
-    if (tool === 'antigravity') {
-      decide(result.decision === 'block' ? 'deny' : 'allow', result.reason);
+    const result = evaluate(toNeutral(await readStdin(), phase, tool));
+    if (VERDICTS[tool]) {
+      answer(result);
     } else if (result.decision === 'block') {
       process.stderr.write(result.reason);
       process.exitCode = 2;
@@ -70,8 +150,9 @@ if (['claude', 'codex', 'gemini', 'antigravity'].includes(tool) && ['pre', 'post
     }
   } catch (error) {
     // A guard that cannot run must not pass silently.
-    process.stderr.write(`shortforge hook failed: ${error.message}`);
-    if (tool === 'antigravity') decide('deny', `shortforge hook failed: ${error.message}`);
+    const reason = `shortforge hook failed: ${error.message}`;
+    process.stderr.write(reason);
+    if (VERDICTS[tool] && phase === 'pre') answer({ decision: 'block', reason });
     else process.exitCode = phase === 'pre' ? 2 : 1;
   }
 }

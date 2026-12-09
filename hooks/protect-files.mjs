@@ -15,7 +15,7 @@ function protectedReason(cwd, path) {
   // Only a header counts, so documents that merely mention the marker stay editable.
   if (existsSync(absolute) && statSync(absolute).isFile()) {
     const header = readFileSync(absolute, 'utf8').split('\n').slice(0, 15);
-    if (header.some((line) => /^\s*(#|<!--|"statusMessage"|"SHORTFORGE_GENERATED"|"description": "shortforge|"shortforge guard)/.test(line) && line.includes(MARKER))) {
+    if (header.some((line) => /^\s*(#|<!--|\/\/|"command": "node -e \\"\/\*|"statusMessage"|"SHORTFORGE_GENERATED"|"description": "shortforge|"shortforge guard)/.test(line) && line.includes(MARKER))) {
       return `This file is ${MARKER}. Change the source and run shortforge sync.`;
     }
   }

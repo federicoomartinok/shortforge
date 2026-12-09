@@ -39,14 +39,15 @@
 <circle cx="530" cy="127" r="4" fill="#3fb950"/>
 <text x="544" y="132" class="t l">Claude Code</text>
 <circle cx="530" cy="157" r="4" fill="#3fb950"/>
-<text x="544" y="162" class="t l">Codex</text>
+<text x="544" y="162" class="t l">Codex, Gemini CLI</text>
 <circle cx="530" cy="187" r="4" fill="#3fb950"/>
-<text x="544" y="192" class="t l">Gemini CLI</text>
+<text x="544" y="192" class="t l">Cursor, OpenCode</text>
 <circle cx="530" cy="217" r="4" fill="#3fb950"/>
-<text x="544" y="222" class="t l">Antigravity (parcial)</text>
-<text x="524" y="252" class="g l">Aún sin configuración:</text>
-<text x="524" y="282" class="s l">Cursor, OpenCode,</text>
-<text x="524" y="312" class="s l">Devin / Windsurf, Copilot</text>
+<text x="544" y="222" class="t l">Devin / Windsurf</text>
+<circle cx="530" cy="247" r="4" fill="#3fb950"/>
+<text x="544" y="252" class="t l">Copilot</text>
+<circle cx="530" cy="277" r="4" fill="#3fb950"/>
+<text x="544" y="282" class="t l">Antigravity (parcial)</text>
 <rect x="16" y="400" width="148" height="100" rx="8" class="box"/>
 <use href="#i-globe" x="78" y="412" width="24" height="24" class="i "/>
 <text x="90" y="456" class="t">Fuentes</text>

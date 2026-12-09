@@ -5,7 +5,11 @@ import { encoders, shortcomings, version } from '../../engine/ffmpeg.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
 import { sync, TOOLS } from './sync.mjs';
 
-const GENERATED = { claude: '.claude/settings.json', codex: '.codex/hooks.json', gemini: '.gemini/settings.json' };
+const GENERATED = {
+  claude: '.claude/settings.json', codex: '.codex/hooks.json', gemini: '.gemini/settings.json',
+  cursor: '.cursor/hooks.json', opencode: '.opencode/plugins/shortforge.js',
+  devin: '.devin/hooks.v1.json', copilot: '.github/hooks/shortforge.json',
+};
 const warning = (message) => Object.assign(new Error(message), { warning: true });
 
 export function doctor(root) {

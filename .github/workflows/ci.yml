@@ -45,10 +45,10 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - name: init and sync for claude, codex and gemini in an empty folder
+      - name: init and sync for every tool in an empty folder
         run: |
-          node cli/index.mjs init --dir "$RUNNER_TEMP/project" --tool claude,codex,gemini
-          node cli/index.mjs sync --dir "$RUNNER_TEMP/project" --tool claude,codex,gemini --check
+          node cli/index.mjs init --dir "$RUNNER_TEMP/project" --tool all
+          node cli/index.mjs sync --dir "$RUNNER_TEMP/project" --tool all --check
           node cli/index.mjs doctor --dir "$RUNNER_TEMP/project"
       - name: diff generated files against the committed snapshot
         run: npm run snapshot

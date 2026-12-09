@@ -5,12 +5,21 @@
 //   Gemini CLI      https://geminicli.com/docs/hooks/reference/
 //                   https://geminicli.com/docs/reference/tools/
 //   Antigravity CLI https://antigravity.google/docs/hooks
+//   Cursor          https://docs.grok.com/build/agents-window/hooks
+//   Devin           https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks
+//   Copilot         https://docs.github.com/en/copilot/reference/hooks-configuration
+//   OpenCode        https://opencode.ai/docs/build/plugins/server
+//                   https://github.com/anomalyco/opencode/tree/v1.19.6/packages/opencode/src/tool
+// The envelopes are the documented ones. Where a doc names no argument for a
+// file tool (Cursor Write/Delete, Devin edit/write, Copilot edit/create) the
+// field name below is an assumption.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { init } from '../cli/lib/init.mjs';
 import { sync, TOOLS } from '../cli/lib/sync.mjs';
 
@@ -32,6 +41,15 @@ const claude = (tool_name, tool_input) => ({ ...common, permission_mode: 'defaul
 const codex = (tool_name, command) => ({ ...common, model: 'm', turn_id: 't1', permission_mode: 'default', hook_event_name: 'PreToolUse', tool_name, tool_input: { command }, tool_use_id: 'call_1' });
 const gemini = (tool_name, tool_input) => ({ ...common, hook_event_name: 'BeforeTool', timestamp: '2026-01-01T00:00:00Z', tool_name, tool_input });
 const antigravity = (name, args) => ({ toolCall: { id: 'toolu_01', name, args }, stepIdx: 1, hookEventName: 'PreToolUse', cwd: project, conversationId: 'c1', workspacePaths: [project] });
+
+const cursorCommon = { conversation_id: 'c1', generation_id: 'g1', model: 'm', cursor_version: '1', workspace_roots: [project], user_email: null, transcript_path: null };
+const cursorShell = (command, cwd = project) => ({ ...cursorCommon, hook_event_name: 'beforeShellExecution', command, cwd, sandbox: false });
+const cursorRead = (file_path) => ({ ...cursorCommon, hook_event_name: 'beforeReadFile', file_path, content: 'x', attachments: [] });
+const cursorTool = (tool_name, tool_input) => ({ ...cursorCommon, hook_event_name: 'preToolUse', tool_name, tool_input, tool_use_id: 't1', cwd: project, agent_message: 'x' });
+const devin = (tool_name, tool_input) => ({ hook_event_name: 'PreToolUse', tool_name, tool_input, session_id: 's1', prompt_id: 'p1' });
+const copilot = (toolName, toolArgs, extra) => ({ sessionId: 's1', timestamp: 1, cwd: project, toolName, toolArgs, ...extra });
+const blindQa = { agentId: 'a1', agentType: 'blind-qa' };
+const KEYFILE = 'home/.shortforge/approval.key';
 
 const shell = (command) => ({ command, description: 'x' });
 const edit = (file_path) => ({ file_path, old_string: 'a', new_string: 'b' });
@@ -78,6 +96,28 @@ const CASES = {
     ['approval', antigravity('edit_file', { Path: at(APPROVAL), Target: 'a', Replacement: 'b' }), antigravity('edit_file', { Path: at(SOURCE), Target: 'a', Replacement: 'b' })],
     ['retired write tool', antigravity('write_to_file', { TargetFile: at(APPROVAL) }), antigravity('write_to_file', { TargetFile: at(SOURCE) })],
   ],
+  cursor: [
+    ['media player', cursorShell(MEDIA[0]), cursorShell(MEDIA[1])],
+    ['inside the output folder', cursorShell('echo x > v.mp4', at('work/a/out')), cursorShell('echo x > v.txt', at('work/a'))],
+    ['approval key', cursorRead(at(KEYFILE)), cursorRead(at(SOURCE))],
+    ['generated output', cursorTool('Write', { file_path: at(OUT) }), cursorTool('Write', { file_path: at(SOURCE) })],
+    ['approval', cursorTool('Delete', { path: at(APPROVAL) }), cursorTool('Delete', { path: at(SOURCE) })],
+  ],
+  devin: [
+    ['media player', devin('exec', { command: MEDIA[0], shell_id: 'main' }), devin('exec', { command: MEDIA[1], shell_id: 'main' })],
+    ['generated output', devin('write', { file_path: OUT }), devin('write', { file_path: SOURCE })],
+    ['approval', devin('edit', { path: APPROVAL }), devin('edit', { path: SOURCE })],
+    ['approval key', devin('read', { file_path: at(KEYFILE) }), devin('grep', { pattern: 'x' })],
+  ],
+  copilot: [
+    ['media player', copilot('bash', { command: MEDIA[0] }), copilot('bash', { command: MEDIA[1] })],
+    ['arguments as a JSON string', copilot('powershell', JSON.stringify({ command: MEDIA[0] })), copilot('powershell', JSON.stringify({ command: 'ls' }))],
+    ['generated output', copilot('create', { path: OUT }), copilot('create', { path: SOURCE })],
+    ['approval', copilot('edit', { path: APPROVAL }), copilot('edit', { path: SOURCE })],
+    ['approval (patch text)', copilot('apply_patch', patch(`Add File: ${APPROVAL}`)), copilot('apply_patch', patch(`Add File: ${SOURCE}`))],
+    ['approval key', copilot('view', { path: at(KEYFILE) }), copilot('view', { path: 'README.md' })],
+    ['blind review', copilot('view', { path: SOURCE }, blindQa), copilot('view', { path: 'work/a/qa-input/sheet.jpg' }, blindQa)],
+  ],
 };
 
 const GROUPS = {
@@ -85,19 +125,43 @@ const GROUPS = {
   codex: () => read('.codex/hooks.json').hooks.PreToolUse,
   gemini: () => read('.gemini/settings.json').hooks.BeforeTool,
   antigravity: () => Object.values(read('.agents/hooks.json'))[0].PreToolUse,
+  devin: () => read('.devin/hooks.v1.json').PreToolUse,
+};
+
+// Cursor and Copilot hang the command on the entry itself. Cursor has one entry
+// per event and matches "preToolUse" against the tool type.
+function entry(tool, event) {
+  if (tool === 'cursor') {
+    const [hook] = read('.cursor/hooks.json').hooks[event.hook_event_name];
+    return { matcher: event.hook_event_name === 'preToolUse' ? hook.matcher : '.*', name: event.tool_name ?? '', hook };
+  }
+  if (tool === 'copilot') {
+    const [hook] = read('.github/hooks/shortforge.json').hooks.preToolUse;
+    return { matcher: hook.matcher, name: event.toolName, hook };
+  }
+  const [{ matcher, hooks }] = GROUPS[tool]();
+  return { matcher, name: event.tool_name ?? event.toolCall.name, hook: hooks[0] };
+}
+
+// Where each tool that answers on stdout says "no".
+const DENIES = {
+  antigravity: (out) => out.decision === 'deny',
+  cursor: (out) => out.permission === 'deny',
+  devin: (out) => out.decision === 'block',
+  copilot: (out) => out.permissionDecision === 'deny',
 };
 
 function fire(tool, event) {
-  const [{ matcher, hooks }] = GROUPS[tool]();
-  const name = event.tool_name ?? event.toolCall.name;
+  const { matcher, name, hook } = entry(tool, event);
   assert.ok(matches(matcher, name), `${tool}: the matcher misses ${name}`);
-  const result = spawnSync(hooks[0].command, {
+  const result = spawnSync(hook.command, {
     shell: true, cwd: project, input: JSON.stringify(event), encoding: 'utf8',
     env: { ...process.env, CLAUDE_PROJECT_DIR: project },
   });
-  if (tool === 'antigravity') {
+  if (DENIES[tool]) {
     assert.equal(result.status, 0, result.stderr);
-    return JSON.parse(result.stdout).decision === 'deny';
+    // Devin and Copilot stay silent to let a call through.
+    return result.stdout ? DENIES[tool](JSON.parse(result.stdout)) : false;
   }
   assert.ok([0, 2].includes(result.status), result.stderr);
   if (result.status === 2) assert.ok(result.stderr, 'a block needs a reason');
@@ -106,16 +170,6 @@ function fire(tool, event) {
 
 for (const [tool, cases] of Object.entries(CASES)) {
   test(`${tool}: blocks the bad event and passes the good one`, () => {
-    // cmd.exe cannot expand Claude's variable, so give it the expanded command.
-    const original = GROUPS[tool];
-    if (tool === 'claude' && process.platform === 'win32') {
-      GROUPS[tool] = () => {
-        const groups = original();
-        const hook = groups[0].hooks[0];
-        hook.command = hook.command.replace('${CLAUDE_PROJECT_DIR}', () => project);
-        return groups;
-      };
-    }
     for (const [what, bad, good] of cases) {
       assert.equal(fire(tool, bad), true, `${tool} ${what}: not blocked`);
       assert.equal(fire(tool, good), false, `${tool} ${what}: blocked a good event`);
@@ -130,7 +184,7 @@ test('antigravity: a write with no readable path is denied', () => {
 test('claude: skill "!" commands are guarded too', () => {
   const [{ matcher, hooks }] = read('.claude/settings.json').hooks.PreSkillShellCommand;
   assert.ok(matches(matcher, 'Bash') && matches(matcher, 'PowerShell'));
-  assert.equal(hooks[0].command, GROUPS.claude()[0].hooks[0].command.replace(project, '${CLAUDE_PROJECT_DIR}'));
+  assert.equal(hooks[0].command, GROUPS.claude()[0].hooks[0].command);
 });
 
 test('antigravity: a command call with no command is denied', () => {
@@ -138,7 +192,88 @@ test('antigravity: a command call with no command is denied', () => {
 });
 
 test('the generated hook files are themselves protected', () => {
-  for (const file of ['.claude/settings.json', '.codex/hooks.json', '.gemini/settings.json', '.agents/hooks.json']) {
+  for (const file of ['.claude/settings.json', '.codex/hooks.json', '.gemini/settings.json', '.agents/hooks.json', '.cursor/hooks.json', '.devin/hooks.v1.json', '.github/hooks/shortforge.json', '.opencode/plugins/shortforge.js']) {
     assert.equal(fire('claude', claude('Edit', edit(at(file)))), true, file);
   }
+});
+
+test('cursor, devin, copilot: a write or command that cannot be read is blocked', () => {
+  assert.equal(fire('cursor', cursorTool('Write', { contents: 'x' })), true);
+  assert.equal(fire('cursor', cursorShell('')), true);
+  assert.equal(fire('devin', devin('edit', {})), true);
+  assert.equal(fire('copilot', copilot('create', {})), true);
+});
+
+test('cursor: allowing is an explicit answer, as failClosed needs one', () => {
+  const { hook } = entry('cursor', cursorShell('ls'));
+  assert.equal(hook.failClosed, true);
+  const result = spawnSync(hook.command, { shell: true, cwd: project, input: JSON.stringify(cursorShell('ls')), encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(result.stdout), { permission: 'allow' });
+});
+
+test('devin and copilot: broken text encoding is reported after a write', () => {
+  const broken = at('work/a/broken.md');
+  writeFileSync(broken, 'caf\uFFFD');
+  const post = (command, event) => JSON.parse(spawnSync(command, { shell: true, cwd: project, input: JSON.stringify(event), encoding: 'utf8' }).stdout);
+  const [{ hooks }] = read('.devin/hooks.v1.json').PostToolUse;
+  assert.match(post(hooks[0].command, devin('write', { file_path: broken })).hookSpecificOutput.additionalContext, /encoding/);
+  const [hook] = read('.github/hooks/shortforge.json').hooks.postToolUse;
+  assert.match(post(hook.command, copilot('create', { path: broken })).additionalContext, /encoding/);
+});
+
+// The generated plugin is imported and its hooks are called as OpenCode would.
+async function opencode() {
+  writeFileSync(at('.opencode/package.json'), '{"type":"module"}');
+  const { default: plugin } = await import(pathToFileURL(at('.opencode/plugins/shortforge.js')));
+  assert.equal(typeof plugin.id, 'string');
+  return plugin;
+}
+
+test('opencode V1: tool.execute.before blocks by throwing, and passes good calls', async () => {
+  const hooks = await (await opencode()).server({ directory: project, worktree: project });
+  const call = (tool, args, sessionID = 's1') => hooks['tool.execute.before']({ tool, sessionID, callID: 'c1' }, { args });
+  const cases = [
+    ['bash', { command: MEDIA[0] }, { command: MEDIA[1] }],
+    ['bash', { command: 'echo x > v.mp4', workdir: 'work/a/out' }, { command: 'echo x > v.txt', workdir: 'work/a' }],
+    ['write', { filePath: at(OUT), content: 'x' }, { filePath: at(SOURCE), content: 'x' }],
+    ['edit', { filePath: at(APPROVAL) }, { filePath: at(SOURCE) }],
+    ['apply_patch', { patchText: patch(`Add File: ${APPROVAL}`) }, { patchText: patch(`Add File: ${SOURCE}`) }],
+    ['read', { filePath: at(KEYFILE) }, { filePath: at(SOURCE) }],
+  ];
+  for (const [tool, bad, good] of cases) {
+    await assert.rejects(call(tool, bad), Error, `${tool} bad`);
+    await call(tool, good);
+  }
+  await assert.rejects(call('write', { content: 'x' }));
+  await call('task', { prompt: 'x' });
+
+  // The blind reviewer is known from chat.message of its own session.
+  await hooks['chat.message']({ sessionID: 'qa' }, { message: { agent: 'blind-qa' }, parts: [] });
+  await assert.rejects(call('read', { filePath: at(SOURCE) }, 'qa'));
+  await call('read', { filePath: at('work/a/qa-input/sheet.jpg') }, 'qa');
+  await call('read', { filePath: at(SOURCE) }, 'other');
+
+  writeFileSync(at('work/a/broken.md'), 'caf\uFFFD');
+  const output = { title: 't', output: 'done', metadata: {} };
+  await hooks['tool.execute.after']({ tool: 'write', sessionID: 's1', callID: 'c1', args: { filePath: at('work/a/broken.md') } }, output);
+  assert.match(output.output, /encoding/);
+});
+
+test('opencode V2: the execute.before hook blocks by throwing, and passes good calls', async () => {
+  const hooks = {};
+  await (await opencode()).setup({ location: { directory: project }, tool: { hook: async (name, fn) => { hooks[name] = fn; } } });
+  const call = (tool, input, agent = 'build') => () => hooks['execute.before']({ tool, input, agent, sessionID: 's1', messageID: 'm1', id: 'c1', codemode: false });
+  const cases = [
+    ['shell', { command: MEDIA[0] }, { command: MEDIA[1] }],
+    ['write', { path: at(OUT), content: 'x' }, { path: at(SOURCE), content: 'x' }],
+    ['edit', { path: APPROVAL }, { path: SOURCE }],
+    ['patch', { patchText: patch(`Add File: ${APPROVAL}`) }, { patchText: patch(`Add File: ${SOURCE}`) }],
+    ['read', { path: at(KEYFILE) }, { path: at(SOURCE) }],
+  ];
+  for (const [tool, bad, good] of cases) {
+    assert.throws(call(tool, bad), Error, `${tool} bad`);
+    call(tool, good)();
+  }
+  assert.throws(call('read', { path: at(SOURCE) }, 'blind-qa'));
+  call('read', { path: at('work/a/qa-input/sheet.jpg') }, 'blind-qa')();
 });
