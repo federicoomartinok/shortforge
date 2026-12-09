@@ -78,9 +78,10 @@ export function checkWork(projectDir, { env = process.env } = {}) {
     if (artifacts.insights && !artifacts.metrics) fail('insights.json', 'no valid metrics.json to back it');
     checkAssets(projectDir, artifacts, fail);
     checkRender({ projectDir, dir, id, artifacts, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
-    checkCredentials(dir, fail);
   }
-  checkCredentials(join(projectDir, 'memory'), (file, message) => errors.push(`memory/${file}: ${message}`));
+  for (const folder of ['work', 'memory', 'channel']) {
+    checkCredentials(projectDir, folder, (file, message) => errors.push(`${file}: ${message}`));
+  }
   return { items, errors, notes };
 }
 
@@ -228,24 +229,50 @@ function checkApproval(dir, artifacts, fail, env, policy) {
   }
 }
 
-// A credential pasted in a chat must not end up in the project, where it is
-// committed, shared and read by every agent. The message never repeats it.
-const CREDENTIALS = [
-  ['a Google OAuth client secret', /GOCSPX-[\w-]{10,}/],
+// A credential pasted in a chat must not end up in the project, where every
+// agent reads it and git may commit it. Matched by the shape of the value, not
+// by a field name, so a note that names "client_secret" is fine. The message
+// never repeats it.
+const SHAPES = [
+  ['a Google OAuth client secret', /GOCSPX-[\w-]{20,}/],
   ['a Google access token', /\bya29\.[\w.-]{20,}/],
   ['a Google refresh token', /(?<![\w/])1\/\/0[\w-]{20,}/],
-  ['a Google API key', /AIza[\w-]{30,}/],
-  ['a client secret', /["']?client_secret["']?\s*[:=]\s*["']?(?![<{$])[^"'\s,}]{8,}/i],
+  ['a Google API key', /AIza[\w-]{35}/],
 ];
-const TEXT = /\.(json|md|txt|log|csv|ya?ml)$/i;
+// A secret-like key (also inside a name like YOUTUBE_CLIENT_SECRET) followed by
+// a value that looks random.
+const ASSIGNED = /(?<![a-z0-9])(?:client_?secret|secret|api_?key|access_?token|refresh_?token|token|password)["']?\s*[:=]\s*["']?([\w.+/=-]{20,})/gi;
+const MAX_BYTES = 1_000_000;
 
-function checkCredentials(dir, fail) {
-  if (!existsSync(dir)) return;
-  for (const file of readdirSync(dir).filter((f) => TEXT.test(f))) {
-    const path = join(dir, file);
-    if (!statSync(path).isFile()) continue;
-    const text = readFileSync(path, 'utf8');
-    const found = CREDENTIALS.find(([, shape]) => shape.test(text));
-    if (found) fail(file, `holds what looks like ${found[0]}: delete it, rotate it on the network, and type credentials only in your own terminal`);
+/** Bits per character: a random token is high, words and hex hashes are lower. */
+function entropy(text) {
+  const counts = new Map();
+  for (const c of text) counts.set(c, (counts.get(c) ?? 0) + 1);
+  return [...counts.values()].reduce((sum, n) => sum - (n / text.length) * Math.log2(n / text.length), 0);
+}
+const random = (value) => /\d/.test(value) && /[a-z]/.test(value) && /[A-Z]/.test(value) && entropy(value) >= 3.5;
+
+export function credentialIn(text) {
+  const shape = SHAPES.find(([, re]) => re.test(text));
+  if (shape) return shape[0];
+  for (const [, value] of text.matchAll(ASSIGNED)) if (random(value)) return 'a secret value';
+  return null;
+}
+
+/** Every small text file under the folder, hidden and backup files included. */
+function checkCredentials(projectDir, folder, fail) {
+  const root = join(projectDir, folder);
+  if (!existsSync(root)) return;
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    if (statSync(path).size > MAX_BYTES) continue;
+    const bytes = readFileSync(path);
+    if (bytes.includes(0)) continue; // media and other binary files
+    const found = credentialIn(bytes.toString('utf8'));
+    if (found) {
+      const file = relative(projectDir, path).replaceAll('\\', '/');
+      fail(file, `holds what looks like ${found}: delete it, rotate it on the network, and type credentials only in your own terminal`);
+    }
   }
 }

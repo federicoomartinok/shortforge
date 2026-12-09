@@ -97,6 +97,7 @@ mock, not yet against the real API: say so if asked.
 | `token-refused` | "invalid_grant" above |
 | `token-may-have-expired` | Ask whether the consent screen is still in Testing; if so, "invalid_grant" above |
 | `quota-cap-reached` | "quota" above |
+| `quota-unreadable` | The local count file is corrupt: `detail` names it. If no run is going on, they delete it themselves; uploads stop until then |
 | `connected` | Step 7, then the offer below |
 
 ### After connecting

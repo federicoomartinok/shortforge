@@ -1,11 +1,13 @@
 // Where the human is in a network's setup, for "shortforge doctor" and the
 // connect-network skill. Read-only and offline unless `online` is set (then one
-// token refresh, whose result is not kept). Never returns a secret: only whether
+// token refresh under the connections lock; a rotated refresh token is saved,
+// as Google may already have retired the old one). Never returns a secret: only whether
 // a client ID is set, the account name, the permissions and dates.
 import { redact } from '../../providers/redact.mjs';
 import youtube from '../../providers/social/youtube.mjs';
 import { tokenStore } from '../../providers/social/store.mjs';
 import { readActions } from './actions.mjs';
+import { withLock } from './lock.mjs';
 
 const DAY = 24 * 60 * 60_000;
 // The step of the connect-network skill to resume from.
@@ -33,7 +35,8 @@ export async function youtubeStatus(root, {
   try {
     quota = provider.quotaStatus?.(env) ?? null;
   } catch (error) {
-    return status('quota-cap-reached', error.message, connection);
+    // A corrupt or unreadable count file: uploads stop until it is fixed.
+    return status('quota-unreadable', error.message, connection);
   }
 
   // What the last run said, since this connection was made.
@@ -45,7 +48,13 @@ export async function youtubeStatus(root, {
   let checked = false;
   if (online) {
     try {
-      await provider.refresh(provider, record, env);
+      await withLock(env, async () => {
+        const stored = (await store.load('youtube')) ?? record;
+        const tokens = await provider.refresh(provider, stored, env);
+        if (tokens?.refreshToken && tokens.refreshToken !== stored.refreshToken) {
+          await store.save('youtube', { ...stored, refreshToken: tokens.refreshToken });
+        }
+      });
       refused = false;
       checked = true;
     } catch (error) {

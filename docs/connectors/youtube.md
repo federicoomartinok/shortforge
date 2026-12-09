@@ -60,11 +60,20 @@ stored token once):
 | `connected` | A connection is stored (and works, with `--online`). |
 | `token-refused` | Google answered `invalid_grant` (in the last run, or to `--online`). |
 | `token-may-have-expired` | Connected more than 7 days ago: in Testing, Google ends it. |
-| `quota-cap-reached` | Today's local count is at a cap, or cannot be read. |
+| `quota-cap-reached` | Today's local count is at a cap. |
+| `quota-unreadable` | The local count file is corrupt; `detail` says which file to delete. |
 | `keychain-locked` | The system keychain could not be read. |
 
 It prints no secret: only whether a client ID is set, the account, the
-permissions and dates. To change permissions, run
+permissions and dates. With `--online`, a refresh token Google rotates is saved
+at once.
+
+`shortforge check` fails when a file under `work/`, `memory/` or `channel/`
+(git-ignored, hidden and backup files such as `.env` or `*.bak` included) holds
+something shaped like a credential: a `GOCSPX-` client secret, a `ya29.` access
+token, a `1//` refresh token, an `AIza` API key, or a long random value after a
+key like `client_secret` or `token`. A note that only names the field passes.
+The error never repeats the value. To change permissions, run
 `shortforge disconnect youtube`, then connect again.
 
 ## Permissions and scopes

@@ -1,0 +1,4 @@
+{
+  "description": "Notes that name a credential field without a value (or with a placeholder) are not credentials: check passes.",
+  "expect": "pass"
+}

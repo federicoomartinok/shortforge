@@ -98,3 +98,76 @@ test('check rejects a credential left in an item or in memory, without repeating
   assert.ok(errors.some((e) => /^memory\/notes\.md: holds what looks like a Google access token/.test(e)));
   assert.ok(!errors.join('\n').includes(fake));
 });
+
+test('a corrupt quota file is its own stage, not a cap', async () => {
+  const home = temp();
+  writeFileSync(join(home, 'quota-youtube.json'), '{not json');
+  const result = await status(connection(), { env: { SHORTFORGE_HOME: home } });
+  assert.equal(result.stage, 'quota-unreadable');
+  assert.match(result.detail, /cannot read/);
+});
+
+test('online: a refresh token Google rotates is saved at once, under the lock', async () => {
+  const record = connection();
+  const saved = [];
+  const env = { SHORTFORGE_HOME: temp() };
+  const store = { load: async () => record, save: async (network, value) => saved.push([network, value]) };
+  mock.rotate = true;
+  try {
+    const result = await youtubeStatus(temp(), { env, store, provider: yt, online: true });
+    assert.equal(result.stage, 'connected');
+  } finally {
+    mock.rotate = false;
+  }
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0][0], 'youtube');
+  assert.notEqual(saved[0][1].refreshToken, record.refreshToken);
+  assert.equal(saved[0][1].account, 'Demo Channel');
+});
+
+// Built at run time, so no credential-shaped value sits in this file.
+const shaped = {
+  clientSecret: () => `GOCSPX-${randomBytes(21).toString('base64url')}`,
+  accessToken: () => `ya29.${randomBytes(30).toString('base64url')}`,
+  refreshToken: () => `1//0${randomBytes(30).toString('base64url')}`,
+  randomValue: () => `Ab9${randomBytes(24).toString('base64url')}Zz1`,
+};
+const project = (files) => {
+  const root = temp();
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(join(root, path, '..'), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return checkWork(root).errors.filter((e) => /looks like/.test(e));
+};
+
+test('check finds credentials in subfolders, channel/, .env and backup files', () => {
+  const values = {
+    'memory/sessions/x.md': `pasted: ${shaped.clientSecret()}`,
+    'channel/profile.md': `access ${shaped.accessToken()}`,
+    'work/a/notes/n.md': `refresh ${shaped.refreshToken()}`,
+    'work/a/idea.json.bak': `{"blocked": "${shaped.clientSecret()}"}`,
+    'memory/.env': `YOUTUBE_CLIENT_SECRET=${shaped.randomValue()}\n`,
+    'channel/platforms/keys.yaml': `token: ${shaped.randomValue()}\n`,
+  };
+  const errors = project(values);
+  for (const file of Object.keys(values)) {
+    assert.ok(errors.some((e) => e.startsWith(`${file}: holds what looks like`)), `${file} not flagged:\n${errors.join('\n')}`);
+  }
+  for (const text of Object.values(values)) {
+    const value = text.match(/(GOCSPX-|ya29\.|1\/\/0|Ab9)[\w-]+/)[0];
+    assert.ok(!errors.join('\n').includes(value), 'the value is never repeated');
+  }
+  assert.ok(errors.some((e) => /^memory\/\.env: holds what looks like a secret value/.test(e)));
+});
+
+test('check does not flag notes that only name a credential field', () => {
+  const errors = project({
+    'memory/decisions.md': 'client_secret: required for desktop clients\nuse client_secret=your-secret-here\n',
+    'channel/profile.md': 'The token: kept in the system keychain. refresh_token = <from connect>\n',
+    'work/a/notes/n.md': 'commit sha: 3f2a9c1e7b4d6f8a0c2e4b6d8f0a1c3e5b7d9f1a\napi_key: ${SHORTFORGE_API_KEY}\npassword = correct-horse-battery-staple\n',
+    'memory/.env.example': 'SHORTFORGE_YOUTUBE_CLIENT_SECRET=\nSHORTFORGE_YOUTUBE_CLIENT_ID=your-client-id-here\n',
+    'work/a/frame.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0x47, 0x4f, 0x43, 0x53]),
+  });
+  assert.deepEqual(errors, []);
+});
