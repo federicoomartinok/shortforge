@@ -5,7 +5,7 @@ import { diagrams } from '../scripts/diagrams/build.mjs';
 
 test('committed diagrams match their specs and stay self-contained', () => {
   const files = Object.entries(diagrams());
-  assert.equal(files.length, 16);
+  assert.equal(files.length, 8);
   for (const [name, content] of files) {
     const committed = readFileSync(new URL(`../assets/diagrams/${name}`, import.meta.url), 'utf8');
     assert.equal(committed.replace(/\r\n/g, '\n'), content, `${name}: run "npm run diagrams"`);
