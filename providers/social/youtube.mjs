@@ -6,6 +6,7 @@
 //            listed (channels.list, playlistItems.list, videos.list)
 //   reply:   comments.insert, one reply per comment
 // Tested only against a local mock (test/fixtures/youtube/google-mock.mjs).
+import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { call, checkUrl, exchange, failure } from './http.mjs';
 import { refresh as oauthRefresh } from './oauth.mjs';
@@ -235,9 +236,13 @@ export function youtubeAt({
     },
 
     /**
-     * Publish: the channel's uploads are listed (newest first) and the video
-     * whose tags hold the key is the one. Reply: our own reply under that
-     * comment, whatever its text. { found: false } only after the whole list.
+     * Publish: the whole list of the channel's uploads is read, and every video
+     * whose tags hold the exact key counts (the key is made from the item id and
+     * the video's hash). One match is found; none is { found: false }; more than
+     * one cannot tell and needs a person. A video YouTube failed to process, or
+     * rejected, holds nothing: if it is the only match, the upload is
+     * { found: false, refused: true }, with no settle time to wait.
+     * Reply: our own reply under that comment, whatever its text.
      */
     async find(key, { accessToken, action = 'publish', target, env }) {
       const options = { accessToken, env };
@@ -245,6 +250,8 @@ export function youtubeAt({
       const channel = await provider.api('channels', { part: 'contentDetails', mine: 'true' }, { ...options, what: 'a lookup' });
       const uploads = channel.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
       if (!uploads) return {};
+      const live = [];
+      const dead = [];
       let pageToken;
       for (let page = 0; page < maxPages; page += 1) {
         const list = await provider.api('playlistItems', {
@@ -253,15 +260,22 @@ export function youtubeAt({
         if (!Array.isArray(list.items)) return {};
         const ids = list.items.map((i) => i.contentDetails?.videoId).filter((v) => ID.test(v ?? ''));
         if (ids.length) {
-          const videos = await provider.api('videos', { part: 'snippet', id: ids.join(','), maxResults: '50' }, { ...options, what: 'a lookup' });
+          const videos = await provider.api('videos', { part: 'snippet,status', id: ids.join(','), maxResults: '50' }, { ...options, what: 'a lookup' });
           if (!Array.isArray(videos.items)) return {};
-          const hit = videos.items.find((v) => v.snippet?.tags?.includes(key) && ID.test(String(v.id)));
-          if (hit) return { found: true, remoteId: hit.id, url: `https://www.youtube.com/watch?v=${hit.id}` };
+          for (const v of videos.items) {
+            if (!Array.isArray(v.snippet?.tags) || !v.snippet.tags.includes(key) || !ID.test(String(v.id))) continue;
+            (['failed', 'rejected'].includes(v.status?.uploadStatus) ? dead : live).push(String(v.id));
+          }
         }
         pageToken = list.nextPageToken;
-        if (!pageToken) return { found: false };
+        if (pageToken) continue;
+        const matches = [...new Set(live)];
+        if (matches.length > 1) return { detail: `${matches.length} videos on YouTube carry this upload's key (${matches.join(', ')}): a person must look; delete the extra ones there, and the next run finds the one left` };
+        if (matches.length === 1) return { found: true, remoteId: matches[0], url: `https://www.youtube.com/watch?v=${matches[0]}` };
+        if (dead.length) return { found: false, refused: true, detail: `YouTube failed to process or rejected the upload (${[...new Set(dead)].join(', ')})` };
+        return { found: false };
       }
-      return {}; // more uploads than this lookup reads
+      return { detail: 'the channel has more uploads than this lookup reads' };
     },
 
     async findReply(parentId, options) {
@@ -292,9 +306,13 @@ export function youtubeAt({
       return { videoId: String(thread.videoId), text };
     },
 
-    async reply({ accessToken, parentId, text, env }) {
+    async reply({ accessToken, parentId, text, approvedSha256, env }) {
       // Only a top-level comment takes a reply; a reply's id has a dot.
       if (!ID.test(parentId ?? '')) throw local('not a top-level YouTube comment id');
+      // The text that leaves is the text a person approved, byte for byte.
+      if (typeof text !== 'string' || createHash('sha256').update(text, 'utf8').digest('hex') !== approvedSha256) {
+        throw local('the reply text is not the approved text');
+      }
       const data = await provider.api('comments', { part: 'snippet' }, {
         accessToken, env, method: 'POST', cost: {}, what: 'a reply', // spent by reserve()
         body: { snippet: { parentId, textOriginal: text } },

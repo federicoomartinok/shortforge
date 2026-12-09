@@ -116,6 +116,10 @@ An `unknown` action is settled by that lookup, on a later run:
   approval of that exact video included;
 - cannot tell, or too soon after sending: it stays `unknown`.
 
+"Too soon" is the network's settle time. It is skipped only when the attempt
+was clearly refused before anything left (the log line says `refused`), or the
+network confirmed it failed: then nothing landed, and it is sent again at once.
+
 It also stays `unknown`, whatever the lookup says, for records written before
 actions had a key, and when a schedule entry says something was sent and no log
 explains it.

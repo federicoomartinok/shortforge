@@ -7,6 +7,12 @@ import { commentsProvider } from '../../providers/comments/index.mjs';
 import { group, readJson } from './items.mjs';
 import { loadValidators } from './schemas.mjs';
 
+// Characters a reader cannot see: direction overrides, zero-width and other
+// format characters, line separators, fillers, and control characters other
+// than a newline or a tab. What a person approves must be what is sent.
+export const INVISIBLE = /[\p{Cf}\p{Zl}\p{Zp}\p{Co}͏ᅟᅠ឴឵ㅤﾠ\u0000-\u0008\u000B-\u001F\u007F-\u009F]/u;
+export const visible = (text) => String(text).replace(new RegExp(INVISIBLE.source, 'gu'), '');
+
 // Text that addresses an agent or asks for an action. A heuristic: it will miss
 // some, which is why every draft still waits for a person.
 const INSTRUCTION = [
