@@ -221,7 +221,9 @@ async function main() {
       if (!items.length) return console.log('no work items');
       for (const i of items) {
         const blocked = i.blocked ? `  BLOCKED: ${i.blocked}` : '';
-        console.log(`${i.id}  ${i.step}  owner=${i.owner ?? '-'}${blocked}  [${i.artifacts.join(', ')}]`);
+        // A run that stopped at a cap or stalled is never shown as done.
+        const outcome = i.outcome ? `  ended=${i.outcome}` : '';
+        console.log(`${i.id}  ${i.step}${outcome}  owner=${i.owner ?? '-'}${blocked}  [${i.artifacts.join(', ')}]`);
       }
       return;
     }

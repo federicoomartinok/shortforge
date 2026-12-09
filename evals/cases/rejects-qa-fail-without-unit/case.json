@@ -1,0 +1,5 @@
+{
+  "description": "A failed blind QA that does not say which unit to redo.",
+  "expect": "fail",
+  "errorMatches": "names no unit to redo"
+}

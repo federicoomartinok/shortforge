@@ -9,10 +9,10 @@ orchestrator saves it unchanged, so the role stays the owner. Within one item,
 | Path | Writer | How |
 |---|---|---|
 | `work/<id>/state.json` | orchestrator | writes |
-| `work/<id>/idea.json` | orchestrator | saves the idea the human picked |
+| `work/<id>/idea.json` | orchestrator | saves the idea the researcher proposes, before the human picks |
 | `work/<id>/research.json` | researcher | returns; orchestrator saves |
 | `work/<id>/script.json` | scriptwriter | writes |
-| `work/<id>/render-plan.json` | shortforge | `shortforge render`; the scriptwriter may edit layers |
+| `work/<id>/render-plan.json` | scriptwriter | writes layers; `shortforge render` fills in timing and keeps them |
 | `work/<id>/qa-report.json` | blind-qa | returns; orchestrator saves |
 | `work/<id>/replies.json` | community | writes drafts after `shortforge comments triage` |
 | `work/<id>/metrics.json` | shortforge | `shortforge metrics import` |

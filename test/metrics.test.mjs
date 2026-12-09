@@ -50,7 +50,7 @@ test('demo exports: import, weekly report and lessons, end to end', async (t) =>
   assert.equal(learn(root, 'venus-day').length, 1);
   assert.equal(learn(root, 'venus-day').length, 0, 'no duplicates');
   const lessons = readFileSync(join(root, 'memory/lessons.md'), 'utf8');
-  assert.match(lessons, /^- 2026-01-27: Open on the paradox\. ## Not a heading elsewhere Evidence: .* Item: \[\[venus-day\]\]$/m);
+  assert.match(lessons, /^- 2026-01-27: Open on the paradox\. ## Not a heading elsewhere Evidence: .* Review by: 2026-04-27\. Item: \[\[venus-day\]\]$/m);
   assert.doesNotMatch(lessons, /^## |\[\[elsewhere/m);
 
   const { path } = report(root, { until: '2026-01-27' });

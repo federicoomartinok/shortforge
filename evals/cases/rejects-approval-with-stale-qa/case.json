@@ -1,0 +1,11 @@
+{
+  "description": "An approval backed by a blind QA of an earlier render.",
+  "fixture": {
+    "item": "demo",
+    "lufs": -14,
+    "seconds": 4,
+    "approve": true
+  },
+  "expect": "fail",
+  "errorMatches": "not about the approved video"
+}
