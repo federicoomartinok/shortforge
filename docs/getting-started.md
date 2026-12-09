@@ -33,8 +33,9 @@ shortforge doctor
 ```
 
 `init` creates your project, and `doctor` tells you whether it is set up
-correctly. Keep only the tools you use in the `--tool` list; for Antigravity,
-use `gemini`. If you want linked notes for Obsidian, add `--memory obsidian` to
+correctly. Keep only the tools you use in the `--tool` list. The names are
+`claude`, `codex`, `gemini`, `cursor`, `opencode`, `devin` (also Windsurf) and
+`copilot`, or `all`; for Antigravity, use `gemini`. If you want linked notes for Obsidian, add `--memory obsidian` to
 this first `init` ([why](memory.md#using-obsidian-optional)).
 
 Then describe your channel (name, tone, language) in `channel/profile.md`, open
@@ -79,7 +80,7 @@ shortforge render glass-rain --dir examples/demo-channel --tts kokoro
 | Command | What it does |
 |---|---|
 | `init` | Creates a project. Never overwrites your files. |
-| `sync --tool claude,codex,gemini` | Writes each tool's files. With `--check` it only reports what is out of date. |
+| `sync --tool claude,cursor` (or `all`) | Writes each tool's files. With `--check` it only reports what is out of date. |
 | `doctor` | Checks your setup, tries the hooks and finds outdated files. |
 | `render <id>` | Builds the video in `work/<id>/out/`: the mp4, a cover, a sheet of still frames and the position of every text. |
 | `qa-prep <id>` | Copies what the blind reviewer may see into `work/<id>/qa-input/`. |

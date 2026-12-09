@@ -9,7 +9,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/hooks/run.mjs\" claude pre"
+            "command": "node -e \"const p=require('path'),f=require('fs');let d=process.env.CLAUDE_PROJECT_DIR||process.cwd();while(!f.existsSync(p.join(d,'hooks','run.mjs'))&&d!==p.dirname(d))d=p.dirname(d);import(require('url').pathToFileURL(p.join(d,'hooks','run.mjs')))\" claude pre"
           }
         ]
       }
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/hooks/run.mjs\" claude pre"
+            "command": "node -e \"const p=require('path'),f=require('fs');let d=process.env.CLAUDE_PROJECT_DIR||process.cwd();while(!f.existsSync(p.join(d,'hooks','run.mjs'))&&d!==p.dirname(d))d=p.dirname(d);import(require('url').pathToFileURL(p.join(d,'hooks','run.mjs')))\" claude pre"
           }
         ]
       }
@@ -31,7 +31,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/hooks/run.mjs\" claude post"
+            "command": "node -e \"const p=require('path'),f=require('fs');let d=process.env.CLAUDE_PROJECT_DIR||process.cwd();while(!f.existsSync(p.join(d,'hooks','run.mjs'))&&d!==p.dirname(d))d=p.dirname(d);import(require('url').pathToFileURL(p.join(d,'hooks','run.mjs')))\" claude post"
           }
         ]
       }

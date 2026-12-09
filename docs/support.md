@@ -14,8 +14,8 @@ The instructions are written once, in a shared core:
 - schemas, which describe the artifacts;
 - **hooks**: small scripts that your AI tool runs before or after an action, to
   block it or warn you. For example, they block common ways of playing sound on
-  your computer or editing your approval. `sync` sets them up for Claude Code,
-  Codex, Gemini CLI and Antigravity CLI; other tools rely on the instructions.
+  your computer or editing your approval. `sync` sets them up for every tool
+  below.
 
 Each AI tool expects its files in its own places. `shortforge sync` writes them
 for you from the shared core. The part that does this for one tool is called an
@@ -32,40 +32,123 @@ flowchart LR
   end
   K --> S(["shortforge sync"])
   R --> S
+  H --> S
   S --> CC["Claude Code<br/>.claude/"]
   S --> CX["Codex<br/>.codex/"]
-  S --> GM["Gemini CLI<br/>.gemini/"]
-  S --> AG["Antigravity<br/>.agents/agents/"]
-  A -. read directly .-> CC & CX & GM & AG
-  H -. run by each tool .-> CC & CX & GM & AG
+  S --> GM["Gemini CLI, Antigravity<br/>.gemini/ .agents/"]
+  S --> CU["Cursor<br/>.cursor/"]
+  S --> OC["OpenCode<br/>.opencode/"]
+  S --> DV["Devin / Windsurf<br/>.devin/"]
+  S --> CP["Copilot<br/>.github/"]
+  A -. read directly .-> CC & CX & GM & CU & OC & DV & CP
 ```
+
+`shortforge sync --tool all` covers the seven; or name them: `claude`, `codex`,
+`gemini`, `cursor`, `opencode`, `devin`, `copilot`.
 
 ## What is generated and tested
 
-What `sync` generates. "Tested" means with simulated events in `test/`, not a
-live session, unless stated.
+"Live" means seen in a real session of that tool. "Simulated" means tests in
+`test/` that feed the generated files events shaped as the tool documents them.
+"Native" means the tool's docs say it reads the file itself, so `sync` writes
+nothing; this was not tried live.
 
-Live so far, all in Claude Code: the hook runs and `eval --tool` listed below, and
-the `blind-qa` subagent being denied `script.json`. Cursor, OpenCode, Devin/Windsurf and Copilot have no adapter yet.
+Live so far, all in Claude Code (2.1.337, Windows): hooks, `eval --tool` and the
+`blind-qa` subagent being denied `script.json`. None of the other tools has been
+run.
 
 | | Claude Code | Codex | Gemini CLI | Antigravity CLI |
 |---|---|---|---|---|
-| Rules | `CLAUDE.md` imports `AGENTS.md` | reads `AGENTS.md` | `context.fileName` | reads `AGENTS.md` (unverified) |
-| Skills | `.claude/skills/` | reads `.agents/skills/` | reads `.agents/skills/` | reads `.agents/skills/` (unverified) |
+| Rules | `CLAUDE.md` imports `AGENTS.md` | native | `context.fileName` | native (unverified) |
+| Skills | `.claude/skills/` | native | native | native (unverified) |
 | Agents | `.claude/agents/*.md` | `.codex/agents/*.toml` | `.gemini/agents/*.md` | `.agents/agents/*.md` (unverified) |
-| Hooks | `.claude/settings.json` | `.codex/hooks.json` | `.gemini/settings.json` | `.agents/hooks.json` (with `--tool gemini`) |
+| Hooks | `.claude/settings.json`: live | `.codex/hooks.json`: simulated | `.gemini/settings.json`: simulated | `.agents/hooks.json` (with `--tool gemini`): simulated |
+| `eval --tool` | live | not verified | not verified | not implemented |
 
-## What was verified
+| | Cursor | OpenCode | Devin / Windsurf | GitHub Copilot |
+|---|---|---|---|---|
+| Rules | native [1] | native [4] | native [7] | native [10] |
+| Skills | native [2] | native [5] | native [8] | native [11] |
+| Agents | `.cursor/agents/*.md` (`readonly`) [3] | `.opencode/agents/*.md` (`permission`) [6] | `.devin/agents/*.md` (`allowed-tools`), experimental in Devin [9] | `.github/agents/*.agent.md` (`tools`) [12] |
+| Hooks | `.cursor/hooks.json` (shell, read, write, delete, search): simulated [13] | `.opencode/plugins/shortforge.js`: simulated [14] | `.devin/hooks.v1.json`: simulated [15] | `.github/hooks/shortforge.json`: simulated [16] |
+| Blind review isolation | not supported: file hooks do not name the caller [13] | simulated [14] | not supported: payload does not name the caller [15] | simulated, see below [16] |
+| Broken-encoding warning | not supported: `afterFileEdit` takes no output [13] | simulated, V1 plugin API only | simulated | simulated |
+| `eval --tool` | not implemented | not implemented | not implemented | not implemented |
 
-| Tool | Hooks | `eval --tool` |
+Not verified, tool by tool:
+
+- **Arguments of file tools.** Cursor (`Write`, `Delete`), Devin (all file
+  tools) and Copilot (`edit`, `create`, `apply_patch`) do not document them.
+  The guard accepts `file_path`, `filePath`, `path` and `target_file`, and
+  **blocks a write in which it finds none**. If every write is blocked, that is
+  the cause: please report the tool and version. The same holds for the folder
+  a search names: under another argument name it is not checked.
+- **Patches.** Only the `*** ... File:` format is understood; any other patch is
+  blocked.
+- **Copilot isolation** assumes `agentType` carries the agent's name; the docs
+  only say it is reported "when known".
+- **Shell and working directory** of hook commands are not documented for every
+  tool. The commands use no shell variables. On Windows they were run through
+  `powershell.exe` with simulated events, not through the tools.
+- **VS Code** shares Copilot's formats. Its docs list only `.github/skills/` for
+  its Copilot harness, so reading `.agents/skills/` there is unverified.
+- **Grok Build.** Cursor's docs now live under Grok Build as its "Agents Window",
+  which is what the Cursor column covers. For the `grok` terminal tool only
+  `AGENTS.md` is documented well enough to rely on
+  (https://docs.grok.com/build/features/project-rules); its agent format and
+  hook payloads are not, so nothing is claimed.
+- **Windsurf** is covered as Devin Desktop with its Devin Local agent
+  (https://docs.devin.ai/desktop/devin-local/customizations). The legacy Cascade
+  agent: not supported.
+
+Things to know when you sync several tools:
+
+- Cursor, Devin and Copilot also load `.claude/settings.json`, so with `claude`
+  synced too, both guards run.
+- Devin reads `.agents/agents/` too, which `--tool gemini` fills with agents that
+  have no tool limits. Which of two same-named agents wins is not documented.
+- Copilot's cloud agent only sees committed files: commit `.github/` and
+  `hooks/` if you use it.
+- OpenCode and Copilot expect their own model names in `shortforge.config.yaml`.
+  Copilot's cloud agent may ignore `model`.
+- A project created by an older version needs the current `hooks/` folder; `sync`
+  stops and says so.
+
+Sources (read 2026-12-08):
+
+1. https://docs.grok.com/build/agents-window/rules
+2. https://docs.grok.com/build/agents-window/skills
+3. https://docs.grok.com/build/agents-window/subagents
+4. https://opencode.ai/docs/rules/
+5. https://opencode.ai/docs/skills/
+6. https://opencode.ai/docs/agents/ and https://opencode.ai/docs/migrate-v1
+7. https://docs.devin.ai/cli/extensibility/rules
+8. https://docs.devin.ai/cli/extensibility/skills/overview
+9. https://docs.devin.ai/cli/subagents
+10. https://docs.github.com/en/copilot/reference/custom-instructions-support
+11. https://docs.github.com/en/copilot/concepts/agents/about-agent-skills
+12. https://docs.github.com/en/copilot/reference/custom-agents-configuration
+13. https://docs.grok.com/build/agents-window/hooks (cursor.com/docs redirects there)
+14. https://opencode.ai/docs/plugins/ and https://github.com/anomalyco/opencode/blob/v1.19.6/packages/plugin/src/index.ts
+15. https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks
+16. https://docs.github.com/en/copilot/reference/hooks-configuration
+
+## MCP
+
+ShortForge ships no MCP server yet, so `sync` writes no MCP configuration for any
+tool. When it does, these are the project files to generate:
+
+| Tool | File | Source |
 |---|---|---|
-| Claude Code | simulated events, plus live runs (2.1.337, Windows): shell, Write and Monitor | run live |
-| Codex | simulated events only | not verified |
-| Gemini CLI | simulated events only | not verified |
-| Antigravity CLI | simulated events only | not implemented |
+| Claude Code | `.mcp.json` | https://code.claude.com/docs/en/mcp |
+| Codex | `.codex/config.toml` | https://learn.chatgpt.com/docs/extend/mcp |
+| Gemini CLI | `.gemini/settings.json` | https://geminicli.com/docs/tools/mcp-server/ |
+| Cursor | `.cursor/mcp.json` | https://docs.grok.com/build/agents-window/mcp |
+| OpenCode | `opencode.json` | https://opencode.ai/docs/mcp-servers/ |
+| Devin / Windsurf | `.devin/mcp_config.json` | https://docs.devin.ai/cli/extensibility/mcp/configuration |
+| Copilot CLI | `.mcp.json` or `.github/mcp.json` (cloud agent: repository settings) | https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers |
 
-Simulated events follow each tool's documented payload; the URLs are in
-`test/hook-events.test.mjs`.
+The first three links were not re-read for this table.
 
 ## Approval
 
@@ -89,7 +172,9 @@ without the key, such as CI, cannot verify an approval and rejects it.
 
 ## Limits
 
-- Codex and Gemini ask you to trust project hooks before running them.
+- Codex, Gemini, Cursor, Devin and Copilot ask you to trust the project or its
+  hooks before running them.
+- OpenCode only logs a plugin that fails to load, and carries on unguarded.
 - Antigravity's docs do not say which folder a hook command runs in, nor what
   happens when it crashes. The command assumes it starts inside the project.
 - Shell writes are matched by pattern. `cd work/<id>/out` followed by a relative
@@ -97,11 +182,11 @@ without the key, such as CI, cannot verify an approval and rejects it.
 - Hooks are a guardrail, not a security boundary: a determined shell command can
   get around a pattern match. `shortforge check` verifies approvals and hashes.
 - `access` limits the tools of a subagent. It does not limit the main agent.
-- Blind review isolation is **enforced only in Claude Code**, where the hook knows
-  the calling subagent is `blind-qa` and denies reads outside
-  `work/<id>/qa-input/`. Codex and Gemini do not report the caller to hooks, so
-  there it relies on instructions. The work item id in the path can hint at the
-  topic.
+- Blind review isolation is **seen working only in Claude Code**, where the hook
+  knows the calling subagent is `blind-qa` and denies reads outside
+  `work/<id>/qa-input/`. In OpenCode and Copilot it is simulated only. The other
+  tools do not report the caller, so there it relies on instructions. The work
+  item id in the path can hint at the topic.
 - `sync` never overwrites a file it did not generate. If you already have a
   `.claude/settings.json`, move your settings to `.claude/settings.local.json`.
 
@@ -114,4 +199,9 @@ in:  { "event": "pre-shell|pre-read|pre-write|post-write", "cwd", "agent"?, "com
 out: { "decision": "allow|warn|block", "reason"? }     exit code 2 when blocking
 ```
 
-`hooks/run.mjs` translates each tool's payload to this and back.
+`hooks/run.mjs` translates each tool's payload to this and back;
+`hooks/opencode.mjs` does the same for OpenCode, which runs plugins.
+
+For Claude Code a block is a JSON `permissionDecision: "deny"`
+(https://code.claude.com/docs/en/hooks#pretooluse-decision-control), which also
+works through PowerShell; outside Windows it exits 2 as well.

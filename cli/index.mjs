@@ -16,7 +16,8 @@ const HELP = `shortforge <command> [--dir <project>]
 
   init [--tool <list>]        create a project (never overwrites files)
        [--memory obsidian]    wikilinked memory notes, openable as a vault
-  sync --tool <list>|--all    generate files for ${TOOLS.join(', ')}
+  sync --tool <list>|all      generate files for
+       ${TOOLS.join(', ')}
        [--check]              only compare; exit 1 if anything is out of date
   doctor                      check the setup, the hooks and generated files
   render <id> [--tts silent|kokoro] [--voice <name>]
@@ -53,7 +54,7 @@ async function main() {
   if (values.help || !command) return console.log(HELP);
 
   const root = resolve(values.dir);
-  const tools = values.all ? TOOLS : (values.tool ?? '').split(',').map((t) => t.trim()).filter(Boolean);
+  const tools = values.all || values.tool === 'all' ? TOOLS : (values.tool ?? '').split(',').map((t) => t.trim()).filter(Boolean);
 
   const runSync = (check) => {
     const r = sync(root, tools, { check });

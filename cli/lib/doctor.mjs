@@ -5,7 +5,11 @@ import { encoders, shortcomings, version } from '../../engine/ffmpeg.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
 import { sync, TOOLS } from './sync.mjs';
 
-const GENERATED = { claude: '.claude/settings.json', codex: '.codex/hooks.json', gemini: '.gemini/settings.json' };
+const GENERATED = {
+  claude: '.claude/settings.json', codex: '.codex/hooks.json', gemini: '.gemini/settings.json',
+  cursor: '.cursor/hooks.json', opencode: '.opencode/plugins/shortforge.js',
+  devin: '.devin/hooks.v1.json', copilot: '.github/hooks/shortforge.json',
+};
 const warning = (message) => Object.assign(new Error(message), { warning: true });
 
 export function doctor(root) {
@@ -50,10 +54,11 @@ export function doctor(root) {
     const runner = join(root, 'hooks', 'run.mjs');
     if (!existsSync(runner)) throw new Error('hooks/run.mjs is missing');
     const probe = (command) => spawnSync(process.execPath, [runner, 'claude', 'pre'], {
-      input: JSON.stringify({ cwd: root, tool_name: 'Bash', tool_input: { command } }),
-    }).status;
-    if (probe('ffplay x.mp4') !== 2) throw new Error('the media guard did not block');
-    if (probe('git status') !== 0) throw new Error('the guard blocked a harmless command');
+      input: JSON.stringify({ cwd: root, tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8',
+    });
+    if (!probe('ffplay x.mp4').stdout.includes('"permissionDecision":"deny"')) throw new Error('the media guard did not block');
+    const harmless = probe('git status');
+    if (harmless.status !== 0 || harmless.stdout) throw new Error('the guard blocked a harmless command');
     return 'block and allow both work';
   });
 
