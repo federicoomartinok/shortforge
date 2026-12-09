@@ -62,6 +62,12 @@ function corpus() {
       `case x in x) echo "${send}" | bash;; esac`, `rg -C2 x; ${send}`, `rsync -rt a b && ${send}`,
     );
   }
+  // A send or a download inside a group with redirections.
+  for (const redirect of ['2>/dev/null', '>&2', '2>&1', '</dev/null']) {
+    for (const sink of ['bash', 'sh', 'pwsh', 'node']) {
+      out.push(`(curl u ${redirect}) | ${sink}`, `{ curl -X POST ${U} ${redirect}; } | ${sink}`, `((shortforge publish a ${redirect})) | ${sink}`);
+    }
+  }
   return [...out, ...FIXED, ...METHOD_GET, ...MUST_BLOCK, ...MUST_ALLOW];
 }
 
