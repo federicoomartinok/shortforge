@@ -14,12 +14,12 @@ export function parse(text, powershell, { marks = false } = {}) {
   let i = 0;
   let substitutions = 0;
 
-  const inner = (close, depth, opening) => {
+  const inner = (close, depth, opening, substitution = false) => {
     if (depth > 6) throw new Unreadable('nested too deeply');
     substitutions += 1;
-    if (marks) found.push({ open: true });
+    if (marks) found.push({ open: true, piped: opening === '|' });
     read(close, depth + 1, opening);
-    if (marks) found.push({ close: true });
+    if (marks) found.push({ close: true, substitution });
     return '$()';
   };
 
@@ -30,6 +30,8 @@ export function parse(text, powershell, { marks = false } = {}) {
     let started = false;
     let braces = 0;
     let groups = 0;
+    // Open "case" blocks, where a lone ")" ends a pattern.
+    let cases = 0;
     const heredocs = [];
     const add = (value) => { token += value; started = true; };
     let redirects = [];
@@ -38,7 +40,11 @@ export function parse(text, powershell, { marks = false } = {}) {
     const finish = () => {
       if (!started) return;
       if (redirect) redirects.push({ op: redirect, target: token });
-      else tokens.push(token);
+      else {
+        if (marks && token === 'case' && tokens.every((word) => /^(?:do|then|else)$/.test(word))) cases += 1;
+        if (marks && token === 'esac' && cases) cases -= 1;
+        tokens.push(token);
+      }
       redirect = null;
       token = '';
       started = false;
@@ -61,6 +67,7 @@ export function parse(text, powershell, { marks = false } = {}) {
     for (; i < text.length; i += 1) {
       const c = text[i];
       const next = text[i + 1];
+      if (c === ')' && cases) { split(); continue; }
       if (c === close && !(close === '}' && braces)) { split(); return; }
       if ((c === '\\' && !powershell) || (c === '`' && powershell)) {
         if (next === undefined) throw new Unreadable('ends in an escape');
@@ -94,16 +101,16 @@ export function parse(text, powershell, { marks = false } = {}) {
       } else if (c === '(') {
         i += 1;
         // "| ( bash )" reads the pipe too.
-        add(inner(')', depth, tokens.length || started ? '' : before));
+        add(inner(')', depth, tokens.length || started ? '' : before, token.endsWith('$')));
       } else if (c === ')') throw new Unreadable('unbalanced parenthesis');
       else if (c === '`') {
         i += 1;
-        add(inner('`', depth));
+        add(inner('`', depth, undefined, true));
       } else if (c === '@' && next === '{') {
         braces += 1;
         add('@{');
         i += 1;
-      } else if (c === '{' && !started && !(marks && !powershell && /[^\s]/.test(next ?? ' '))) { groups += 1; split(); } else if (c === '}' && braces) { braces -= 1; add(c); } else if (c === '}' && (groups || !started)) { groups -= 1; split(); }
+      } else if (c === '{' && !started && !(marks && !powershell && /[^\s]/.test(next ?? ' '))) { groups += 1; split(); if (marks) found.push({ brace: 1, piped: before === '|' }); } else if (c === '}' && braces) { braces -= 1; add(c); } else if (c === '}' && (groups || !started)) { groups -= 1; split(); if (marks) found.push({ brace: -1 }); }
       else if (marks && (c === '>' || (c === '<' && !(next === '<' && text[i + 2] !== '<')))) {
         // "2>", "*>" and "&>" belong to the operator, not to the words.
         if (/^(?:\d|\*|&)$/.test(token)) { token = ''; started = false; } else finish();

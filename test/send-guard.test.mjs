@@ -49,6 +49,25 @@ function corpus() {
       for (const pre of ['', 'echo a; ', '# it\'s\n']) for (const tail of ['', ' 2>&1', ' $(x)']) out.push(`${pre}${program} ${words}${tail}`);
     }
   }
+  // Fed to node, sed or a compound command.
+  for (const send of [`curl -X POST ${U}`, 'shortforge publish a']) {
+    for (const feeder of ['node --input-type module', 'node /dev/fd/0', 'tsx', 'sed -n e', 'sed e', 'if true; then bash; fi', '{ true; bash; }']) {
+      out.push(`${feeder} <<EOF\n${send}\nEOF`, `cat <<EOF | ${feeder}\n${send}\nEOF`);
+    }
+  }
+  // Sends fed from inside a compound command, and searches with options.
+  for (const send of [`curl -X POST ${U}`, 'shortforge publish a']) {
+    out.push(
+      `echo ls; for i in 1; do echo "${send}" | bash; done`, `echo ls; if true; then echo "${send}" | bash; fi`, `echo ls; { echo "${send}"; } | sh`,
+      `case x in x) echo "${send}" | bash;; esac`, `rg -C2 x; ${send}`, `rsync -rt a b && ${send}`,
+    );
+  }
+  // A send or a download inside a group with redirections.
+  for (const redirect of ['2>/dev/null', '>&2', '2>&1', '</dev/null']) {
+    for (const sink of ['bash', 'sh', 'pwsh', 'node']) {
+      out.push(`(curl u ${redirect}) | ${sink}`, `{ curl -X POST ${U} ${redirect}; } | ${sink}`, `((shortforge publish a ${redirect})) | ${sink}`);
+    }
+  }
   return [...out, ...FIXED, ...METHOD_GET, ...MUST_BLOCK, ...MUST_ALLOW];
 }
 

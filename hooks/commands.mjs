@@ -21,13 +21,21 @@ const RUNNERS = /^(?:docker|podman|kubectl|ssh|su|chroot|nsenter|lxc|vagrant)$/;
 const DATA = /^(?::|true|cat|tee|grep|egrep|fgrep|rg|sed|awk|jq|yq|git|gh|curl|wget|wc|sort|uniq|head|tail|tr|cut|diff|read|mapfile|readarray|base64|xxd|column|nl|rev|envsubst|echo|printf|less|more|set-content|add-content|out-file|tee-object|write-output|select-string|convertfrom-json)$/;
 const STDIN = /^(?:-|\/dev\/stdin|\/dev\/fd\/0|\/proc\/self\/fd\/0)$/;
 const OTHER_SHELLS = /^(?:su|fish|ksh|ash|csh|tcsh|parallel|\$\{?(?:shell|0)\}?)$/;
-const CODE = /^(?:node|deno|bun|python[\d.]*|py|ruby|perl)$/;
+const CODE = /^(?:node|nodejs|tsx|ts-node|deno|bun|python[\d.]*|py|ruby|perl)$/;
+// Commands that hold others, so what feeds one feeds all of them.
+const OPENS = /^(?:if|while|until|for|select|case)$/;
+const CLOSES = /^(?:fi|done|esac)$/;
+// Keywords that run nothing themselves.
+const HEADERS = /^(?:fi|done|esac|for|select|case)$/;
+// Words that may stand before a command inside a compound one.
+const KEYWORDS = /^(?:do|then|else|elif|if|while|until|!)$/;
+// Commands that add nothing to what a group pipes on.
+const SILENT = /^(?:fi|done|esac|for|select|case|true|false|:|test|\[|\[\[|read|exit|break|continue)?$/;
 const SHELL_NAMED = /\b(?:bash|sh|zsh|dash|pwsh|powershell|source|iex)\b/i;
 // A command whose name only exists at run time.
 const HIDDEN_COMMAND = /(?:^|[;&|\n]|\bthen\b|\bdo\b)[ \t]*"?(?:\$\(|`|\$\{?[A-Za-z_@*0-9]\w*\}?(?![\w}])(?![ \t]*[-+*/]?=|[.[:]))/;
 // Code for node, python and the like that could change files or run programs.
 const CODE_CHANGES = /writeFile|appendFile|createWriteStream|truncate|unlink|rmSync|rmdir|rmtree|renameSync|\.rename\(|copyFile|cpSync|write_text|write_bytes|child_process|subprocess|shutil|\bos\.(?:remove|replace|rename|system|popen|exec\w*|spawn\w*)|\bopen\s*\([^)\n]*,\s*(?:mode\s*=\s*)?['"][^'"]*[wax+]|__import__|\b(?:eval|exec|execSync|spawnSync|spawn)\s*\(|\bfs\.(?:rm|rename|cp|write|open)\b|File\.(?:delete|write|rename)|(?:^|[;&|\n])[ \t]*(?:rm|del|rmdir|mv|remove-item|move-item)[ \t]/i;
-const INTERPRETERS = /^(?:node|deno|bun|python3?|py|ruby|perl|pwsh|powershell)$/;
 const WRAPPERS = /^(?:wsl|stdbuf|setsid|chronic|bunx|--|sudo|doas|nohup|env|exec|call|npx|time|timeout|nice|busybox|command|builtin|then|do|else|elif|if|while|until|!|&)$/;
 // The options of each wrapper that take the next word as their value.
 const WRAPPER_VALUES = { sudo: /^-[ugpCrtU]$/, doas: /^-[uC]$/, nice: /^-n$/, timeout: /^-[sk]$/, xargs: /^-[InPLdEas]$/, env: /^-[uC]$/ };
@@ -285,20 +293,30 @@ function script(text, cwds, context, surely = true) {
   inspect(unquoted(text), cwds, context.depth + 1);
 }
 
-// What a command pipes on, when it is written out in the line itself.
-function written({ words, heredoc }) {
+// What a command pipes on, when it is fully written out in the line itself. A
+// group carries the text already worked out.
+function written(source) {
+  if (!source.words) return source.text;
+  const { heredoc } = source;
+  let { words } = source;
+  while (KEYWORDS.test(words[0] ?? '')) words = words.slice(1);
   const name = base(words[0] ?? '');
   if (heredoc !== undefined) return name === 'cat' && words.length === 1 ? heredoc : null;
-  if (/^(?:echo|printf|write-output)$/.test(name)) return words.slice(1).filter((word) => !/^-[neE]+$/.test(word)).join(' ').replaceAll('\\n', '\n');
+  let text;
+  if (/^(?:echo|printf|write-output)$/.test(name)) text = words.slice(1).filter((word) => !/^-[neE]+$/.test(word)).join(' ').replaceAll('\\n', '\n');
   // In PowerShell a quoted string on its own is passed along.
-  return words.length === 1 && /\s/.test(words[0]) ? words[0] : null;
+  else if (words.length === 1 && /\s/.test(words[0])) [text] = words;
+  else return null;
+  // A variable, a substitution, a format or an escape is only known at run time.
+  if (text.includes('$') || /\\[0-7xucU]/.test(text) || (name === 'printf' && /%[^%]/.test(words[1] ?? ''))) return null;
+  return text;
 }
 
 // The text a command is fed on standard input: a string, null when it cannot be
 // read, or undefined when nothing is fed.
 function input(context) {
   const here = context.redirects.find((redirect) => redirect.op === '<<<');
-  if (here) return here.target;
+  if (here) return here.target.includes('$') ? null : here.target;
   if (context.heredoc !== undefined) return context.heredoc;
   if (context.redirects.some((redirect) => redirect.op === '<')) return null;
   if (context.piped) return context.upstream ? written(context.upstream) : null;
@@ -370,18 +388,108 @@ function code(name, args, context) {
   let operand;
   let given = false;
   for (let i = 0; i < args.length && operand === undefined; i += 1) {
-    if (/^(?:-e|-p|-c|-m|--eval|--print)$/.test(args[i])) given = true;
-    if (/^(?:-W|-X|-r|--require|--import)$/.test(args[i])) i += 1;
+    if (/^(?:-e|-p|-pe|-c|-m|--eval|--print)(?:=|$)/.test(args[i])) given = true;
+    if (/^(?:-W|-X|-r|-C|--require|--import|--input-type|--loader|--experimental-loader|--conditions|--env-file|--title)$/.test(args[i])) i += 1;
     else if (!args[i].startsWith('-') || args[i] === '-') operand = args[i];
   }
-  const reads = !given && (operand === undefined || operand === '-' || operand === '/dev/stdin');
-  if (!reads && !inline(context)) return;
+  // A plain pipe into a named script file, or beside "-e" code, is data.
+  const named = given || /\.(?:[mc]?[jt]sx?|py|rb|pl)$/i.test(operand ?? '');
+  if (named && !inline(context) && !args.some((arg) => STDIN.test(arg))) return;
   const text = input(context);
   if (text === undefined) return;
-  if (text === null) throw unknown(`"${name}" reads its program from a file, a download or another program`);
+  if (text === null) {
+    const reads = args.some((arg) => STDIN.test(arg)) || (!given && operand === undefined);
+    if (reads) throw unknown(`"${name}" reads its program from a file, a download or another program`);
+    return;
+  }
+  // Text written into the line is judged whatever the options say.
   if (CODE_CHANGES.test(text) || SECRET_NAME.test(text) || SENSITIVE.test(text) || PROTECTED_NAME.test(text)) {
     throw unknown(`the program fed to "${name}" could change protected files; save it as a file and name it`);
   }
+}
+
+// Reads a sed script once, left to right, for the commands that run others:
+// "e", "e command" and the "e" flag of "s".
+function sedCommands(text) {
+  let i = 0;
+  const found = { flag: false, lines: false, commands: [] };
+  const skip = (pattern) => { while (i < text.length && pattern.test(text[i])) i += 1; };
+  // Up to the closing delimiter; a delimiter inside "[...]" does not close.
+  const part = (delimiter, pattern) => {
+    let set = false;
+    for (; i < text.length; i += 1) {
+      if (text[i] === '\\') i += 1;
+      else if (pattern && !set && text[i] === '[') {
+        set = true;
+        if (text[i + 1] === '^') i += 1;
+        if (text[i + 1] === ']') i += 1;
+      } else if (set && text[i] === ']') set = false;
+      else if (!set && text[i] === delimiter) break;
+    }
+    i += 1;
+  };
+  while (i < text.length) {
+    skip(/[\s;{}]/);
+    // The address: numbers, "$", /regex/ or \cregexc, with ",", "~", "+" and "!".
+    for (;;) {
+      skip(/[ \t\d$,~+!IM]/);
+      if (text[i] === '/') { i += 1; part('/', true); } else if (text[i] === '\\') { i += 2; part(text[i - 1], true); } else break;
+    }
+    const command = text[i];
+    i += 1;
+    if (command === 's' || command === 'y') {
+      const delimiter = text[i];
+      i += 1;
+      part(delimiter, command === 's');
+      part(delimiter, false);
+      const start = i;
+      skip(/[^;}\n]/);
+      const flags = text.slice(start, i).split(/\bw/)[0];
+      if (command === 's' && flags.includes('e')) found.flag = true;
+    } else if (command === 'e') {
+      const start = i;
+      skip(/[^\n;}]/);
+      if (!text.slice(start, i).trim()) found.lines = true;
+      else {
+        skip(/[^\n]/);
+        found.commands.push(text.slice(start, i).trim());
+      }
+    } else if (command && /[aicrRwW#]/.test(command)) skip(/[^\n]/);
+    else if (command && /[btT:]/.test(command)) skip(/[^\n;]/);
+  }
+  return found;
+}
+
+// Returns true when what sed or awk is fed gets run as commands.
+function runsItsInput(name, args, cwds, context) {
+  if (/^(?:g|m|n)?awk$/.test(name)) {
+    let runs = false;
+    for (const arg of args.map(unquoted)) {
+      if (/\|[ \t]*"(?:\/bin\/)?(?:ba|z)?sh"/.test(arg)) runs = true;
+      // A command written out in full is judged; one built from input is not known.
+      for (const call of arg.matchAll(/\bsystem[ \t]*\([ \t]*("(?:\\.|[^"\\])*"[ \t]*\))?/g)) {
+        if (call[1]) script(call[1].slice(1, call[1].lastIndexOf('"')), cwds, context);
+        else runs = true;
+      }
+    }
+    return runs;
+  }
+  if (name !== 'sed' && name !== 'gsed') return false;
+  const given = args.flatMap((arg, i) => {
+    const attached = arg.match(/^(?:--expression=|-[a-zA-Z]*e(?=.))(.*)$/s);
+    if (attached) return [attached[1]];
+    return /^(?:-[a-zA-Z]*e|--expression)$/.test(arg) ? [args[i + 1] ?? ''] : [];
+  });
+  const fromFile = args.some((arg) => /^-[a-zA-Z]*f|^--file/.test(arg));
+  const scripts = given.length || fromFile ? given : args.filter((arg) => !arg.startsWith('-')).slice(0, 1);
+  let runs = false;
+  for (const text of scripts.map(unquoted)) {
+    const found = sedCommands(text);
+    if (found.flag) throw unknown('"sed" runs a command it builds while reading');
+    for (const line of found.commands) script(line, cwds, context);
+    runs ||= found.lines;
+  }
+  return runs;
 }
 
 // Every word of every command: the secrets are not even to be printed.
@@ -402,36 +510,45 @@ function secrecy(words, cwds) {
   }
 }
 
-// Programs that take a whole folder along, secrets included, without naming them.
-const ARCHIVERS = /^(?:tar|zip|7z|compress-archive|rg)$/;
-const COPIES_FOLDERS = /^(?:rsync|scp|robocopy|xcopy)$/;
+// A folder above the secrets is only for commands that cannot take what is below
+// it: any other program, known or not, is refused.
+const SAFE_ABOVE = /^(?:fi|done|esac|for|select|case|then|do|else|if|while|true|false|:|\$\(\)|echo|printf|write-output|write-host|pwd|test|\[|\[\[|test-path|resolve-path|join-path|split-path|ls|dir|gci|get-childitem|stat|file|basename|dirname|realpath|readlink|mkdir|cat|head|tail|wc|cut|tr|sed|awk|jq|grep|egrep|fgrep|sort|uniq)$/;
+const RECURSIVE_COPY = /^-[a-zA-Z]*[rRa]|^--(?:recursive|archive)$|^-rec/i;
+// Windows programs, where "/c" is a switch and not drive C.
+const SWITCHES = /^(?:cmd|robocopy|xcopy|dir|del|erase|rmdir|rd|move|ren|copy|findstr|where|tasklist|taskkill|icacls|attrib|schtasks)$/;
 
-function sweeping(name, args, cwds, piped) {
+const ABOVE = `${REASONS.secret} This folder holds them, so only plain reads such as "ls" and "cat" are allowed on it or from it. Work in a folder below.`;
+
+function harmlessAbove(name, args) {
   const flagged = (pattern) => args.some((arg) => pattern.test(arg));
-  const copies = COPIES_FOLDERS.test(name) || (COPY.test(name) && flagged(/^-[a-zA-Z]*[rRa]|^--(?:recursive|archive)$|^-rec/i));
-  const searches = name === 'grep' && flagged(/^-[a-zA-Z]*[rR]|^--(?:dereference-)?recursive$/);
-  const lists = /^(?:ls|dir|gci|get-childitem)$/.test(name) && piped && flagged(/^-[a-zA-Z]*R|^-rec|^\/s$/i);
-  const finds = name === 'find' && flagged(/^-(?:exec|execdir|ok|okdir|fprint\w*)$/);
-  if (!copies && !searches && !lists && !finds && !ARCHIVERS.test(name)) return;
-  const words = args.filter((arg) => !arg.startsWith('-') && !/^\/[a-z](?::\w*)?$/i.test(arg));
-  // The last word of a copy is where it goes, not what is taken.
-  if (copies && words.length > 1) {
-    if (/^(?:robocopy|xcopy)$/.test(name)) words.splice(1);
-    else words.pop();
-  }
-  // A search with no folder, only a pattern, looks where it stands.
-  if ((searches || name === 'rg') && words.length < 2) words.push('.');
-  if (lists && !words.length) words.push('.');
+  // Plain copies and moves skip folders; moving one is judged as a removal.
+  if ((COPY.test(name) && name !== 'ln') || MOVE.test(name)) return !flagged(RECURSIVE_COPY);
+  if (/^(?:ls|dir|gci|get-childitem)$/.test(name)) return !flagged(/^-[a-zA-Z]*R|^-rec|^\/s$/i);
+  if (/^(?:grep|egrep|fgrep)$/.test(name)) return !flagged(/^-[a-zA-Z]*[rRd]|^--(?:dereference-)?recursive$|^--directories/);
+  return SAFE_ABOVE.test(name);
+}
+
+function above(name, words, args, cwds) {
+  if (harmlessAbove(name, args)) return;
+  // Where the command stands counts: many programs look there without a word.
+  if (cwds.some((cwd) => cwd !== null && holdsSecrets(canonical(cwd)))) throw new Blocked(ABOVE);
   for (const word of words) {
-    let paths;
-    try {
-      paths = targets(word, cwds);
-    } catch (error) {
-      if (error instanceof RangeError) throw new Blocked(error.message);
-      if (error instanceof Unresolved) continue;
-      throw error;
+    // A lone backslash is what PowerShell's reading leaves of "\;".
+    if (!word || word === '\\' || (SWITCHES.test(name) && /^\/{1,2}[a-z?](?::\S*)?$/i.test(word))) continue;
+    // "--directory=x", "name=x" and "-Cx" carry a path too.
+    const attached = word.match(/^(?:-{0,2}[\w-]+=@?|-[A-Za-z](?=[.~$/\\]..?|\.))(.+)$/)?.[1];
+    for (const value of attached ? [word, attached] : [word]) {
+      if (value.startsWith('-')) continue;
+      let paths;
+      try {
+        paths = targets(value, cwds);
+      } catch (error) {
+        if (error instanceof RangeError) throw new Blocked(error.message);
+        if (error instanceof Unresolved) continue;
+        throw error;
+      }
+      if (paths.some((path) => holdsSecrets(canonical(path)))) throw new Blocked(ABOVE);
     }
-    if (paths.some((path) => holdsSecrets(canonical(path)))) throw new Blocked(REASONS.secret);
   }
 }
 
@@ -489,14 +606,15 @@ function command(words, cwds, context) {
     else break;
   }
   if (i >= words.length) {
-    if (wrapped) fromInput(wrapped, cwds, context);
+    // "do" or "then" on a line of its own reads nothing.
+    if (wrapped && !words.every((word) => KEYWORDS.test(word))) fromInput(wrapped, cwds, context);
     return;
   }
   const name = words[i] === '.' ? '.' : base(words[i]);
   const args = words.slice(i + 1);
   if (/^shortforge(?:@[\w.-]+)?$/.test(name)) shortforge(args, fed || context.piped);
   else if (/^(?:index\.mjs)$/.test(name)) shortforge(args, fed || context.piped);
-  else if (/^(?:node|bun|deno)$/.test(name)) {
+  else if (/^(?:node|nodejs|tsx|ts-node|bun|deno)$/.test(name)) {
     const entry = args.findIndex((arg) => /(?:^|[\\/])(?:index\.mjs|shortforge)$/i.test(arg));
     if (entry >= 0) shortforge(args.slice(entry + 1), fed || context.piped);
     if (args.some((arg) => /\brunDue\b|lib[\\/](?:schedule|connect)\.mjs|social[\\/]store\.mjs/.test(arg) && /import|require/.test(arg))) {
@@ -504,7 +622,7 @@ function command(words, cwds, context) {
     }
   }
 
-  sweeping(name, args, cwds, context.after === '|');
+  above(name, words, args, cwds);
   // The file names would arrive on standard input.
   if (fed && (REMOVE.test(name) || MOVE.test(name) || RENAME.test(name))) throw unknown(`"xargs ${name}" takes its targets from a pipe`);
   if (REMOVE.test(name)) removing(name, args, cwds, context.piped);
@@ -533,7 +651,10 @@ function command(words, cwds, context) {
   }
   if (CODE.test(name)) code(name, args, context);
   const handled = SHELLS.test(name) || EVALS.test(name) || CODE.test(name) || name === '.' || name === 'source';
-  const data = DATA.test(name) && !(name === 'awk' && args.includes('-'));
+  const runs = runsItsInput(name, args, context.cwds, context);
+  // A bare "e" runs every line it reads, from a file too.
+  if (runs && typeof input(context) !== 'string') throw unknown(`"${name}" runs the lines it reads`);
+  const data = !runs && DATA.test(name) && !(name === 'awk' && args.includes('-'));
   // "su <<EOF", "ssh host <<EOF", "echo ... | fish": read what an unknown program is fed.
   if (!handled && !data) {
     const text = input(context);
@@ -541,8 +662,8 @@ function command(words, cwds, context) {
     if (typeof text === 'string') script(text, context.cwds, context, shellLike);
     else if (text === null && shellLike) fromInput(name, context.cwds, context);
   }
-  if (INTERPRETERS.test(name) && args.some((arg) => SECRET_NAME.test(arg))) throw new Blocked(REASONS.secret);
-  if (INTERPRETERS.test(name) && args.some((arg) => FILE_API.test(arg) && SENSITIVE.test(arg))) {
+  if ((CODE.test(name) || /^(?:pwsh|powershell)$/.test(name)) && args.some((arg) => SECRET_NAME.test(arg))) throw new Blocked(REASONS.secret);
+  if ((CODE.test(name) || /^(?:pwsh|powershell)$/.test(name)) && args.some((arg) => FILE_API.test(arg) && SENSITIVE.test(arg))) {
     throw new Blocked('This script writes or removes a protected file.');
   }
 }
@@ -563,22 +684,97 @@ function destination(args, cwds) {
 const union = (a, b) => [...new Set([...a, ...b])];
 const isFolder = (path) => path !== null && existsSync(path) && statSync(path).isDirectory();
 
+const strip = (words) => {
+  let at = 0;
+  while (/^(?:do|then|else|!)$/.test(words[at] ?? '')) at += 1;
+  return words[at] ?? '';
+};
+// 1 where a compound command opens, -1 where it closes.
+const nesting = (segment) => {
+  if (segment.open || segment.brace > 0) return 1;
+  if (segment.close || segment.brace < 0) return -1;
+  if (OPENS.test(strip(segment.words))) return 1;
+  return CLOSES.test(segment.words[0] ?? '') ? -1 : 0;
+};
+
+// "done < list", "} <<EOF", "( ... ) <<< x": what feeds a whole group is written
+// after it, so it is looked up before the group is read.
+function redirected(segments) {
+  const found = new Map();
+  const open = [];
+  segments.forEach((segment, i) => {
+    const step = nesting(segment);
+    if (step > 0) open.push(i);
+    if (step >= 0 || !open.length) return;
+    const opener = open.pop();
+    const after = segment.words ? segment : segments[i + 1];
+    if (!after?.words || !(segment.words || after.words.every((word) => word === '$()'))) return;
+    const text = input({ redirects: after.redirects, heredoc: after.heredoc, piped: false });
+    if (text !== undefined) found.set(opener, { text });
+  });
+  return found;
+}
+
 function run(segments, start, depth, line) {
   let cwds = start;
   // Folders that come back once an "&&" chain ends: the "cd" may not have run.
   let fallback = [];
   const stack = [];
   const scopes = [];
+  // What a "|" reads from: the command or group just before it.
   let previous = null;
-  for (const segment of segments) {
-    if (segment.open) { scopes.push([cwds, fallback]); continue; }
-    if (segment.close) { [cwds, fallback] = scopes.pop(); continue; }
+  let closed = null;
+  const groups = [];
+  const fedBy = redirected(segments);
+  const feed = () => groups.at(-1)?.feed ?? null;
+  const enter = (i, from) => groups.push({ feed: fedBy.get(i) ?? from, out: [] });
+  const leave = () => {
+    const out = groups.pop()?.out ?? [null];
+    return { text: out.includes(null) ? null : out.filter(Boolean).join('\n') };
+  };
+  for (const [i, segment] of segments.entries()) {
+    if (segment.brace) {
+      if (segment.brace > 0) enter(i, segment.piped ? previous : feed());
+      else {
+        previous = leave();
+        groups.at(-1)?.out.push(previous.text);
+      }
+      continue;
+    }
+    if (segment.open) {
+      scopes.push([cwds, fallback]);
+      enter(i, segment.piped ? previous : feed());
+      continue;
+    }
+    if (segment.close) {
+      [cwds, fallback] = scopes.pop();
+      closed = leave();
+      if (segment.substitution) closed = { text: null };
+      continue;
+    }
     const { words, redirects, before, after, heredoc } = segment;
     if (before !== '&&' && fallback.length) { cwds = union(cwds, fallback); fallback = []; }
     for (const redirect of redirects) if (redirect.op === '>') write(redirect.target, cwds);
     secrecy([...words, ...redirects.map((redirect) => redirect.target)], cwds);
-    const upstream = before === '|' ? previous : null;
-    previous = segment;
+    const upstream = before === '|' ? previous : feed();
+    const step = nesting(segment);
+    if (step > 0) enter(i, upstream);
+    if (step < 0) {
+      previous = leave();
+      groups.at(-1)?.out.push(previous.text);
+    } else if (words.length && words.every((word) => word === '$()') && closed) {
+      // The placeholder that stands for a "( ... )".
+      previous = closed;
+      groups.at(-1)?.out.push(closed.text);
+    } else if (words.length) {
+      previous = segment;
+      if (after !== '|') {
+        const first = words.find((word) => !KEYWORDS.test(word)) ?? '';
+        // A redirection may send anything anywhere ("2>&1", ">&2"): unreadable.
+        const moved = redirects.some((redirect) => redirect.op === '>');
+        groups.at(-1)?.out.push(SILENT.test(first) ? '' : moved ? null : written(segment));
+      }
+    }
     // Reading counts too when the line names a secret.
     if (words.some((word) => /\[(?:System\.)?IO\.\w+\]::/i.test(word)) && (SECRET_NAME.test(line) || /keychain\.json/i.test(line))) {
       throw new Blocked(REASONS.secret);
@@ -609,7 +805,8 @@ function run(segments, start, depth, line) {
     }
     // "{ bash; } <<EOF": what feeds a group reaches the shells inside it.
     if (!words.length && SHELL_NAMED.test(line)) fromInput('the shell', cwds, { depth, redirects, heredoc, piped: false });
-    command(words, cwds, { depth, line, cwds, words, redirects, upstream, after, piped: before === '|', heredoc });
+    const from = HEADERS.test(words[0] ?? '') ? null : upstream;
+    command(words, cwds, { depth, line, cwds, words, redirects, upstream: from, after, piped: before === '|' || from !== null, heredoc });
   }
 }
 
