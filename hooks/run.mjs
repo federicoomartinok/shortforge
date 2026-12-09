@@ -10,13 +10,19 @@ import { check as protect } from './protect-files.mjs';
 
 const SHELL_TOOLS = /^(bash|powershell|shell|exec|exec_command|run_shell_command|run_command|monitor)$/i;
 const READ_TOOLS = /^(read|grep|glob|notebookread|read_file)$/i;
-const PATCH_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm;
+// Indented headers count too: we do not know which patch readers trim lines.
+const PATCH_FILE = /^[^\S\r\n]*\*\*\*[^\S\r\n]+(?:(?:Add|Update|Delete) File|Move to):[^\S\r\n]*(.+)$/gm;
 const PATCH_TOOLS = /^(apply_patch|patch)$/;
 
 // Every argument that may name a file. All of them are checked: which one the
 // tool really uses is not always documented.
 const PATH_KEYS = ['file_path', 'filePath', 'path', 'target_file', 'notebook_path'];
-export const pathsOf = (input) => PATH_KEYS.map((key) => input[key]).filter((v) => typeof v === 'string' && v);
+export function pathsOf(input) {
+  const values = PATH_KEYS.map((key) => input[key]).filter((v) => v !== undefined && v !== null && v !== '');
+  // A list or an object cannot be checked, so it must not be dropped.
+  if (values.some((v) => typeof v !== 'string')) throw new Error('a path argument is not text');
+  return values;
+}
 
 // Antigravity names the same things differently. "TargetFile" belongs to its
 // retired write tools, which its docs say may still appear.
@@ -103,7 +109,7 @@ export function toNeutral(raw, phase, from) {
     const texts = [input.patch, input.input, input.command].filter((v) => typeof v === 'string' && v);
     const headers = texts.map((text) => [...text.matchAll(PATCH_FILE)].map((m) => m[1].trim()));
     // A patch in a format we cannot read could write anywhere.
-    if (phase === 'pre' && (headers.some((found) => !found.length) || (!texts.length && !paths.length))) {
+    if (phase === 'pre' && (!texts.length || headers.some((found) => !found.length))) {
       throw new Error(`cannot tell which files the ${tool} call changes`);
     }
     paths.push(...headers.flat());

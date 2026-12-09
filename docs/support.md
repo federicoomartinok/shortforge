@@ -111,8 +111,8 @@ Things to know when you sync several tools:
   `hooks/` if you use it.
 - OpenCode and Copilot expect their own model names in `shortforge.config.yaml`.
   Copilot's cloud agent may ignore `model`.
-- A project created by an older version needs the current `hooks/` folder; `sync`
-  stops and says so.
+- Cursor, OpenCode, Devin and Copilot need the `hooks/` folder of the same
+  version, unchanged; `sync` stops and names the files that differ.
 
 Sources (read 2026-12-08):
 
@@ -163,7 +163,7 @@ without the key, such as CI, cannot verify an approval and rejects it.
 | Gap | What still covers it |
 |---|---|
 | A program running as your user could read the key, or drive a fake terminal, and approve | `AGENTS.md` forbids it, the hook blocks the plain commands, and this version publishes nothing |
-| Shell commands are matched by pattern: scripts, aliases or `cd` then a relative write get through | The `approval` check for approvals, the `render` check for outputs |
+| Shell commands are matched by pattern: scripts, aliases, partial wildcards (`work/a*`) or `cd` then a relative write or removal get through | The `approval` check for approvals, the `render` check for outputs |
 | A player started from inside a script or another program | `AGENTS.md` only |
 | MCP tools and Claude's experimental code mode may write files without a matched tool call | The `approval` and `render` checks |
 | Commands you type with `!` do not go through hooks | They are yours |
