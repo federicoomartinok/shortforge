@@ -532,6 +532,18 @@ test('two runs at once: the second refuses', async () => {
   await assert.rejects(p.schedule(), /another ShortForge command/);
 });
 
+test('two runs on one project with different SHORTFORGE_HOME folders: the second refuses', async () => {
+  const p = await project({ policy: auto });
+  const lock = join(p.root, 'memory', 'actions.lock');
+  writeFileSync(lock, ''); // a run from another home is publishing
+  await assert.rejects(p.run(), /publishing from this project/);
+  await assert.rejects(p.schedule(), /publishing from this project/);
+  assert.equal(existsSync(join(p.env.SHORTFORGE_HOME, 'connections.lock')), false, 'the user lock is released');
+  rmSync(lock);
+  await p.schedule();
+  assert.equal(existsSync(lock), false, 'the project lock is released after a run');
+});
+
 test('failures are recorded without the credentials the server echoed', async () => {
   const p = await project({ policy: auto });
   await p.schedule();
