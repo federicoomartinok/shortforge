@@ -203,10 +203,10 @@ A folder that holds any of these is protected as a whole. **When a target cannot
 be worked out** (a variable, a substitution, a list from a pipe), the command is
 blocked and the message says why: write the path out.
 
-Three `shortforge` commands are the human's and are blocked:
+Four `shortforge` commands are the human's and are blocked:
 `schedule run` (it publishes what is due, without asking when the policy says
-`auto`), `connect` (grants permissions on an account) and `disconnect` (destroys
-the stored token). `schedule <id> --at` stays allowed: it only writes a pending
+`auto`), `reply` (it sends replies, also without asking under `auto`), `connect`
+(grants permissions on an account) and `disconnect` (destroys the stored token). `schedule <id> --at` stays allowed: it only writes a pending
 entry. The CLI's own appends to the logs do not go through hooks.
 
 ## Approval

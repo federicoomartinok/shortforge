@@ -20,8 +20,13 @@ export function ensureKey(env = process.env) {
   return readFileSync(file, 'utf8').trim();
 }
 
+// The plan's hash is added only when present, so earlier approvals stay valid,
+// and removing it from a sealed approval breaks the seal.
 const mac = (approval, key) => createHmac('sha256', key)
-  .update(JSON.stringify(FIELDS.map((field) => approval[field] ?? null)))
+  .update(JSON.stringify([
+    ...FIELDS.map((field) => approval[field] ?? null),
+    ...(approval.publishPlanSha256 === undefined ? [] : [approval.publishPlanSha256]),
+  ]))
   .digest('hex');
 
 export const seal = (approval, env = process.env) => ({ ...approval, seal: mac(approval, ensureKey(env)) });

@@ -62,6 +62,13 @@ export function attempts(root, network, action = 'publish') {
   return found;
 }
 
+/**
+ * An earlier attempt was sent so recently that "not listed" proves nothing yet.
+ * No declared settle time means it never does.
+ */
+export const tooSoon = (attempt, settleMs) => Boolean(attempt?.submittedAt)
+  && !(Date.now() - Date.parse(attempt.submittedAt) >= settleMs);
+
 /** It may be on the network, and nothing has settled it. */
 export const unresolved = (attempt) => ['submitted', 'unknown'].includes(attempt?.state);
 
@@ -89,7 +96,8 @@ export async function submit(root, base, send) {
     transition(root, { ...base, state: 'confirmed', url });
     return { state: 'confirmed', remoteId: redact(sent.remoteId), url };
   } catch (error) {
-    const refused = error.status >= 400 && error.status < 500 && !AMBIGUOUS.has(error.status);
+    // Refused before sending (a local check, a quota cap), or by the network.
+    const refused = error.notSent === true || (error.status >= 400 && error.status < 500 && !AMBIGUOUS.has(error.status));
     const state = refused ? 'failed' : 'unknown';
     const detail = redact(error.message);
     transition(root, { ...base, state, detail });

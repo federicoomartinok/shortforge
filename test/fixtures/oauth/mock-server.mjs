@@ -4,7 +4,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 
-export async function mockNetwork() {
+// paths: where the login page lives; handle(context) answers the routes of a
+// particular network, after the access token is checked, and returns true.
+export async function mockNetwork({ authorizePath = '/authorize', handle } = {}) {
   const token = (kind) => `${kind}-${randomBytes(18).toString('hex')}`;
   const mock = {
     clientSecret: null, // set to require one
@@ -42,7 +44,7 @@ export async function mockNetwork() {
     for await (const chunk of request) chunks.push(chunk);
     const body = Buffer.concat(chunks);
     const form = new URLSearchParams(body.toString('utf8'));
-    mock.requests.push({ path: url.pathname, query: url.searchParams, form });
+    mock.requests.push({ method: request.method, path: url.pathname, query: url.searchParams, form, headers: request.headers, bytes: body.length });
     const json = (status, data) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data));
     // A hostile or careless server: the error echoes the credentials it was sent.
     if (mock.fail[url.pathname]) {
@@ -51,7 +53,7 @@ export async function mockNetwork() {
     const secretOk = !mock.clientSecret || form.get('client_secret') === mock.clientSecret;
     const bearerOk = mock.accessTokens.has(request.headers.authorization?.replace('Bearer ', ''));
 
-    if (url.pathname === '/authorize') {
+    if (url.pathname === authorizePath) {
       const code = token('code');
       codes.set(code, url.searchParams);
       const back = new URL(url.searchParams.get('redirect_uri'));
@@ -81,6 +83,7 @@ export async function mockNetwork() {
       return json(200, {});
     }
     if (!bearerOk) return json(401, { error: 'invalid_token' });
+    if (handle && await handle({ request, response, url, body, json, mock })) return undefined;
     if (url.pathname === '/account') return json(200, { name: 'Demo Channel' });
     const video = (n) => ({ id: `v${n}`, url: `https://video.example.com/watch?v=v${n}` });
     if (url.pathname === '/upload') {

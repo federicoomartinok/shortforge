@@ -553,7 +553,8 @@ function above(name, words, args, cwds) {
 }
 
 // ShortForge's own commands that are the human's: "schedule run" publishes what
-// is due, and "connect" and "disconnect" grant or destroy a connection.
+// is due, "reply" sends replies, and "connect" and "disconnect" grant or destroy
+// a connection.
 // Asking for a publication ("schedule <id> --at") only writes a pending entry.
 function shortforge(args, fed) {
   const words = [];
@@ -563,6 +564,7 @@ function shortforge(args, fed) {
   }
   const [verb = '', sub] = words;
   if (/^(?:connect|disconnect)$/i.test(verb)) throw new Blocked(`Only the human runs "shortforge ${verb.toLowerCase()}".`);
+  if (/^reply$/i.test(verb)) throw new Blocked('Only the human runs "shortforge reply": it sends replies on a network.');
   const hidden = /[$*?`]/.test(verb) || (/^schedule$/i.test(verb) && (sub === undefined ? fed : /[$*?`]/.test(sub)));
   if (hidden) throw unknown('the shortforge subcommand is not written out');
   if (/^schedule$/i.test(verb) && /^run$/i.test(sub ?? '')) {
@@ -617,7 +619,7 @@ function command(words, cwds, context) {
   else if (/^(?:node|nodejs|tsx|ts-node|bun|deno)$/.test(name)) {
     const entry = args.findIndex((arg) => /(?:^|[\\/])(?:index\.mjs|shortforge)$/i.test(arg));
     if (entry >= 0) shortforge(args.slice(entry + 1), fed || context.piped);
-    if (args.some((arg) => /\brunDue\b|lib[\\/](?:schedule|connect)\.mjs|social[\\/]store\.mjs/.test(arg) && /import|require/.test(arg))) {
+    if (args.some((arg) => /\b(?:runDue|sendReplies)\b|lib[\\/](?:schedule|connect|reply)\.mjs|social[\\/]store\.mjs/.test(arg) && /import|require/.test(arg))) {
       throw new Blocked('Publishing and connections are the human\'s: do not call them from a script.');
     }
   }

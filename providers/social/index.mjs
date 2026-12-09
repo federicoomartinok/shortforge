@@ -14,11 +14,19 @@
 //     that cannot be searched leaves find out: a person then confirms.
 //   settleMs: how long the network may take to list what it received. Without it,
 //     "not found" never proves anything.
+//   requires? { qa, plan }: checked by schedule run whatever the policy. qa: a
+//     passing blind QA of this exact video. plan: a post for this network in
+//     publish-plan.json, covered by the approval; publish() then also gets
+//     { post, publishAt } and metadata(post, { key, publishAt }) validates it.
+//   reply?({ accessToken, parentId, text, env }) -> { remoteId }, with
+//     find(key, { action: 'reply', target: parentId, ... }) to look it up.
+//   An error with notSent: true was refused before anything left this computer.
 // Every action goes through cli/lib/external.mjs.
 import { redact } from '../redact.mjs';
 import fake from './fake.mjs';
+import youtube from './youtube.mjs';
 
-export const PROVIDERS = [fake];
+export const PROVIDERS = [fake, youtube];
 export const LEVELS = ['read', 'publish', 'reply'];
 
 export function socialProvider(name) {

@@ -9,7 +9,7 @@ import { socialProvider } from '../../providers/social/index.mjs';
 import { tokenStore } from '../../providers/social/store.mjs';
 import { cleanUrl, logAction } from './actions.mjs';
 import { checkWork } from './check.mjs';
-import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, transition, unresolved } from './external.mjs';
+import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, tooSoon, transition, unresolved } from './external.mjs';
 import { itemIds, readJson } from './items.mjs';
 import { withProjectLock } from './lock.mjs';
 import { loadPolicy } from './policy.mjs';
@@ -114,7 +114,7 @@ function record(root, { id, network, key, videoSha256 }, { state, remoteId, url 
  * Why this item may not be published now, or what to publish. The video is read
  * once: the bytes that were verified are the bytes that are sent.
  */
-function gate(root, id, network, { policy, env, check, validators }) {
+function gate(root, id, network, { policy, env, check, validators, provider = {}, now = new Date() }) {
   const dir = join(root, 'work', id);
   const state = readJson(join(dir, 'state.json'));
   if (state?.step === 'discarded') return { wait: 'the item was discarded' };
@@ -132,14 +132,19 @@ function gate(root, id, network, { policy, env, check, validators }) {
   if (digest(file) !== sha) return { wait: 'the video changed while it was being checked' };
 
   let who = 'policy:auto';
-  if (policy(network, 'publish') === 'auto') {
-    // "auto" skips your approval, never the blind review of this exact video.
+  let approval;
+  const auto = policy(network, 'publish') === 'auto';
+  // "auto" skips your approval, never the blind review of this exact video; a
+  // real network asks for that review under "approve" too.
+  if (auto || provider.requires?.qa) {
     const qa = readJson(join(dir, 'qa-report.json'));
-    if (!qa || !validators['qa-report'](qa) || qa.id !== id) return { wait: '"auto" needs a valid qa-report.json (blind QA)' };
-    if (qa.videoSha256 !== sha) return { wait: 'the blind QA report is not about this video' };
+    const mode = auto ? '"auto"' : network;
+    if (!qa || !validators['qa-report'](qa) || qa.id !== id) return { wait: `${mode} needs a valid qa-report.json (blind QA)` };
+    if (qa.videoSha256 !== sha) return { wait: 'the blind QA report is not about this video (stale): run "shortforge qa-prep" and blind QA again' };
     if (qa.verdict !== 'pass' || qa.checks.some((c) => c.blocking && c.answer === 'no')) return { wait: 'blind QA rejected this video' };
-  } else {
-    const approval = readJson(join(dir, 'approval.json'));
+  }
+  if (!auto) {
+    approval = readJson(join(dir, 'approval.json'));
     if (!approval) return { wait: `needs your approval: shortforge approve ${id} --platforms ${network} --by <your name>` };
     if (!validators.approval(approval) || approval.id !== id) return { wait: 'approval.json is not valid' };
     const forged = sealProblem(approval, env);
@@ -156,6 +161,34 @@ function gate(root, id, network, { policy, env, check, validators }) {
     return { wait: `publication.json already lists this video on ${network}` };
   }
   const key = actionKey({ id, videoSha256: sha, network });
+  let publish = {};
+  if (provider.requires?.plan) {
+    // The texts sent with the video are the ones you approved with it.
+    const file = join(dir, 'publish-plan.json');
+    if (!existsSync(file)) return { wait: `${network} needs work/${id}/publish-plan.json with a ${network} post` };
+    const bytes = readFileSync(file);
+    let plan;
+    try {
+      plan = JSON.parse(bytes.toString('utf8'));
+    } catch {
+      return { wait: 'publish-plan.json is not valid JSON' };
+    }
+    if (!validators['publish-plan'](plan) || plan.id !== id) return { wait: 'publish-plan.json is not valid: see "shortforge check"' };
+    const post = plan.posts.find((p) => p.platform === network);
+    if (!post) return { wait: `publish-plan.json has no ${network} post` };
+    if (approval && approval.publishPlanSha256 !== createHash('sha256').update(bytes).digest('hex')) {
+      return { wait: `publish-plan.json changed after approval, or the approval does not cover it: shortforge approve ${id} --platforms ${network} --by <your name>` };
+    }
+    // A scheduled public release only with your approval of the plan that says so.
+    const at = post.scheduledAt && Date.parse(post.scheduledAt);
+    const publishAt = approval && post.visibility === 'public' && at > now.getTime() ? new Date(at).toISOString() : undefined;
+    try {
+      provider.metadata(post, { key, publishAt });
+    } catch (error) {
+      return { wait: error.message };
+    }
+    publish = { post, ...(publishAt && { publishAt }) };
+  }
   // Counted by video, so copying or renaming the item does not restart it.
   const sent = [...all.values()].filter((a) => a.videoSha256 === sha).reduce((sum, a) => sum + a.count, 0);
   if (sent >= MAX_ATTEMPTS) {
@@ -163,7 +196,7 @@ function gate(root, id, network, { policy, env, check, validators }) {
   }
   const cleared = Boolean(all.get(key)?.cleared);
   const unanswered = !all.has(key) && listed(root, id, network, sha).some((r) => r.status === 'unknown');
-  return { video, sha, key, who, cleared, unanswered };
+  return { video, sha, key, who, cleared, unanswered, publish };
 }
 
 export async function runDue(root, {
@@ -259,7 +292,7 @@ export async function runDue(root, {
           if (stopped) continue;
 
           // Gates first: nothing is signed in for an item that may not be sent.
-          ready = gate(root, id, network, { policy, env, check, validators });
+          ready = gate(root, id, network, { policy, env, check, validators, provider: providerFor(network), now });
           if (ready.stop) {
             settle('failed', { error: ready.stop });
             result('failed', ready.stop);
@@ -298,18 +331,30 @@ export async function runDue(root, {
               wait(`not sent, because ${failure}: look on ${network}, then use "schedule --confirm-absent"`);
               continue;
             }
+            // A network lists an upload late: "not there" right after an attempt proves nothing.
+            if (tooSoon(attempts(root, network).get(ready.key), provider.settleMs)) {
+              wait(`an earlier upload to ${network} is too recent for "not there" to prove anything: run again later`);
+              continue;
+            }
           }
         } catch (error) {
           wait(error.message, held);
           continue;
         }
 
+        // Quota and other local limits: refused here, nothing counts as an attempt.
+        try {
+          provider.reserve?.({ action: 'publish', env });
+        } catch (error) {
+          wait(`not sent: ${error.message}`);
+          continue;
+        }
         // Saved before sending: if this process dies, it is looked up, not resent.
         settle('running');
         const action = { who: ready.who, action: 'publish', network, id, key: ready.key, videoSha256: ready.sha };
         const sent = await submit(root, action, (key) => (
           // Always private: making it public is the human's step on the network.
-          provider.publish({ accessToken, video: ready.video, id, key, visibility: 'private', env })
+          provider.publish({ accessToken, video: ready.video, id, key, visibility: 'private', env, ...ready.publish })
         ));
         record(root, action, sent);
         if (sent.state === 'confirmed') {
