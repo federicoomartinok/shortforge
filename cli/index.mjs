@@ -162,7 +162,7 @@ async function main() {
     }
     case 'schedule': {
       if (id !== 'run') {
-        const entry = schedule(root, id, { at: values.at, network: values.network });
+        const entry = await schedule(root, id, { at: values.at, network: values.network });
         console.log(`scheduled work/${id} on ${entry.network} at ${entry.at} (policy: ${entry.policy})`);
         return console.log('It is sent by "shortforge schedule run": run it then, or from your own timer.');
       }

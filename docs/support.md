@@ -158,11 +158,19 @@ interactive terminal and a typed code, and seals the file with a key in
 without a valid seal. This holds in every tool, with or without hooks. A machine
 without the key, such as CI, cannot verify an approval and rejects it.
 
+## Publishing
+
+Publishing needs your approval (`approve`, the default). The one exception is an
+action you set to `auto` in `channel/policy.yaml`, which still needs a passing
+blind QA of that video. The `approval` check does not cover `auto`. Only a test
+network exists so far. See [connectors](connectors/README.md).
+
 ## Known gaps
 
 | Gap | What still covers it |
 |---|---|
-| A program running as your user could read the key, or drive a fake terminal, and approve | `AGENTS.md` forbids it, the hook blocks the plain commands, and this version publishes nothing |
+| A program running as your user could read the key, or drive a fake terminal, and approve | `AGENTS.md` forbids it and the hook blocks the plain commands; no real network can be connected yet |
+| `channel/policy.yaml`, the action logs and `connect`, `disconnect` and `schedule run` are not guarded by the hooks yet | `AGENTS.md`; no real network can be connected yet |
 | Shell commands are matched by pattern: scripts, aliases, partial wildcards (`work/a*`) or `cd` then a relative write or removal get through | The `approval` check for approvals, the `render` check for outputs |
 | A player started from inside a script or another program | `AGENTS.md` only |
 | MCP tools and Claude's experimental code mode may write files without a matched tool call | The `approval` and `render` checks |
