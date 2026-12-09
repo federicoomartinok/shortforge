@@ -58,6 +58,15 @@
           },
           "blocking": {
             "type": "boolean"
+          },
+          "unit": {
+            "description": "For a \"no\": the part to redo. script: words or claims. voice: the narration audio. render: layout, images or timing. text: on-screen text or captions.",
+            "enum": [
+              "script",
+              "voice",
+              "render",
+              "text"
+            ]
           }
         }
       },

@@ -93,6 +93,45 @@
           "maxLength": 500
         }
       }
+    },
+    "outcome": {
+      "description": "How the last run on this item ended. success: it reached its gate. budget: it hit a cap in limits (maxTurns, maxRetries or maxCostUsd). stall: it stopped making progress. blocked: it needs the human or an outside fix. Anything but success names its reason in \"blocked\".",
+      "enum": [
+        "success",
+        "budget",
+        "stall",
+        "blocked"
+      ]
+    },
+    "rejected": {
+      "description": "What a run tried and dropped, so a resumed run does not try it again.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "what",
+          "why",
+          "evidence"
+        ],
+        "properties": {
+          "what": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      }
     }
   }
 }

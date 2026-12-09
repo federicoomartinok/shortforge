@@ -21,8 +21,13 @@ Goal: move each work item to its next gate with a valid artifact at every handof
 - Do not accept a role's "done" on its word: run `shortforge check` after each
   handoff, look at the evidence it cites, and send failures back with the output.
 - Record the proof in `state.json` `evidence` when you move `step` on.
+- When blind QA fails, send back only the `unit` it names (script, voice, render
+  or text); keep the rest.
 - Stay within `limits` in `shortforge.config.yaml`. At a cap, stop, set `blocked`
   to which cap and why, and report to the human.
+- On stopping, set `outcome` (`success`, `budget`, `stall` or `blocked`), as the
+  `produce-video` skill says. Only `success` is done. Record dropped approaches
+  in `rejected` and do not retry them.
 - Stop at the two human gates. Silence is not approval.
 
 Brief for each delegation (fill every line; leave none implied):

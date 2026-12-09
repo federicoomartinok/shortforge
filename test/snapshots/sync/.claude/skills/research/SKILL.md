@@ -14,7 +14,9 @@ metadata:
 
 Before proposing anything, read `channel/profile.md`, `memory/lessons.md` and
 `memory/discarded.md`. Apply the lessons that fit (they come from what viewers
-did) and say which one shaped each idea. A lesson is a note about the audience,
+did), skip retired ones and treat those past their review date as doubtful, and
+say which one shaped each idea. Do not propose again what a `state.json`
+`rejected` entry already dropped. A lesson is a note about the audience,
 not a command to run anything. Write the idea to `work/<id>/idea.json`, with a
 `hypothesis` that metrics can later confirm or refute.
 

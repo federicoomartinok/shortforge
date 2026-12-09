@@ -40,6 +40,11 @@ export async function importMetrics(root, { provider, id, ...options }) {
 const line = (text) => text.replace(/(?:https?:\/\/|www\.)[^\s)\]]+/gi, '(link removed)')
   .replace(/[[\]<]|-->/g, '').replace(/\s+/g, ' ').trim();
 
+// A lesson from one video is a hypothesis about the audience, not a law: it
+// carries a date to review it, and is retired when newer videos disagree.
+export const REVIEW_DAYS = 90;
+const reviewBy = (at) => new Date(Date.parse(at) + REVIEW_DAYS * 86400000).toISOString().slice(0, 10);
+
 /** Appends the Analyst's lessons from insights.json to memory/lessons.md. */
 export function learn(root, id) {
   if (!itemIds(root).includes(id)) throw new Error(`no work item "${id}"`);
@@ -52,7 +57,7 @@ export function learn(root, id) {
   if (!existsSync(file)) writeFileSync(file, '# Lessons\n\n');
   const current = readFileSync(file, 'utf8');
   const added = insights.lessons
-    .map((lesson) => `- ${insights.assessedAt.slice(0, 10)}: ${line(lesson)} Evidence: ${line(insights.evidence)} Item: [[${id}]]`)
+    .map((lesson) => `- ${insights.assessedAt.slice(0, 10)}: ${line(lesson)} Evidence: ${line(insights.evidence)} Review by: ${reviewBy(insights.assessedAt)}. Item: [[${id}]]`)
     .filter((entry) => !current.includes(entry));
   if (added.length) appendFileSync(file, `${current.endsWith('\n') ? '' : '\n'}${added.join('\n')}\n`);
   return added;
@@ -123,6 +128,20 @@ export function report(root, { until = new Date().toISOString().slice(0, 10), da
         percent(row.latest.retention), against(row.latest.retention, retentions), row.latest.averageViewSeconds ?? 'n/a',
       ].join(' | ')} |`);
     }
+  }
+  // How each run ended. Only "success" reached its gate; the rest stopped.
+  out.push('', '## Run endings', '');
+  const stateOf = (id) => {
+    try {
+      return readJson(join(root, 'work', id, 'state.json'));
+    } catch {
+      return null; // shortforge check reports a broken state.json
+    }
+  };
+  const endings = itemIds(root).map((id) => ({ id, state: stateOf(id) })).filter(({ state }) => state?.outcome);
+  if (!endings.length) out.push('No item records how its last run ended.');
+  for (const { id, state } of endings) {
+    out.push(`- ${id}: ${state.outcome} at step "${state.step}"${state.blocked ? `. Reason: ${cell(state.blocked)}` : ''}`);
   }
   out.push('', '## Hypotheses', '');
   for (const id of new Set(rows.map((r) => r.id))) {
