@@ -52,6 +52,15 @@ test('demo exports: import, weekly report and lessons, end to end', async (t) =>
   const lessons = readFileSync(join(root, 'memory/lessons.md'), 'utf8');
   assert.match(lessons, /^- 2026-01-27: Open on the paradox\. ## Not a heading elsewhere Evidence: .* Review by: 2026-04-27\. Item: \[\[venus-day\]\]$/m);
   assert.doesNotMatch(lessons, /^## |\[\[elsewhere/m);
+  // A lesson saved before review dates existed is not added again.
+  writeFileSync(join(root, 'memory/lessons.md'), lessons.replace(/ Review by: [\d-]+\./, ''));
+  assert.equal(learn(root, 'venus-day').length, 0, 'no duplicate of an older line');
+  writeFileSync(join(root, 'memory/lessons.md'), lessons);
+  // A leap second is a valid timestamp; the review date comes from the date part.
+  writeFileSync(join(root, 'work/venus-day/insights.json'), JSON.stringify({
+    id: 'venus-day', assessedAt: '2026-12-31T23:59:60Z', verdict: 'inconclusive', evidence: 'Retention 76.8 %.', lessons: ['Keep it short.'],
+  }));
+  assert.match(learn(root, 'venus-day')[0], /Review by: 2027-03-31\./);
 
   const { path } = report(root, { until: '2026-01-27' });
   const text = readFileSync(path, 'utf8');

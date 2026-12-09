@@ -134,7 +134,7 @@ test('blind QA: a fail names the unit to redo, and a QA of another video backs n
     writeFileSync(join(item, 'state.json'), JSON.stringify({ id: 'a', step: 'idea', owner: null, blocked: null, updatedAt: '2026-01-01T00:00:00Z' }));
     writeFileSync(join(item, 'qa-report.json'), report);
     if (approved) {
-      const approval = { id: 'a', approvedBy: 'fixture', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256: sha, platforms: ['youtube'] };
+      const approval = { id: 'a', approvedBy: 'fixture', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256: approved === true ? sha : approved, platforms: ['youtube'] };
       writeFileSync(join(item, 'approval.json'), JSON.stringify(seal(approval, env)));
     }
     const { errors, notes } = checkWork(dir, { env });
@@ -148,6 +148,8 @@ test('blind QA: a fail names the unit to redo, and a QA of another video backs n
   assert.match(run(qa({ videoSha256: '0'.repeat(64) }), { approved: true }).errors, /not about the approved video/);
   assert.match(run(qa({}), { approved: true }).errors, /not about the approved video/);
   assert.equal(run(qa({ videoSha256: sha }), { approved: true }).errors, '');
+  // The QA is of the current render and the approval of an earlier one.
+  assert.match(run(qa({ videoSha256: sha }), { approved: '0'.repeat(64) }).errors, /approve again/);
   assert.match(run(qa({ videoSha256: '0'.repeat(64) })).notes, /earlier render \(stale\)/);
   assert.doesNotMatch(run(qa({ videoSha256: sha })).notes, /stale/);
   rmSync(env.SHORTFORGE_HOME, { recursive: true, force: true });
@@ -159,10 +161,12 @@ test('status and the weekly report show how each run ended', () => {
     mkdirSync(join(dir, 'work', id), { recursive: true });
     writeFileSync(join(dir, 'work', id, 'state.json'), JSON.stringify({ id, owner: null, updatedAt: '2026-01-01T00:00:00Z', ...state }));
   };
-  save('a', { step: 'scripted', outcome: 'budget', blocked: 'maxRetries reached' });
+  save('a', { step: 'scripted', outcome: 'budget', blocked: 'maxRetries reached', updatedAt: '2026-01-30T00:00:00Z' });
   save('b', { step: 'idea', blocked: null });
-  assert.deepEqual(status(dir).map((i) => [i.id, i.outcome]), [['a', 'budget'], ['b', null]]);
-  const { path } = report(dir, { until: '2026-01-31' });
-  assert.match(readFileSync(path, 'utf8'), /## Run endings\n\n- a: budget at step "scripted"\. Reason: maxRetries reached\n/);
+  save('c', { step: 'scripted', outcome: 'success', blocked: null }); // ended before the period
+  assert.deepEqual(status(dir).map((i) => [i.id, i.outcome]), [['a', 'budget'], ['b', null], ['c', 'success']]);
+  const text = readFileSync(report(dir, { until: '2026-01-31' }).path, 'utf8');
+  assert.match(text, /## Run endings\n\n- a: budget at step "scripted"\. Reason: maxRetries reached\n\n/);
+  assert.doesNotMatch(text, /- c: success/);
   rmSync(dir, { recursive: true, force: true });
 });
