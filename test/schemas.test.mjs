@@ -20,12 +20,14 @@ const valid = {
   metrics: { snapshots: [{ platform: 'youtube', takenAt: at, views: 1 }] },
   replies: { replies: [{ platform: 'youtube', commentId: '1', comment: 'c', category: 'question', status: 'draft', draft: 'd' }] },
   insights: { assessedAt: at, verdict: 'inconclusive', evidence: 'e', lessons: ['l'] },
+  schedule: { entries: [{ network: 'fake', at, status: 'pending' }] },
   state: { step: 'idea', owner: null, blocked: null, updatedAt: at },
 };
 
 test('every schema file has a validator and a sample', () => {
   assert.equal(readdirSync(new URL('../schemas', import.meta.url)).length, SCHEMA_NAMES.length);
-  assert.deepEqual(Object.keys(valid).sort(), [...SCHEMA_NAMES].sort());
+  // "policy" is a channel file with no id: see schedule.test.mjs.
+  assert.deepEqual(Object.keys(valid).sort(), SCHEMA_NAMES.filter((n) => n !== 'policy').sort());
 });
 
 for (const [name, body] of Object.entries(valid)) {

@@ -104,6 +104,8 @@ review come before the **merge** into the main version.
 - [How it works](docs/how-it-works.md): who does what, how work is passed on,
   approval.
 - [Memory](docs/memory.md), with the optional Obsidian note app: what is remembered between sessions.
+- [Connectors](docs/connectors/README.md): accounts, permissions and policy (no
+  real network yet).
 - [How mistakes are caught](docs/verification.md): checks and reviews.
 - [Contributing](CONTRIBUTING.md), [license](LICENSE),
   [third-party licenses](THIRD_PARTY.md).

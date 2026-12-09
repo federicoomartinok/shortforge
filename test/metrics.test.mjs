@@ -112,9 +112,11 @@ test('youtube-analytics: GET only, read from a synthetic response, token never e
 
 test('providers can only read: one network helper, GET, two hosts', async () => {
   const dir = join(repo, 'providers');
-  const sources = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.mjs') && !f.startsWith('tts'));
+  // social/ is the one place that writes, behind the policy: see schedule.test.mjs.
+  const sources = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.mjs') && !/^(tts|social)/.test(f));
   for (const name of sources) {
     const text = readFileSync(join(dir, name), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    assert.doesNotMatch(text, /social\//, name);
     assert.doesNotMatch(text, /['"](POST|PUT|PATCH|DELETE)['"]|node:(https?|net|child_process)|youtube\.force-ssl/, name);
     if (name !== 'read-only-http.mjs') assert.doesNotMatch(text, /\bfetch\(\s*['"`h]|fetchImpl\(/, name);
   }

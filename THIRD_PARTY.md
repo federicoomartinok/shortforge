@@ -26,6 +26,7 @@ from Feather under MIT. Full texts:
 | Component | License | Notes |
 |---|---|---|
 | [`@napi-rs/canvas`](https://github.com/Brooooooklyn/canvas) | MIT | Prebuilt Skia (BSD-3-Clause). Draws the frames. |
+| [`@napi-rs/keyring`](https://github.com/Brooooooklyn/keyring-node) | MIT | Prebuilt. Saves tokens in the OS keychain. |
 | `ajv`, `ajv-formats`, `yaml` | MIT, MIT, ISC | Validation and parsing. |
 
 ## Development only

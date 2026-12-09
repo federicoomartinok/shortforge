@@ -16,10 +16,17 @@ const SECRETS = ['SHORTFORGE_YOUTUBE_TOKEN', 'SHORTFORGE_YOUTUBE_API_KEY'];
 
 const mask = (value) => `${value.slice(0, 4)}…(len ${value.length})`;
 
+// Secrets seen at run time (tokens, codes, client secrets), whatever their shape.
+const seen = new Set();
+export function conceal(...values) {
+  for (const value of values) if (typeof value === 'string' && value.length >= 6) seen.add(value);
+}
+
 export function redact(text, env = process.env) {
   // Your own credentials, whatever their shape, also when a wrapped paste split them.
   const own = SECRETS.flatMap((name) => String(env[name] ?? '').split(/\s+/))
     .filter((part) => part.length >= 8)
+    .concat([...seen])
     .sort((a, b) => b.length - a.length);
   const out = own.reduce((value, secret) => value.replaceAll(secret, mask(secret)), String(text));
   return SHAPES.reduce((value, shape) => value.replace(shape, mask), out);
