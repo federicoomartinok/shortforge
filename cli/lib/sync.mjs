@@ -1,6 +1,7 @@
 // Generates tool-specific files from the single source. See docs/decisions/0001.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { stringify } from 'yaml';
 import { MARKER } from '../../hooks/protect-files.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
@@ -253,18 +254,20 @@ const MANAGED = {
   copilot: ['.github/agents'],
 };
 
-// `init` never overwrites, so an older project may hold hooks that do not know
-// these tools. Their guard would then pass everything.
-// Every one of them needs the current run.mjs, which holds the shared checks.
+// `init` never overwrites, so a project may hold older hooks, or a mix of old and
+// new ones. The guards of these tools would then pass what they should block, so
+// every hook file has to match this version's.
 const NEEDS_HOOKS = ['cursor', 'opencode', 'devin', 'copilot'];
+const HOOKS = fileURLToPath(new URL('../../hooks/', import.meta.url));
 function checkRunners(root, tools) {
-  for (const tool of tools.filter((t) => NEEDS_HOOKS.includes(t))) {
-    const runner = join(root, 'hooks', 'run.mjs');
-    const current = existsSync(runner) && readFileSync(runner, 'utf8').includes('export const pathsOf')
-      && (tool !== 'opencode' || existsSync(join(root, 'hooks', 'opencode.mjs')));
-    if (!current) {
-      throw new Error(`hooks/ is older than the ${tool} adapter: replace your hooks/ folder with the one from ShortForge`);
-    }
+  const tool = tools.find((t) => NEEDS_HOOKS.includes(t));
+  if (!tool) return;
+  const outdated = readdirSync(HOOKS).filter((name) => {
+    const file = join(root, 'hooks', name);
+    return !existsSync(file) || !sameText(readFileSync(file), readFileSync(join(HOOKS, name)));
+  });
+  if (outdated.length) {
+    throw new Error(`hooks/ differs from this version (${outdated.join(', ')}), which the ${tool} adapter needs: replace your hooks/ folder with the one from ShortForge`);
   }
 }
 
