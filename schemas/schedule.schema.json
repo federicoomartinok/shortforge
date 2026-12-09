@@ -16,7 +16,7 @@
         "properties": {
           "network": { "type": "string", "pattern": "^[a-z]+$" },
           "at": { "type": "string", "format": "date-time" },
-          "status": { "enum": ["pending", "running", "done", "failed"] },
+          "status": { "enum": ["pending", "running", "done", "failed", "unknown"] },
           "waiting": { "type": "string" },
           "error": { "type": "string" },
           "url": { "type": "string" }

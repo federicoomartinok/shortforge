@@ -82,15 +82,45 @@ background: run `shortforge schedule run` yourself, or from your system's timer
 Videos are sent as **private**. Making one public is your step on the network.
 
 An entry that cannot be sent yet stays `pending` and says why. A `failed` one is
-not retried by itself: schedule it again. If an attempt got no answer (a timeout,
-a server error, a run that stopped halfway), the video may be on the network:
-`schedule` then asks you, in your terminal, to confirm that it is not.
+not retried by itself: schedule it again.
+
+## States and retries
+
+Every action on a network moves through these states. Today the only action is
+sending a video; replying will use the same ones.
+
+| State | Meaning |
+|---|---|
+| `planned` | About to be sent. |
+| `submitted` | Being sent, no answer yet. |
+| `confirmed` | The network has it. Only this counts as published. |
+| `unknown` | No clear answer: a timeout, a lost or server-error answer, a run that stopped halfway. It may be on the network. |
+| `failed` | It did not arrive: the network refused it, or a lookup proved it is not there. |
+
+An `unknown` action is never sent again blindly. The next `schedule run` first
+**looks it up** on the network by its key, built from the item, the video and the
+network (the connector uses it as the idempotency key, or writes it where it can
+be searched):
+
+- found: it is marked `confirmed` and not sent again;
+- proven absent: it is sent again, if every condition above still holds;
+- cannot tell, or too soon after sending: it stays `unknown`.
+
+A video is sent at most 3 times. When a lookup cannot tell, or after the third
+time, look on the network yourself and run
+`shortforge schedule <id> --at <time> --network <network> --confirm-absent`. It
+asks you to type an answer in your terminal.
+
+`work/<id>/publication.json` says what happened: `status` is `uploaded` only when
+the state is `confirmed`, and `shortforge check` rejects anything claimed beyond
+the log.
 
 ## Action log
 
 Every action is added to `memory/actions.log`, and to `work/<id>/actions.log` when
 it is about a video. One JSON line each: time, who (`cli`, `scheduler`,
-`policy:auto` or the name on the approval), action, network, result and link.
+`policy:auto` or the name on the approval), action, network, state or result and
+link. Each change of state is its own line.
 Credentials are masked. ShortForge only adds lines.
 
 ## Security model

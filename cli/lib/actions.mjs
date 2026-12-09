@@ -22,10 +22,10 @@ export function cleanUrl(value) {
   return redact(url.href);
 }
 
-export function logAction(root, { who, action, network, id, result, url, detail, videoSha256 }, now = new Date()) {
+export function logAction(root, { who, action, network, id, key, state, result, url, detail, videoSha256, reset }, now = new Date()) {
   const clean = (value) => (value === undefined ? undefined : redact(value));
   const line = `${JSON.stringify({
-    at: now.toISOString(), who: clean(who), action, network, id, result, url: url && cleanUrl(url), detail: clean(detail), videoSha256,
+    at: now.toISOString(), who: clean(who), action, network, id, key, state, result, url: url && cleanUrl(url), detail: clean(detail), videoSha256, reset,
   })}\n`;
   const files = [join(root, 'memory', 'actions.log'), ...(id ? [join(root, 'work', id, 'actions.log')] : [])];
   for (const file of files) {

@@ -7,8 +7,9 @@ import { createInterface } from 'node:readline/promises';
 import { redact } from '../../providers/redact.mjs';
 import { socialProvider } from '../../providers/social/index.mjs';
 import { tokenStore } from '../../providers/social/store.mjs';
-import { cleanUrl, logAction, readActions } from './actions.mjs';
+import { logAction } from './actions.mjs';
 import { checkWork } from './check.mjs';
+import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, transition, unresolved } from './external.mjs';
 import { itemIds, readJson } from './items.mjs';
 import { withLock } from './lock.mjs';
 import { loadPolicy } from './policy.mjs';
@@ -31,22 +32,9 @@ const save = (root, data) => writeFileSync(scheduleFile(root, data.id), `${JSON.
 
 const digest = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
-/** The last thing logged about sending each video to this network. */
-function attempts(root, network) {
-  const last = new Map();
-  for (const a of readActions(root)) {
-    if (a.action !== 'publish' || a.network !== network || !a.videoSha256) continue;
-    if (last.get(a.videoSha256)?.result !== 'ok') last.set(a.videoSha256, a);
-  }
-  return last;
-}
-
-// Sent, or about to be, with no answer: it may be on the network.
-const unconfirmed = (attempt) => ['sending', 'unknown'].includes(attempt?.result);
-
 async function askAtTerminal(question) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    throw new Error('an earlier attempt may have arrived: run this yourself in an interactive terminal to confirm that it did not');
+    throw new Error('--confirm-absent needs you: run it yourself in an interactive terminal');
   }
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   try {
@@ -56,7 +44,7 @@ async function askAtTerminal(question) {
   }
 }
 
-export async function schedule(root, id, { at, network, env = process.env, ask = askAtTerminal } = {}) {
+export async function schedule(root, id, { at, network, confirmAbsent = false, env = process.env, ask = askAtTerminal } = {}) {
   const dir = workItem(root, id);
   socialProvider(network);
   const time = ISO.test(at ?? '') ? new Date(at) : null;
@@ -68,13 +56,18 @@ export async function schedule(root, id, { at, network, env = process.env, ask =
     if (data.entries.some((e) => e.network === network && e.status === 'done')) {
       throw new Error(`work/${id} is already "done" on ${network}: see work/${id}/actions.log`);
     }
-    const video = join(dir, 'out', 'video.mp4');
-    const sha = existsSync(video) ? digest(video) : null;
-    const open = [...attempts(root, network).values()].filter((a) => unconfirmed(a) && (a.id === id || a.videoSha256 === sha));
-    if (open.length) {
-      const answer = await ask(`An earlier attempt to send work/${id} to ${network} got no answer. Look on ${network}.\nIf the video is NOT there, type "not there": `);
+    if (confirmAbsent) {
+      // The way out when a lookup cannot tell, or after too many attempts.
+      const video = join(dir, 'out', 'video.mp4');
+      const sha = existsSync(video) ? digest(video) : null;
+      const stuck = related(attempts(root, network), id, sha).filter((a) => unresolved(a) || a.count >= MAX_ATTEMPTS);
+      if (!stuck.length) throw new Error(`nothing to confirm for work/${id} on ${network}`);
+      const answer = await ask(`Look for work/${id} on ${network}. If it is NOT there, type "not there": `);
       if (answer.trim().toLowerCase() !== 'not there') throw new Error('not scheduled');
-      for (const a of open) logAction(root, { who: 'cli', action: 'publish', network, id: a.id, result: 'not-published', videoSha256: a.videoSha256 });
+      for (const a of stuck) {
+        transition(root, { who: 'cli', action: 'publish', network, id: a.id, key: a.key, videoSha256: a.videoSha256, state: 'failed', detail: 'a person says it is not there', reset: true });
+        record(root, a, { state: 'failed' });
+      }
     }
     const entry = { network, at: time.toISOString(), status: 'pending' };
     data.entries = [...data.entries.filter((e) => e.network !== network), entry];
@@ -82,6 +75,24 @@ export async function schedule(root, id, { at, network, env = process.env, ask =
     logAction(root, { who: 'cli', action: 'schedule', network, id, result: 'ok', detail: `at ${entry.at}` });
     return { ...entry, policy };
   });
+}
+
+/** Actions about this item, or about the same video under another one. */
+const related = (all, id, sha) => [...all.values()].filter((a) => a.id === id || (sha && a.videoSha256 === sha));
+
+// What publication.json may say for each state: only "confirmed" is on the network.
+const STATUS = { confirmed: 'uploaded', unknown: 'unknown', failed: 'failed' };
+
+function record(root, { id, network, key, videoSha256 }, { state, remoteId, url }) {
+  if (!existsSync(join(root, 'work', id))) return;
+  const file = join(root, 'work', id, 'publication.json');
+  // An earlier render that is on the network stays listed.
+  const others = (readJson(file)?.results ?? []).filter((r) => r.platform !== network || (r.videoSha256 !== videoSha256 && r.state === 'confirmed'));
+  const result = {
+    platform: network, status: STATUS[state], state, key, at: new Date().toISOString(), videoSha256,
+    ...(remoteId && { remoteId }), ...(url && { url }),
+  };
+  writeFileSync(file, `${JSON.stringify({ id, results: [...others, result] }, null, 2)}\n`);
 }
 
 /**
@@ -122,10 +133,15 @@ function gate(root, id, network, { policy, env, check, validators }) {
     if (!approval.platforms.includes(network)) return { wait: `the approval does not include ${network}` };
     who = approval.approvedBy;
   }
-  const attempt = attempts(root, network).get(sha);
-  if (attempt?.result === 'ok') return { wait: `this video was already published on ${network}` };
-  if (unconfirmed(attempt)) return { wait: `an earlier attempt got no answer: look on ${network}, then schedule it again` };
-  return { video, sha, who };
+  const all = attempts(root, network);
+  if (related(all, id, sha).some((a) => a.videoSha256 === sha && a.state === 'confirmed')) {
+    return { wait: `this video was already published on ${network}` };
+  }
+  const key = actionKey({ id, videoSha256: sha, network });
+  if (all.get(key)?.count >= MAX_ATTEMPTS) {
+    return { stop: `sent ${MAX_ATTEMPTS} times without success: look on ${network}, then use "schedule --confirm-absent"` };
+  }
+  return { video, sha, key, who };
 }
 
 export async function runDue(root, {
@@ -145,68 +161,107 @@ export async function runDue(root, {
         continue;
       }
       for (const entry of data?.entries ?? []) {
-        const result = (status, detail, url) => results.push({ id, network: entry.network, status, detail, url });
-        if (entry.status === 'running') {
-          result('failed', 'a previous run stopped while publishing: look on the network, then schedule it again');
-          continue;
-        }
-        if (entry.status !== 'pending' || new Date(entry.at) > now) continue;
+        const { network } = entry;
+        const result = (status, detail, url) => results.push({ id, network, status, detail, url });
+        if (!['pending', 'running', 'unknown'].includes(entry.status)) continue;
+        if (entry.status === 'pending' && new Date(entry.at) > now) continue;
 
+        const settle = (status, fields = {}) => {
+          delete entry.waiting;
+          delete entry.error;
+          Object.assign(entry, { status }, fields);
+          save(root, data);
+        };
         // Logged once per reason, so a frequent timer does not flood the log.
-        const wait = (reason) => {
+        const wait = (reason, status = 'pending') => {
           const text = redact(reason);
-          if (entry.waiting !== text) {
-            entry.waiting = text;
-            save(root, data);
-            logAction(root, { who: 'scheduler', action: 'publish', network: entry.network, id, result: 'waiting', detail: text });
+          if (entry.waiting !== text || entry.status !== status) {
+            settle(status, { waiting: text });
+            logAction(root, { who: 'scheduler', action: 'publish', network, id, result: 'waiting', detail: text });
           }
-          result('waiting', text);
+          result(status === 'unknown' ? 'unknown' : 'waiting', text);
         };
 
+        const video = join(root, 'work', id, 'out', 'video.mp4');
+        const current = existsSync(video) ? digest(video) : null;
+        const open = related(attempts(root, network), id, current).filter(unresolved);
+        // Kept as "unknown" until a lookup settles it.
+        const held = open.length ? 'unknown' : 'pending';
+
         let provider;
-        let ready;
         let accessToken;
-        try {
-          provider = providerFor(entry.network);
-          const record = await store.load(entry.network);
-          if (!record) { wait(`not connected: shortforge connect ${entry.network}`); continue; }
-          if (!record.levels.includes('publish')) { wait('the connection has no "publish" permission'); continue; }
-          ready = gate(root, id, entry.network, { policy, env, check, validators });
-          if (ready.wait) { wait(ready.wait); continue; }
-          const tokens = await provider.refresh(provider, record, env);
+        const signIn = async () => {
+          if (accessToken) return true;
+          provider = providerFor(network);
+          const stored = await store.load(network);
+          if (!stored) { wait(`not connected: shortforge connect ${network}`, held); return false; }
+          if (!stored.levels.includes('publish')) { wait('the connection has no "publish" permission', held); return false; }
+          const tokens = await provider.refresh(provider, stored, env);
           // A rotated refresh token replaces the old one at once.
-          if (tokens.refreshToken && tokens.refreshToken !== record.refreshToken) {
-            await store.save(entry.network, { ...record, refreshToken: tokens.refreshToken });
+          if (tokens.refreshToken && tokens.refreshToken !== stored.refreshToken) {
+            await store.save(network, { ...stored, refreshToken: tokens.refreshToken });
           }
           accessToken = tokens.accessToken;
+          return true;
+        };
+
+        let ready;
+        try {
+          // First settle what may already be on the network.
+          let stopped = false;
+          for (const attempt of open) {
+            if (!await signIn()) { stopped = true; break; }
+            const found = await reconcile(root, attempt, {
+              find: provider.find && ((key) => provider.find(key, { accessToken, action: attempt.action, env })),
+              settleMs: provider.settleMs,
+            });
+            record(root, attempt, found);
+            if (found.state === 'failed') continue;
+            stopped = true;
+            if (found.state === 'unknown') {
+              wait(`it may be on ${network} (${found.detail}); nothing is sent until a lookup settles it`, 'unknown');
+            } else if (attempt.id === id && attempt.videoSha256 === current) {
+              settle('done', found.url ? { url: found.url } : {});
+              result('done', 'found on the network, not sent again', found.url);
+            } else {
+              const error = `an earlier attempt is on ${network} (work/${attempt.id}): look there before scheduling again`;
+              settle('failed', { error });
+              result('failed', error);
+            }
+            break;
+          }
+          if (stopped) continue;
+
+          // Gates first: nothing is signed in for an item that may not be sent.
+          ready = gate(root, id, network, { policy, env, check, validators });
+          if (ready.stop) {
+            settle('failed', { error: ready.stop });
+            result('failed', ready.stop);
+            continue;
+          }
+          if (ready.wait) { wait(ready.wait); continue; }
+          if (!await signIn()) continue;
         } catch (error) {
-          wait(error.message);
+          wait(error.message, held);
           continue;
         }
 
-        // Saved before sending: if this process dies, it is not sent twice.
-        entry.status = 'running';
-        delete entry.waiting;
-        save(root, data);
-        const log = { who: ready.who, action: 'publish', network: entry.network, id, videoSha256: ready.sha };
-        // Logged before sending, so a crash leaves a trace of the attempt.
-        logAction(root, { ...log, result: 'sending' });
-        try {
+        // Saved before sending: if this process dies, it is looked up, not resent.
+        settle('running');
+        const action = { who: ready.who, action: 'publish', network, id, key: ready.key, videoSha256: ready.sha };
+        const sent = await submit(root, action, (key) => (
           // Always private: making it public is the human's step on the network.
-          const sent = await provider.publish({ accessToken, video: ready.video, id, visibility: 'private', env });
-          const url = cleanUrl(sent.url);
-          logAction(root, { ...log, result: 'ok', url });
-          Object.assign(entry, { status: 'done', ...(url && { url }) });
-          result('done', undefined, url);
-        } catch (error) {
-          const detail = redact(error.message);
-          // Only a refusal says it did not arrive; a timeout or 5xx does not.
-          const refused = error.status >= 400 && error.status < 500;
-          logAction(root, { ...log, result: refused ? 'failed' : 'unknown', detail });
-          Object.assign(entry, { status: 'failed', error: detail });
-          result('failed', detail);
+          provider.publish({ accessToken, video: ready.video, id, key, visibility: 'private', env })
+        ));
+        record(root, action, sent);
+        if (sent.state === 'confirmed') {
+          settle('done', sent.url ? { url: sent.url } : {});
+          result('done', undefined, sent.url);
+        } else {
+          const status = sent.state === 'unknown' ? 'unknown' : 'failed';
+          settle(status, { error: sent.detail });
+          result(status, sent.detail);
         }
-        save(root, data);
       }
     }
     return results;

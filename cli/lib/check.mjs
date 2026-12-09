@@ -4,11 +4,26 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
 import { looksLikeInstruction } from './comments.mjs';
+import { actionKey } from './external.mjs';
 import { loadPolicy } from './policy.mjs';
 import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
 import { sealProblem } from './seal.mjs';
 
-const NEEDS_APPROVAL = ['publication'];
+const ON_NETWORK = ['uploaded', 'scheduled', 'published'];
+
+// The transitions ShortForge logged for this item.
+function itemLog(dir) {
+  const file = join(dir, 'actions.log');
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8').split('\n').flatMap((line) => {
+    try {
+      const entry = JSON.parse(line);
+      return entry.state ? [entry] : [];
+    } catch {
+      return [];
+    }
+  });
+}
 
 export function checkWork(projectDir, { env = process.env } = {}) {
   const workDir = join(projectDir, 'work');
@@ -167,9 +182,20 @@ function checkReplies({ replies, research }, fail) {
 
 function checkApproval(dir, artifacts, fail, env) {
   const { approval, publication } = artifacts;
-  for (const name of NEEDS_APPROVAL) {
-    if (artifacts[name] && !approval) fail(`${name}.json`, 'exists without a valid approval.json');
+  const log = itemLog(dir);
+  // "schedule run" logs a transition only after its own gate, which under "auto"
+  // asks for no approval.
+  const sent = new Set();
+  for (const result of publication?.results ?? []) {
+    const lines = log.filter((l) => l.network === result.platform && l.videoSha256 === result.videoSha256);
+    if (lines.length && ON_NETWORK.includes(result.status) && !lines.some((l) => l.state === 'confirmed')) {
+      fail('publication.json', `${result.platform}: reported as ${result.status}, but actions.log does not confirm it`);
+    }
+    const key = actionKey({ id: publication.id, videoSha256: result.videoSha256, network: result.platform });
+    if (result.key === key && lines.some((l) => l.key === key && l.state === 'submitted')) sent.add(result);
   }
+  const byHand = (publication?.results ?? []).filter((r) => !sent.has(r));
+  if (byHand.length && !approval) fail('publication.json', 'exists without a valid approval.json');
   const uploadsPublic = artifacts['publish-plan']?.posts.some((p) => p.visibility === 'public');
   if (uploadsPublic && !approval) fail('publish-plan.json', 'public visibility without a valid approval.json');
   if (!approval) return;
@@ -188,7 +214,7 @@ function checkApproval(dir, artifacts, fail, env) {
     const hash = createHash('sha256').update(readFileSync(video)).digest('hex');
     if (hash !== approval.videoSha256) fail('approval.json', 'video changed after approval (hash mismatch)');
   } else if (!publication) fail('approval.json', 'approved video file not found');
-  for (const result of publication?.results ?? []) {
+  for (const result of byHand) {
     if (!approval.platforms.includes(result.platform)) fail('publication.json', `${result.platform}: not a platform the human approved`);
     if (result.videoSha256 !== approval.videoSha256) fail('publication.json', `${result.platform}: uploaded file is not the approved one`);
   }

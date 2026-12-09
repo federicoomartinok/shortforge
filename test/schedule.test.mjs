@@ -7,10 +7,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cleanUrl, logAction } from '../cli/lib/actions.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
+import { actionKey, transition } from '../cli/lib/external.mjs';
 import { init } from '../cli/lib/init.mjs';
 import { loadPolicy } from '../cli/lib/policy.mjs';
 import { runDue, schedule } from '../cli/lib/schedule.mjs';
 import { seal } from '../cli/lib/seal.mjs';
+import fake from '../providers/social/fake.mjs';
 import { tokenStore } from '../providers/social/store.mjs';
 import { mockNetwork } from './fixtures/oauth/mock-server.mjs';
 
@@ -21,7 +23,7 @@ after(() => {
   mock.close();
   for (const dir of temps) rmSync(dir, { recursive: true, force: true });
 });
-beforeEach(() => Object.assign(mock, { rotate: false, fail: {}, uploads: [] }));
+beforeEach(() => Object.assign(mock, { rotate: false, fail: {}, uploads: [], upload: null }));
 
 const past = '2026-01-01T10:00:00Z';
 const passes = () => ({ errors: [], notes: [] });
@@ -55,7 +57,9 @@ async function project({ policy, levels = ['publish'], check = passes, qa = 'pas
     read,
     env,
     review,
-    run: () => runDue(root, { env, store, check }),
+    run: (provider) => runDue(root, { env, store, check, ...(provider && { providerFor: () => provider }) }),
+    publication: () => JSON.parse(read('work/a/publication.json')).results[0],
+    states: () => read('work/a/actions.log').trim().split('\n').map(JSON.parse).filter((l) => l.state).map((l) => l.state),
     schedule: (options = {}) => schedule(root, 'a', { at: past, network: 'fake', env, ask: async (q) => assert.fail(`asked: ${q}`), ...options }),
     entry: () => JSON.parse(read('work/a/schedule.json')).entries[0],
     approve: (change = {}) => writeFileSync(join(item, 'approval.json'), JSON.stringify(seal({
@@ -109,7 +113,7 @@ test('under approve, nothing is sent without a sealed approval of this video', a
   p.approve();
   const [result] = await p.run();
   assert.deepEqual([result.status, result.url], ['done', 'https://video.example.com/watch?v=v1']);
-  assert.deepEqual(mock.uploads, [{ id: 'a', visibility: 'private', bytes: video.length }]);
+  assert.deepEqual(mock.uploads, [{ id: 'a', visibility: 'private', key: actionKey({ id: 'a', videoSha256: sha, network: 'fake' }), bytes: video.length }]);
   assert.equal(p.entry().status, 'done');
 });
 
@@ -119,7 +123,7 @@ test('under auto, no approval is needed, and the item log says who decided', asy
   assert.equal((await p.run())[0].status, 'done');
   const lines = p.read('work/a/actions.log').trim().split('\n').map(JSON.parse);
   const sent = lines.at(-1);
-  assert.deepEqual([sent.who, sent.action, sent.network, sent.result, sent.url], ['policy:auto', 'publish', 'fake', 'ok', 'https://video.example.com/watch?v=v1']);
+  assert.deepEqual([sent.who, sent.action, sent.network, sent.state, sent.url], ['policy:auto', 'publish', 'fake', 'confirmed', 'https://video.example.com/watch?v=v1']);
   assert.ok(Date.parse(sent.at));
   assert.ok(p.read('memory/actions.log').includes(sent.at));
   noSecrets(p.read('memory/actions.log') + p.read('work/a/schedule.json'));
@@ -178,30 +182,143 @@ test('a video re-rendered during the check is not sent', async () => {
   assert.equal(mock.uploads.length, 0);
 });
 
-test('after an attempt with no answer, only a person can say it did not arrive', async () => {
+test('a lost answer: the lookup finds the video, so there is exactly one upload', async () => {
   const p = await project({ policy: auto });
   await p.schedule();
-  mock.fail = { '/upload': 503 };
-  await p.run();
-  mock.fail = {};
-  // Editing the schedule back does not resend it.
-  writeFileSync(join(p.item, 'schedule.json'), JSON.stringify({ id: 'a', entries: [{ network: 'fake', at: past, status: 'pending' }] }));
-  assert.match((await p.run())[0].detail, /got no answer/);
-  await assert.rejects(p.schedule({ ask: async () => 'yes' }), /not scheduled/);
-  await assert.rejects(schedule(p.root, 'a', { at: past, network: 'fake', env: p.env }), /interactive terminal/);
-  assert.equal(mock.uploads.length, 0);
-  await p.schedule({ ask: async () => 'not there' });
-  assert.equal((await p.run())[0].status, 'done');
+  mock.upload = 'lost';
+  const [first] = await p.run();
+  assert.equal(first.status, 'unknown');
+  assert.equal(p.entry().status, 'unknown');
+  assert.deepEqual([p.publication().status, p.publication().state, p.publication().url], ['unknown', 'unknown', undefined]);
+  mock.upload = null;
+  const [second] = await p.run();
+  assert.deepEqual([second.status, second.url], ['done', 'https://video.example.com/watch?v=v1']);
+  assert.equal(mock.uploads.length, 1);
+  assert.deepEqual(p.states(), ['planned', 'submitted', 'unknown', 'confirmed']);
+  assert.deepEqual([p.publication().status, p.publication().state], ['uploaded', 'confirmed']);
 });
 
-test('a refusal by the network needs no confirmation', async () => {
+test('a timeout, then a reconcile: exactly one upload', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  mock.upload = 'hang';
+  const [first] = await p.run({ ...fake, uploadTimeoutMs: 300 });
+  assert.equal(first.status, 'unknown');
+  mock.upload = null;
+  assert.equal((await p.run())[0].status, 'done');
+  assert.equal(mock.uploads.length, 1);
+});
+
+test('only a proven absence is retried', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  mock.upload = 'dropped';
+  await p.run();
+  mock.upload = null;
+  const unsure = async (provider, reason) => {
+    const [result] = await p.run(provider);
+    assert.equal(result.status, 'unknown');
+    assert.match(result.detail, reason);
+    assert.equal(mock.uploads.length, 0);
+    assert.equal(p.publication().status, 'unknown');
+  };
+  await unsure({ ...fake, find: async () => { throw new Error('offline'); } }, /lookup failed/);
+  await unsure({ ...fake, find: async () => ({}) }, /could not tell/);
+  await unsure({ ...fake, find: undefined }, /cannot be searched/);
+  await unsure({ ...fake, settleMs: 3_600_000 }, /too soon/);
+  await unsure({ ...fake, settleMs: undefined }, /too soon/);
+  assert.equal((await p.run())[0].status, 'done');
+  assert.equal(mock.uploads.length, 1);
+  assert.deepEqual(p.states(), ['planned', 'submitted', 'unknown', 'failed', 'planned', 'submitted', 'confirmed']);
+});
+
+test('a proven absence is not retried past the gates', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  mock.upload = 'dropped';
+  await p.run();
+  mock.upload = null;
+  p.review({ verdict: 'fail' });
+  assert.match((await p.run())[0].detail, /rejected/);
+  assert.equal(p.publication().status, 'failed');
+  assert.equal(mock.uploads.length, 0);
+});
+
+test('retries are capped, and only a person can allow more', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  mock.upload = 'dropped';
+  for (let i = 0; i < 3; i += 1) assert.equal((await p.run())[0].status, 'unknown');
+  const [capped] = await p.run();
+  assert.equal(capped.status, 'failed');
+  assert.match(capped.detail, /3 times/);
+  assert.equal(p.states().filter((s) => s === 'submitted').length, 3);
+  mock.upload = null;
+  // Scheduling again, which an agent may do, does not reset the count.
+  await p.schedule();
+  assert.equal((await p.run())[0].status, 'failed');
+  await assert.rejects(p.schedule({ confirmAbsent: true, ask: async () => 'yes' }), /not scheduled/);
+  await assert.rejects(schedule(p.root, 'a', { at: past, network: 'fake', env: p.env, confirmAbsent: true }), /interactive terminal/);
+  assert.equal(mock.uploads.length, 0);
+  await p.schedule({ confirmAbsent: true, ask: async () => 'not there' });
+  assert.equal((await p.run())[0].status, 'done');
+  assert.equal(mock.uploads.length, 1);
+});
+
+test('an attempt on a video rendered again since is settled first', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  mock.upload = 'lost';
+  await p.run();
+  mock.upload = null;
+  writeFileSync(join(p.item, 'out', 'video.mp4'), 'a new render');
+  const [result] = await p.run();
+  assert.equal(result.status, 'failed');
+  assert.match(result.detail, /earlier attempt is on fake/);
+  assert.equal(mock.uploads.length, 1);
+});
+
+test('a refusal by the network is failed, and scheduling again sends it', async () => {
   const p = await project({ policy: auto });
   await p.schedule();
   mock.fail = { '/upload': 400 };
-  await p.run();
+  assert.equal((await p.run())[0].status, 'failed');
+  assert.equal(p.publication().status, 'failed');
   mock.fail = {};
+  assert.deepEqual(await p.run(), []);
   await p.schedule();
   assert.equal((await p.run())[0].status, 'done');
+});
+
+test('a later failure does not erase what is already on the network', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  await p.run();
+  writeFileSync(join(p.item, 'out', 'video.mp4'), 'a new render');
+  const next = createHash('sha256').update('a new render').digest('hex');
+  p.review({ videoSha256: next });
+  writeFileSync(join(p.item, 'schedule.json'), JSON.stringify({ id: 'a', entries: [{ network: 'fake', at: past, status: 'pending' }] }));
+  mock.fail = { '/upload': 400 };
+  await p.run();
+  const { results } = JSON.parse(p.read('work/a/publication.json'));
+  assert.deepEqual(results.map((r) => r.status), ['uploaded', 'failed']);
+  assert.equal(checkWork(p.root, { env: p.env }).errors.filter((e) => e.includes('publication.json')).length, 0);
+});
+
+test('check accepts what the scheduler recorded, and nothing claimed beyond the log', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  mock.upload = 'lost';
+  await p.run();
+  const errors = () => checkWork(p.root, { env: p.env }).errors.filter((e) => e.includes('publication.json')).join('\n');
+  assert.equal(errors(), '');
+  const claim = (change) => writeFileSync(join(p.item, 'publication.json'), JSON.stringify({ id: 'a', results: [{ ...p.publication(), ...change }] }));
+  claim({ status: 'published' });
+  assert.match(errors(), /status/);
+  claim({ status: 'published', state: undefined });
+  assert.match(errors(), /does not confirm it/);
+  claim({ status: 'unknown', state: 'unknown', key: undefined });
+  assert.match(errors(), /without a valid approval/);
 });
 
 test('no publish permission or a blocked item: nothing is sent', async () => {
@@ -229,11 +346,14 @@ test('not due yet, sent once, and never twice even if schedule.json is edited ba
   assert.equal(mock.uploads.length, 1);
 });
 
-test('a run that died while sending is not retried', async () => {
+test('a run that died while sending is looked up, not resent', async () => {
   const p = await project({ policy: auto });
+  const key = actionKey({ id: 'a', videoSha256: sha, network: 'fake' });
+  transition(p.root, { who: 'policy:auto', action: 'publish', network: 'fake', id: 'a', key, videoSha256: sha, state: 'submitted' });
+  mock.uploads.push({ key });
   writeFileSync(join(p.item, 'schedule.json'), JSON.stringify({ id: 'a', entries: [{ network: 'fake', at: past, status: 'running' }] }));
-  assert.equal((await p.run())[0].status, 'failed');
-  assert.equal(mock.uploads.length, 0);
+  assert.equal((await p.run())[0].status, 'done');
+  assert.equal(mock.uploads.length, 1);
 });
 
 test('two runs at once: the second refuses', async () => {
@@ -252,8 +372,8 @@ test('failures are recorded without the credentials the server echoed', async ()
   assert.equal(p.read('memory/actions.log').match(/"waiting"/g).length, 1, 'logged once per reason');
   mock.fail = { '/upload': 500 };
   const [result] = await p.run();
-  assert.equal(result.status, 'failed');
-  assert.equal(p.entry().status, 'failed');
+  assert.equal(result.status, 'unknown');
+  assert.equal(p.entry().status, 'unknown');
   noSecrets(JSON.stringify(result) + p.read('memory/actions.log') + p.read('work/a/actions.log') + p.read('work/a/schedule.json'));
 });
 

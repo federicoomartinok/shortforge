@@ -38,6 +38,7 @@ const HELP = `shortforge <command> [--dir <project>]
        [--force]              delete even if the network cannot revoke it
   schedule <id> --at <ISO time> --network <network>
                               ask for a publication at that time
+       [--confirm-absent]     you looked and an unanswered upload is not there
   schedule run                publish what is due, if channel/policy.yaml allows
   metrics import <file>       export (CSV or JSON) -> work/<id>/metrics.json
        [--platform <name>] [--date YYYY-MM-DD] [--id <id>]
@@ -87,6 +88,7 @@ async function main() {
       at: { type: 'string' },
       network: { type: 'string' },
       force: { type: 'boolean' },
+      'confirm-absent': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -162,14 +164,14 @@ async function main() {
     }
     case 'schedule': {
       if (id !== 'run') {
-        const entry = await schedule(root, id, { at: values.at, network: values.network });
+        const entry = await schedule(root, id, { at: values.at, network: values.network, confirmAbsent: values['confirm-absent'] });
         console.log(`scheduled work/${id} on ${entry.network} at ${entry.at} (policy: ${entry.policy})`);
         return console.log('It is sent by "shortforge schedule run": run it then, or from your own timer.');
       }
       const results = await runDue(root);
       for (const r of results) console.log(`${r.status}  work/${r.id}  ${r.network}  ${r.url ?? r.detail ?? ''}`);
       if (!results.length) console.log('nothing is due');
-      if (results.some((r) => r.status === 'failed')) process.exitCode = 1;
+      if (results.some((r) => ['failed', 'unknown'].includes(r.status))) process.exitCode = 1;
       return;
     }
     case 'qa-prep':

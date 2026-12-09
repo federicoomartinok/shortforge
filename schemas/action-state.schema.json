@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "action-state",
+  "description": "One line of actions.log recording a transition of an action on a network.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["at", "who", "action", "network", "id", "key", "state"],
+  "properties": {
+    "at": { "type": "string", "format": "date-time" },
+    "who": { "type": "string", "minLength": 1 },
+    "action": { "enum": ["upload", "publish", "schedule", "reply"] },
+    "network": { "type": "string", "pattern": "^[a-z]+$" },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
+    "key": { "type": "string", "pattern": "^sf-[a-f0-9]{32}$" },
+    "videoSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "state": { "enum": ["planned", "submitted", "confirmed", "unknown", "failed"] },
+    "url": { "type": "string", "pattern": "^https?://" },
+    "detail": { "type": "string" },
+    "reset": { "type": "boolean" }
+  }
+}

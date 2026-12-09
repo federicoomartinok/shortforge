@@ -11,6 +11,9 @@ export async function mockNetwork() {
     grant: (asked) => asked, // what the "user" grants
     rotate: false,
     fail: {}, // path -> status
+    // For /upload: 'lost' keeps the video and drops the answer, 'dropped' keeps
+    // nothing, 'hang' keeps the video and never answers.
+    upload: null,
     requests: [],
     uploads: [],
     revoked: [],
@@ -77,9 +80,17 @@ export async function mockNetwork() {
     }
     if (!bearerOk) return json(401, { error: 'invalid_token' });
     if (url.pathname === '/account') return json(200, { name: 'Demo Channel' });
+    const video = (n) => ({ id: `v${n}`, url: `https://video.example.com/watch?v=v${n}` });
     if (url.pathname === '/upload') {
-      mock.uploads.push({ id: url.searchParams.get('id'), visibility: url.searchParams.get('visibility'), bytes: body.length });
-      return json(200, { id: `v${mock.uploads.length}`, url: `https://video.example.com/watch?v=v${mock.uploads.length}` });
+      if (mock.upload === 'dropped') return request.socket.destroy();
+      // No de-duplication on purpose: sending twice would make two videos.
+      mock.uploads.push({ id: url.searchParams.get('id'), visibility: url.searchParams.get('visibility'), key: url.searchParams.get('key'), bytes: body.length });
+      if (mock.upload === 'lost') return request.socket.destroy();
+      if (mock.upload === 'hang') return undefined;
+      return json(200, video(mock.uploads.length));
+    }
+    if (url.pathname === '/find') {
+      return json(200, { items: mock.uploads.flatMap((u, i) => (u.key === url.searchParams.get('key') ? [video(i + 1)] : [])) });
     }
     return json(404, { error: 'not_found' });
   });
