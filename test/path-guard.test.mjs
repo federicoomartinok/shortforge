@@ -2,7 +2,7 @@
 // the connectors keep, and a table against the guard it replaced.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkWork } from '../cli/lib/check.mjs';
@@ -38,7 +38,7 @@ const make = (path, text = '{}') => {
 };
 for (const path of [
   'work/a/out/video.mp4', 'work/a/script.json', 'work/b/qa-input/sheet.jpg', 'work/c/approval.json', 'work/c/notes.md',
-  'work/empty/script.json', 'work/logged/actions.log', 'channel/policy.yaml', 'channel/profile.md', 'memory/actions.log',
+  'work/empty/script.json', 'work/logged/actions.log', 'channel/policy.yaml', 'channel/profile.md', 'memory/actions.log', 'memory/actions.lock',
   'memory/lessons.md', 'notes/work/readme.md', 'build/x.tmp', 'build/y.log', 'README.md',
 ]) make(path);
 writeFileSync(join(home, 'connections.enc'), 'x');
@@ -117,7 +117,7 @@ test('what cannot be resolved is blocked, and the message says why', () => {
 });
 
 test('approvals, the policy and the action logs are not written, truncated, moved or deleted', () => {
-  const files = ['work/c/approval.json', 'channel/policy.yaml', 'work/logged/actions.log', 'memory/actions.log'];
+  const files = ['work/c/approval.json', 'channel/policy.yaml', 'work/logged/actions.log', 'memory/actions.log', 'memory/actions.lock'];
   for (const file of files) {
     blocked([
       `echo x > ${file}`, `echo x >> ${file}`, `: >| ${file}`, `echo x &> ${file}`, `cp README.md ${file}`, `mv README.md ${file}`, `rm ${file}`, `mv ${file} build`,
@@ -130,6 +130,25 @@ test('approvals, the policy and the action logs are not written, truncated, move
   blocked(['rm -rf channel', 'rm -rf memory', 'cp policy.yaml channel/', 'New-Item -Path channel -Name policy.yaml', 'ren channel\\profile.md policy.yaml', 'git checkout HEAD~1 -- channel/policy.yaml', 'git restore channel']);
   allowed(['rm memory/lessons.md', 'cp README.md channel/', 'echo x >> memory/lessons.md', 'git checkout -b policy', 'git restore README.md']);
   assert.equal(protect({ event: 'pre-write', cwd: root, paths: ['channel/profile.md'] }).decision, 'allow');
+});
+
+test('the publish lock: agents cannot delete, move or overwrite it; shortforge still holds and releases it', async () => {
+  const lock = 'memory/actions.lock';
+  blocked([
+    `rm ${lock}`, 'del memory\\actions.lock', `Remove-Item ${lock}`, `mv ${lock} build`, `move ${lock} build`, 'ren memory\\actions.lock x',
+    `echo x > ${lock}`, `cp README.md ${lock}`, `git rm ${lock}`, `rm memory/actions.*`, `node -e "require('fs').rmSync('${lock}')"`,
+  ]);
+  allowed([`cat ${lock}`, `ls memory`, 'rm memory/lessons.md', 'echo x >> memory/lessons.md']);
+  for (const event of ['pre-write']) assert.equal(protect({ event, cwd: root, paths: [lock] }).decision, 'block');
+  assert.equal(protect({ event: 'pre-write', cwd: root, paths: ['memory/actions.lock.txt'] }).decision, 'allow', 'only that file');
+  assert.match(protect({ event: 'pre-shell', cwd: root, command: `rm ${lock}` }).reason, /created and released by shortforge/);
+  // The CLI takes and releases it directly, without the agent's hooks.
+  const project = folder('sf-lock-');
+  const { withProjectLock } = await import('../cli/lib/lock.mjs');
+  const env = { SHORTFORGE_HOME: folder('sf-lock-home-') };
+  const held = await withProjectLock(project, env, () => existsSync(join(project, 'memory', 'actions.lock')));
+  assert.equal(held, true);
+  assert.equal(existsSync(join(project, 'memory', 'actions.lock')), false);
 });
 
 test('the approval key and the stored connections are not read, moved or overwritten', () => {
@@ -564,7 +583,7 @@ function corpus() {
   out.push(...UNKNOWN_FEEDS, ...SWEEPS, ...LOOKS, GRAVE, ...REDIRECTED);
   out.push('cp work/c/approval.json build/copy');
   // The new rules: policy, action logs, stored connections and the human's commands.
-  for (const file of ['channel/policy.yaml', 'memory/actions.log', 'work/logged/actions.log']) {
+  for (const file of ['channel/policy.yaml', 'memory/actions.log', 'work/logged/actions.log', 'memory/actions.lock']) {
     out.push(`echo x > ${file}`, `echo x >> ${file}`, `truncate -s 0 ${file}`, `rm ${file}`, `mv ${file} build`, `sed -i s/a/b/ ${file}`, `cat ${file}`);
   }
   const secrets = home.replaceAll('\\', '/');

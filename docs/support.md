@@ -184,7 +184,7 @@ globs (against the real files), `$PWD`, `~` and one level of `bash -c`,
 | Protected | Delete, move, rename | Write |
 |---|---|---|
 | A work item with `out/` or `qa-input/`, and everything in it | blocked | only `out/`, `qa-input/` and the files below |
-| `approval.json`, `channel/policy.yaml`, `work/<id>/actions.log`, `memory/actions.log` | blocked | blocked, appending included |
+| `approval.json`, `channel/policy.yaml`, `work/<id>/actions.log`, `memory/actions.log`, `memory/actions.lock` | blocked | blocked, appending included |
 | `~/.shortforge/` (or `SHORTFORGE_HOME`): the approval key and `connections.*` | blocked | blocked, and reading too |
 
 A shell fed from the line itself (a here-document, `echo ... | bash`) has its
