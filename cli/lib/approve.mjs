@@ -34,7 +34,14 @@ export async function approve(projectDir, id, { platforms, by, ask = askAtTermin
 
   const code = videoSha256.slice(0, 8);
   const texts = approval.publishPlanSha256 ? ` with the texts in work/${id}/publish-plan.json` : '';
-  const answer = await ask(`Approving work/${id}/out/video.mp4${texts} for ${platforms.join(', ')}.\nWatch it${texts ? ' and read them' : ''} first. To approve, type ${code}: `);
+  // A scheduled public release happens on the network without anyone acting.
+  let releases = [];
+  try {
+    releases = (JSON.parse(readFileSync(plan, 'utf8')).posts ?? [])
+      .filter((p) => platforms.includes(p.platform) && p.visibility === 'public' && p.scheduledAt)
+      .map((p) => `\n${p.platform.toUpperCase()} WILL GO PUBLIC BY ITSELF at ${p.scheduledAt}.`);
+  } catch { /* no plan, or "check" reports it */ }
+  const answer = await ask(`Approving work/${id}/out/video.mp4${texts} for ${platforms.join(', ')}.${releases.join('')}\nWatch it${texts ? ' and read them' : ''} first. To approve, type ${code}: `);
   if (answer.trim() !== code) throw new Error('not approved: the code did not match');
 
   const file = join(dir, 'approval.json');

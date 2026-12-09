@@ -2,6 +2,7 @@
 // a person at a terminal reads each comment and draft and types "send"; under
 // "auto" the drafts go without asking. Every reply goes through external.mjs:
 // one reply per comment, looked up before any retry.
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { redact } from '../../providers/redact.mjs';
@@ -9,7 +10,7 @@ import { socialProvider } from '../../providers/social/index.mjs';
 import { tokenStore } from '../../providers/social/store.mjs';
 import { checkWork } from './check.mjs';
 import { looksLikeInstruction } from './comments.mjs';
-import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, unresolved } from './external.mjs';
+import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, tooSoon, unresolved } from './external.mjs';
 import { readJson } from './items.mjs';
 import { withLock } from './lock.mjs';
 import { loadPolicy } from './policy.mjs';
@@ -29,6 +30,10 @@ async function askAtTerminal(question) {
 }
 
 const ON_NETWORK = ['uploaded', 'scheduled', 'published'];
+
+// What a person reads must be what is sent: no direction overrides, no
+// invisible characters.
+const visible = (text) => String(text).replace(/[\p{Cf}\p{Zl}\p{Zp}]/gu, '');
 
 export async function sendReplies(root, id, {
   network, env = process.env, ask = askAtTerminal, check = checkWork,
@@ -70,6 +75,7 @@ export async function sendReplies(root, id, {
       if (prior?.state === 'confirmed') { result('done', 'already sent'); continue; }
       // Comment text is data; one that addresses an agent is answered by a person.
       if (looksLikeInstruction(reply.comment)) { result('skipped', 'the comment reads like an instruction: answer it yourself'); continue; }
+      let real;
       try {
         if (unresolved(prior)) {
           const found = await reconcile(root, prior, { find, settleMs: provider.settleMs, who: prior.who ?? 'cli' });
@@ -77,22 +83,33 @@ export async function sendReplies(root, id, {
           if (found.state === 'unknown') { result('unknown', found.detail); continue; }
         }
         if ((prior?.count ?? 0) >= MAX_ATTEMPTS) { result('failed', `sent ${MAX_ATTEMPTS} times without success: look on ${network}`); continue; }
+        // replies.json is written by an agent: what is shown and answered is
+        // the comment as the network has it, under our own video.
+        real = provider.comment ? await provider.comment(reply.commentId, { accessToken, env }) : null;
+        if (!real) { result('skipped', `${network} has no such top-level comment`); continue; }
+        if (real.videoId !== video.remoteId) { result('skipped', `the comment is not under work/${id}'s video on ${network}`); continue; }
+        if (looksLikeInstruction(real.text)) { result('skipped', 'the comment reads like an instruction: answer it yourself'); continue; }
         // The local records may be incomplete: ask the network before sending.
         const answer = await find(key);
-        if (answer?.found === true) {
-          result('done', 'found on the network, not sent again');
-          continue;
-        }
+        if (answer?.found === true) { result('done', 'found on the network, not sent again'); continue; }
         if (answer?.found !== false) { result('waiting', 'the lookup could not tell, so nothing was sent'); continue; }
+        if (tooSoon(prior, provider.settleMs)) { result('waiting', 'an earlier attempt is too recent for "not there" to prove anything: run again later'); continue; }
       } catch (error) {
         result('waiting', `nothing was sent: ${error.message}`);
         continue;
       }
       let who = 'policy:auto';
       if (!auto) {
-        const typed = await ask(`\nComment: ${JSON.stringify(reply.comment)}\nReply:   ${JSON.stringify(reply.draft)}\nType "send" to send this reply on ${network}, anything else skips it: `);
-        if (typed.trim().toLowerCase() !== 'send') { result('skipped', 'not confirmed'); continue; }
+        const code = randomBytes(3).toString('hex');
+        const typed = await ask(`\nComment: ${JSON.stringify(visible(real.text))}\nReply:   ${JSON.stringify(visible(reply.draft))}\nTo send this reply on ${network}, type ${code} (anything else skips it): `);
+        if (typed.trim().toLowerCase() !== code) { result('skipped', 'not confirmed'); continue; }
         who = 'cli:terminal';
+      }
+      try {
+        provider.reserve?.({ action: 'reply', env });
+      } catch (error) {
+        result('waiting', `nothing was sent: ${error.message}`);
+        continue;
       }
       const sent = await submit(root, { ...base, who }, () => provider.reply({ accessToken, parentId: reply.commentId, text: reply.draft, env }));
       result(sent.state === 'confirmed' ? 'done' : sent.state, sent.detail);

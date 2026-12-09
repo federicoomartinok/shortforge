@@ -9,7 +9,7 @@ import { socialProvider } from '../../providers/social/index.mjs';
 import { tokenStore } from '../../providers/social/store.mjs';
 import { cleanUrl, logAction } from './actions.mjs';
 import { checkWork } from './check.mjs';
-import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, transition, unresolved } from './external.mjs';
+import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, tooSoon, transition, unresolved } from './external.mjs';
 import { itemIds, readJson } from './items.mjs';
 import { withLock } from './lock.mjs';
 import { loadPolicy } from './policy.mjs';
@@ -331,12 +331,24 @@ export async function runDue(root, {
               wait(`not sent, because ${failure}: look on ${network}, then use "schedule --confirm-absent"`);
               continue;
             }
+            // A network lists an upload late: "not there" right after an attempt proves nothing.
+            if (tooSoon(attempts(root, network).get(ready.key), provider.settleMs)) {
+              wait(`an earlier upload to ${network} is too recent for "not there" to prove anything: run again later`);
+              continue;
+            }
           }
         } catch (error) {
           wait(error.message, held);
           continue;
         }
 
+        // Quota and other local limits: refused here, nothing counts as an attempt.
+        try {
+          provider.reserve?.({ action: 'publish', env });
+        } catch (error) {
+          wait(`not sent: ${error.message}`);
+          continue;
+        }
         // Saved before sending: if this process dies, it is looked up, not resent.
         settle('running');
         const action = { who: ready.who, action: 'publish', network, id, key: ready.key, videoSha256: ready.sha };

@@ -73,26 +73,31 @@ shortforge schedule <id> --at 2027-01-31T18:00:00-03:00 --network youtube
 shortforge schedule run
 ```
 
-- **Always private.** ShortForge sets `privacyStatus: private` on every upload.
+- **Uploaded private.** ShortForge sets `privacyStatus: private` on every upload.
   It must: without it, YouTube makes the upload public
   ([revision history, 2 Nov 2026](https://developers.google.com/youtube/v3/revision_history)).
-  Making it public is your step in YouTube Studio.
+  Making it public is your step in YouTube Studio, except for the one case below.
 - **A scheduled release.** If the approved plan says `"visibility": "public"`
   with a future `scheduledAt`, the upload also gets `publishAt`: YouTube keeps it
   private and makes it public at that time. That is the only way a video becomes
   public without you touching it, and only under `approve`, never `auto`.
+  `shortforge approve` says so in capitals before you type the code. If the time
+  has passed (or is less than a minute away) when the upload starts, the video
+  is uploaded private without `publishAt`.
   YouTube allows `publishAt` only on a private video that was never published,
   and a time in the past publishes at once, so ShortForge only sends a future one
   ([videos resource](https://developers.google.com/youtube/v3/docs/videos#status.publishAt)).
-- **Texts.** Title up to 100 characters, description up to 5,000, neither with
+- **Texts.** Title up to 100 characters (not empty), description up to 5,000
+  (ShortForge counts UTF-8 bytes, the stricter reading), neither with
   `<` or `>`; tags up to 500 characters in total
   ([videos resource](https://developers.google.com/youtube/v3/docs/videos#snippet)).
   ShortForge checks these before sending and waits with the reason.
 - **Resumable upload.** The video goes in one upload session. If the connection
   breaks, ShortForge asks the session how much arrived and sends only the rest
   ([resumable uploads](https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol)).
-  If it still cannot tell whether the upload finished, the attempt is `unknown`
-  and the next run looks it up first.
+  Once bytes may have left, any answer other than the created video (a refused
+  or expired session, an expired token, a timeout, a lost answer) makes the
+  attempt `unknown`, never `failed`: the next run looks it up first.
 
 ### The reconciliation key
 
@@ -100,8 +105,9 @@ Each upload carries a tag like `sf-3f2a…` (32 hex characters), made from the i
 id, the video's SHA-256 and the network. Before any upload, and before any retry,
 `schedule run` lists your channel's uploads (newest first) and looks for that tag.
 Found means `confirmed`, and nothing is sent. "Not there" counts only after the
-whole list was read and the attempt is at least 30 minutes old; anything less
-stays `unknown`, and `unknown` never counts as published.
+whole list was read and the last attempt is at least 30 minutes old, also before
+an upload that follows a `failed` one; anything less waits, and `unknown` never
+counts as published.
 
 Why a tag: tags are not shown on the watch page, and they survive editing the
 title or description and making the video public. **Do not delete the `sf-`
@@ -122,13 +128,20 @@ shortforge reply <id> --network youtube
 ```
 
 - Under `reply: approve` (the default) it shows each comment and draft, and
-  sends only the ones you confirm by typing `send`.
+  sends only the ones you confirm by typing the random code it shows. The
+  comment shown is the one YouTube has (fetched by id), without invisible or
+  direction characters, not the text in `replies.json`.
 - Under `reply: auto` it sends every draft without asking. Think first: drafts
   are written by an agent.
-- Either way: only drafts, only under a video that `publication.json` lists as on
-  YouTube, never a comment that reads like an instruction, and at most one reply
-  per comment. Before sending, ShortForge looks for a reply from your channel
-  under that comment; if there is one, nothing is sent.
+- Either way: only drafts, only to top-level comments under the video that
+  `publication.json` lists for this item (with its `remoteId`), never a comment
+  that reads like an instruction, and at most **one reply per comment**. Before
+  sending, ShortForge looks for a reply from your channel under that comment; if
+  there is one, even one you wrote by hand, nothing is sent.
+- The guard that stops an AI agent from running `shortforge reply` (or
+  `schedule run`) reads commands; a script of its own that imports the code is
+  not always caught. Under `auto` nothing else asks. It is a guardrail, not a
+  security boundary ([support](../support.md)).
 
 ## Quota
 
@@ -138,7 +151,7 @@ time ([quota costs](https://developers.google.com/youtube/v3/determine_quota_cos
 | Call | Cost | Used for |
 |---|---|---|
 | `videos.insert` | 1 upload, in its own bucket (default 100 uploads a day) | each upload ([videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert)) |
-| `channels.list`, `playlistItems.list`, `videos.list`, `comments.list` | 1 unit each | connecting, every lookup |
+| `channels.list`, `playlistItems.list`, `videos.list`, `comments.list`, `commentThreads.list` | 1 unit each | connecting, every lookup, reading a comment before a reply |
 | `comments.insert` | 50 units | each reply |
 | everything else | 10,000 units a day, by default | |
 
@@ -150,7 +163,10 @@ A lookup costs about 1 unit per 25 uploads on your channel (two calls per page o
 
 ShortForge counts what it spends, in `quota-youtube.json` next to your
 connections (`~/.shortforge/` or `SHORTFORGE_HOME`), and stops **before** a call
-that would pass a cap, with an error that says which one:
+that would pass a cap, with an error that says which one. A send stopped this way
+was never attempted: it stays `pending` and goes on a later run. If the file
+cannot be read, ShortForge stops instead of counting from 0; delete it when no
+other run is going on.
 
 | Variable | Default |
 |---|---|

@@ -2,6 +2,7 @@
 // a run stops at a cap with a clear error instead of being refused halfway.
 // Kept outside the project, next to the connections. It only counts what this
 // computer sent: other programs using the same Google Cloud project are not seen.
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -25,12 +26,18 @@ export function quotaMeter({ env = process.env, network, buckets, timeZone = 'UT
   const file = join(home, `quota-${network}.json`);
   const today = () => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now());
   const read = () => {
+    if (!existsSync(file)) return { day: today(), used: {} };
+    let data;
     try {
-      const data = JSON.parse(readFileSync(file, 'utf8'));
-      return data.day === today() ? data : { day: today(), used: {} };
+      data = JSON.parse(readFileSync(file, 'utf8'));
     } catch {
-      return { day: today(), used: {} };
+      data = null;
     }
+    // An unreadable count is not "nothing used": stop, and say how to recover.
+    if (!data || typeof data.day !== 'string' || typeof data.used !== 'object' || data.used === null) {
+      throw new QuotaError(`cannot read ${file}: if no other run is going on, delete it (today's ${network} quota then counts from 0)`);
+    }
+    return data.day === today() ? data : { day: today(), used: {} };
   };
   return {
     file,
@@ -46,8 +53,9 @@ export function quotaMeter({ env = process.env, network, buckets, timeZone = 'UT
       }
       for (const [bucket, units] of Object.entries(cost)) data.used[bucket] = (data.used[bucket] ?? 0) + units;
       if (!existsSync(home)) mkdirSync(home, { recursive: true, mode: 0o700 });
-      writeFileSync(`${file}.tmp`, JSON.stringify(data));
-      renameSync(`${file}.tmp`, file);
+      const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+      writeFileSync(temp, JSON.stringify(data));
+      renameSync(temp, file);
     },
   };
 }

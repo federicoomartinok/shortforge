@@ -10,9 +10,11 @@ export async function mockGoogle() {
     videos: [], // newest last: { id, snippet, status, bytes }
     sessions: new Map(), // upload_id -> { resource, total, received }
     replies: new Map(), // parentId -> [comment]
+    threads: new Map(), // top-level comment id -> { videoId, text }
     // 'break' keeps half of the next bytes and drops the connection; 'hang'
     // completes the video and then never answers on that session; 'expire'
-    // forgets the session after the first break.
+    // forgets the session after the first break; 'deny' completes the video,
+    // drops the answer, and then refuses every status query with a 401.
     uploadMode: null,
     replyMode: null, // 'lost': the reply is kept and the answer dropped
   };
@@ -45,6 +47,7 @@ export async function mockGoogle() {
       const session = state.sessions.get(q.get('upload_id'));
       if (!session) return json(404, { error: { errors: [{ reason: 'notFound' }] } }), true;
       if (session.video && state.uploadMode === 'hang') return true;
+      if (session.video && state.uploadMode === 'deny') return json(401, { error: { errors: [{ reason: 'authError' }] } }), true;
       const range = request.headers['content-range'] ?? '';
       if (range === `bytes */${session.total}`) {
         if (session.video) return created(session.video), true;
@@ -68,6 +71,7 @@ export async function mockGoogle() {
       }
       const video = finish(session);
       if (state.uploadMode === 'hang') return true;
+      if (state.uploadMode === 'deny') return request.socket.destroy(), true;
       return created(video), true;
     }
     if (url.pathname === `${api}/channels`) {
@@ -88,6 +92,10 @@ export async function mockGoogle() {
     if (url.pathname === `${api}/videos`) {
       const ids = (q.get('id') ?? '').split(',');
       return json(200, { items: state.videos.filter((v) => ids.includes(v.id)).map((v) => ({ id: v.id, snippet: v.snippet })) }), true;
+    }
+    if (url.pathname === `${api}/commentThreads`) {
+      const thread = state.threads.get(q.get('id'));
+      return json(200, { items: thread ? [{ id: q.get('id'), snippet: { videoId: thread.videoId, topLevelComment: { id: q.get('id'), snippet: { textOriginal: thread.text } } } }] : [] }), true;
     }
     if (url.pathname === `${api}/comments` && request.method === 'GET') {
       const list = state.replies.get(q.get('parentId')) ?? [];
