@@ -259,13 +259,14 @@ const MANAGED = {
 // every hook file has to match this version's.
 const NEEDS_HOOKS = ['cursor', 'opencode', 'devin', 'copilot'];
 const HOOKS = fileURLToPath(new URL('../../hooks/', import.meta.url));
+export const outdatedHooks = (root) => readdirSync(HOOKS).filter((name) => {
+  const file = join(root, 'hooks', name);
+  return !existsSync(file) || !sameText(readFileSync(file), readFileSync(join(HOOKS, name)));
+});
 function checkRunners(root, tools) {
   const tool = tools.find((t) => NEEDS_HOOKS.includes(t));
   if (!tool) return;
-  const outdated = readdirSync(HOOKS).filter((name) => {
-    const file = join(root, 'hooks', name);
-    return !existsSync(file) || !sameText(readFileSync(file), readFileSync(join(HOOKS, name)));
-  });
+  const outdated = outdatedHooks(root);
   if (outdated.length) {
     throw new Error(`hooks/ differs from this version (${outdated.join(', ')}), which the ${tool} adapter needs: replace your hooks/ folder with the one from ShortForge`);
   }

@@ -58,8 +58,8 @@ Anything not listed is `approve`. A misspelled key or value is an error, and the
 nothing is sent.
 
 **Think before using `auto`.** With `publish: auto`, whoever can run
-`shortforge schedule` in your project, including an AI agent, can send a video
-nobody watched. `auto` skips only your approval: `shortforge check` must still
+`shortforge schedule run` in your project can send a video nobody watched. The
+hooks stop an AI agent from running it, but they are not a security boundary. `auto` skips only your approval: `shortforge check` must still
 pass, `work/<id>/qa-report.json` must be a passing blind QA of that exact video,
 and a silent draft or a discarded item is never sent. An agent writes that report,
 so it is a quality step, not a protection against a careless or hostile agent.
@@ -123,3 +123,10 @@ an account to it.
 - Log in, in your browser.
 - Edit `channel/policy.yaml` and run `shortforge approve`.
 - If an app or token leaks, revoke it on the network's site.
+
+## What an agent cannot do
+
+With the hooks on, an AI agent is stopped from changing `channel/policy.yaml` or
+the action logs, from reading or touching the stored connection files, and from
+running `shortforge connect`, `disconnect` or `schedule run`. You do those
+yourself. See [what the guard protects](../support.md#what-the-guard-protects).

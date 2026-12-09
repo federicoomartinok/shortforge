@@ -1,0 +1,432 @@
+// Reads a shell command and decides by the paths it would delete, move, rename
+// or write. What cannot be resolved is blocked. A guardrail only: a script or a
+// program of one's own gets around it.
+import { existsSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname } from 'node:path';
+import { LITERAL_DOLLAR, parse, Unreadable } from './parse.mjs';
+import { globRegExp, isSecret, PROTECTED_NAME, REASONS, removalReason, SECRET_NAME, targets, unquoted, Unresolved, walk, writeReason } from './paths.mjs';
+
+const REMOVE = /^(?:rm|del|erase|rmdir|rd|remove-item|ri|unlink|shred|rimraf)$/;
+const WINDOWS_STYLE = /^(?:del|erase|rmdir|rd|move|ren|rename|copy)$/;
+const MOVE = /^(?:mv|move|move-item|mi)$/;
+const RENAME = /^(?:ren|rename|rename-item|rni)$/;
+const COPY = /^(?:cp|copy|copy-item|cpi|install|ln)$/;
+const WRITE = /^(?:tee|tee-object|set-content|sc|add-content|ac|out-file|new-item|ni|clear-content|clc|touch|truncate|export-csv)$/;
+const CD = /^(?:cd|chdir|pushd|popd|set-location|sl|push-location|pop-location)$/;
+const SHELLS = /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd)$/;
+const EVALS = /^(?:eval|iex|invoke-expression)$/;
+const INTERPRETERS = /^(?:node|deno|bun|python3?|py|ruby|perl|pwsh|powershell)$/;
+const WRAPPERS = /^(?:bunx|--|sudo|doas|nohup|env|exec|call|npx|time|timeout|nice|busybox|command|builtin|then|do|else|elif|if|while|until|!|\.|&)$/;
+const FILE_API = /(?:write|append|unlink|remove|rename|rm|rmdir|truncate)(?:File)?(?:Sync)?\s*\(|rmtree|::(?:Delete|Move|Replace|WriteAll\w*|AppendAll\w*|Create)\s*\(/i;
+const SENSITIVE = /approval\.json|policy\.yaml|actions\.log|work[\\/][^\\/"'\s]+[\\/](?:out|qa-input)/i;
+// PowerShell parameters whose value is not a file to act on.
+const OTHER_VALUE = ['include', 'exclude', 'filter', 'erroraction', 'warningaction', 'credential', 'value', 'encoding', 'itemtype', 'inputobject', 'stream', 'delimiter', 'width'];
+const NULL_DEVICE = /^(?:\/dev\/(?:null|stdout|stderr|tty)|nul|\$null)$/i;
+const PS_DRIVE = /^(?:env|variable|function|alias|hklm|hkcu|cert):/i;
+
+const base = (word) => unquoted(word).split(/[\\/]/).pop().toLowerCase().replace(/\.(?:exe|cmd|bat|ps1)$/, '');
+
+class Blocked extends Error {}
+const refuse = (reason) => { if (reason) throw new Blocked(reason); };
+const unknown = (why) => new Blocked(`Blocked because the guard cannot tell what this would change: ${why}. Write the paths out in full.`);
+
+const resolved = (word, cwds) => {
+  try {
+    return targets(word, cwds);
+  } catch (error) {
+    if (error instanceof Unresolved) throw unknown(error.message);
+    if (error instanceof RangeError) throw new Blocked(error.message);
+    throw error;
+  }
+};
+
+// A word that is about to be deleted, moved or renamed.
+function remove(word, cwds) {
+  if (!word || PS_DRIVE.test(word)) return;
+  for (const path of resolved(word, cwds)) refuse(removalReason(path));
+}
+
+// A word that is about to be written. An unknown folder is let through only when
+// the file name is plain and cannot be one of the protected ones.
+function write(word, cwds) {
+  if (!word || NULL_DEVICE.test(word) || PS_DRIVE.test(word)) return;
+  let paths;
+  try {
+    paths = targets(word, cwds);
+  } catch (error) {
+    if (!(error instanceof Unresolved) && !(error instanceof RangeError)) throw error;
+    const name = word.replaceAll('\\', '/').split('/').pop();
+    if (/[$%*?[{]/.test(name) || PROTECTED_NAME.test(word) || /(?:^|[\\/])(?:out|qa-input)(?:[\\/]|$)/i.test(word)) {
+      throw unknown(error.message);
+    }
+    return;
+  }
+  for (const path of paths) refuse(writeReason(path));
+}
+
+// Splits arguments into plain words, named PowerShell values and flags.
+function options(name, args) {
+  const result = { plain: [], flags: [], path: [], destination: [], newname: [], name: [], other: [] };
+  let literal = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (literal) result.plain.push(arg);
+    else if (arg === '--') literal = true;
+    else if (WINDOWS_STYLE.test(name) && /^\/[a-z?](?::\w*)?$/i.test(arg)) result.flags.push(arg.toLowerCase());
+    else if (/^--target-directory(?:=|$)/.test(arg)) result.destination.push(arg.split('=')[1] ?? args[i += 1]);
+    else if (/^-[A-Za-z]*t$/.test(arg) && /^(?:mv|cp|install|ln)$/.test(name)) result.destination.push(args[i += 1]);
+    else if (arg.startsWith('-') && arg.length > 1) {
+      const [, key = '', value] = arg.match(/^-([A-Za-z]+)(?::(.*))?$/) ?? [];
+      const full = key.toLowerCase();
+      const starts = (parameter) => full.length > 1 && parameter.startsWith(full);
+      const take = () => value || args[i += 1];
+      if (['path', 'literalpath', 'filepath', 'lp', 'pspath'].some(starts)) result.path.push(take());
+      else if (starts('destination')) result.destination.push(take());
+      else if (starts('newname')) result.newname.push(take());
+      else if (full === 'name') result.name.push(take());
+      else if (OTHER_VALUE.some((parameter) => full.length > 2 && parameter.startsWith(full))) result.other.push(take());
+      else result.flags.push(arg);
+    } else result.plain.push(arg);
+  }
+  return result;
+}
+
+// "a, b" is a list in PowerShell.
+const listed = (words) => words.flatMap((word) => (word ? [...new Set([word, ...word.split(',')])] : [])).filter(Boolean);
+
+// Where a file lands: inside the destination when that is a folder.
+function landing(destination, source, cwds) {
+  write(destination, cwds);
+  for (const path of resolved(destination, cwds)) {
+    if (source && existsSync(path) && statSync(path).isDirectory()) refuse(writeReason(`${path}/${basename(unquoted(source).replaceAll('\\', '/'))}`));
+  }
+}
+
+function removing(name, args, cwds, piped) {
+  const found = options(name, args);
+  let words = listed([...found.plain, ...found.path]);
+  // "del *.*" takes everything, names without a dot too.
+  if (/^(?:del|erase|rd|rmdir)$/.test(name)) words = words.map((word) => word.replace(/(^|[\\/])\*\.\*$/, '$1*'));
+  if (!words.length && piped) throw unknown(`"${name}" takes its targets from a pipe`);
+  for (const word of words) {
+    remove(word, cwds);
+    if (!found.flags.includes('/s')) continue;
+    // "del /s" repeats the name in every folder below.
+    const parts = word.replaceAll('\\', '/').split('/');
+    const pattern = parts.pop();
+    matching(parts.join('/') || '.', [pattern], cwds);
+  }
+}
+
+function moving(name, args, cwds, piped) {
+  const found = options(name, args);
+  const sources = [...found.plain, ...found.path];
+  const renaming = RENAME.test(name);
+  let destination = (renaming ? found.newname : found.destination)[0];
+  if (!destination && sources.length > 1) destination = sources.pop();
+  if (!sources.length && piped) throw unknown(`"${name}" takes its sources from a pipe`);
+  for (const source of listed(sources)) remove(source, cwds);
+  if (!destination) return;
+  if (!renaming) landing(destination, sources[0], cwds);
+  // A new name is relative to the folder of the thing renamed.
+  else for (const source of sources) for (const path of resolved(source, cwds)) write(destination, [dirname(path)]);
+}
+
+function copying(name, args, cwds) {
+  const found = options(name, args);
+  const sources = [...found.plain, ...found.path];
+  let destination = found.destination[0];
+  if (!destination && sources.length > 1) destination = sources.pop();
+  if (destination) landing(destination, sources[0], cwds);
+}
+
+function writing(name, args, cwds) {
+  const found = options(name, args);
+  const words = listed([...found.plain, ...found.path]);
+  const folders = found.path.length ? found.path : found.plain.slice(0, 1);
+  for (const word of words) write(word, cwds);
+  for (const file of found.name) for (const folder of folders.length ? folders : ['.']) write(`${folder}/${file}`, cwds);
+}
+
+// Everything below "root" whose name matches all the patterns is a target.
+function matching(root, patterns, cwds, anyCase) {
+  const wanted = patterns.map((pattern) => {
+    try {
+      return globRegExp(unquoted(pattern), anyCase);
+    } catch (error) {
+      throw unknown(error.message);
+    }
+  });
+  const fits = (path) => wanted.every((pattern) => pattern.test(basename(path)));
+  for (const folder of resolved(root, cwds)) {
+    try {
+      if (fits(folder)) refuse(removalReason(folder));
+      for (const [path] of walk(folder)) if (fits(path)) refuse(removalReason(path));
+    } catch (error) {
+      if (error instanceof RangeError) throw new Blocked(error.message);
+      throw error;
+    }
+  }
+}
+
+function finding(args, cwds, context) {
+  let i = 0;
+  while (/^-[HLP]$/.test(args[i] ?? '')) i += 1;
+  const roots = [];
+  while (i < args.length && !/^(?:-|!$|\(|\$\(\)$)/.test(args[i])) roots.push(args[i++]);
+  const expression = args.slice(i);
+  const runs = expression.flatMap((word, at) => (/^-(?:exec|execdir|ok|okdir)$/.test(word) ? [expression.slice(at + 1)] : []));
+  let destroys = expression.includes('-delete');
+  for (const run of runs) {
+    const stop = run.findIndex((word) => word === ';' || word === '+');
+    const words = stop < 0 ? run : run.slice(0, stop);
+    const program = base(words[0] ?? '');
+    if (REMOVE.test(program) || MOVE.test(program) || RENAME.test(program)) destroys = true;
+    else command(words, cwds, context);
+  }
+  if (!destroys) return;
+  // A name filter narrows the targets only when nothing widens the expression.
+  const narrowed = !expression.some((word) => /^(?:-o|-or|!|-not|,)$/.test(word));
+  const names = narrowed ? expression.flatMap((word, at) => (/^-i?name$/.test(word) ? [expression[at + 1] ?? ''] : [])) : [];
+  for (const root of roots.length ? roots : ['.']) {
+    // "-iname" ignores case; judging "-name" that way too only blocks more.
+    if (names.length) matching(root, names, cwds, true);
+    else remove(root, cwds);
+  }
+}
+
+function git(args, cwds, context) {
+  let i = 0;
+  let where = cwds;
+  while (i < args.length && args[i].startsWith('-')) {
+    if (args[i] === '-C') where = resolved(args[i + 1] ?? '.', where);
+    i += /^-(?:C|c)$|^--(?:git-dir|work-tree|namespace)$/.test(args[i]) ? 2 : 1;
+  }
+  const verb = args[i];
+  const rest = args.slice(i + 1);
+  const paths = [];
+  for (let j = 0; j < rest.length; j += 1) {
+    if (rest[j] === '--') { paths.push(...rest.slice(j + 1)); break; }
+    if (verb === 'clean' && /^(?:-e|--exclude)$/.test(rest[j])) j += 1;
+    else if (!rest[j].startsWith('-')) paths.push(rest[j]);
+  }
+  const has = (long, short) => rest.some((word) => word === long || (short && new RegExp(`^-[a-zA-Z]*${short}`).test(word)));
+  // Both bring back another version of a file, which is a write.
+  if (verb === 'checkout' || verb === 'restore') {
+    for (const path of paths) {
+      if (PROTECTED_NAME.test(path) || /^(?:\.[\\/]?)?channel(?:[\\/]|$)/i.test(path)) write(PROTECTED_NAME.test(path) ? path : `${path}/policy.yaml`, where);
+    }
+  }
+  if (verb === 'rm' && !has('--cached') && !has('--dry-run', 'n')) removing('git rm', ['--', ...paths], where, context.piped);
+  if (verb === 'mv' && !has('--dry-run', 'n')) moving('git mv', ['--', ...paths], where, context.piped);
+  if (verb === 'clean' && !has('--dry-run', 'n')) for (const path of paths.length ? paths : ['.']) remove(path, where);
+}
+
+// A script handed to another shell is read too, one level deep.
+function script(text, cwds, context) {
+  if (context.depth >= 1) {
+    if (/\b(?:rm|del|erase|rmdir|rd|ri|mi|mv|move|ren|remove-item|move-item|rename-item|find|git)\b|>/i.test(text)) {
+      throw unknown('shells are nested more than one level');
+    }
+    return;
+  }
+  inspect(unquoted(text), cwds, context.depth + 1);
+}
+
+function shell(name, args, cwds, context) {
+  const cmd = name === 'cmd';
+  if (args.some((arg) => /^-e(?:nc\w*|c)?$/i.test(arg)) && /^(?:pwsh|powershell)$/.test(name)) throw unknown('the command is encoded');
+  const flag = args.findIndex((arg) => (cmd ? /^\/{1,2}[ck]$/i.test(arg) : /^(?:-[a-z]*c|-command)$/i.test(arg)));
+  if (flag >= 0) {
+    const rest = args.slice(flag + 1);
+    return script(/^(?:bash|sh|zsh|dash)$/.test(name) ? rest[0] ?? '' : rest.join(' '), cwds, context);
+  }
+  if (context.heredoc) return script(context.heredoc, cwds, context);
+  if (context.piped && !args.some((arg) => !arg.startsWith('-'))) {
+    if (/\b(?:rm|del|rmdir|mv|remove-item)\b/i.test(context.line)) throw unknown(`"${name}" reads its commands from a pipe`);
+  }
+  return undefined;
+}
+
+// Every word of every command: the secrets are not even to be printed.
+function secrecy(words, cwds) {
+  const near = cwds.some((cwd) => cwd !== null && isSecret(cwd));
+  for (const word of words) {
+    if (!near && !/connections|shortforge|approval\.key|[*?[$~%]/i.test(word)) continue;
+    const value = word.replace(/^(?:[\w-]+=@|-{1,2}[\w-]+[=:]|[A-Za-z_]\w*=|@)/, '');
+    let paths;
+    try {
+      paths = targets(value, cwds);
+    } catch (error) {
+      if (!(error instanceof Unresolved) && !(error instanceof RangeError)) throw error;
+      if (SECRET_NAME.test(value)) throw new Blocked(REASONS.secret);
+      continue;
+    }
+    if (!value.startsWith('-') && paths.some(isSecret)) throw new Blocked(REASONS.secret);
+  }
+}
+
+// ShortForge's own commands that are the human's: "schedule run" publishes what
+// is due, and "connect" and "disconnect" grant or destroy a connection.
+// Asking for a publication ("schedule <id> --at") only writes a pending entry.
+function shortforge(args, fed) {
+  const words = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (!args[i].startsWith('-')) words.push(unquoted(args[i]));
+    else if (/^--(?:dir|id|platforms?|provider|by|at|network|allow|date|video|since|until|days|scenario|tts|tool)$/i.test(args[i])) i += 1;
+  }
+  const [verb = '', sub] = words;
+  if (/^(?:connect|disconnect)$/i.test(verb)) throw new Blocked(`Only the human runs "shortforge ${verb.toLowerCase()}".`);
+  const hidden = /[$*?`]/.test(verb) || (/^schedule$/i.test(verb) && (sub === undefined ? fed : /[$*?`]/.test(sub)));
+  if (hidden) throw unknown('the shortforge subcommand is not written out');
+  if (/^schedule$/i.test(verb) && /^run$/i.test(sub ?? '')) {
+    throw new Blocked('Only the human runs "shortforge schedule run": it publishes what is due.');
+  }
+}
+
+// One command: its words, without redirections.
+function command(words, cwds, context) {
+  let i = 0;
+  let wrapped = false;
+  let fed = false;
+  while (i < words.length) {
+    const word = words[i];
+    if (/^\$[\w:]+$/.test(word) && /^\+?=$/.test(words[i + 1] ?? '')) i += 2;
+    else if (/^\$[\w:]+\+?=/.test(word) || /^[A-Za-z_]\w*=/.test(word)) i += 1;
+    else if (WRAPPERS.test(word.toLowerCase())) { i += 1; wrapped = true; }
+    // "npm rm" removes a package, but "npm exec" and "yarn shortforge" run a program.
+    else if (/^(?:npm|pnpm|yarn)$/.test(base(word)) && /^(?:exec|dlx|x|shortforge)$/.test(words[i + 1] ?? '')) {
+      i += words[i + 1] === 'shortforge' ? 1 : 2;
+      wrapped = true;
+    }
+    else if (base(word) === 'xargs') { i += 1; wrapped = true; fed = true; }
+    else if (wrapped && (word.startsWith('-') || /^(?:\d+[smhd]?|\{\})$/.test(word))) i += word === '-u' || word === '-I' || word === '-n' ? 2 : 1;
+    else break;
+  }
+  if (i >= words.length) return;
+  const name = base(words[i]);
+  const args = words.slice(i + 1);
+  if (/^shortforge(?:@[\w.-]+)?$/.test(name)) shortforge(args, fed || context.piped);
+  else if (/^(?:index\.mjs)$/.test(name)) shortforge(args, fed || context.piped);
+  else if (/^(?:node|bun|deno)$/.test(name)) {
+    const entry = args.findIndex((arg) => /(?:^|[\\/])(?:index\.mjs|shortforge)$/i.test(arg));
+    if (entry >= 0) shortforge(args.slice(entry + 1), fed || context.piped);
+    if (args.some((arg) => /\brunDue\b|lib[\\/](?:schedule|connect)\.mjs|social[\\/]store\.mjs/.test(arg) && /import|require/.test(arg))) {
+      throw new Blocked('Publishing and connections are the human\'s: do not call them from a script.');
+    }
+  }
+
+  // The file names would arrive on standard input.
+  if (fed && (REMOVE.test(name) || MOVE.test(name) || RENAME.test(name))) throw unknown(`"xargs ${name}" takes its targets from a pipe`);
+  if (REMOVE.test(name)) removing(name, args, cwds, context.piped);
+  else if (MOVE.test(name) || RENAME.test(name)) moving(name, args, cwds, context.piped);
+  else if (COPY.test(name)) copying(name, args, cwds);
+  else if (WRITE.test(name)) writing(name, args, cwds);
+  else if (name === 'sed' && args.some((arg) => /^-[a-zA-Z]*i|^--in-place/.test(arg))) for (const arg of args) { if (!arg.startsWith('-')) write(arg, cwds); }
+  else if (name === 'dd') for (const arg of args) { if (arg.startsWith('of=')) write(arg.slice(3), cwds); }
+  else if (name === 'ffmpeg') {
+    const output = args.filter((arg) => arg !== '-y' && arg !== '-n').at(-1);
+    if (output && output !== '-') write(output, cwds);
+  } else if (name === 'curl' || name === 'wget') {
+    const flag = name === 'curl' ? /^(?:-[a-zA-Z]*o|--output)$/ : /^(?:-[a-zA-Z]*O|--output-document)$/;
+    args.forEach((arg, at) => { if (flag.test(arg)) write(args[at + 1], cwds); });
+  } else if (name === 'find') finding(args, cwds, context);
+  else if (name === 'git') git(args, cwds, context);
+  else if (EVALS.test(name)) script(args.join(' '), cwds, context);
+  else if (SHELLS.test(name)) shell(name, args, cwds, context);
+  // A program named by a variable could be a remover: judge what it names.
+  else if (words[i].startsWith('$') && args.length && words[i] !== '$()') {
+    for (const arg of args) if (!arg.startsWith('-') && !/[$=]/.test(arg)) remove(arg, cwds);
+  }
+  if (INTERPRETERS.test(name) && args.some((arg) => SECRET_NAME.test(arg))) throw new Blocked(REASONS.secret);
+  if (INTERPRETERS.test(name) && args.some((arg) => FILE_API.test(arg) && SENSITIVE.test(arg))) {
+    throw new Blocked('This script writes or removes a protected file.');
+  }
+}
+
+// The folders a "cd" leads to; null stands for "cannot be followed".
+function destination(args, cwds) {
+  const word = args.filter((arg) => !/^(?:-[LPe]|-path|-literalpath|\/d)$/i.test(arg))[0];
+  if (word === undefined) return [homedir()];
+  if (word === '-' || word === '+') return [null];
+  try {
+    return targets(word, cwds);
+  } catch (error) {
+    if (error instanceof Unresolved) return [null];
+    throw error;
+  }
+}
+
+const union = (a, b) => [...new Set([...a, ...b])];
+const isFolder = (path) => path !== null && existsSync(path) && statSync(path).isDirectory();
+
+function run(segments, start, depth, line) {
+  let cwds = start;
+  // Folders that come back once an "&&" chain ends: the "cd" may not have run.
+  let fallback = [];
+  const stack = [];
+  const scopes = [];
+  for (const segment of segments) {
+    if (segment.open) { scopes.push([cwds, fallback]); continue; }
+    if (segment.close) { [cwds, fallback] = scopes.pop(); continue; }
+    const { words, redirects, before, after, heredoc } = segment;
+    if (before !== '&&' && fallback.length) { cwds = union(cwds, fallback); fallback = []; }
+    for (const redirect of redirects) if (redirect.op === '>') write(redirect.target, cwds);
+    secrecy([...words, ...redirects.map((redirect) => redirect.target)], cwds);
+
+    const at = words.findIndex((word) => !WRAPPERS.test(word.toLowerCase()));
+    const name = at < 0 ? '' : base(words[at]);
+    if (CD.test(name)) {
+      const popping = /^(?:popd|pop-location)$/.test(name);
+      const next = popping ? stack.pop() ?? [null] : destination(words.slice(at + 1), cwds);
+      if (/^(?:pushd|push-location)$/.test(name)) stack.push(cwds);
+      // In a pipeline "cd" runs on its own and changes nothing.
+      if (before === '|' || after === '|') continue;
+      const conditional = before === '||' || before === '&&' || at > 0;
+      const certain = next.every(isFolder);
+      if (conditional && before !== '&&') cwds = union(next, cwds);
+      else {
+        if (conditional || !certain) {
+          if (after === '&&' || before === '&&') fallback = union(fallback, cwds);
+          else { cwds = union(next, cwds); continue; }
+        }
+        cwds = next;
+      }
+      continue;
+    }
+    command(words, cwds, { depth, line, piped: before === '|', heredoc });
+  }
+}
+
+const COULD_CHANGE = /\b(?:rm|rmdir|rd|del|erase|ri|mi|mv|move|ren|rimraf|remove-item|move-item|rename-item|find|git\s+(?:rm|mv|clean))\b|approval\.json|policy\.yaml|actions\.log|qa-input|work[\\/]|schedule|disconnect|connections\./i;
+
+// Both readings are judged: bash and PowerShell disagree on "\" and "`".
+function inspect(line, cwds, depth) {
+  let read = false;
+  for (const powershell of [false, true]) {
+    let segments;
+    try {
+      ({ segments } = parse(line, powershell, { marks: true }));
+    } catch (error) {
+      if (error instanceof Unreadable) continue;
+      throw error;
+    }
+    read = true;
+    run(segments, cwds, depth, line);
+  }
+  if (!read && COULD_CHANGE.test(line)) {
+    throw unknown('the command cannot be read (an unclosed quote or bracket, or a construct the guard does not know)');
+  }
+}
+
+/** Why this command may not run, or null. */
+export function pathReason(line, cwd) {
+  try {
+    inspect(line.replaceAll(LITERAL_DOLLAR, ''), [cwd], 0);
+    return null;
+  } catch (error) {
+    if (error instanceof Blocked) return error.message;
+    throw error;
+  }
+}

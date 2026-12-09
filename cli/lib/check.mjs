@@ -87,6 +87,9 @@ function checkFacts({ research, script }, fail) {
   }
 }
 
+// A scheme, "www.", a common ending, or any "domain.tld/path".
+const LINK = /https?:|www\.|\b[\w-]+\.(?:com|net|org|io|ly|gg|me|co|xyz|ru|info|link|app|be|top|site|online|shop|store|dev|ai|tv|cc|live|club)\b|\b[\w-]+\.[a-z]{2,}\/[\w?#=&%~-]/i;
+
 // A comment that carries instructions goes to a person, with nothing drafted.
 function checkReplies({ replies, research }, fail) {
   const verified = new Set((research?.facts ?? []).filter((f) => f.status === 'verified').map((f) => f.id));
@@ -99,7 +102,7 @@ function checkReplies({ replies, research }, fail) {
       if (!verified.has(ref)) fail('replies.json', `${name} cites "${ref}", which is not a verified fact`);
     }
     // A link in a draft is what an injected comment would be after.
-    if (reply.draft && /https?:|www\.|\b[\w-]+\.(com|net|org|io|ly|gg|me|co|xyz|ru|info|link|app)\b/i.test(reply.draft)) {
+    if (reply.draft && LINK.test(reply.draft)) {
       fail('replies.json', `${name}: the draft contains a link; the human adds links when sending`);
     }
     if (reply.draft && /\d/.test(reply.draft) && !reply.facts?.length) {
