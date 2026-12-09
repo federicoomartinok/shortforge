@@ -13,9 +13,10 @@ are guardrails, not a security boundary.
    and uploads default to private or draft. A public mistake cannot be undone.
    The one exception: an action the human set to `auto` in `channel/policy.yaml`;
    it still needs a passing blind QA of that video.
-   Never edit that file or an `actions.log`; `connect` and `disconnect` are theirs.
-   Control: check `approval`, which does not cover `auto`. The private default
-   has no control yet.
+   Never edit that file or an `actions.log`; `connect`, `disconnect` and
+   `schedule run` are theirs.
+   Control: hook `protect-files`, check `approval`, which does not cover `auto`.
+   The private default has no control yet.
 2. **Never create or edit `approval.json`.** Only the human writes it, by running
    `shortforge approve` themselves. Never run that command or read its key.
    Control: hook `protect-files`, check `approval`.
