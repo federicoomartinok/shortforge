@@ -31,6 +31,7 @@ const scene = { id: 's1', narration: 'It weighs 5 kg.', visual: 'x' };
 // "<rule number> <kind> <name>" -> true when the control stops the violation.
 const PROBES = {
   '1 check approval': () => check({ 'publication.json': { id: 'a', results: [{ platform: 'youtube', status: 'uploaded', at: '2026-01-01T00:00:00Z', videoSha256: '0'.repeat(64) }] } }, /without a valid approval/),
+  '1 hook protect-files': () => hook('Bash', { command: 'shortforge schedule run' }) && hook('Write', { file_path: 'channel/policy.yaml' }),
   '2 hook protect-files': () => hook('Write', { file_path: 'work/a/approval.json' }),
   '2 check approval': () => check({ 'approval.json': { id: 'a', approvedBy: 'x', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256: '0'.repeat(64), platforms: ['youtube'] } }, /shortforge approve/),
   '3 check facts': () => check({ 'script.json': { id: 'a', title: 't', language: 'en', scenes: [scene] } }, /number without citing/),

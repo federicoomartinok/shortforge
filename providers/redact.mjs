@@ -9,8 +9,9 @@ const SHAPES = [
   /\b(?:gh[pousr]_|github_pat_|sk-|xox[abprs]-|hf_|act\.)[\w-]{16,}/g,
   /\beyJ[\w-]{8,}(?:\.[\w-]+){1,2}/g, // JWT
   /(?<=\bBearer\s+)[^\s"']{8,}/gi,
-  // Any long run mixing upper case, lower case and digits. Hashes and work ids do not.
-  /(?<![\w-])(?=[\w-]*[a-z])(?=[\w-]*[A-Z])(?=[\w-]*\d)[\w-]{32,}/g,
+  // Any long run mixing upper case, lower case and digits. Hashes and work ids do
+  // not, and neither does the name of a data or media file.
+  /(?<![\w-])(?![\w-]+\.(?:csv|tsv|json|ya?ml|md|txt|log|srt|vtt|png|jpe?g|webp|mp4|mov|wav|mp3|m4a)(?![\w.-]))(?=[\w-]*[a-z])(?=[\w-]*[A-Z])(?=[\w-]*\d)[\w-]{32,}/g,
 ];
 const SECRETS = ['SHORTFORGE_YOUTUBE_TOKEN', 'SHORTFORGE_YOUTUBE_API_KEY'];
 

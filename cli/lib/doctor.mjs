@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { encoders, shortcomings, version } from '../../engine/ffmpeg.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
-import { sync, TOOLS } from './sync.mjs';
+import { outdatedHooks, sync, TOOLS } from './sync.mjs';
 
 const GENERATED = {
   claude: '.claude/settings.json', codex: '.codex/hooks.json', gemini: '.gemini/settings.json',
@@ -58,12 +58,21 @@ export function doctor(root) {
     });
     const media = probe('ffplay x.mp4');
     const denies = media.stdout.includes('"permissionDecision":"deny"');
-    // Older hooks block with the exit code alone.
-    if (!denies && media.status !== 2) throw new Error('the media guard did not block');
+    // Older hooks block with the exit code and the reason on stderr. A runner that
+    // crashes exits 2 as well, with another message.
+    const older = media.status === 2 && /Playing audio or video/.test(media.stderr);
+    if (!denies && !older) throw new Error('the media guard did not block');
     const harmless = probe('git status');
     if (harmless.status !== 0 || harmless.stdout) throw new Error('the guard blocked a harmless command');
     if (!denies) throw warning('hooks/ is outdated: it blocks by exit code only. Replace it with the one from ShortForge');
     return 'block and allow both work';
+  });
+
+  // Whatever the tool: an old guard next to a new runner protects less.
+  run('hook files', () => {
+    const outdated = outdatedHooks(root);
+    if (outdated.length) throw warning(`differ from this version (${outdated.join(', ')}): replace your hooks/ folder with the one from ShortForge`);
+    return 'same as this version';
   });
 
   const present = TOOLS.filter((tool) => existsSync(join(root, GENERATED[tool])));

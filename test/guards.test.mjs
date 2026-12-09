@@ -105,7 +105,7 @@ test('doctor calls older hooks outdated, and broken ones broken', () => {
   const runner = join(dir, 'hooks', 'run.mjs');
   // An older runner: blocks with the exit code alone.
   writeFileSync(runner, `let t = ''; for await (const c of process.stdin) t += c;
-if (t.includes('ffplay')) process.exitCode = 2;\n`);
+if (t.includes('ffplay')) { process.exitCode = 2; process.stderr.write('Playing audio or video is not allowed.'); }\n`);
   assert.equal(hooks(dir).level, 'warn');
   assert.match(hooks(dir).detail, /outdated/);
   writeFileSync(runner, '// blocks nothing\n');

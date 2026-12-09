@@ -5,6 +5,7 @@
 // A line that could send and cannot be read is blocked. A guardrail only: a
 // script of one's own gets around it.
 import { COMMAND } from './lib.mjs';
+import { parse, Unreadable } from './parse.mjs';
 
 const PLATFORM = /(?:youtube\.googleapis\.com|googleapis\.com\/(?:upload\/)?youtube|(?:graph|graph-video)\.(?:facebook|instagram)\.com|rupload\.facebook\.com|open(?:-upload)?\.tiktokapis\.com)/i;
 // A method held in a variable cannot be read, so it counts as a write.
@@ -15,126 +16,6 @@ const EVALS = /^(?:eval|iex|invoke-expression)$/;
 const WRAPPERS = /^(?:sudo|nohup|env|exec|call|npx|time|then|do|else|!|\.|-exec)$/;
 // curl's short options that take a value, so the rest of a cluster is that value.
 const CURL_VALUE = 'XdFTHoDuAbcemxwCEKPQrtUyYz';
-
-class Unreadable extends Error {}
-
-// Segments of tokens, as bash or PowerShell would split them: the two disagree
-// on backslash and backtick, so each line is read both ways. What a substitution
-// or parentheses hold becomes segments of its own, and the outer command keeps
-// its remaining arguments.
-function parse(text, powershell) {
-  const found = [];
-  let i = 0;
-  let substitutions = 0;
-
-  const inner = (close, depth) => {
-    if (depth > 6) throw new Unreadable('nested too deeply');
-    substitutions += 1;
-    read(close, depth + 1);
-    return '$()';
-  };
-
-  // Reads commands up to the closing character (null for the end of the line).
-  function read(close, depth) {
-    let tokens = [];
-    let token = '';
-    let started = false;
-    let braces = 0;
-    let groups = 0;
-    const heredocs = [];
-    const add = (value) => { token += value; started = true; };
-    const end = () => { if (started) tokens.push(token); token = ''; started = false; };
-    const split = () => { end(); if (tokens.length) found.push(tokens); tokens = []; };
-
-    for (; i < text.length; i += 1) {
-      const c = text[i];
-      const next = text[i + 1];
-      if (c === close && !(close === '}' && braces)) { split(); return; }
-      if ((c === '\\' && !powershell) || (c === '`' && powershell)) {
-        if (next === undefined) throw new Unreadable('ends in an escape');
-        i += 1;
-        if (next === '\r' && text[i + 1] === '\n') i += 1;
-        else if (next !== '\n') add(next);
-      } else if (c === '\\' && (next === '\n' || next === '\r')) end();
-      else if (c === '@' && powershell && (next === '"' || next === "'") && /^\r?\n/.test(text.slice(i + 2))) {
-        const stop = text.indexOf(`\n${next}@`, i + 2);
-        if (stop < 0) throw new Unreadable('unterminated here-string');
-        add(text.slice(i + 2, stop));
-        i = stop + 2;
-      } else if (c === "'") {
-        const stop = text.indexOf("'", i + 1);
-        if (stop < 0) throw new Unreadable('unterminated quote');
-        add(text.slice(i + 1, stop));
-        i = stop;
-      } else if (c === '"') {
-        add(quoted(depth));
-      } else if (c === '#' && !started) {
-        while (i + 1 < text.length && text[i + 1] !== '\n') i += 1;
-      } else if (c === '<' && next === '#' && powershell) {
-        const stop = text.indexOf('#>', i + 2);
-        if (stop < 0) throw new Unreadable('unterminated comment');
-        i = stop + 1;
-      } else if (c === '$' && next === '{') {
-        const stop = text.indexOf('}', i + 2);
-        if (stop < 0) throw new Unreadable('unbalanced ${');
-        add(text.slice(i, stop + 1));
-        i = stop;
-      } else if (c === '(') {
-        i += 1;
-        add(inner(')', depth));
-      } else if (c === ')') throw new Unreadable('unbalanced parenthesis');
-      else if (c === '`') {
-        i += 1;
-        add(inner('`', depth));
-      } else if (c === '@' && next === '{') {
-        braces += 1;
-        add('@{');
-        i += 1;
-      } else if (c === '{' && !started) { groups += 1; split(); } else if (c === '}' && braces) { braces -= 1; add(c); } else if (c === '}' && (groups || !started)) { groups -= 1; split(); }
-      else if ((c === '>' || c === '<') && next === '&') { add(c + next); i += 1; } else if (c === '&' && next === '>') add(c);
-      else if (c === '<' && next === '<' && !powershell && text[i + 2] !== '<' && text[i - 1] !== '<') {
-        const word = text.slice(i).match(/^<<-?[ \t]*(['"]?)([\w-]+)\1/);
-        if (!word) throw new Unreadable('unknown here-document');
-        heredocs.push(word[2]);
-        i += word[0].length - 1;
-      } else if (c === '\n' && heredocs.length) {
-        split();
-        // The body is data: skip it. The floor still sees plain commands in it.
-        for (const word of heredocs.splice(0)) {
-          const body = text.slice(i + 1).match(new RegExp(`(?:^|\\n)[ \\t]*${word}[ \\t]*(?=\\r?\\n|$)`));
-          if (!body) throw new Unreadable('unterminated here-document');
-          i += body.index + body[0].length;
-        }
-      } else if (braces && /[;\n]/.test(c)) end();
-      else if (/[;&|\n]/.test(c)) split();
-      else if (/\s/.test(c)) end();
-      else add(c);
-    }
-    if (close) throw new Unreadable(`missing ${close}`);
-    split();
-  }
-
-  // The inside of double quotes; commands substituted there still run.
-  function quoted(depth) {
-    let value = '';
-    for (i += 1; i < text.length; i += 1) {
-      const c = text[i];
-      if (c === '"') return value;
-      if ((c === '\\' && !powershell && /["\\$`\n]/.test(text[i + 1] ?? '')) || (c === '`' && powershell)) value += text[i += 1] ?? '';
-      else if (c === '$' && text[i + 1] === '(') {
-        i += 2;
-        value += inner(')', depth);
-      } else if (c === '`') {
-        i += 1;
-        value += inner('`', depth);
-      } else value += c;
-    }
-    throw new Unreadable('unterminated quote');
-  }
-
-  read(null, 0);
-  return { segments: found, substitutions };
-}
 
 const base = (token) => token.replace(/^\$[\w:]+\+?=/, '').split(/[\\/]/).pop().toLowerCase().replace(/\.(?:exe|cmd|ps1)$/, '');
 
@@ -199,7 +80,10 @@ function powershellSends(args) {
   });
 }
 
-const httpieSends = (args) => args.some((arg) => WRITE_METHOD.test(arg) || /^[\w-]+(?::=|=(?!=)|@)/.test(arg));
+// An option such as "--timeout=30" is not a data item; "--raw" does carry a body.
+const httpieSends = (args) => args.some((arg) => (arg.startsWith('-')
+  ? /^--raw(?:=|$)/.test(arg)
+  : WRITE_METHOD.test(arg) || /^[\w-]+(?::=|=(?!=)|@)/.test(arg)));
 
 function sends(client, args) {
   if (client === 'wget') return wgetSends(args) || powershellSends(args);
