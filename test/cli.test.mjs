@@ -151,7 +151,7 @@ test('sync refuses a new tool when the project hooks are older than its adapter'
   for (const tool of ['cursor', 'opencode', 'devin', 'copilot']) {
     const result = run(dir, 'sync', '--tool', tool);
     assert.equal(result.status, 1, tool);
-    assert.match(result.stderr, /older than/);
+    assert.match(result.stderr, /differs from this version/);
   }
   ok(run(dir, 'sync', '--tool', 'claude'));
   copyFileSync(fileURLToPath(new URL('../hooks/run.mjs', import.meta.url)), join(dir, 'hooks', 'run.mjs'));

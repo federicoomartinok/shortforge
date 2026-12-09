@@ -56,9 +56,13 @@ export function doctor(root) {
     const probe = (command) => spawnSync(process.execPath, [runner, 'claude', 'pre'], {
       input: JSON.stringify({ cwd: root, tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8',
     });
-    if (!probe('ffplay x.mp4').stdout.includes('"permissionDecision":"deny"')) throw new Error('the media guard did not block');
+    const media = probe('ffplay x.mp4');
+    const denies = media.stdout.includes('"permissionDecision":"deny"');
+    // Older hooks block with the exit code alone.
+    if (!denies && media.status !== 2) throw new Error('the media guard did not block');
     const harmless = probe('git status');
     if (harmless.status !== 0 || harmless.stdout) throw new Error('the guard blocked a harmless command');
+    if (!denies) throw warning('hooks/ is outdated: it blocks by exit code only. Replace it with the one from ShortForge');
     return 'block and allow both work';
   });
 

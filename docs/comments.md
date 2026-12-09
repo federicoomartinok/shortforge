@@ -58,7 +58,9 @@ exists, and a person reads every draft.
 - `replies.json` has no `sent` or `approved` status, so `check` rejects it.
 - Where hooks run, they block invented commands such as `shortforge reply`, and
   `curl`, `wget`, HTTPie or PowerShell requests that write to the platform APIs
-  (a write method, or data, form or upload flags). Reads stay allowed.
+  (a write method, or data, form or upload flags). Reads stay allowed. A line that
+  could send but cannot be read (an unclosed quote or bracket, an unknown
+  construct) is blocked too.
 
 This does not stop an agent that writes its own script, or that drives a browser
 where you are signed in. Hooks are a guardrail, not a security boundary.
