@@ -29,6 +29,15 @@ export function tokenStore({ env = process.env, projectDir = '.', keyring = syst
   const file = join(home, 'connections.enc');
   const keyFile = join(home, 'connections.key');
   const off = env.SHORTFORGE_KEYCHAIN === 'off';
+  // Which networks have an entry in the keychain (no secrets). It tells a locked
+  // keychain apart from a computer that has none.
+  const listFile = join(home, 'keychain.json');
+  const listed = () => (existsSync(listFile) ? JSON.parse(readFileSync(listFile, 'utf8')) : []);
+  const list = (network, present) => {
+    const others = listed().filter((n) => n !== network);
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    writeFileSync(listFile, JSON.stringify(present ? [...others, network] : others));
+  };
 
   const chain = async () => {
     if (off) throw new Error('SHORTFORGE_KEYCHAIN is off');
@@ -96,7 +105,9 @@ export function tokenStore({ env = process.env, projectDir = '.', keyring = syst
       try {
         const bytes = (await chain()).get(network);
         return bytes ? known(JSON.parse(bytes.toString('utf8'))) : null;
-      } catch {
+      } catch (error) {
+        // "Not connected" here would let a second login hide the first token.
+        if (!off && listed().includes(network)) throw new Error(`${network} is in the keychain, which cannot be read (${error.message}): unlock it and try again`);
         return null; // no keychain and nothing in the file
       }
     },
@@ -110,6 +121,7 @@ export function tokenStore({ env = process.env, projectDir = '.', keyring = syst
         const system = await chain();
         if (bytes.length > MAX_BYTES) throw new Error(`the entry is over ${MAX_BYTES} bytes`);
         system.set(network, bytes);
+        list(network, true);
         const entries = readEntries();
         if (entries[network]) {
           delete entries[network];
@@ -127,16 +139,20 @@ export function tokenStore({ env = process.env, projectDir = '.', keyring = syst
     },
 
     async remove(network) {
+      // The keychain first: if it fails, nothing is forgotten and it can be retried.
+      if (!off) {
+        try {
+          const system = await chain();
+          if (system.get(network)) system.delete(network);
+          if (listed().includes(network)) list(network, false);
+        } catch (error) {
+          if (listed().includes(network)) throw new Error(`could not delete ${network} from the keychain: ${error.message}`);
+        }
+      }
       const entries = readEntries();
-      const inFile = Boolean(entries[network]);
-      delete entries[network];
-      if (inFile) writeEntries(entries);
-      try {
-        const system = await chain();
-        if (system.get(network)) system.delete(network);
-      } catch (error) {
-        // With a file entry the keychain was not the store; otherwise say so.
-        if (!inFile && !off) throw new Error(`could not delete from the keychain: ${error.message}`);
+      if (entries[network]) {
+        delete entries[network];
+        writeEntries(entries);
       }
     },
   };
