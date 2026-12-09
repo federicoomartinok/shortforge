@@ -107,16 +107,25 @@ again.
 `shortforge init` never overwrites, so an older project keeps its old rules and
 schemas, and `check` now fails every item past `idea` until it has `evidence`.
 
-1. Save any edits you made to `AGENTS.md`, `roles/`, `.agents/skills/` or
-   `schemas/`, then delete those and run `shortforge init` to get this
-   version's copies and `OWNERS.md`. Put your edits back.
+1. Save any edits you made to `AGENTS.md`, `CLAUDE.md`, `roles/`,
+   `.agents/skills/`, `schemas/` or `hooks/`, then delete those and run
+   `shortforge init` to get this version's copies, `OWNERS.md` included. Put
+   your edits back. `hooks/` matters: an old one keeps the older guards.
 2. Run `shortforge sync --tool <your tools>`.
-3. Optional: copy the `limits` block from `templates/shortforge.config.yaml`
-   into your `shortforge.config.yaml`; without it the defaults apply.
+3. Optional: copy the `limits` block from `templates/shortforge.config.yaml` in
+   the ShortForge package (not in your project) into your
+   `shortforge.config.yaml`; without it the defaults apply.
 4. Run `shortforge check`. For each item it names, add `evidence` to
    `state.json` for its current step, for example
    `{ "step": "scripted", "kind": "check", "ref": "shortforge check: 0 errors" }`
    after running the check yourself.
+5. An approved or published item can also fail on its blind QA report:
+   - "names no unit to redo": an old failed report; add the `unit` to each
+     blocking "no" check, or run blind QA again.
+   - "not about the approved video": the report is of an earlier render or has
+     no `videoSha256`; run `shortforge qa-prep` and blind QA again.
+   - "approve again": the report is current but the approval is of an earlier
+     render; the human runs `shortforge approve` again.
 
 ## Build order
 

@@ -43,7 +43,10 @@ const line = (text) => text.replace(/(?:https?:\/\/|www\.)[^\s)\]]+/gi, '(link r
 // A lesson from one video is a hypothesis about the audience, not a law: it
 // carries a date to review it, and is retired when newer videos disagree.
 export const REVIEW_DAYS = 90;
-const reviewBy = (at) => new Date(Date.parse(at) + REVIEW_DAYS * 86400000).toISOString().slice(0, 10);
+// From the date part only: a valid timestamp such as "...T23:59:60Z" does not parse.
+const reviewBy = (at) => new Date(Date.parse(`${at.slice(0, 10)}T00:00:00Z`) + REVIEW_DAYS * 86400000).toISOString().slice(0, 10);
+// A lesson learned before review dates existed is the same lesson.
+const withoutReview = (entry) => entry.replace(/ Review by: \d{4}-\d\d-\d\d\./g, '');
 
 /** Appends the Analyst's lessons from insights.json to memory/lessons.md. */
 export function learn(root, id) {
@@ -56,9 +59,10 @@ export function learn(root, id) {
   mkdirSync(dirname(file), { recursive: true });
   if (!existsSync(file)) writeFileSync(file, '# Lessons\n\n');
   const current = readFileSync(file, 'utf8');
+  const known = withoutReview(current);
   const added = insights.lessons
     .map((lesson) => `- ${insights.assessedAt.slice(0, 10)}: ${line(lesson)} Evidence: ${line(insights.evidence)} Review by: ${reviewBy(insights.assessedAt)}. Item: [[${id}]]`)
-    .filter((entry) => !current.includes(entry));
+    .filter((entry) => !known.includes(withoutReview(entry)));
   if (added.length) appendFileSync(file, `${current.endsWith('\n') ? '' : '\n'}${added.join('\n')}\n`);
   return added;
 }
@@ -138,10 +142,12 @@ export function report(root, { until = new Date().toISOString().slice(0, 10), da
       return null; // shortforge check reports a broken state.json
     }
   };
-  const endings = itemIds(root).map((id) => ({ id, state: stateOf(id) })).filter(({ state }) => state?.outcome);
-  if (!endings.length) out.push('No item records how its last run ended.');
+  // Only runs whose state changed in this period.
+  const inPeriod = (state) => Date.parse(state.updatedAt) > start && Date.parse(state.updatedAt) <= end;
+  const endings = itemIds(root).map((id) => ({ id, state: stateOf(id) })).filter(({ state }) => state?.outcome && inPeriod(state));
+  if (!endings.length) out.push('No run ended in this period.');
   for (const { id, state } of endings) {
-    out.push(`- ${id}: ${state.outcome} at step "${state.step}"${state.blocked ? `. Reason: ${cell(state.blocked)}` : ''}`);
+    out.push(`- ${id}: ${cell(state.outcome)} at step "${cell(state.step)}"${state.blocked ? `. Reason: ${cell(state.blocked)}` : ''}`);
   }
   out.push('', '## Hypotheses', '');
   for (const id of new Set(rows.map((r) => r.id))) {

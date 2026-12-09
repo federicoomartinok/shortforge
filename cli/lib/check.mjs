@@ -105,12 +105,15 @@ function checkQa(dir, { 'qa-report': qa, approval }, fail, note) {
   for (const c of noes) if (!c.unit) fail('qa-report.json', `"${c.question}" fails but names no unit to redo (script, voice, render or text)`);
   if (qa.verdict === 'fail' && !qa.checks.some((c) => c.unit)) fail('qa-report.json', 'verdict "fail" names no unit to redo (script, voice, render or text)');
   const stale = 'run "shortforge qa-prep" and blind QA again';
+  const video = join(dir, 'out', 'video.mp4');
+  const current = existsSync(video) ? createHash('sha256').update(readFileSync(video)).digest('hex') : null;
   if (approval && qa.videoSha256 !== approval.videoSha256) {
-    fail('qa-report.json', `blind QA is not about the approved video (stale): ${stale}`);
+    // QA of the current render and an approval of an earlier one: the approval is stale.
+    if (current && qa.videoSha256 === current) fail('qa-report.json', 'blind QA is about the current render, the approval about an earlier one: approve again');
+    else fail('qa-report.json', `blind QA is not about the approved video (stale): ${stale}`);
     return;
   }
-  const video = join(dir, 'out', 'video.mp4');
-  if (qa.videoSha256 && existsSync(video) && qa.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) {
+  if (qa.videoSha256 && current && qa.videoSha256 !== current) {
     note(`qa-report.json is about an earlier render (stale): ${stale}`);
   }
 }

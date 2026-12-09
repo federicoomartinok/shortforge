@@ -25,7 +25,8 @@ Goal: move each work item to its next gate with a valid artifact at every handof
   or text); keep the rest.
 - Stay within `limits` in `shortforge.config.yaml`. At a cap, stop, set `blocked`
   to which cap and why, and report to the human.
-- On stopping, set `outcome` (`success`, `budget`, `stall` or `blocked`), as the
+- On resuming, delete `outcome` and clear `blocked`. On stopping, set both
+  together: `outcome` (`success`, `budget`, `stall` or `blocked`), as the
   `produce-video` skill says. Only `success` is done. Record dropped approaches
   in `rejected` and do not retry them.
 - Stop at the two human gates. Silence is not approval.

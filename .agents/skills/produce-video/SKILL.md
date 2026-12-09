@@ -23,7 +23,8 @@ State lives in files, so you can stop and resume at any step: read
    and use the `blind-qa` skill in a fresh context that has not seen the script.
    If it fails, redo only the `unit` each failed check names and keep the rest:
    `script` with the `script` skill, `voice` with a new `--tts` render, `render`
-   in `render-plan.json` layers, `text` in the script's `onScreen` text. Then
+   in `render-plan.json` layers, `text` in the script's `onScreen` text, or for
+   captions in its `narration` (or the caption layer in `render-plan.json`). Then
    render and run blind QA again; never edit files in `out/`. A QA of an
    earlier render is stale and backs nothing.
 7. **Gate: the human approves** by running
@@ -43,8 +44,9 @@ Limits are in `shortforge.config.yaml` under `limits`: `maxTurns` automatic
 steps in a row before you save state and ask the human, `maxRetries` failed
 review or blind QA rounds per item, and `maxCostUsd` per item.
 
-When you stop, set `outcome` in `state.json` to how the run ended, and never
-call it done unless it is `success`:
+When you start or resume a run, delete `outcome` and clear `blocked`. When you
+stop, set both together: `outcome` to how the run ended, and never call it done
+unless it is `success`:
 
 - `success`: the item reached its next gate; `blocked` is null.
 - `budget`: a cap in `limits` was reached; `blocked` names which.
