@@ -233,29 +233,43 @@ function checkApproval(dir, artifacts, fail, env, policy) {
 // agent reads it and git may commit it. Matched by the shape of the value, not
 // by a field name, so a note that names "client_secret" is fine. The message
 // never repeats it.
-const SHAPES = [
-  ['a Google OAuth client secret', /GOCSPX-[\w-]{20,}/],
-  ['a Google access token', /\bya29\.[\w.-]{20,}/],
-  ['a Google refresh token', /(?<![\w/])1\/\/0[\w-]{20,}/],
-  ['a Google API key', /AIza[\w-]{35}/],
-];
-// A secret-like key (also inside a name like YOUTUBE_CLIENT_SECRET) followed by
-// a value that looks random.
-const ASSIGNED = /(?<![a-z0-9])(?:client_?secret|secret|api_?key|access_?token|refresh_?token|token|password)["']?\s*[:=]\s*["']?([\w.+/=-]{20,})/gi;
-const MAX_BYTES = 1_000_000;
-
 /** Bits per character: a random token is high, words and hex hashes are lower. */
 function entropy(text) {
   const counts = new Map();
   for (const c of text) counts.set(c, (counts.get(c) ?? 0) + 1);
   return [...counts.values()].reduce((sum, n) => sum - (n / text.length) * Math.log2(n / text.length), 0);
 }
-const random = (value) => /\d/.test(value) && /[a-z]/.test(value) && /[A-Z]/.test(value) && entropy(value) >= 3.5;
+// Letters and digits mixed at random, not words joined by dashes.
+const mixed = (value) => /\d/.test(value) && /[a-z]/i.test(value) && entropy(value) >= 3.5;
+const random = (value) => mixed(value) && /[a-z]/.test(value) && /[A-Z]/.test(value);
+// Hex holds at most 4 bits per character, so its own lower floor.
+const hexSecret = (value) => /^[0-9a-f]{32,}$/.test(value) && /\d/.test(value) && /[a-f]/.test(value) && entropy(value) >= 3;
+
+// [what it is, shape, optional test of the captured value]. A bare hex string
+// is never one: sha1 and sha256 fingerprints, git SHAs and etags are hex.
+const SHAPES = [
+  ['a Google OAuth client secret', /GOCSPX-[\w-]{20,}/],
+  ['a Google access token', /\bya29\.[\w.-]{20,}/],
+  ['a Google refresh token', /(?<![\w/])1\/\/0[\w-]{20,}/],
+  ['a Google API key', /AIza[\w-]{35}/],
+  ['a GitHub token', /(?<![\w-])(?:gh[pos]_[A-Za-z0-9]{30,}|github_pat_\w{40,})/],
+  ['an API key (sk-)', /(?<![\w-])sk-(?:proj-|ant-(?:[a-z]+\d*-)?)?([\w-]{32,})/, mixed],
+  ['a private key', /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----\s*(?:[\w-]+:[^\n]*\n\s*)*[A-Za-z0-9+/=]{40,}/],
+  ['a bearer token', /\bBearer\s+([\w.~+/-]{20,}=*)/i, mixed],
+];
+// A secret-like key (also inside a name like YOUTUBE_CLIENT_SECRET) followed by
+// a value that looks random, or by lowercase hex as many API secrets are. Hash
+// fields (sha256, hash, digest, checksum, etag) are not secret-like keys.
+const ASSIGNED = /(?<![a-z0-9])(?:client_?secret|secret|api_?key|apikey|access_?key|access_?token|refresh_?token|token|password|auth(?:_?token|_?key)?)["']?\s*[:=]\s*["']?([\w.+/=-]{20,})/gi;
+const MAX_BYTES = 1_000_000;
 
 export function credentialIn(text) {
-  const shape = SHAPES.find(([, re]) => re.test(text));
-  if (shape) return shape[0];
-  for (const [, value] of text.matchAll(ASSIGNED)) if (random(value)) return 'a secret value';
+  for (const [what, shape, test] of SHAPES) {
+    for (const match of text.matchAll(new RegExp(shape, 'g' + shape.flags))) {
+      if (!test || test(match[1])) return what;
+    }
+  }
+  for (const [, value] of text.matchAll(ASSIGNED)) if (random(value) || hexSecret(value)) return 'a secret value';
   return null;
 }
 

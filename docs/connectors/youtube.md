@@ -71,9 +71,13 @@ at once.
 `shortforge check` fails when a file under `work/`, `memory/` or `channel/`
 (git-ignored, hidden and backup files such as `.env` or `*.bak` included) holds
 something shaped like a credential: a `GOCSPX-` client secret, a `ya29.` access
-token, a `1//` refresh token, an `AIza` API key, or a long random value after a
-key like `client_secret` or `token`. A note that only names the field passes.
-The error never repeats the value. To change permissions, run
+token, a `1//` refresh token, an `AIza` API key, a GitHub token (`ghp_`, `gho_`,
+`ghs_`, `github_pat_`), an `sk-` API key, a PEM private key, a `Bearer` token, or
+a long random or lowercase hex value after a key like `client_secret`, `token`,
+`api_key`, `password` or `auth`. A note that only names the field passes, and so
+do the hashes ShortForge writes (`videoSha256`, `sha1`, `hash`, `digest`,
+`checksum`, `etag`, git SHAs): hex counts only after a secret-like key. The
+error never repeats the value. To change permissions, run
 `shortforge disconnect youtube`, then connect again.
 
 ## Permissions and scopes
