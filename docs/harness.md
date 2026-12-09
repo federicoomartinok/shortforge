@@ -3,58 +3,101 @@
 [Back to the README](../README.md)
 
 The **harness** is everything around the model: rules, files, checks, hooks and
-limits. Source of the seven rules and the build order below: "Harness
-Engineering: How to Build AI Agent Teams That Actually Work"
-(https://x.com/0xPontiuz/status/2129232013731176610). This page says where
-ShortForge implements each one, and how. "Instructions" means only the agent's
+limits. This page says where ShortForge implements each harness rule, why the
+rule exists, and the failure it prevents. "Instructions" means only the agent's
 text holds it; nothing in code stops a violation.
 
-Cost depends on the harness, not only on the model: across eight models in four
-agent tools, the same model cost up to 5 times more at similar accuracy, and on
-short tasks unused tool definitions were up to 31 % of the cost (HarnessTax,
-https://x.com/melissapan/status/2130469943196176856).
+Sources:
+
+- The seven rules and the build order: "Harness Engineering: How to Build AI
+  Agent Teams That Actually Work"
+  (https://x.com/0xPontiuz/status/2129232013731176610).
+- Run endings, scoped send-back, rejected attempts, review bound to a hash and
+  the counterweight to rule 7: "Harness, Memory, Loops & Graphs"
+  (https://x.com/bubbubbdex/status/2129596721445454323).
+- Cost depends on the harness, not only on the model: across eight models in
+  four agent tools, the same model cost up to 5 times more at similar accuracy,
+  and on short tasks unused tool definitions were up to 31 % of the cost
+  (HarnessTax, https://x.com/melissapan/status/2130469943196176856).
 
 ## The seven rules
 
-1. **One writer per area.** Parallel readers are cheap; parallel writers collide.
-   [`OWNERS.md`](../OWNERS.md) maps each file to the one role that writes it,
-   derived from `outputs` in `roles/*.md`; `test/harness.test.mjs` keeps them in
-   line. Per item, `state.json` `owner` and [AGENTS.md](../AGENTS.md) rule 6.
-   Control: instructions. `check` cannot tell who wrote a file, so it does not
-   flag a wrong writer.
-2. **A contract per delegation:** TASK, OUTPUT, TOOLS, BOUNDARY, DONE WHEN. The
-   brief is in [`roles/orchestrator.md`](../roles/orchestrator.md); the
-   `produce-video` skill points to it. Each role's frontmatter already fixes its
-   `inputs`, `outputs`, `access` and "Done when". Control: instructions.
-3. **Shared state lives in files, not in chat.** `work/<id>/state.json`, one JSON
-   artifact per handoff, and dated lines in `memory/` (see [memory](memory.md)).
-   `actions.log` is append-only. Control: hook `protect-files` for `actions.log`;
-   schemas and `shortforge check` for artifacts. `memory/decisions.md` is
-   append-only by instruction only.
-4. **The reviewer has a clean context.** Blind QA gets only `work/<id>/qa-input/`
-   from `shortforge qa-prep`: stills and facts about the video, never the script
-   ([verification](verification.md)). Control: hook `isolate-qa`, seen working in
-   Claude Code only ([support](support.md)).
-5. **"Done" needs checkable evidence.** `state.json` `evidence` names what proves
-   the current step: a `check` output, a `test`, or a `capture` path inside
-   `work/<id>/`. `shortforge check` rejects a step after `idea` without it,
-   evidence for another step, and a capture that is not there. The qa-report has
-   `evidence` on every answer.
+1. **One writer per area.** Why: parallel readers are cheap; parallel writers
+   collide. Prevents: two agents saving `script.json` and one silently losing
+   the other's work. [`OWNERS.md`](../OWNERS.md) maps each file to the one role
+   that writes it, derived from `outputs` in `roles/*.md`;
+   `test/harness.test.mjs` keeps them in line. Per item, `state.json` `owner` and
+   [AGENTS.md](../AGENTS.md) rule 6. Control: instructions. `check` cannot tell
+   who wrote a file, so it does not flag a wrong writer.
+2. **A contract per delegation:** TASK, OUTPUT, TOOLS, BOUNDARY, DONE WHEN. Why: a
+   subagent knows only what it is told. Prevents: a reviewer handed the script
+   "for context", which unblinds it. The brief is in
+   [`roles/orchestrator.md`](../roles/orchestrator.md); the `produce-video` skill
+   points to it. Each role's frontmatter already fixes its `inputs`, `outputs`,
+   `access` and "Done when". Control: instructions.
+3. **Shared state lives in files, not in chat.** Why: the next session does not
+   see this one's chat. Prevents: a resumed run repeating work or an idea that
+   was already dropped. `work/<id>/state.json` (with `rejected`, see below), one
+   JSON artifact per handoff, and dated lines in `memory/` (see
+   [memory](memory.md)). Control: hook `protect-files` for `actions.log`,
+   which is append-only; schemas and `shortforge check` for artifacts.
+   `memory/decisions.md` is append-only by instruction only.
+4. **The reviewer has a clean context.** Why: a reviewer who read the script
+   fills the gaps from it. Prevents: text a viewer cannot read passing review.
+   Blind QA gets only `work/<id>/qa-input/` from `shortforge qa-prep`: stills and
+   facts about the video ([verification](verification.md)). Its report is bound
+   to the video's hash: `check` rejects an approval next to a QA of another
+   render, and `auto` publishing refuses it. Control: hook `isolate-qa`, seen
+   working in Claude Code only ([support](support.md)).
+5. **"Done" needs checkable evidence.** Why: "done" from an agent is a claim.
+   Prevents: a step marked done that was never run. `state.json` `evidence` names
+   what proves the current step: a `check` output, a `test`, or a `capture` path
+   inside `work/<id>/`. `shortforge check` rejects a step after `idea` without
+   it, evidence for another step, and a capture that is not there. The qa-report
+   has `evidence` on every answer.
    **Do not trust a subagent's "done".** Whoever delegates looks at the evidence
    and runs `shortforge check` before recording the step; a subagent can game its
-   task while the main agent follows the rules. Evals: `rejects-done-without-evidence`,
-   `rejects-stale-evidence`, `rejects-evidence-capture-not-found`.
-6. **Team size fits the task, with a budget.** `limits` in
+   task while the main agent follows the rules. Evals:
+   `rejects-done-without-evidence`, `rejects-stale-evidence`,
+   `rejects-evidence-capture-not-found`.
+6. **Team size fits the task, with a budget.** Why: a loop with no exit spends
+   without limit. Prevents: a fix loop that runs all night. `limits` in
    `shortforge.config.yaml`: `maxTurns` automatic steps in a row, `maxRetries`
-   failed review or blind QA rounds, `maxCostUsd` per item. At a cap the agent
-   stops, sets `blocked` and reports. `shortforge doctor` shows the values.
-   Control: instructions; no code counts turns or cost. Each role gets only the
-   tools its `access` needs ([support](support.md#tool-limits-per-role)).
-7. **Every failure becomes harness.** A mistake that got through becomes a rule,
+   failed review or blind QA rounds, `maxCostUsd` per item. `shortforge doctor`
+   shows the values. Each role gets only the tools its `access` needs
+   ([support](support.md#tool-limits-per-role)). Control: instructions; no code
+   counts turns or cost.
+7. **Every failure becomes harness.** Why: a fix in chat is gone next session.
+   Prevents: the same mistake twice. A mistake that got through becomes a rule,
    a test, a hook or an eval, plus a dated line in `memory/lessons.md`
    (AGENTS.md rule 9). Rules that name a control have a probe in
    `test/rules.test.mjs`; a guard has a test in both directions
    ([contributing](../CONTRIBUTING.md)).
+   **Counterweight:** not every failure earns a permanent rule. Each rule here
+   and in AGENTS.md says why it exists. A lesson carries a review date
+   (`shortforge metrics learn` adds one, 90 days on) and is retired with a dated
+   line when newer evidence disagrees.
+
+## How a run ends
+
+`state.json` `outcome` records how the last run ended, and `shortforge status`
+and `shortforge report` show it:
+
+| Outcome | Meaning | `blocked` |
+|---|---|---|
+| `success` | reached its next gate | null |
+| `budget` | hit `maxTurns`, `maxRetries` or `maxCostUsd` | which cap |
+| `stall` | the same failure came back with no progress | which failure |
+| `blocked` | needs the human or an outside fix | what is needed |
+
+`check` rejects `success` with a `blocked` reason, and any other outcome
+without one (eval `rejects-success-at-cap`). Only `success` is done.
+
+When blind QA fails, each failed check names the `unit` to redo (`script`,
+`voice`, `render` or `text`), and only that unit goes back; `check` rejects a
+failed QA that names none. Approaches a run dropped go in `state.json`
+`rejected` with `what`, `why` and `evidence`, so a resumed run does not try them
+again.
 
 ## Build order
 

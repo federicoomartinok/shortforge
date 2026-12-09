@@ -21,7 +21,11 @@ State lives in files, so you can stop and resume at any step: read
    draft). For a real voice use `--tts kokoro` (English, optional install).
 6. **Check and blind QA.** Run `shortforge check`, then `shortforge qa-prep <id>`
    and use the `blind-qa` skill in a fresh context that has not seen the script.
-   Fix the source and render again if it fails; never edit files in `out/`.
+   If it fails, redo only the `unit` each failed check names and keep the rest:
+   `script` with the `script` skill, `voice` with a new `--tts` render, `render`
+   in `render-plan.json` layers, `text` in the script's `onScreen` text. Then
+   render and run blind QA again; never edit files in `out/`. A QA of an
+   earlier render is stale and backs nothing.
 7. **Gate: the human approves** by running
    `shortforge approve <id> --platforms <list> --by <name>` in their own terminal.
    Give them the command; never run it or write `approval.json`. Nothing is
@@ -37,5 +41,16 @@ evidence yourself before you record it.
 
 Limits are in `shortforge.config.yaml` under `limits`: `maxTurns` automatic
 steps in a row before you save state and ask the human, `maxRetries` failed
-blind QA rounds per item, and `maxCostUsd` per item. At a cap, stop, set
-`blocked` to which cap and why, and report.
+blind QA rounds per item, and `maxCostUsd` per item.
+
+When you stop, set `outcome` in `state.json` to how the run ended, and never
+call it done unless it is `success`:
+
+- `success`: the item reached its next gate; `blocked` is null.
+- `budget`: a cap in `limits` was reached; `blocked` names which.
+- `stall`: the same failure came back with no progress; `blocked` says which.
+- `blocked`: it needs the human or an outside fix; `blocked` says what.
+
+Before you drop an approach (an angle, a hook, a fix), add it to `rejected` in
+`state.json` with `what`, `why` and `evidence`. On resume, read `rejected` and do
+not try those again.
