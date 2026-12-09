@@ -12,14 +12,14 @@ export function checkUrl(provider, url) {
   return target;
 }
 
-export async function call(provider, url, { method = 'GET', form, token, body, headers = {} } = {}) {
+export async function call(provider, url, { method = 'GET', form, token, body, headers = {}, timeoutMs = 60_000 } = {}) {
   const target = checkUrl(provider, url);
   let response;
   try {
     response = await fetch(target, {
       method,
       redirect: 'error',
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(timeoutMs),
       headers: { accept: 'application/json', ...(token && { authorization: `Bearer ${token}` }), ...headers },
       body: form ? new URLSearchParams(form) : body,
     });
@@ -34,7 +34,7 @@ export async function call(provider, url, { method = 'GET', form, token, body, h
   } catch { /* an empty answer is fine on success */ }
   if (!response.ok) {
     const reason = typeof data?.error === 'string' && CODE.test(data.error) ? data.error : '';
-    throw new Error(`${target.host} answered ${response.status}${reason ? ` (${reason})` : ''}`);
+    throw Object.assign(new Error(`${target.host} answered ${response.status}${reason ? ` (${reason})` : ''}`), { status: response.status });
   }
   return data ?? {};
 }

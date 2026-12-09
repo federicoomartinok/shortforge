@@ -59,8 +59,11 @@ nothing is sent.
 
 **Think before using `auto`.** With `publish: auto`, whoever can run
 `shortforge schedule` in your project, including an AI agent, can send a video
-nobody watched. `shortforge check` must still pass, and a silent draft is never
-sent. Only you should edit this file.
+nobody watched. `auto` skips only your approval: `shortforge check` must still
+pass, `work/<id>/qa-report.json` must be a passing blind QA of that exact video,
+and a silent draft or a discarded item is never sent. An agent writes that report,
+so it is a quality step, not a protection against a careless or hostile agent.
+Only you should edit this file.
 
 Replying is not built yet: `reply` is read by no command so far.
 
@@ -71,15 +74,17 @@ background: run `shortforge schedule run` yourself, or from your system's timer
 (cron, Task Scheduler). Every condition is checked at that moment:
 
 - the connection has the `publish` permission;
-- the item is not blocked, and `shortforge check` passes for it;
-- the policy is `auto`, or you approved that video for that network;
+- the item is not blocked or discarded, and `shortforge check` passes for it;
+- you approved that video for that network, or the policy is `auto` and blind QA
+  passed it;
 - the same video was not already sent there.
 
 Videos are sent as **private**. Making one public is your step on the network.
 
 An entry that cannot be sent yet stays `pending` and says why. A `failed` one is
-not retried by itself: check the network, then schedule it again. An entry left
-`running` means a run stopped halfway: check the network first.
+not retried by itself: schedule it again. If an attempt got no answer (a timeout,
+a server error, a run that stopped halfway), the video may be on the network:
+`schedule` then asks you, in your terminal, to confirm that it is not.
 
 ## Action log
 

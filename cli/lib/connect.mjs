@@ -7,6 +7,7 @@ import { LEVELS, PROVIDERS, socialProvider } from '../../providers/social/index.
 import { authorize } from '../../providers/social/oauth.mjs';
 import { tokenStore } from '../../providers/social/store.mjs';
 import { logAction } from './actions.mjs';
+import { withLock } from './lock.mjs';
 
 async function askAtTerminal(question, { hidden = false } = {}) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
@@ -82,7 +83,7 @@ export async function connect(root, network, {
     if (!granted.length) throw new Error(`${network} granted none of the permissions asked for`);
     const { name } = await provider.account(tokens.accessToken, env);
     Object.assign(record, { account: name, levels: granted, connectedAt: new Date().toISOString() });
-    where = await store.save(network, record);
+    where = await withLock(env, () => store.save(network, record));
   } catch (error) {
     // A token that is not kept must not stay valid.
     await provider.revoke(provider, { ...record, refreshToken: record.refreshToken ?? tokens.accessToken }, env).catch(() => {});
@@ -104,6 +105,10 @@ export async function connections({ root = '.', env = process.env, store = token
 export async function disconnect(root, network, {
   force = false, env = process.env, provider = socialProvider(network), store = tokenStore({ env, projectDir: root }),
 } = {}) {
+  return withLock(env, () => revokeAndForget(root, network, { force, env, provider, store }));
+}
+
+async function revokeAndForget(root, network, { force, env, provider, store }) {
   const record = await store.load(network);
   if (!record) throw new Error(`${network} is not connected (or the keychain cannot be read)`);
   let revoked = true;
