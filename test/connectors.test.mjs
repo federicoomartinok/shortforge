@@ -196,6 +196,36 @@ test('the file fallback refuses a folder inside the project', async () => {
   assert.ok(!existsSync(join(root, 'secrets')));
 });
 
+test('a locked keychain is an error, not "not connected", and nothing is forgotten', async () => {
+  let locked = false;
+  const memory = memoryKeyring();
+  const keyring = async () => {
+    if (locked) throw new Error('locked');
+    return memory.load();
+  };
+  const { root, options } = setup({ keyring });
+  await connect(root, 'fake', { ...options, allow: 'read' });
+  locked = true;
+  await assert.rejects(connect(root, 'fake', { ...options, allow: 'read' }), /cannot be read/);
+  await assert.rejects(disconnect(root, 'fake', options), /cannot be read/);
+  await assert.rejects(options.store.remove('fake'), /could not delete/);
+  assert.equal(memory.entries.size, 1);
+});
+
+test('an older keychain token that cannot be deleted is reported, also with a file entry', async () => {
+  let locked = false;
+  const memory = memoryKeyring();
+  const { store } = setup({ keyring: async () => { if (locked) throw new Error('locked'); return memory.load(); } });
+  await store.save('fake', { refreshToken: 'older-token-1234' });
+  locked = true;
+  await store.save('fake', { refreshToken: 'newer-token-1234' });
+  await assert.rejects(store.remove('fake'), /could not delete/);
+  assert.equal((await store.load('fake')).refreshToken, 'newer-token-1234');
+  locked = false;
+  await store.remove('fake');
+  assert.equal(memory.entries.size, 0);
+});
+
 test('a provider only reaches its own hosts', () => {
   const real = { name: 'demo', hosts: ['api.example.com'] };
   checkUrl(real, 'https://api.example.com/token');

@@ -32,7 +32,7 @@ flowchart TD
   C -- passes --> Q["Blind QA<br/>blind-qa"]
   Q -- fails --> S
   Q -- passes --> G2{{"Human gate 2<br/>you run shortforge approve"}}
-  G2 -.-> N["Schedule, publish, measure<br/>not built yet"]
+  G2 -.-> N["Schedule and publish: test network only<br/>then measure"]
 ```
 
 You can run all of this with a single agent. It then plays each role in turn,
@@ -94,8 +94,14 @@ and `facebook`.
 
 **Known gap.** A program running as your own user could read the key, or drive a
 fake terminal, and approve. Agents are told never to do it, and the safety scripts
-block the plain commands in the tools that run them. This version publishes
-nothing. See [tool support](support.md#known-gaps).
+block the plain commands in the tools that run them. See
+[tool support](support.md#known-gaps).
+
+**Publishing.** Nothing is published without your approval. The one exception: an
+action you set to `auto` in `channel/policy.yaml`. The default is `approve`.
+`auto` skips only your approval: the checks, a passing blind QA of that exact
+video and the other conditions still apply. No real network can be connected yet.
+See [connectors](connectors/README.md).
 
 An agent working alone should save its progress or ask you after at most four
 steps in a row. This is an instruction it is given; no code enforces it.

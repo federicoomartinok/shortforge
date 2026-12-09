@@ -28,7 +28,7 @@ const passes = () => ({ errors: [], notes: [] });
 const video = Buffer.from('not really a video');
 const sha = createHash('sha256').update(video).digest('hex');
 
-async function project({ policy, levels = ['publish'], check = passes } = {}) {
+async function project({ policy, levels = ['publish'], check = passes, qa = 'pass' } = {}) {
   const root = temp();
   init(root);
   const item = join(root, 'work', 'a');
@@ -36,6 +36,10 @@ async function project({ policy, levels = ['publish'], check = passes } = {}) {
   writeFileSync(join(item, 'out', 'video.mp4'), video);
   writeFileSync(join(item, 'state.json'), JSON.stringify({ id: 'a', step: 'scheduled', owner: null, blocked: null, updatedAt: past }));
   if (policy) writeFileSync(join(root, 'channel', 'policy.yaml'), policy);
+  const review = (change = {}) => writeFileSync(join(item, 'qa-report.json'), JSON.stringify({
+    id: 'a', video: 'out/video.mp4', videoSha256: sha, verdict: 'pass', checks: [{ question: 'q', answer: 'yes', evidence: 'e' }], ...change,
+  }));
+  if (qa) review({ verdict: qa });
   // Own approval key and token file: never the user's.
   const env = { SHORTFORGE_HOME: temp(), SHORTFORGE_KEYCHAIN: 'off', SHORTFORGE_FAKE_URL: mock.url };
   const store = tokenStore({ env, projectDir: root, warn: () => {} });
@@ -49,7 +53,10 @@ async function project({ policy, levels = ['publish'], check = passes } = {}) {
     item,
     store,
     read,
+    env,
+    review,
     run: () => runDue(root, { env, store, check }),
+    schedule: (options = {}) => schedule(root, 'a', { at: past, network: 'fake', env, ask: async (q) => assert.fail(`asked: ${q}`), ...options }),
     entry: () => JSON.parse(read('work/a/schedule.json')).entries[0],
     approve: (change = {}) => writeFileSync(join(item, 'approval.json'), JSON.stringify(seal({
       id: 'a', approvedBy: 'owner', approvedAt: past, video: 'out/video.mp4', videoSha256: sha, platforms: ['fake'], ...change,
@@ -85,7 +92,7 @@ test('policy: a typo or bad value is an error, reported by check', () => {
 
 test('under approve, nothing is sent without a sealed approval of this video', async () => {
   const p = await project();
-  schedule(p.root, 'a', { at: past, network: 'fake' });
+  await p.schedule();
   const waits = async (reason) => {
     const [result] = await p.run();
     assert.equal(result.status, 'waiting');
@@ -108,7 +115,7 @@ test('under approve, nothing is sent without a sealed approval of this video', a
 
 test('under auto, no approval is needed, and the item log says who decided', async () => {
   const p = await project({ policy: auto });
-  schedule(p.root, 'a', { at: past, network: 'fake' });
+  await p.schedule();
   assert.equal((await p.run())[0].status, 'done');
   const lines = p.read('work/a/actions.log').trim().split('\n').map(JSON.parse);
   const sent = lines.at(-1);
@@ -125,32 +132,98 @@ test('auto still needs the checks to pass, and never sends a silent draft', asyn
     [checkWork, /check" fails/], // the real check: these bytes are not a video
   ]) {
     const p = await project({ policy: auto, check });
-    schedule(p.root, 'a', { at: past, network: 'fake' });
+    await p.schedule();
     assert.match((await p.run())[0].detail, reason);
     assert.equal(mock.uploads.length, 0);
   }
 });
 
+test('auto never sends a video that blind QA rejected, did not see or never reviewed', async () => {
+  const p = await project({ policy: auto, qa: null });
+  await p.schedule();
+  const waits = async (reason) => {
+    assert.match((await p.run())[0].detail, reason);
+    assert.equal(mock.uploads.length, 0);
+  };
+  await waits(/needs a valid qa-report/);
+  p.review({ verdict: 'fail' });
+  await waits(/rejected/);
+  p.review({ checks: [{ question: 'q', answer: 'no', evidence: 'e', blocking: true }] });
+  await waits(/rejected/);
+  p.review({ videoSha256: '0'.repeat(64) });
+  await waits(/not about this video/);
+  p.review({ videoSha256: undefined });
+  await waits(/not about this video/);
+  p.review();
+  assert.equal((await p.run())[0].status, 'done');
+});
+
+test('a discarded item is never sent, approved or auto', async () => {
+  for (const policy of [auto, undefined]) {
+    const p = await project({ policy });
+    p.approve();
+    writeFileSync(join(p.item, 'state.json'), JSON.stringify({ id: 'a', step: 'discarded', owner: null, blocked: null, updatedAt: past }));
+    await p.schedule();
+    assert.match((await p.run())[0].detail, /discarded/);
+  }
+  assert.equal(mock.uploads.length, 0);
+});
+
+test('a video re-rendered during the check is not sent', async () => {
+  let item;
+  const p = await project({ policy: auto, check: () => { writeFileSync(join(item, 'out', 'video.mp4'), 'another'); return passes(); } });
+  ({ item } = p);
+  await p.schedule();
+  assert.match((await p.run())[0].detail, /changed while/);
+  assert.equal(mock.uploads.length, 0);
+});
+
+test('after an attempt with no answer, only a person can say it did not arrive', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  mock.fail = { '/upload': 503 };
+  await p.run();
+  mock.fail = {};
+  // Editing the schedule back does not resend it.
+  writeFileSync(join(p.item, 'schedule.json'), JSON.stringify({ id: 'a', entries: [{ network: 'fake', at: past, status: 'pending' }] }));
+  assert.match((await p.run())[0].detail, /got no answer/);
+  await assert.rejects(p.schedule({ ask: async () => 'yes' }), /not scheduled/);
+  await assert.rejects(schedule(p.root, 'a', { at: past, network: 'fake', env: p.env }), /interactive terminal/);
+  assert.equal(mock.uploads.length, 0);
+  await p.schedule({ ask: async () => 'not there' });
+  assert.equal((await p.run())[0].status, 'done');
+});
+
+test('a refusal by the network needs no confirmation', async () => {
+  const p = await project({ policy: auto });
+  await p.schedule();
+  mock.fail = { '/upload': 400 };
+  await p.run();
+  mock.fail = {};
+  await p.schedule();
+  assert.equal((await p.run())[0].status, 'done');
+});
+
 test('no publish permission or a blocked item: nothing is sent', async () => {
   const reader = await project({ policy: auto, levels: ['read'] });
-  schedule(reader.root, 'a', { at: past, network: 'fake' });
+  await reader.schedule();
   assert.match((await reader.run())[0].detail, /no "publish" permission/);
 
   const held = await project({ policy: auto });
   writeFileSync(join(held.item, 'state.json'), JSON.stringify({ id: 'a', step: 'scheduled', owner: null, blocked: 'rights', updatedAt: past }));
-  schedule(held.root, 'a', { at: past, network: 'fake' });
+  await held.schedule();
   assert.match((await held.run())[0].detail, /blocked: rights/);
   assert.equal(mock.uploads.length, 0);
 });
 
 test('not due yet, sent once, and never twice even if schedule.json is edited back', async () => {
   const p = await project({ policy: auto });
-  schedule(p.root, 'a', { at: '2999-01-01T00:00:00+02:00', network: 'fake' });
+  await p.schedule({ at: '2999-01-01T00:00:00+02:00' });
   assert.deepEqual(await p.run(), []);
-  schedule(p.root, 'a', { at: past, network: 'fake' });
+  await p.schedule();
   await p.run();
   assert.deepEqual(await p.run(), []);
-  assert.throws(() => schedule(p.root, 'a', { at: past, network: 'fake' }), /already "done"/);
+  await assert.rejects(p.schedule(), /already "done"/);
   writeFileSync(join(p.item, 'schedule.json'), JSON.stringify({ id: 'a', entries: [{ network: 'fake', at: past, status: 'pending' }] }));
   assert.match((await p.run())[0].detail, /already published/);
   assert.equal(mock.uploads.length, 1);
@@ -165,13 +238,14 @@ test('a run that died while sending is not retried', async () => {
 
 test('two runs at once: the second refuses', async () => {
   const p = await project({ policy: auto });
-  writeFileSync(join(p.root, 'memory', 'schedule.lock'), '');
-  await assert.rejects(p.run(), /another "schedule run"/);
+  writeFileSync(join(p.env.SHORTFORGE_HOME, 'connections.lock'), '');
+  await assert.rejects(p.run(), /another ShortForge command/);
+  await assert.rejects(p.schedule(), /another ShortForge command/);
 });
 
 test('failures are recorded without the credentials the server echoed', async () => {
   const p = await project({ policy: auto });
-  schedule(p.root, 'a', { at: past, network: 'fake' });
+  await p.schedule();
   mock.fail['/token'] = 400;
   assert.equal((await p.run())[0].status, 'waiting', 'a failed refresh sends nothing, so it can be retried');
   await p.run();
@@ -187,7 +261,7 @@ test('a rotated refresh token replaces the stored one', async () => {
   const p = await project({ policy: auto });
   const before = (await p.store.load('fake')).refreshToken;
   mock.rotate = true;
-  schedule(p.root, 'a', { at: past, network: 'fake' });
+  await p.schedule();
   await p.run();
   const now = (await p.store.load('fake')).refreshToken;
   assert.notEqual(now, before);
@@ -196,9 +270,9 @@ test('a rotated refresh token replaces the stored one', async () => {
 
 test('schedule needs a zone, a known network and an existing item', async () => {
   const p = await project();
-  assert.throws(() => schedule(p.root, 'a', { at: '2027-01-01T10:00:00', network: 'fake' }), /with a zone/);
-  assert.throws(() => schedule(p.root, 'a', { at: past, network: 'nowhere' }), /unknown network/);
-  assert.throws(() => schedule(p.root, 'b', { at: past, network: 'fake' }), /no such work item/);
+  await assert.rejects(p.schedule({ at: '2027-01-01T10:00:00' }), /with a zone/);
+  await assert.rejects(p.schedule({ network: 'nowhere' }), /unknown network/);
+  await assert.rejects(schedule(p.root, 'b', { at: past, network: 'fake', env: p.env }), /no such work item/);
   assert.ok(!existsSync(join(p.item, 'schedule.json')));
 });
 

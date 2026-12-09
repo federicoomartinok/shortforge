@@ -31,7 +31,8 @@ export default {
     const url = new URL(this.endpoints(env).upload);
     url.searchParams.set('id', id);
     url.searchParams.set('visibility', visibility);
-    const data = await call(this, url, { method: 'POST', token: accessToken, body: video, headers: { 'content-type': 'video/mp4' } });
+    // An upload takes longer than the other calls.
+    const data = await call(this, url, { method: 'POST', token: accessToken, body: video, headers: { 'content-type': 'video/mp4' }, timeoutMs: 15 * 60_000 });
     return { remoteId: String(data.id), url: String(data.url) };
   },
 };
