@@ -4,9 +4,10 @@
 
 A **connector** lets ShortForge act on your account on a social network.
 
-> **No real network yet.** This version has the shared base and one network that
-> does not exist, `fake`, used by the tests. Each real network arrives with its
-> own page here.
+| Network | Page | Can |
+|---|---|---|
+| YouTube | [youtube.md](youtube.md) | publish (private), reply |
+| `fake` | | a network that does not exist, for the tests |
 
 ## Concepts
 
@@ -30,6 +31,7 @@ shortforge connections                              # accounts and permissions
 shortforge disconnect <network>                     # revoke and delete
 shortforge schedule <id> --at 2027-01-31T18:00:00-03:00 --network <network>
 shortforge schedule run                             # send what is due
+shortforge reply <id> --network <network>           # send reply drafts
 ```
 
 `connect` asks for your client ID, or reads `SHORTFORGE_<NETWORK>_CLIENT_ID` (and
@@ -65,7 +67,8 @@ and a silent draft or a discarded item is never sent. An agent writes that repor
 so it is a quality step, not a protection against a careless or hostile agent.
 Only you should edit this file.
 
-Replying is not built yet: `reply` is read by no command so far.
+`reply` is read by `shortforge reply`. Under `approve` it asks you, in your
+terminal, before each reply; under `auto` it sends every draft.
 
 ## Scheduling
 
@@ -86,8 +89,8 @@ not retried by itself: schedule it again.
 
 ## States and retries
 
-Every action on a network moves through these states. Today the only action is
-sending a video; replying will use the same ones.
+Every action on a network moves through these states: sending a video and
+sending a reply.
 
 | State | Meaning |
 |---|---|
@@ -176,5 +179,5 @@ an account to it.
 
 With the hooks on, an AI agent is stopped from changing `channel/policy.yaml` or
 the action logs, from reading or touching the stored connection files, and from
-running `shortforge connect`, `disconnect` or `schedule run`. You do those
+running `shortforge connect`, `disconnect`, `schedule run` or `reply`. You do those
 yourself. See [what the guard protects](../support.md#what-the-guard-protects).

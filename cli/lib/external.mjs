@@ -89,7 +89,8 @@ export async function submit(root, base, send) {
     transition(root, { ...base, state: 'confirmed', url });
     return { state: 'confirmed', remoteId: redact(sent.remoteId), url };
   } catch (error) {
-    const refused = error.status >= 400 && error.status < 500 && !AMBIGUOUS.has(error.status);
+    // Refused before sending (a local check, a quota cap), or by the network.
+    const refused = error.notSent === true || (error.status >= 400 && error.status < 500 && !AMBIGUOUS.has(error.status));
     const state = refused ? 'failed' : 'unknown';
     const detail = redact(error.message);
     transition(root, { ...base, state, detail });

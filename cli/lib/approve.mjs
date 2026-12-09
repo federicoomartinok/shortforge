@@ -27,10 +27,14 @@ export async function approve(projectDir, id, { platforms, by, ask = askAtTermin
   if (!platforms?.length || !by) throw new Error('approve needs --platforms <list> and --by <your name>');
   const videoSha256 = createHash('sha256').update(readFileSync(video)).digest('hex');
   const approval = { id, approvedBy: by, approvedAt: new Date().toISOString(), video: 'out/video.mp4', videoSha256, platforms };
+  // The publish plan (titles, texts, release time) is approved with the video.
+  const plan = join(dir, 'publish-plan.json');
+  if (existsSync(plan)) approval.publishPlanSha256 = createHash('sha256').update(readFileSync(plan)).digest('hex');
   if (!loadValidators().approval(approval)) throw new Error('invalid platform: use youtube, tiktok, instagram or facebook');
 
   const code = videoSha256.slice(0, 8);
-  const answer = await ask(`Approving work/${id}/out/video.mp4 for ${platforms.join(', ')}.\nWatch it first. To approve, type ${code}: `);
+  const texts = approval.publishPlanSha256 ? ` with the texts in work/${id}/publish-plan.json` : '';
+  const answer = await ask(`Approving work/${id}/out/video.mp4${texts} for ${platforms.join(', ')}.\nWatch it${texts ? ' and read them' : ''} first. To approve, type ${code}: `);
   if (answer.trim() !== code) throw new Error('not approved: the code did not match');
 
   const file = join(dir, 'approval.json');

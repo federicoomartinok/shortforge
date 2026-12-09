@@ -1,0 +1,196 @@
+# YouTube
+
+[Back to connectors](README.md)
+
+ShortForge uploads to your channel with **your own** Google Cloud project and
+OAuth client. It ships no client ID or secret. Read the
+[connectors page](README.md) first: approval, policy, states and retries work
+the same for every network.
+
+What it does:
+
+- **publish**: uploads a video as **private**, with the title, description and
+  tags of the YouTube post in `work/<id>/publish-plan.json`.
+- **reply**: sends the reply drafts of `work/<id>/replies.json`, one per comment.
+- **read** comments: still with your API key, see [comments](../comments.md).
+
+## Setup
+
+You do this once, in your browser, at [console.cloud.google.com](https://console.cloud.google.com/).
+
+1. **Create a project.** Any name, for example `shortforge-demo-channel`.
+2. **Enable the API.** APIs & Services > Library > "YouTube Data API v3" > Enable.
+3. **Consent screen.** Google Auth Platform (or "OAuth consent screen"):
+   - Audience: **External**. Leave it in **Testing**.
+   - Add your own Google account under **Test users**.
+   - Data access: add only the scopes you will use (table below).
+4. **Client.** Clients > Create client > Application type **Desktop app**. Copy
+   the client ID and the client secret. Keep them out of the project and out of
+   chats. Google gives every Desktop client a secret and does not treat it as
+   confidential, but ShortForge keeps it in your keychain anyway.
+5. **Connect**, in your own terminal (an AI agent is stopped from doing it):
+
+   ```sh
+   shortforge connect youtube --allow publish
+   ```
+
+   It asks for the client ID and secret (or reads `SHORTFORGE_YOUTUBE_CLIENT_ID`
+   and `SHORTFORGE_YOUTUBE_CLIENT_SECRET`), opens Google's login page in your
+   browser and waits for the answer on `http://127.0.0.1:<random port>`. The
+   method is OAuth 2.0 with PKCE and a loopback redirect, the one Google
+   recommends for desktop apps
+   ([native apps](https://developers.google.com/identity/protocols/oauth2/native-app)).
+   Choose the channel you want to use when Google asks.
+
+Check it with `shortforge connections`. To change permissions, run
+`shortforge disconnect youtube`, then connect again.
+
+## Permissions and scopes
+
+Only the scopes of the permissions you choose are asked for.
+
+| Permission | Scopes | Why |
+|---|---|---|
+| `read` | `youtube.readonly` | the channel name |
+| `publish` | `youtube.upload`, `youtube.readonly` | the upload, and the lookup of your uploads before any retry: `channels.list` does not accept `youtube.upload` ([channels.list](https://developers.google.com/youtube/v3/docs/channels/list)) |
+| `reply` | `youtube.force-ssl` | the only scope `comments.insert` takes ([comments.insert](https://developers.google.com/youtube/v3/docs/comments/insert)); it also allows editing and deleting, which ShortForge never does |
+
+All scopes start with `https://www.googleapis.com/auth/`.
+
+## Publishing
+
+Every condition of [Scheduling](README.md#scheduling) applies, plus two that hold
+**whatever the policy**, `auto` included:
+
+- `work/<id>/qa-report.json` is a passing blind QA of this exact video;
+- `work/<id>/publish-plan.json` has a `youtube` post. Under `approve`, your
+  approval covers that file: `shortforge approve` records its hash, so changing a
+  title after approving means approving again.
+
+```sh
+shortforge approve <id> --platforms youtube --by <your name>
+shortforge schedule <id> --at 2027-01-31T18:00:00-03:00 --network youtube
+shortforge schedule run
+```
+
+- **Always private.** ShortForge sets `privacyStatus: private` on every upload.
+  It must: without it, YouTube makes the upload public
+  ([revision history, 2 Nov 2026](https://developers.google.com/youtube/v3/revision_history)).
+  Making it public is your step in YouTube Studio.
+- **A scheduled release.** If the approved plan says `"visibility": "public"`
+  with a future `scheduledAt`, the upload also gets `publishAt`: YouTube keeps it
+  private and makes it public at that time. That is the only way a video becomes
+  public without you touching it, and only under `approve`, never `auto`.
+  YouTube allows `publishAt` only on a private video that was never published,
+  and a time in the past publishes at once, so ShortForge only sends a future one
+  ([videos resource](https://developers.google.com/youtube/v3/docs/videos#status.publishAt)).
+- **Texts.** Title up to 100 characters, description up to 5,000, neither with
+  `<` or `>`; tags up to 500 characters in total
+  ([videos resource](https://developers.google.com/youtube/v3/docs/videos#snippet)).
+  ShortForge checks these before sending and waits with the reason.
+- **Resumable upload.** The video goes in one upload session. If the connection
+  breaks, ShortForge asks the session how much arrived and sends only the rest
+  ([resumable uploads](https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol)).
+  If it still cannot tell whether the upload finished, the attempt is `unknown`
+  and the next run looks it up first.
+
+### The reconciliation key
+
+Each upload carries a tag like `sf-3f2a…` (32 hex characters), made from the item
+id, the video's SHA-256 and the network. Before any upload, and before any retry,
+`schedule run` lists your channel's uploads (newest first) and looks for that tag.
+Found means `confirmed`, and nothing is sent. "Not there" counts only after the
+whole list was read and the attempt is at least 30 minutes old; anything less
+stays `unknown`, and `unknown` never counts as published.
+
+Why a tag: tags are not shown on the watch page, and they survive editing the
+title or description and making the video public. **Do not delete the `sf-`
+tag** in Studio. Without it, the lookup cannot find the video, and a lost local
+record could lead to a second upload.
+
+Whether the uploads list shows private videos to their owner is not stated in
+Google's docs (verify); the tests assume it does.
+
+## Replies
+
+`work/<id>/replies.json` holds drafts (see [comments](../comments.md)). Send them,
+in your own terminal:
+
+```sh
+shortforge connect youtube --allow reply   # once; or publish,reply
+shortforge reply <id> --network youtube
+```
+
+- Under `reply: approve` (the default) it shows each comment and draft, and
+  sends only the ones you confirm by typing `send`.
+- Under `reply: auto` it sends every draft without asking. Think first: drafts
+  are written by an agent.
+- Either way: only drafts, only under a video that `publication.json` lists as on
+  YouTube, never a comment that reads like an instruction, and at most one reply
+  per comment. Before sending, ShortForge looks for a reply from your channel
+  under that comment; if there is one, nothing is sent.
+
+## Quota
+
+Google counts quota per Cloud project, per day, and resets it at midnight Pacific
+time ([quota costs](https://developers.google.com/youtube/v3/determine_quota_cost)).
+
+| Call | Cost | Used for |
+|---|---|---|
+| `videos.insert` | 1 upload, in its own bucket (default 100 uploads a day) | each upload ([videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert)) |
+| `channels.list`, `playlistItems.list`, `videos.list`, `comments.list` | 1 unit each | connecting, every lookup |
+| `comments.insert` | 50 units | each reply |
+| everything else | 10,000 units a day, by default | |
+
+An upload used to cost about 1,600 units; Google changed that on 4 December 2025
+([revision history](https://developers.google.com/youtube/v3/revision_history)).
+
+A lookup costs about 1 unit per 25 uploads on your channel (two calls per page of
+50, plus one). It stops after 1,000 uploads and then cannot tell.
+
+ShortForge counts what it spends, in `quota-youtube.json` next to your
+connections (`~/.shortforge/` or `SHORTFORGE_HOME`), and stops **before** a call
+that would pass a cap, with an error that says which one:
+
+| Variable | Default |
+|---|---|
+| `SHORTFORGE_YOUTUBE_QUOTA_CAP` | `10000` units a day |
+| `SHORTFORGE_YOUTUBE_UPLOAD_CAP` | `100` uploads a day |
+
+It only sees its own calls. If another program uses the same project, lower the
+caps.
+
+## Limits
+
+- File: up to 256 GiB, `video/*`
+  ([videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert)).
+- Uploads from an unverified API project are **no longer** forced to private
+  ([revision history, 2 Nov 2026](https://developers.google.com/youtube/v3/revision_history)).
+  ShortForge sends them private anyway.
+- While the consent screen is **External** and **Testing**, Google's refresh
+  tokens expire after **7 days**: connect again
+  ([OAuth 2.0](https://developers.google.com/identity/protocols/oauth2#expiration)).
+- Google keeps at most 100 refresh tokens per account and client; a new one
+  silently invalidates the oldest (same page).
+- "Made for kids", category, language and thumbnail are not set: do it in Studio.
+
+## Troubleshooting
+
+| Message | What to do |
+|---|---|
+| `invalid_grant` | The connection was revoked, expired (7 days in Testing) or replaced. `shortforge disconnect youtube --force`, then connect again. |
+| `access_denied`, or Google says the app is not verified | Add your account as a test user of the consent screen. |
+| `youtube quota cap reached` | Wait until midnight Pacific time, or raise the cap if your project has more quota. |
+| `oauth2.googleapis.com answered 401 (invalid_client)` | Wrong client ID or secret, or the client is not a Desktop app. Disconnect and connect again. |
+| `www.googleapis.com answered 403 (quotaExceeded)` | Google's own count says the project is out of quota. Wait for the reset. |
+| `it may be on youtube … nothing is sent until a lookup settles it` | Normal after a timeout. Run `schedule run` again later. |
+| `the lookup could not tell` | Look in Studio. If the video is not there, `shortforge schedule <id> --at <time> --network youtube --confirm-absent`. |
+| `publish-plan.json changed after approval` | Approve again, after reading the new texts. |
+
+## What was tested
+
+Only against a local mock of Google's endpoints (`test/youtube.test.mjs`): the
+OAuth flow, an upload interrupted and resumed, a timeout settled by a lookup with
+exactly one upload, an expired session, the quota caps, refusals without
+approval, with a changed video, plan or QA, `auto`, token refresh, rotation and
+revocation, and replies. No test or CI run contacts Google.

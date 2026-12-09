@@ -140,7 +140,7 @@ test('disconnect revokes at the provider, then deletes', async () => {
   assert.deepEqual(await disconnect(root, 'fake', options), { revoked: true });
   assert.equal(mock.revoked.at(-1), refreshToken);
   assert.equal(keyring.entries.size, 0);
-  assert.deepEqual(await connections(options), [{ network: 'fake' }]);
+  assert.deepEqual(await connections({ ...options, providers: [fake] }), [{ network: 'fake' }]);
   noSecrets(log(root));
 });
 
@@ -161,7 +161,7 @@ test('a failed revoke keeps the token unless forced; errors carry no token', asy
 test('connections lists account and permissions, and no token', async () => {
   const { root, options } = setup();
   await connect(root, 'fake', { ...options, allow: 'publish' });
-  assert.deepEqual(await connections(options), [{ network: 'fake', account: 'Demo Channel', levels: ['publish'] }]);
+  assert.deepEqual(await connections({ ...options, providers: [fake] }), [{ network: 'fake', account: 'Demo Channel', levels: ['publish'] }]);
 });
 
 test('without a keychain: an encrypted file outside the project, with a warning', async () => {

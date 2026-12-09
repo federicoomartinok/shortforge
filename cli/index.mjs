@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { redact } from '../providers/redact.mjs';
 import { approve } from './lib/approve.mjs';
 import { connect, connections, disconnect } from './lib/connect.mjs';
+import { sendReplies } from './lib/reply.mjs';
 import { runDue, schedule } from './lib/schedule.mjs';
 import { checkWork } from './lib/check.mjs';
 import { triage } from './lib/comments.mjs';
@@ -32,7 +33,7 @@ const HELP = `shortforge <command> [--dir <project>]
   approve <id> --platforms <list> --by <name>
                               the human's approval; needs an interactive terminal
   connect <network>           log in with your own app; keeps the token in the
-       [--allow read,publish,reply]   OS keychain (only "fake" exists so far)
+       [--allow read,publish,reply]   OS keychain (youtube; "fake" for tests)
   connections                 networks, accounts and granted permissions
   disconnect <network>        revoke the token and delete it
        [--force]              delete even if the network cannot revoke it
@@ -40,6 +41,9 @@ const HELP = `shortforge <command> [--dir <project>]
                               ask for a publication at that time
        [--confirm-absent]     you looked and an unanswered upload is not there
   schedule run                publish what is due, if channel/policy.yaml allows
+  reply <id> --network <network>
+                              send the reply drafts in work/<id>/replies.json;
+                              asks you for each one unless the policy is auto
   metrics import <file>       export (CSV or JSON) -> work/<id>/metrics.json
        [--platform <name>] [--date YYYY-MM-DD] [--id <id>]
        [--provider youtube-analytics --video <videoId> --since <date>]
@@ -171,6 +175,14 @@ async function main() {
       const results = await runDue(root);
       for (const r of results) console.log(`${r.status}  work/${r.id}  ${r.network}  ${r.url ?? r.detail ?? ''}`);
       if (!results.length) console.log('nothing is due');
+      if (results.some((r) => ['failed', 'unknown'].includes(r.status))) process.exitCode = 1;
+      return;
+    }
+    case 'reply': {
+      if (!id || !values.network) throw new Error('reply needs <id> and --network <network>');
+      const results = await sendReplies(root, id, { network: values.network });
+      for (const r of results) console.log(`${r.status}  ${r.commentId}  ${r.detail ?? ''}`);
+      if (!results.length) console.log(`no reply drafts for ${values.network} in work/${id}/replies.json`);
       if (results.some((r) => ['failed', 'unknown'].includes(r.status))) process.exitCode = 1;
       return;
     }

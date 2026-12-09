@@ -16,7 +16,8 @@ are guardrails, not a security boundary.
    Never edit that file or an `actions.log`; `connect`, `disconnect` and
    `schedule run` are theirs.
    Control: hook `protect-files`, check `approval`, which does not cover `auto`.
-   The private default has no control yet.
+   The private default: `schedule run` only sends private, and the YouTube
+   connector refuses anything else (tests).
 2. **Never create or edit `approval.json`.** Only the human writes it, by running
    `shortforge approve` themselves. Never run that command or read its key.
    Control: hook `protect-files`, check `approval`.
@@ -56,8 +57,9 @@ idea -> researched -> [HUMAN picks] -> scripted -> render -> check -> blind QA
 ```
 
 `shortforge render <id>` builds the video; `shortforge qa-prep <id>` prepares the
-blind review. No real network can be connected yet: stop at the approval gate
-instead of improvising publishing tools.
+blind review. Connecting, publishing and replying are the human's (`connect`,
+`schedule run`, `reply`): stop at the approval gate instead of improvising
+publishing tools.
 
 Once the human has published, `shortforge metrics import`, `report` and
 `comments triage` only read. Replies are drafts: nothing here sends them.

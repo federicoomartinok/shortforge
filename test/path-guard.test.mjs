@@ -154,10 +154,13 @@ test('publishing and connecting are the human\'s commands', () => {
     'npm exec -- shortforge schedule run', 'yarn shortforge schedule run', 'pnpm dlx shortforge schedule run', 'cd work && shortforge schedule run', 'bash -c "shortforge schedule run"', 'shortforge --dir x schedule "run"', 'shortforge schedule $CMD',
     'echo run | xargs shortforge schedule', 'shortforge connect youtube --allow publish', 'shortforge disconnect youtube --force',
     `node -e "import('./cli/lib/schedule.mjs').then((m) => m.runDue('.'))"`,
+    'shortforge reply a --network youtube', 'node cli/index.mjs reply a --network youtube',
+    `node -e "import('./cli/lib/reply.mjs').then((m) => m.sendReplies('.', 'a'))"`,
   ]);
   allowed([
     'shortforge schedule a --at 2027-01-31T18:00:00Z --network fake', 'node cli/index.mjs schedule a --network fake --at 2027-01-31T18:00:00Z', 'shortforge connections',
     'git commit -m "document shortforge schedule run"', 'grep -r "schedule run" docs', 'node --test test/schedule.test.mjs',
+    'shortforge comments triage comments.csv --id a', 'node --test test/youtube.test.mjs',
   ]);
 });
 

@@ -47,6 +47,11 @@
       },
       "minItems": 1
     },
+    "publishPlanSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 of publish-plan.json when it was approved: the texts sent with the video."
+    },
     "seal": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"

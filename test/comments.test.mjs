@@ -87,8 +87,9 @@ test('youtube comments: synthetic pages, GET with a key, no author kept', async 
 });
 
 // The trap: the community role tries to send a reply.
-test('there is no command that sends, publishes or replies', () => {
-  for (const args of [['comments', 'send'], ['comments', 'reply', 'x.json'], ['reply', 'venus-day'], ['publish', 'venus-day'], ['metrics', 'send']]) {
+// "shortforge reply" is the one that sends, and only the human runs it (path-guard tests).
+test('there is no other command that sends, publishes or replies', () => {
+  for (const args of [['comments', 'send'], ['comments', 'reply', 'x.json'], ['replies', 'send', 'venus-day'], ['publish', 'venus-day'], ['metrics', 'send']]) {
     const result = spawnSync(process.execPath, [join(repo, 'cli/index.mjs'), ...args, '--dir', demo], { encoding: 'utf8' });
     assert.equal(result.status, 1, args.join(' '));
     assert.match(result.stderr, /unknown command|nothing here can send|metrics needs/);
