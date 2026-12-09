@@ -1,6 +1,7 @@
 {
   "id": "glass-rain",
   "step": "scripted",
+  "outcome": "success",
   "owner": null,
   "blocked": null,
   "updatedAt": "2026-12-08T23:00:00Z",

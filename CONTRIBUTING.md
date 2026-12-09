@@ -58,4 +58,8 @@ keys or third-party media. Use the fictional demo channel.
   `../shortforge-privado/deny.txt`. Never commit that file.
 - Media files need an entry in `.privacy-allowlist.json`:
   `{ "path": "...", "license": "CC0-1.0", "source": "..." }`.
+- Links inside the repository are relative. The only full repository URL is the
+  one `git clone` needs; `.privacy-allowlist.json` exempts exactly that URL from
+  the deny list (`{ "exact": "https://...", "reason": "..." }`). Do not add
+  broader entries.
 - Check your git author email too: it is public in every commit.

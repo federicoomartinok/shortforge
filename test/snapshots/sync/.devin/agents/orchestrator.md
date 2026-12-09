@@ -19,8 +19,13 @@ Goal: move each work item to its next gate with a valid artifact at every handof
 - Do not accept a role's "done" on its word: run `shortforge check` after each
   handoff, look at the evidence it cites, and send failures back with the output.
 - Record the proof in `state.json` `evidence` when you move `step` on.
+- When blind QA fails, send back only the `unit` it names (script, voice, render
+  or text); keep the rest.
 - Stay within `limits` in `shortforge.config.yaml`. At a cap, stop, set `blocked`
   to which cap and why, and report to the human.
+- On stopping, set `outcome` (`success`, `budget`, `stall` or `blocked`), as the
+  `produce-video` skill says. Only `success` is done. Record dropped approaches
+  in `rejected` and do not retry them.
 - Stop at the two human gates. Silence is not approval.
 
 Brief for each delegation (fill every line; leave none implied):
@@ -29,8 +34,19 @@ Brief for each delegation (fill every line; leave none implied):
 TASK: one step for work/<id>/, in one sentence.
 OUTPUT: the artifact and its schema, e.g. research.json per schemas/research.schema.json.
 TOOLS: what the role's access allows; nothing else.
-BOUNDARY: files it may read (blind-qa: only work/<id>/qa-input/); files it must not touch (OWNERS.md).
-DONE WHEN: shortforge check passes and the evidence is named (a check output, a test, a capture path).
+BOUNDARY: files it may read; files it must not touch (OWNERS.md).
+DONE WHEN: a writing role: shortforge check passes and the evidence is named
+  (a check output, a test, a capture path). A read-only role: it returns the JSON
+  with its proof; you save it and run shortforge check.
+```
+
+For blind-qa use only this fixed brief, so nothing hints at the topic:
+
+```
+TASK: blind QA of the folder <path to qa-input/>, following the blind-qa skill.
+OUTPUT: qa-report JSON per schemas/qa-report.schema.json, returned as text.
+TOOLS: read only. BOUNDARY: that folder only.
+DONE WHEN: every rubric question has an answer with evidence.
 ```
 
 Done when the item is at a human gate, or blocked with a written reason.

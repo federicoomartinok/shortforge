@@ -44,14 +44,17 @@ fields), copying `id`, `video` and `videoSha256` from `video.json`:
   "id": "...", "video": "out/video.mp4", "videoSha256": "...",
   "verdict": "pass",
   "checks": [
-    { "question": "...", "answer": "yes", "evidence": "Frame 1: ...", "blocking": true }
+    { "question": "...", "answer": "yes", "evidence": "Frame 1: ...", "blocking": true },
+    { "question": "...", "answer": "no", "evidence": "Frame 4: ...", "blocking": true, "unit": "text" }
   ],
   "claimsSeen": ["..."]
 }
 ```
 
 `answer` is `yes`, `no` or `not-applicable`. Any blocking "no" means
-`verdict: "fail"`. Put minor remarks in a check with `blocking: false`.
+`verdict: "fail"`, and names the `unit` to redo: `script` (words or claims),
+`voice` (narration), `render` (layout, images, timing) or `text` (on-screen text,
+captions). The caller redoes only that unit. Put minor remarks in a check with `blocking: false`.
 Report problems; do not fix them.
 
 ## Facts (the caller)

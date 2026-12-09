@@ -21,6 +21,9 @@ test('relative links and images in the docs exist', () => {
     for (const [, markdown, html] of text.matchAll(/\]\(([^)\s]+)\)|(?:src|srcset|href)="([^"]+)"/g)) {
       const link = markdown ?? html;
       if (/^[a-z]+:/i.test(link)) continue;
+      // From a top-level README, GitHub resolves "../../" to the repository's own
+      // pages (Actions, releases), which are not files.
+      if (!file.includes('/') && /^\.\.\/\.\.\/(actions|releases)\//.test(link)) continue;
       const [path, anchor] = link.split('#');
       const target = path ? resolve(root, dirname(file), path) : resolve(root, file);
       if (!existsSync(target)) broken.push(`${file}: ${link}`);

@@ -67,11 +67,15 @@ export function loadModels(root) {
 
 // Loop exits for agents. A missing value falls back to the default.
 export const LIMITS = { maxTurns: 4, maxRetries: 2, maxCostUsd: 5 };
+const WHOLE = ['maxTurns', 'maxRetries'];
 export function loadLimits(root) {
-  const limits = { ...LIMITS, ...readConfig(root).limits };
+  const set = readConfig(root).limits ?? {};
+  if (typeof set !== 'object' || Array.isArray(set)) throw new Error('shortforge.config.yaml: limits must be a mapping, such as "limits: { maxTurns: 4 }"');
+  const limits = { ...LIMITS, ...set };
   for (const [key, value] of Object.entries(limits)) {
     if (!Object.hasOwn(LIMITS, key)) throw new Error(`shortforge.config.yaml: unknown limit "${key}" (known: ${Object.keys(LIMITS).join(', ')})`);
-    if (typeof value !== 'number' || !(value > 0)) throw new Error(`shortforge.config.yaml: limits.${key} must be a number above 0`);
+    if (typeof value !== 'number' || !Number.isFinite(value) || !(value > 0)) throw new Error(`shortforge.config.yaml: limits.${key} must be a number above 0`);
+    if (WHOLE.includes(key) && !Number.isInteger(value)) throw new Error(`shortforge.config.yaml: limits.${key} must be a whole number`);
   }
   return limits;
 }

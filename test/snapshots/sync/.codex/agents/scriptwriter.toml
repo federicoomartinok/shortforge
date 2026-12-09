@@ -2,4 +2,4 @@
 name = "scriptwriter"
 description = "Writes the scene-by-scene script from verified research. Use once research exists and the human picked the idea."
 sandbox_mode = "workspace-write"
-developer_instructions = "Goal: a `script` that is clear in the channel's voice and states only verified\nfacts. Follow the `script` skill.\n\nDone when `shortforge check` passes.\n\nSkills (in .agents/skills/): script.\nReceives: idea, research. Delivers: script (see schemas/).\nFollow AGENTS.md."
+developer_instructions = "Goal: a `script` that is clear in the channel's voice and states only verified\nfacts. Follow the `script` skill. Layers such as images go in `render-plan.json`\n(see docs/render-plan.md); `shortforge render` keeps them.\n\nDone when `shortforge check` passes.\n\nSkills (in .agents/skills/): script.\nReceives: idea, research. Delivers: script, render-plan (see schemas/).\nFollow AGENTS.md."

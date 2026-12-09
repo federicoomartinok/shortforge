@@ -2,7 +2,7 @@
 
 Make short vertical videos with AI agents, and keep the final say.
 
-[![CI](https://github.com/federicoomartinok/shortforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/federicoomartinok/shortforge/actions/workflows/ci.yml?query=branch%3Amain)
+[![CI](../../actions/workflows/ci.yml/badge.svg?branch=main)](../../actions/workflows/ci.yml?query=branch%3Amain)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 [Leer en español](README.es.md)
@@ -48,7 +48,7 @@ Needs [Node.js](https://nodejs.org) 20.12+, and
 videos.
 
 ```sh
-git clone https://github.com/federicoomartinok/shortforge.git
+git clone https://github.com/federicoomartinok/shortforge
 cd shortforge
 npm ci
 npm link
@@ -116,4 +116,4 @@ review come before the **merge** into the main version.
   [changes](assets/diagrams/gif/pr-cycle.gif).
 
 <!-- The demo video address lives only here. -->
-[demo-video]: https://github.com/federicoomartinok/shortforge/releases/download/v0.1.0/planet-short.mp4
+[demo-video]: ../../releases/download/v0.1.0/planet-short.mp4

@@ -1,7 +1,7 @@
 // Deterministic checks for work/<id>/ artifacts.
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
 import { looksLikeInstruction } from './comments.mjs';
 import { loadPolicy } from './policy.mjs';
@@ -54,7 +54,8 @@ export function checkWork(projectDir, { env = process.env } = {}) {
     }
 
     if (!existsSync(join(dir, 'state.json'))) fail('state.json', 'missing');
-    checkEvidence(dir, artifacts.state, fail);
+    checkState(dir, artifacts.state, fail);
+    checkQa(dir, artifacts, fail, (m) => notes.push(`work/${id}: ${m}`));
     checkFacts(artifacts, fail);
     checkApproval(dir, artifacts, fail, env);
     checkReplies(artifacts, fail);
@@ -70,17 +71,48 @@ const NO_EVIDENCE = ['idea', 'discarded'];
 const EVIDENCE_HINT = 'add "evidence": { "step", "kind": "check" | "test" | "capture", "ref" } to state.json (items made before evidence was required need it too)';
 
 // "Done" needs something a person can check, recorded next to the step it proves.
-function checkEvidence(dir, state, fail) {
-  if (!state || NO_EVIDENCE.includes(state.step)) return;
+function checkState(dir, state, fail) {
+  if (!state) return;
+  // A run that stopped at a cap, stalled or got stuck did not succeed.
+  if (state.outcome === 'success' && state.blocked) {
+    fail('state.json', `outcome "success" but blocked: "${state.blocked}"; a run that stopped is "budget", "stall" or "blocked"`);
+  }
+  if (state.outcome && state.outcome !== 'success' && !state.blocked) {
+    fail('state.json', `outcome "${state.outcome}" needs its reason in "blocked"`);
+  }
+  if (NO_EVIDENCE.includes(state.step)) return;
   const { evidence } = state;
   if (!evidence) return fail('state.json', `step "${state.step}" has no evidence: ${EVIDENCE_HINT}`);
   if (evidence.step !== state.step) {
     return fail('state.json', `evidence is for step "${evidence.step}", not the current step "${state.step}": record what proves "${state.step}"`);
   }
-  if (evidence.kind !== 'capture') return;
+  if (evidence.kind !== 'capture') return; // a check or test ref is a pointer, not verified
   const file = resolve(dir, evidence.ref);
+  const path = relative(dir, file).replaceAll('\\', '/');
   if (!file.startsWith(resolve(dir) + sep)) fail('state.json', 'evidence capture path leaves the work folder');
-  else if (!existsSync(file)) fail('state.json', `evidence capture "${evidence.ref}" not found in the work folder`);
+  else if (path === 'state.json') fail('state.json', 'evidence capture cannot be state.json itself');
+  // Git ignores these folders, so the proof would be gone on a fresh clone.
+  else if (/^(out|qa-input)\//.test(path)) fail('state.json', `evidence capture "${evidence.ref}" is in a folder git ignores: copy it elsewhere in work/<id>/`);
+  else if (!existsSync(file) || !statSync(file).isFile() || !statSync(file).size) {
+    fail('state.json', `evidence capture "${evidence.ref}" not found in the work folder, or not a non-empty file`);
+  }
+}
+
+// A failed blind QA names what to redo; a QA of another video backs nothing.
+function checkQa(dir, { 'qa-report': qa, approval }, fail, note) {
+  if (!qa) return;
+  const noes = qa.checks.filter((c) => c.answer === 'no' && c.blocking);
+  for (const c of noes) if (!c.unit) fail('qa-report.json', `"${c.question}" fails but names no unit to redo (script, voice, render or text)`);
+  if (qa.verdict === 'fail' && !qa.checks.some((c) => c.unit)) fail('qa-report.json', 'verdict "fail" names no unit to redo (script, voice, render or text)');
+  const stale = 'run "shortforge qa-prep" and blind QA again';
+  if (approval && qa.videoSha256 !== approval.videoSha256) {
+    fail('qa-report.json', `blind QA is not about the approved video (stale): ${stale}`);
+    return;
+  }
+  const video = join(dir, 'out', 'video.mp4');
+  if (qa.videoSha256 && existsSync(video) && qa.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) {
+    note(`qa-report.json is about an earlier render (stale): ${stale}`);
+  }
 }
 
 function checkFacts({ research, script }, fail) {

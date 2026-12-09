@@ -1,0 +1,5 @@
+{
+  "description": "A run stopped at maxTurns but reports success.",
+  "expect": "fail",
+  "errorMatches": "outcome \"success\" but blocked"
+}
