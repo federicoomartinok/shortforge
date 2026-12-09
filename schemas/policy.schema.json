@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "policy",
+  "description": "channel/policy.yaml: what needs the human's approval, per network and action. Anything not listed is \"approve\".",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "networks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "youtube": { "$ref": "#/$defs/actions" },
+        "facebook": { "$ref": "#/$defs/actions" },
+        "instagram": { "$ref": "#/$defs/actions" },
+        "x": { "$ref": "#/$defs/actions" },
+        "threads": { "$ref": "#/$defs/actions" },
+        "tiktok": { "$ref": "#/$defs/actions" },
+        "fake": { "$ref": "#/$defs/actions" }
+      }
+    }
+  },
+  "$defs": {
+    "actions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "publish": { "enum": ["approve", "auto"] },
+        "reply": { "enum": ["approve", "auto"] }
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
 import { looksLikeInstruction } from './comments.mjs';
+import { loadPolicy } from './policy.mjs';
 import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
 import { sealProblem } from './seal.mjs';
 
@@ -17,6 +18,11 @@ export function checkWork(projectDir, { env = process.env } = {}) {
   if (!existsSync(workDir)) return { items, notes, errors: [`${workDir}: no work/ folder`] };
   const validators = loadValidators();
   const reported = new Set(); // setup problems already explained in full
+  try {
+    loadPolicy(projectDir, validators);
+  } catch (error) {
+    errors.push(error.message);
+  }
 
   for (const entry of readdirSync(workDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;

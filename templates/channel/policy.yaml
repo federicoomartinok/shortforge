@@ -1,0 +1,11 @@
+# What needs your approval, per network and action. Only you edit this file.
+#   approve  you approve first (publishing needs "shortforge approve")
+#   auto     ShortForge may do it without asking you, once the checks pass
+# Anything not listed is "approve". See docs/connectors/README.md in ShortForge.
+#
+# Example:
+#   networks:
+#     youtube:
+#       publish: approve
+#       reply: approve
+networks: {}

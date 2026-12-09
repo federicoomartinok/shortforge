@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { redact } from '../providers/redact.mjs';
 import { approve } from './lib/approve.mjs';
+import { connect, connections, disconnect } from './lib/connect.mjs';
+import { runDue, schedule } from './lib/schedule.mjs';
 import { checkWork } from './lib/check.mjs';
 import { triage } from './lib/comments.mjs';
 import { importMetrics, learn, report } from './lib/metrics.mjs';
@@ -29,6 +31,14 @@ const HELP = `shortforge <command> [--dir <project>]
   check                       validate artifacts and rendered video in work/<id>/
   approve <id> --platforms <list> --by <name>
                               the human's approval; needs an interactive terminal
+  connect <network>           log in with your own app; keeps the token in the
+       [--allow read,publish,reply]   OS keychain (only "fake" exists so far)
+  connections                 networks, accounts and granted permissions
+  disconnect <network>        revoke the token and delete it
+       [--force]              delete even if the network cannot revoke it
+  schedule <id> --at <ISO time> --network <network>
+                              ask for a publication at that time
+  schedule run                publish what is due, if channel/policy.yaml allows
   metrics import <file>       export (CSV or JSON) -> work/<id>/metrics.json
        [--platform <name>] [--date YYYY-MM-DD] [--id <id>]
        [--provider youtube-analytics --video <videoId> --since <date>]
@@ -73,6 +83,10 @@ async function main() {
       until: { type: 'string' },
       days: { type: 'string' },
       scenario: { type: 'string' },
+      allow: { type: 'string' },
+      at: { type: 'string' },
+      network: { type: 'string' },
+      force: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -126,6 +140,36 @@ async function main() {
     case 'approve': {
       const platforms = (values.platforms ?? '').split(',').map((p) => p.trim()).filter(Boolean);
       console.log(`wrote ${await approve(root, id, { platforms, by: values.by })}`);
+      return;
+    }
+    case 'connect': {
+      if (!id) throw new Error('connect needs <network>');
+      const r = await connect(root, id, { allow: values.allow });
+      console.log(`connected ${id} as ${r.account}; permissions: ${r.levels.join(', ')}; stored in the ${r.where === 'keychain' ? 'OS keychain' : 'encrypted file'}`);
+      if (r.missing.length) console.log(`not granted: ${r.missing.join(', ')}`);
+      return;
+    }
+    case 'connections':
+      for (const c of await connections({ root })) {
+        console.log(c.levels ? `${c.network}  ${c.account}  [${c.levels.join(', ')}]` : `${c.network}  not connected`);
+      }
+      return;
+    case 'disconnect': {
+      if (!id) throw new Error('disconnect needs <network>');
+      const { revoked } = await disconnect(root, id, { force: values.force });
+      console.log(revoked ? `disconnected ${id}: token revoked and deleted` : `deleted the ${id} token here, but it was NOT revoked: remove the access on the network's site`);
+      return;
+    }
+    case 'schedule': {
+      if (id !== 'run') {
+        const entry = schedule(root, id, { at: values.at, network: values.network });
+        console.log(`scheduled work/${id} on ${entry.network} at ${entry.at} (policy: ${entry.policy})`);
+        return console.log('It is sent by "shortforge schedule run": run it then, or from your own timer.');
+      }
+      const results = await runDue(root);
+      for (const r of results) console.log(`${r.status}  work/${r.id}  ${r.network}  ${r.url ?? r.detail ?? ''}`);
+      if (!results.length) console.log('nothing is due');
+      if (results.some((r) => r.status === 'failed')) process.exitCode = 1;
       return;
     }
     case 'qa-prep':
