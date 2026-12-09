@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { cleanUrl, logAction } from '../cli/lib/actions.mjs';
+import { cleanUrl, logAction, readActions } from '../cli/lib/actions.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
 import { actionKey, transition } from '../cli/lib/external.mjs';
 import { init } from '../cli/lib/init.mjs';
@@ -445,6 +445,7 @@ test('confirming absence never touches a confirmed upload, and a renamed copy ke
   await assert.rejects(p.schedule({ confirmAbsent: true }), /nothing to confirm|asked/);
   assert.equal(p.publication().status, 'uploaded');
 
+  mock.uploads = [];
   const capped = await project({ policy: auto });
   for (let i = 0; i < 3; i += 1) {
     transition(capped.root, { who: 'policy:auto', action: 'publish', network: 'fake', id: 'old-name', key: actionKey({ id: 'old-name', videoSha256: sha, network: 'fake' }), videoSha256: sha, state: 'submitted' });
@@ -452,6 +453,17 @@ test('confirming absence never touches a confirmed upload, and a renamed copy ke
   transition(capped.root, { who: 'cli', action: 'publish', network: 'fake', id: 'old-name', key: actionKey({ id: 'old-name', videoSha256: sha, network: 'fake' }), videoSha256: sha, state: 'failed' });
   await capped.schedule();
   assert.match((await capped.run())[0].detail, /3 times/);
+});
+
+test('merging the logs keeps repeated lines and does not count one twice', () => {
+  const root = temp();
+  const now = new Date(past);
+  const line = { who: 'cli', action: 'publish', network: 'fake', id: 'a', result: 'ok' };
+  mkdirSync(join(root, 'work', 'a'), { recursive: true });
+  for (let i = 0; i < 3; i += 1) logAction(root, line, now);
+  assert.equal(readActions(root).length, 3);
+  rmSync(join(root, 'memory', 'actions.log'));
+  assert.equal(readActions(root).length, 3);
 });
 
 test('a line cut short by a crash does not swallow the next one', () => {

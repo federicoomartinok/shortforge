@@ -43,9 +43,17 @@ export function logAction(root, { who, action, network, id, key, state, result, 
 export function readActions(root) {
   const work = join(root, 'work');
   const items = existsSync(work) ? readdirSync(work, { withFileTypes: true }).filter((e) => e.isDirectory()) : [];
-  const files = [join(root, 'memory', 'actions.log'), ...items.map((e) => join(work, e.name, 'actions.log'))];
-  const lines = new Set(files.filter((f) => existsSync(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n')));
-  return [...lines].flatMap((line) => {
+  const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : []);
+  const lines = read(join(root, 'memory', 'actions.log'));
+  // Add what only the item logs have. Matched one to one: two equal lines in the
+  // same millisecond are two events.
+  const unmatched = new Map();
+  for (const line of lines) unmatched.set(line, (unmatched.get(line) ?? 0) + 1);
+  for (const line of items.flatMap((e) => read(join(work, e.name, 'actions.log')))) {
+    if (unmatched.get(line)) unmatched.set(line, unmatched.get(line) - 1);
+    else lines.push(line);
+  }
+  return lines.flatMap((line) => {
     try {
       return [JSON.parse(line)];
     } catch {
