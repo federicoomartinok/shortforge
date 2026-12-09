@@ -96,3 +96,40 @@ test('--range names the offending SHA and only checks base..head', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('blocks other assistants by the names their tools write', () => {
+  for (const value of [
+    ['Copilot <1+Copilot', '@', 'users.noreply.github.com>'].join(''),
+    ['Cursor Agent <cursoragent', '@', 'cursor.com>'].join(''),
+    'Codex <bot@example.com>',
+    'Gemini <bot@example.com>',
+    'ChatGPT <bot@example.com>',
+    'Claude-Sonnet-4 <bot@example.com>',
+    'Claude <bot@example.com>',
+  ]) {
+    assert.equal(findAiTrailers(`Fix\n\n${key('X')}: ${value}`).length, 1, value);
+  }
+});
+
+test('allows a human co-author whose first name is Claude', () => {
+  assert.deepEqual(findAiTrailers(`Fix\n\n${key('X')}: Claude Dupont <claude@example.com>`), []);
+});
+
+test('blocks the Claude Code footer and allows other mentions of it', () => {
+  const footer = ['🤖 Generated with [Claude', ' Code](https://claude.com/claude-code)'].join('');
+  assert.deepEqual(findAiTrailers(`## What\nFix.\n\n${footer}\n`), [footer]);
+  assert.deepEqual(findAiTrailers('Document Claude Code hooks\n'), []);
+});
+
+test('--label names a PR body in the report', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sf-trailers-'));
+  try {
+    const body = join(dir, 'body.txt');
+    writeFileSync(body, `Body\n\n${key('X')}: ${ai['Claude name']}\n`);
+    const result = run(['--message', body, '--label', 'PR body'], dir);
+    assert.equal(result.status, 1);
+    assert.match(result.output, /PR body: Co-Authored-By/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
