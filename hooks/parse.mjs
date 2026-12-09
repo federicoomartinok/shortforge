@@ -17,7 +17,7 @@ export function parse(text, powershell, { marks = false } = {}) {
   const inner = (close, depth, opening) => {
     if (depth > 6) throw new Unreadable('nested too deeply');
     substitutions += 1;
-    if (marks) found.push({ open: true });
+    if (marks) found.push({ open: true, piped: opening === '|' });
     read(close, depth + 1, opening);
     if (marks) found.push({ close: true });
     return '$()';
@@ -30,6 +30,8 @@ export function parse(text, powershell, { marks = false } = {}) {
     let started = false;
     let braces = 0;
     let groups = 0;
+    // Open "case" blocks, where a lone ")" ends a pattern.
+    let cases = 0;
     const heredocs = [];
     const add = (value) => { token += value; started = true; };
     let redirects = [];
@@ -38,7 +40,11 @@ export function parse(text, powershell, { marks = false } = {}) {
     const finish = () => {
       if (!started) return;
       if (redirect) redirects.push({ op: redirect, target: token });
-      else tokens.push(token);
+      else {
+        if (marks && token === 'case' && tokens.every((word) => /^(?:do|then|else)$/.test(word))) cases += 1;
+        if (marks && token === 'esac' && cases) cases -= 1;
+        tokens.push(token);
+      }
       redirect = null;
       token = '';
       started = false;
@@ -61,6 +67,7 @@ export function parse(text, powershell, { marks = false } = {}) {
     for (; i < text.length; i += 1) {
       const c = text[i];
       const next = text[i + 1];
+      if (c === ')' && cases) { split(); continue; }
       if (c === close && !(close === '}' && braces)) { split(); return; }
       if ((c === '\\' && !powershell) || (c === '`' && powershell)) {
         if (next === undefined) throw new Unreadable('ends in an escape');
