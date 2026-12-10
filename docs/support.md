@@ -225,7 +225,9 @@ blind QA of that video. The `approval` check does not cover `auto`;
 `shortforge audit` does, after the fact: it flags an `auto` send the policy
 does not allow or that had no passing blind QA of that video
 ([harness](harness.md#after-the-fact-shortforge-audit)). Only a test
-network exists so far. See [connectors](connectors/README.md).
+network exists so far. Publishing to the other networks is done from their
+websites, in your browser (the `publish-assist` skill). See
+[connectors](connectors/README.md).
 
 ## Known gaps
 

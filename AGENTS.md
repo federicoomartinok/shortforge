@@ -59,7 +59,9 @@ idea -> researched -> [HUMAN picks] -> scripted -> render -> check -> blind QA
 `shortforge render <id>` builds the video; `shortforge qa-prep <id>` prepares the
 blind review. Connecting, publishing and replying are the human's (`connect`,
 `schedule run`, `reply`): stop at the approval gate instead of improvising
-publishing tools.
+publishing tools. After the human approves, the `publish-assist` skill helps
+them publish from their own browser, pressing the final button only on their
+yes.
 
 Once the human has published, `shortforge metrics import`, `report`, `audit` and
 `comments triage` only read. Replies are drafts: nothing here sends them.

@@ -83,6 +83,28 @@ caja) y por una revisión.
 
 <img src="assets/diagrams/pr-cycle.es.svg" alt="Un cambio va de una rama a un pull request, controles automáticos, una revisión, como máximo dos rondas de correcciones, y merge." width="720">
 
+## Publicar
+
+ShortForge lo prepara todo: el video, los textos, la etiqueta de IA, la fecha y
+la aprobación. Después el agente te ayuda a publicar **desde el sitio web de cada
+red, en tu propio navegador**, donde ya tienes la sesión abierta: YouTube Studio,
+TikTok Studio, Meta Business Suite (Facebook) e Instagram web. Usa la herramienta
+de navegador de tu IDE: [Claude in Chrome](https://claude.com/chrome) es el
+ejemplo; Playwright MCP, el navegador de Cursor o el de Antigravity son
+alternativas. Sin ninguna, te guía paso a paso.
+
+```sh
+shortforge publish-plan <id> --assist tiktok   # qué copiar; solo lectura
+```
+
+Se niega sin tu aprobación de ese video exacto. El agente nunca escribe tus
+contraseñas ni códigos, no resuelve CAPTCHA ni acepta términos, y te pregunta
+antes de pulsar "Programar" o "Publicar". Ver la
+[skill `publish-assist`](.agents/skills/publish-assist/SKILL.md) (en inglés).
+
+Avanzado: solo para YouTube existe un [conector de API](docs/connectors/README.md)
+que sube videos privados desde tu propio proyecto de Google.
+
 ## Compatibilidad
 
 | Herramienta | Configuración lista | Probado dentro de la herramienta real |
@@ -101,7 +123,9 @@ La documentación detallada está en inglés.
 - [Cómo funciona](docs/how-it-works.md): quién hace qué, cómo se pasa el trabajo,
   aprobación.
 - [Memoria](docs/memory.md), con la app de notas Obsidian como opción: qué se recuerda entre sesiones.
-- [Conectores](docs/connectors/README.md): cuentas, permisos y política, y
+- [Publicar desde el navegador](.agents/skills/publish-assist/SKILL.md): la
+  forma habitual de publicar (en inglés).
+- [Conectores](docs/connectors/README.md) (avanzado): cuentas, permisos y política, y
   [YouTube](docs/connectors/youtube.md) (subidas privadas y respuestas; probado
   contra una imitación local, todavía no contra la API real; en inglés).
 - [Cómo se detectan los errores](docs/verification.md): controles y revisiones.

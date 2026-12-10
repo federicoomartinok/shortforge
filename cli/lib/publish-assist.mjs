@@ -1,0 +1,168 @@
+// Read-only packet for publishing by hand, or with an agent in the human's own
+// browser: everything to copy, per network, after the approval is verified.
+// It contacts no network. "publish-log" only appends a line to the action logs.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import { logAction } from './actions.mjs';
+import { loadPlatform, FOR } from './platforms.mjs';
+import { workItem } from './render.mjs';
+import { loadValidators } from './schemas.mjs';
+import { sealProblem } from './seal.mjs';
+
+export const NETWORKS = ['youtube', 'tiktok', 'instagram', 'facebook'];
+export const STATES = ['submitted', 'scheduled', 'confirmed', 'failed', 'unknown'];
+
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+// Where each network keeps its own "made with AI" disclosure. Generic labels:
+// the sites rename them, so the agent looks for the closest one.
+const SITE = {
+  youtube: {
+    site: 'YouTube Studio',
+    aiLabel: 'In "Altered content", answer Yes: the video has realistic synthetic or AI-generated content.',
+  },
+  tiktok: {
+    site: 'TikTok Studio',
+    aiLabel: 'Turn on "AI-generated content" under "More options" (content disclosure).',
+  },
+  instagram: {
+    site: 'Instagram on the web',
+    aiLabel: 'Turn on the "AI label" (or "Add AI label") option in the advanced settings of the post.',
+  },
+  facebook: {
+    site: 'Meta Business Suite',
+    aiLabel: 'Turn on the AI-generated content label in the Reel or post options (AI info).',
+  },
+};
+
+const NETWORK_NOTES = {
+  youtube: [],
+  tiktok: [
+    'Use the short version for TikTok: if the approved video is longer than the length the channel allows there, stop and ask the human for a short cut. Do not cut or re-render it yourself.',
+    'TikTok limits how many videos a day an account can post: verificar the exact number in its official help before posting; stay well under it.',
+  ],
+  instagram: [],
+  facebook: ['Facebook Reels: at most one per hour. Check the last Reel posted before this one.'],
+};
+
+/** "#tag" with no spaces or repeated "#"; blanks and duplicates dropped. */
+export function hashtags(tags = []) {
+  const seen = new Set();
+  for (const tag of tags) {
+    const clean = String(tag).replace(/[\s#]+/g, '');
+    if (clean) seen.add(`#${clean}`);
+  }
+  return [...seen];
+}
+
+/**
+ * Verifies the approval, then returns what to copy for one network. Throws,
+ * saying why, when anything does not match.
+ */
+export function publishPacket(projectDir, id, network, { env = process.env } = {}) {
+  if (!NETWORKS.includes(network)) throw new Error(`--assist needs one of: ${NETWORKS.join(', ')}`);
+  const dir = workItem(projectDir, id);
+  const validators = loadValidators();
+  const readJson = (name) => {
+    const file = join(dir, name);
+    if (!existsSync(file)) return null;
+    try {
+      return JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+      throw new Error(`work/${id}/${name} is not valid JSON`);
+    }
+  };
+
+  const approval = readJson('approval.json');
+  if (!approval) throw new Error(`no approval: work/${id}/approval.json is missing. Only the human writes it, with "shortforge approve ${id} --platforms ${network} --by <name>"`);
+  if (!validators.approval(approval) || approval.id !== id) throw new Error(`work/${id}/approval.json is not valid for this item`);
+  const forged = sealProblem(approval, env);
+  if (forged) throw new Error(`work/${id}/approval.json ${forged}`);
+  if (!approval.platforms.includes(network)) throw new Error(`the human did not approve ${network}: run "shortforge approve ${id} --platforms <list including ${network}> --by <name>"`);
+  if (approval.video !== 'out/video.mp4') throw new Error('approval.json: video must be "out/video.mp4"');
+  const video = resolve(dir, approval.video);
+  if (!video.startsWith(resolve(dir) + sep)) throw new Error('approval.json: video path leaves the work folder');
+  if (!existsSync(video)) throw new Error(`the approved video is missing: work/${id}/${approval.video}`);
+  if (sha256(readFileSync(video)) !== approval.videoSha256) throw new Error('the video changed after approval (hash mismatch): ask the human to approve it again');
+
+  const state = readJson('state.json');
+  if (state?.step === 'discarded') throw new Error('the item was discarded');
+  if (state?.blocked) throw new Error(`the item is blocked: ${state.blocked}`);
+
+  const planFile = join(dir, 'publish-plan.json');
+  if (!existsSync(planFile)) throw new Error(`work/${id}/publish-plan.json is missing`);
+  const planBytes = readFileSync(planFile);
+  let plan;
+  try {
+    plan = JSON.parse(planBytes.toString('utf8'));
+  } catch {
+    throw new Error(`work/${id}/publish-plan.json is not valid JSON`);
+  }
+  if (!validators['publish-plan'](plan) || plan.id !== id) throw new Error('publish-plan.json is not valid: see "shortforge check"');
+  if (approval.publishPlanSha256 !== sha256(planBytes)) {
+    throw new Error('publish-plan.json is not the one the human approved (changed after approval, or approved without it): ask them to approve again');
+  }
+  const post = plan.posts.find((p) => p.platform === network);
+  if (!post) throw new Error(`publish-plan.json has no ${network} post`);
+
+  const profile = loadPlatform(projectDir, FOR[network]);
+  const when = post.scheduledAt ? new Date(post.scheduledAt) : null;
+  return {
+    id,
+    network,
+    site: SITE[network].site,
+    video: { path: `work/${id}/${approval.video}`, sha256: approval.videoSha256 },
+    approval: { by: approval.approvedBy, at: approval.approvedAt },
+    title: post.title,
+    description: post.description ?? '',
+    hashtags: hashtags(post.tags),
+    visibility: post.visibility,
+    schedule: when ? { local: post.scheduledAt, utc: when.toISOString() } : null,
+    aiLabel: SITE[network].aiLabel,
+    maxSeconds: profile.seconds.max,
+    notes: NETWORK_NOTES[network],
+    beforeUpload: `Open the content list of ${SITE[network].site} and look for this video by its title, or by "${approval.videoSha256.slice(0, 12)}" if you put it in the description. If it is there, do not upload it again.`,
+  };
+}
+
+export function formatPacket(p) {
+  const line = (label, value) => `${label}: ${value}`;
+  return [
+    `Publish packet: ${p.id} on ${p.network} (${p.site}). Nothing was sent; this only prints what to copy.`,
+    '',
+    line('Approved video', `${p.video.path}  sha256 ${p.video.sha256}`),
+    line('Approved by', `${p.approval.by} at ${p.approval.at} (hash verified against the file)`),
+    line('Visibility', p.visibility),
+    line('Date and time', p.schedule ? `${p.schedule.local} (${p.schedule.utc} UTC)` : 'none in the plan: ask the human when'),
+    line('AI label (always set it)', p.aiLabel),
+    '',
+    'Title:',
+    p.title,
+    '',
+    'Description:',
+    p.description || '(empty)',
+    '',
+    line('Hashtags', p.hashtags.length ? p.hashtags.join(' ') : '(none)'),
+    '',
+    `Before uploading: ${p.beforeUpload}`,
+    ...(p.notes.length ? ['', 'Network notes:', ...p.notes.map((n) => `- ${n}`)] : []),
+    '',
+    'You schedule or publish only after the human says yes, in that moment.',
+  ].join('\n');
+}
+
+/**
+ * Appends what was done in the browser to the action logs (the same append-only
+ * lines as every action). The approval must still be valid.
+ */
+export function logAssist(projectDir, id, network, { state, url, detail, env = process.env, now = new Date() } = {}) {
+  if (!STATES.includes(state)) throw new Error(`--state needs one of: ${STATES.join(', ')}`);
+  if (['scheduled', 'confirmed'].includes(state) && !url && !detail) throw new Error(`--state ${state} needs --url <link> or --detail <the video id shown on the network>`);
+  const packet = publishPacket(projectDir, id, network, { env });
+  logAction(projectDir, {
+    who: 'assist:browser', action: 'browser-publish', network, id, state, result: state,
+    url, detail, videoSha256: packet.video.sha256,
+  }, now);
+  return packet;
+}

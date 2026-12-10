@@ -100,8 +100,9 @@ block the plain commands in the tools that run them. See
 **Publishing.** Nothing is published without your approval. The one exception: an
 action you set to `auto` in `channel/policy.yaml`. The default is `approve`.
 `auto` skips only your approval: the checks, a passing blind QA of that exact
-video and the other conditions still apply. YouTube is the only real network so
-far. See [connectors](connectors/README.md).
+video and the other conditions still apply. YouTube is the only API connector; for
+the other networks the agent helps you publish from their own websites, with your
+approval (the `publish-assist` skill). See [connectors](connectors/README.md).
 
 An agent working alone saves its progress and asks you after the number of
 steps in a row set by `limits.maxTurns` in `shortforge.config.yaml`, and stops
