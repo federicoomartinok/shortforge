@@ -2,9 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classify, globToRegExp, loadPolicy, parseNameStatus, summaryLine, tierOf } from '../scripts/risk-tier.mjs';
+import { parse } from 'yaml';
+import { classify, globToRegExp, loadPolicy, parseApiFiles, parseNameStatus, parsePolicy, SELF, summaryLine, tierOf } from '../scripts/risk-tier.mjs';
 
-const policy = loadPolicy(readFileSync(new URL('../.github/review-policy.yml', import.meta.url), 'utf8'));
+const policyText = readFileSync(new URL('../.github/review-policy.yml', import.meta.url), 'utf8');
+const policy = loadPolicy(policyText);
 const tier = (path, status = 'M') => tierOf({ status, path }, policy);
 
 test('high: connectors, hooks, approval, credentials, publishing, CI and licences', () => {
@@ -12,7 +14,8 @@ test('high: connectors, hooks, approval, credentials, publishing, CI and licence
     'providers/social/youtube.mjs', 'providers/social/store.mjs', 'cli/lib/connect.mjs', 'hooks/protect-files.mjs',
     'cli/lib/approve.mjs', 'cli/lib/seal.mjs', 'cli/lib/check.mjs', 'cli/lib/schedule.mjs', 'cli/lib/external.mjs',
     'cli/lib/reply.mjs', '.github/workflows/ci.yml', 'LICENSE', 'THIRD_PARTY.md', '.privacy-allowlist.json',
-    '.github/review-policy.yml', 'scripts/risk-tier.mjs',
+    '.github/review-policy.yml', 'scripts/risk-tier.mjs', 'package.json', 'package-lock.json', 'providers/redact.mjs',
+    'cli/lib/comments.mjs', 'roles/reviewer.md', 'roles/orchestrator.md',
   ]) assert.equal(tier(path), 'high', path);
   // A new file there is just as high.
   assert.equal(tier('hooks/new-guard.mjs', 'A'), 'high');
@@ -30,7 +33,7 @@ test('low: docs, diagram sources, and tests or evals only when new', () => {
 });
 
 test('medium: everything else, including rules and roles', () => {
-  for (const path of ['cli/lib/render.mjs', 'cli/lib/audit.mjs', 'AGENTS.md', 'CONTRIBUTING.md', 'roles/reviewer.md', 'engine/draw.mjs', 'package.json', 'docsx/a.md']) {
+  for (const path of ['cli/lib/render.mjs', 'cli/lib/audit.mjs', 'AGENTS.md', 'CONTRIBUTING.md', 'engine/draw.mjs', 'docsx/a.md']) {
     assert.equal(tier(path), 'medium', path);
   }
 });
@@ -61,6 +64,54 @@ test('globs and a bad policy', () => {
   assert.ok(!globToRegExp('LICENSE').test('LICENSE.md'));
   assert.ok(!globToRegExp('cli/lib/check.mjs').test('cli/lib/checkXmjs'));
   assert.throws(() => loadPolicy('high: hooks/**\n'), /must be a list/);
+  assert.throws(() => loadPolicy('  - hooks/**\n'), /outside a list/);
   assert.throws(() => loadPolicy('default: urgent\n'), /default must be/);
   assert.throws(() => loadPolicy('medium: []\n'), /unknown key/);
+});
+
+test("the policy reads the same with the classifier's own parser as with a YAML library", () => {
+  const own = parsePolicy(policyText);
+  assert.deepEqual(own, parse(policyText));
+  assert.ok(own.high.length > 10);
+});
+
+test('a PR that changes the classifier or its policy is high, whatever the policy says', () => {
+  const lax = loadPolicy('low:\n  - "**"\n');
+  assert.equal(classify([{ status: 'M', path: 'docs/a.md' }], lax).tier, 'low');
+  for (const path of SELF) assert.equal(classify([{ status: 'M', path }], lax).tier, 'high', path);
+});
+
+test('non-ASCII paths: the API names them plainly, and git is asked not to quote them', () => {
+  const files = parseApiFiles('modified\thooks/café.mjs\t\nrenamed\tdocs/b.md\tdocs/a.md\nremoved\ttest/x.test.mjs\t\nadded\ttest/y.test.mjs\t\n');
+  assert.deepEqual(files, [
+    { status: 'M', path: 'hooks/café.mjs' }, { status: 'D', path: 'docs/a.md' }, { status: 'A', path: 'docs/b.md' },
+    { status: 'D', path: 'test/x.test.mjs' }, { status: 'A', path: 'test/y.test.mjs' },
+  ]);
+  assert.equal(tier('hooks/café.mjs'), 'high');
+  assert.deepEqual(classify(files, policy).deciding, ['hooks/café.mjs']);
+  assert.deepEqual(parseNameStatus('M\thooks/café.mjs\n'), [{ status: 'M', path: 'hooks/café.mjs' }]);
+  assert.match(readFileSync(new URL('../scripts/risk-tier.mjs', import.meta.url), 'utf8'), /'core\.quotePath=false'/);
+});
+
+test('CI: only the risk-label job may write, and it runs nothing from the PR', () => {
+  const ci = parse(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'));
+  assert.deepEqual(ci.permissions, { contents: 'read' });
+  for (const [name, job] of Object.entries(ci.jobs)) {
+    const checkout = job.steps.find((s) => String(s.uses).startsWith('actions/checkout'));
+    assert.equal(checkout.with?.['persist-credentials'], false, `${name}: persist-credentials`);
+    if (name === 'risk-label') continue;
+    assert.ok(!JSON.stringify(job.permissions ?? {}).includes('write'), `${name} must not write`);
+  }
+  const label = ci.jobs['risk-label'];
+  assert.deepEqual(label.permissions, { contents: 'read', 'pull-requests': 'write' });
+  assert.equal(label.steps[0].with.ref, '${{ github.event.pull_request.base.sha }}');
+  const runs = label.steps.map((s) => s.run ?? '').join('\n');
+  assert.doesNotMatch(runs, /npm|npx|yarn|pnpm/);
+  assert.match(runs, /pulls\/\$PR_NUMBER\/files" --paginate/);
+  assert.match(runs, /node scripts\/risk-tier\.mjs --files/);
+  // The required checks keep their names.
+  for (const name of ['tests', 'privacy-scan', 'sync-check', 'evals', 'render']) assert.equal(ci.jobs[name].name, name);
+  // The classifier needs nothing that npm installs.
+  const imports = [...readFileSync(new URL('../scripts/risk-tier.mjs', import.meta.url), 'utf8').matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
+  assert.ok(imports.every((m) => m.startsWith('node:')), imports.join(', '));
 });

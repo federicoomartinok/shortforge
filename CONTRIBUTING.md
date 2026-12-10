@@ -34,16 +34,28 @@ flowchart LR
 
 ### Risk tiers
 
-CI's `sync-check` job classifies each pull request by the paths it changes,
+CI's `risk-label` job classifies each pull request by the paths it changes,
 with [`.github/review-policy.yml`](.github/review-policy.yml) and
 `scripts/risk-tier.mjs`, writes one line to the job summary and labels the PR
 `risk:high`, `risk:medium` or `risk:low`. A PR takes the tier of its riskiest
-file. The tier is advisory: branch protection does not read it, and a PR from a
-fork, whose token cannot label, only gets the summary line.
+file. The tier is advisory: branch protection does not read it, `risk-label` is
+not a required check, and a PR from a fork, whose token cannot label, only gets
+the summary line.
+
+`risk-label` is the only job with a write permission (`pull-requests: write`),
+so it runs nothing from the PR: it checks out the base commit with
+`persist-credentials: false`, installs nothing (the classifier uses only Node),
+takes the changed files from the GitHub API and runs the **base branch's**
+classifier and policy. A PR cannot change how it is classified; a change to
+either file applies from the next PR, and a PR that touches them is always high
+(`test/risk-tier.test.mjs` checks both, and that no other job can write). The
+other jobs run the PR's code with read-only permissions and keep no token on
+disk. The workflow file itself still comes from the PR, as GitHub runs
+`pull_request` workflows; that is why `.github/workflows/` is high.
 
 | Tier | Paths | Merges with |
 |---|---|---|
-| high | `providers/social/`, connector, schedule, publish and reply code, `hooks/`, approval (`approve`, the seal, `check.mjs`, which holds the approval and credential checks), `.github/workflows/`, the review policy and its classifier, `LICENSE`, `THIRD_PARTY.md`, `.privacy-allowlist.json` | the owner's OK, besides a reviewer pass and green CI |
+| high | `providers/social/`, connector, schedule, publish and reply code, `hooks/`, approval (`approve`, the seal, `check.mjs`, which holds the approval and credential checks), `providers/redact.mjs`, `cli/lib/comments.mjs`, `roles/`, `package.json`, `package-lock.json`, `.github/workflows/`, the review policy and its classifier, `LICENSE`, `THIRD_PARTY.md`, `.privacy-allowlist.json` | the owner's OK, besides a reviewer pass and green CI |
 | medium | anything else, the default | a reviewer pass with no `GRAVE` findings and green CI |
 | low | `docs/`, the READMEs, `assets/diagrams/`, and new tests or eval cases only | a reviewer pass with no `GRAVE` findings and green CI |
 
@@ -76,13 +88,16 @@ it from a line in `memory/lessons.md` or from a logged failure (a
 rejection, a revert):
 
 ```sh
-shortforge eval new --from-lesson 12          # line 12 of memory/lessons.md
-shortforge eval new hook-overlap --from-lesson "Captions covered the like button."
+shortforge eval new --from-lesson 12 --summary "Opening lines need a concrete figure."
+shortforge eval new hook-figure --from-lesson 2026-11-02 --summary "..."   # by the entry's date
 ```
 
-It writes `evals/cases/<name>/` as a known gap, with `source.lesson` filled in.
-`eval --offline` fails it until `source.happened` (what happened) and
-`source.cause` (what caused it) are written. Then build the trap in `work/`; a
+The lesson's text is **not copied** into the case: `memory/` can hold what a
+channel keeps to itself, and eval cases are committed. `source.lesson` points
+to the entry (file, date, line) and `source.summary` is the one neutral
+sentence you write; read it before committing. The case starts as a known gap,
+and `eval --offline` fails it until `source.happened` (what happened) and
+`source.cause` (what caused it) are written, also in your words. Then build the trap in `work/`; a
 case can run `"command": "audit"` with the log lines in `"actions"`. Once a check
 or `audit` stops it, drop `knownGap`.
 

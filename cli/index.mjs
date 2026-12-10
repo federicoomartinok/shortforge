@@ -63,8 +63,9 @@ const HELP = `shortforge <command> [--dir <project>]
                               Read-only. Exit 0 clean, 1 findings, 2 cannot audit
   status | estado             list work items
   eval --offline              run the recorded eval cases in evals/
-  eval new [<name>] --from-lesson <line|text>
-                              start a case from a lesson in memory/lessons.md
+  eval new [<name>] --from-lesson <line|date> --summary <text>
+                              start a case that points to a lesson in
+                              memory/lessons.md (its text is not copied)
   eval --tool <claude|codex|gemini> [--model <name>] [--scenario script|lessons]
                               run a skill in that CLI (uses your account)
 `;
@@ -107,6 +108,7 @@ async function main() {
       online: { type: 'boolean' },
       'confirm-absent': { type: 'boolean' },
       'from-lesson': { type: 'string' },
+      summary: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -280,7 +282,7 @@ async function main() {
     }
     case 'eval': {
       if (id === 'new') {
-        const made = newCaseFromLesson(root, values['from-lesson'], positionals[2]);
+        const made = newCaseFromLesson(root, values['from-lesson'], { name: positionals[2], summary: values.summary });
         console.log(`wrote ${made}/case.json: fill in "source" (what happened, what caused it), then build the trap in work/`);
         return;
       }

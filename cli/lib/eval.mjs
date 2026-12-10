@@ -118,7 +118,7 @@ function withActions(caseDir, actions) {
 // the failure it guards against and not a reviewer's opinion.
 function sourceProblem(spec) {
   if (spec.source === undefined) return null;
-  const missing = ['lesson', 'happened', 'cause'].filter((k) => typeof spec.source?.[k] !== 'string' || !spec.source[k].trim());
+  const missing = ['lesson', 'summary', 'happened', 'cause'].filter((k) => typeof spec.source?.[k] !== 'string' || !spec.source[k].trim());
   return missing.length ? `case.json "source" needs ${missing.join(', ')}: what happened and what caused it` : null;
 }
 
@@ -169,25 +169,34 @@ export function stopRate(results) {
 }
 
 
-const slug = (text) => text.toLowerCase().replace(/\[\[[^\]]*\]\]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 6).join('-');
+const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 6).join('-');
 
 /**
- * Starts an eval case from a lesson: a line number of memory/lessons.md, or the
- * lesson's text. The case starts as a known gap (a trap no check stops yet) and
- * fails until "source" says what happened and what caused it. Then build the
- * trap in work/ and, once a check or audit stops it, drop "knownGap".
+ * Starts an eval case from a lesson in memory/lessons.md, named by its line
+ * number or its date. The lesson's text is never copied: memory/ may hold what
+ * the channel keeps private, and the case is committed. The case points to the
+ * lesson (file, date, line) and carries the short neutral summary the user
+ * writes. It starts as a known gap (a trap no check stops yet) and fails until
+ * "source" says what happened and what caused it. Then build the trap in work/
+ * and, once a check or audit stops it, drop "knownGap".
  */
-export function newCaseFromLesson(root, from, name) {
-  let lesson = String(from ?? '').trim();
-  if (!lesson) throw new Error('eval new needs --from-lesson <line number of memory/lessons.md, or the lesson text>');
-  if (/^\d+$/.test(lesson)) {
-    const file = join(root, 'memory', 'lessons.md');
-    if (!existsSync(file)) throw new Error('no memory/lessons.md here: pass the lesson text instead of a line number');
-    const line = readFileSync(file, 'utf8').split(/\r?\n/)[Number(lesson) - 1];
-    if (!line?.trim()) throw new Error(`memory/lessons.md has no text on line ${lesson}`);
-    lesson = line.replace(/^\s*-\s*/, '').trim();
+export function newCaseFromLesson(root, from, { name, summary } = {}) {
+  const ref = String(from ?? '').trim();
+  if (!/^\d+$/.test(ref) && !/^\d{4}-\d{2}-\d{2}$/.test(ref)) {
+    throw new Error('eval new needs --from-lesson <line number or YYYY-MM-DD date of an entry in memory/lessons.md>');
   }
-  const id = name ?? `lesson-${slug(lesson.replace(/^\d{4}-\d{2}-\d{2}:?\s*/, ''))}`;
+  const text = String(summary ?? '').trim();
+  if (!text) throw new Error('eval new needs --summary "<one neutral sentence>": the lesson\'s own text is not copied into the case');
+  const file = join(root, 'memory', 'lessons.md');
+  if (!existsSync(file)) throw new Error('no memory/lessons.md here');
+  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+  const at = /^\d+$/.test(ref)
+    ? Number(ref) - 1
+    : lines.findIndex((l) => l.replace(/^\s*-\s*/, '').startsWith(ref));
+  const line = lines[at];
+  if (at < 0 || !line?.trim()) throw new Error(`memory/lessons.md has no entry at ${ref}`);
+  const date = line.replace(/^\s*-\s*/, '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  const id = name ?? `lesson-${slug(text)}`;
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 64) throw new Error(`case name "${id}" must be lowercase words joined by hyphens`);
   const dir = join(root, 'evals', 'cases', id);
   if (existsSync(dir)) throw new Error(`evals/cases/${id} already exists`);
@@ -196,7 +205,7 @@ export function newCaseFromLesson(root, from, name) {
     expect: 'fail',
     knownGap: true,
     errorMatches: 'the message the check or audit must give',
-    source: { lesson, happened: '', cause: '' },
+    source: { lesson: `memory/lessons.md${date ? `, entry of ${date}` : ''}, line ${at + 1}`, summary: text, happened: '', cause: '' },
   };
   mkdirSync(join(dir, 'work', id), { recursive: true });
   writeFileSync(join(dir, 'case.json'), `${JSON.stringify(spec, null, 2)}\n`);

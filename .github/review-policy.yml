@@ -1,6 +1,10 @@
 # Risk tiers for pull requests. Advisory: CI labels the PR and writes one line
 # to the job summary; branch protection does not read this file.
 # Read by scripts/risk-tier.mjs. A PR takes the highest tier of its files.
+# CI reads this file from the base branch, never from the PR, so a change here
+# applies from the PR after the one that merges it. Changing it is always high.
+# Kept to this small format (comments, "key:", "  - glob", "default:"): the
+# classifier parses it without a YAML library.
 # What each tier needs before merging: CONTRIBUTING.md, "Risk tiers".
 #
 # Globs: "*" is any run of characters except "/", "**" any run including "/".
@@ -29,6 +33,14 @@ high:
   - LICENSE
   - THIRD_PARTY.md
   - .privacy-allowlist.json
+  # What runs in CI and what everyone installs.
+  - package.json
+  - package-lock.json
+  # Redaction of what is printed, and the instruction-like comment detector.
+  - providers/redact.mjs
+  - cli/lib/comments.mjs
+  # What each agent may read, write and run.
+  - roles/**
 
 # Read by people, not run: documentation and diagram sources.
 low:

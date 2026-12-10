@@ -141,7 +141,7 @@ together, at the 90-day lesson review (the `Review by` date that
    their `unit`, items `blocked` at a cap, `rejected` approaches, and
    reverted commits or PRs.
 2. For each, write what happened and what caused it. A cause seen twice becomes
-   a rule, a check or an eval case: `shortforge eval new --from-lesson <line>`
+   a rule, a check or an eval case: `shortforge eval new --from-lesson <line> --summary <text>`
    starts one ([contributing](../CONTRIBUTING.md#evals-from-real-outcomes)).
 3. Review the lessons that are due: keep, reword or retire each with a dated
    line. Retire a rule or eval whose failure has not come back and costs more
@@ -180,7 +180,8 @@ Risk tiers, when to approve again and the reviewer's rules are in
 [contributing](../CONTRIBUTING.md#risk-tiers) and
 [`roles/reviewer.md`](../roles/reviewer.md). In short: CI labels each PR
 `risk:high`, `risk:medium` or `risk:low` by the paths it changes (advisory,
-not branch protection); high also needs the owner's OK; a PR only updated with
+not branch protection), from a job that runs the base branch's classifier and
+never the PR's code; high also needs the owner's OK; a PR only updated with
 `main`, or fixing exactly what review asked, needs no new approval.
 
 ## Build order
