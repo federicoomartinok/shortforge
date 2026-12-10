@@ -34,7 +34,6 @@ const style = (c, large, fonts = {}) => [
   // For diagrams that must stay readable: nothing under 16px.
   large ? '.h{font-size:21px}.t{font-size:18px}.s,.g,.m{font-size:16px}' : '',
   Object.entries(fonts).map(([cls, px]) => `.${cls}{font-size:${px}px}`).join(''),
-  '@media (prefers-reduced-motion:reduce){*{animation:none!important}.packet{display:none}}',
 ].join('');
 
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -93,7 +92,8 @@ export function render(spec, language) {
   // Numbered steps in a snake of `columns` per row. One packet walks the
   // connectors and each step lights up when it arrives. A gate step holds the
   // packet for `hold` seconds; with `done`, its icon (a lock) turns into that
-  // one. CSS only, so reduced motion shows the last frame: every step lit.
+  // one. CSS only. The motion is gentle and never flashes, so it also runs
+  // under reduced motion: Windows reports that whenever animation effects are off.
   function flow() {
     const { columns = 3, card: [w, h] = [200, 140], gap: [gx, gy] = [44, 40], top = 58 } = spec;
     const { icon: [iy, size] = [46, 36], title: ty = 98, sub: sy = 121, file: fy = 0 } = spec.layout ?? {};

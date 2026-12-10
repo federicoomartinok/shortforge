@@ -12,5 +12,8 @@ test('committed diagrams match their specs and stay self-contained', () => {
     assert.ok(Buffer.byteLength(content) < 60 * 1024, `${name} is over 60 KB`);
     assert.doesNotMatch(content, /<script|@import|href="(?!#)|url\(/i, `${name} loads something or runs code`);
     assert.doesNotMatch(content, />undefined<|NaN|\[object/, `${name} has a broken value`);
+    // Windows reports reduced motion whenever animation effects are off, so a
+    // rule that stops the animation there made the README static for many readers.
+    assert.doesNotMatch(content, /animation:none!important|prefers-reduced-motion/, `${name} stops its animation under reduced motion`);
   }
 });
