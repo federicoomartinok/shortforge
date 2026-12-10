@@ -17,7 +17,8 @@ are guardrails, not a security boundary.
    `schedule run` are theirs.
    Control: hook `protect-files`, check `approval`, which does not cover `auto`.
    The private default: `schedule run` only sends private, and the YouTube
-   connector refuses anything else (tests).
+   connector refuses anything else (tests). Instagram, which has no private upload,
+   is the one exception: public at once, only under `approve`, never `auto` (tests).
 2. **Never create or edit `approval.json`.** Only the human writes it, by running
    `shortforge approve` themselves. Never run that command or read its key.
    Control: hook `protect-files`, check `approval`.

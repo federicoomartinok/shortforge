@@ -39,6 +39,10 @@ export function checkWork(projectDir, { env = process.env } = {}) {
   } catch (error) {
     errors.push(error.message);
   }
+  // Instagram has no private upload: what it sends is public at once.
+  if (policy('instagram', 'publish') === 'auto') {
+    errors.push('channel/policy.yaml: instagram publishes in public at once, so "publish: auto" is not allowed: set it to approve');
+  }
 
   for (const entry of readdirSync(workDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -204,6 +208,11 @@ function checkApproval(dir, artifacts, fail, env, policy) {
   }
   const byHand = (publication?.results ?? []).filter((r) => !sent.has(r));
   if (byHand.length && !approval) fail('publication.json', 'exists without a valid approval.json');
+  for (const post of artifacts['publish-plan']?.posts ?? []) {
+    if (post.platform === 'instagram' && post.visibility !== 'public') {
+      fail('publish-plan.json', 'instagram: Instagram has no private or draft upload, so its post must say "visibility": "public" and needs your approval');
+    }
+  }
   const uploadsPublic = artifacts['publish-plan']?.posts.some((p) => p.visibility === 'public');
   if (uploadsPublic && !approval) fail('publish-plan.json', 'public visibility without a valid approval.json');
   if (!approval) return;

@@ -8,6 +8,7 @@ A **connector** lets ShortForge act on your account on a social network.
 |---|---|---|
 | YouTube | [youtube.md](youtube.md) | publish (private), reply |
 | Facebook | [facebook.md](facebook.md) | publish (Page Reels, as drafts); tested against a mock only |
+| Instagram | [instagram.md](instagram.md) | publish (Reels, **public at once**, only under `approve`); tested against a mock only |
 | `fake` | | a network that does not exist, for the tests |
 
 ## Concepts
@@ -84,6 +85,9 @@ background: run `shortforge schedule run` yourself, or from your system's timer
 - the same video was not already sent there.
 
 Videos are sent as **private**. Making one public is your step on the network.
+The one exception is [Instagram](instagram.md), which has no private upload: it
+publishes in public at once, so it is sent only under `approve`, with a plan you
+approved that says public, never under `auto`.
 
 An entry that cannot be sent yet stays `pending` and says why. A `failed` one is
 not retried by itself: schedule it again.

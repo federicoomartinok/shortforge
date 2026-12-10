@@ -224,8 +224,8 @@ remove the app in your Facebook settings (Business integrations).
 
 ## Instagram
 
-Not part of this connector. Instagram Reels through Facebook Login will come in
-its own change; Instagram Login (`graph.instagram.com`) is another path Meta
+Not part of this connector: see [Instagram](instagram.md), which uses the same
+app and login. Instagram Login (`graph.instagram.com`) is another path Meta
 offers, not used here.
 
 ## Troubleshooting

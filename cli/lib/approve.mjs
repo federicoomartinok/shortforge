@@ -42,7 +42,8 @@ export async function approve(projectDir, id, { platforms, by, ask = askAtTermin
     releases = posts
       .filter((p) => p.visibility === 'public' && p.scheduledAt)
       .map((p) => `\n${p.platform.toUpperCase()} WILL GO PUBLIC BY ITSELF at ${p.scheduledAt}.`)
-      .concat(posts.filter((p) => p.aiGenerated === false).map((p) => `\n${p.platform.toUpperCase()} WITHOUT THE AI-GENERATED LABEL.`));
+      .concat(posts.filter((p) => p.aiGenerated === false).map((p) => `\n${p.platform.toUpperCase()} WITHOUT THE AI-GENERATED LABEL.`))
+      .concat(posts.filter((p) => p.platform === 'instagram').map(() => '\nINSTAGRAM WILL BE PUBLIC AT ONCE: it has no private upload, and a public post cannot be undone.'));
   } catch { /* no plan, or "check" reports it */ }
   const answer = await ask(`Approving work/${id}/out/video.mp4${texts} for ${platforms.join(', ')}.${releases.join('')}\nWatch it${texts ? ' and read them' : ''} first. To approve, type ${code}: `);
   if (answer.trim() !== code) throw new Error('not approved: the code did not match');

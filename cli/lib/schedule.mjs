@@ -134,6 +134,8 @@ function gate(root, id, network, { policy, env, check, validators, provider = {}
   let who = 'policy:auto';
   let approval;
   const auto = policy(network, 'publish') === 'auto';
+  // A network with no private upload goes public at once: only with your approval.
+  if (auto && provider.publicAtOnce) return { wait: `${network} publishes in public at once, so it is never sent under "auto": set it to approve in channel/policy.yaml` };
   // "auto" skips your approval, never the blind review of this exact video; a
   // real network asks for that review under "approve" too.
   if (auto || provider.requires?.qa) {
@@ -357,7 +359,9 @@ export async function runDue(root, {
         const action = { who: ready.who, action: 'publish', network, id, key: ready.key, videoSha256: ready.sha };
         const sent = await submit(root, action, (key) => (
           // Always private: making it public is the human's step on the network.
-          provider.publish({ accessToken, video: ready.video, id, key, visibility: 'private', env, ...ready.publish })
+          // The one exception, Instagram, has no private upload: it got here only
+          // with your approval of a plan that says public (see gate()).
+          provider.publish({ accessToken, video: ready.video, id, key, visibility: provider.publicAtOnce ? 'public' : 'private', env, ...ready.publish })
         ));
         record(root, action, sent);
         if (sent.state === 'confirmed') {

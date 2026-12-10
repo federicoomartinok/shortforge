@@ -1,0 +1,5 @@
+{
+  "description": "An Instagram post planned as private, which Instagram cannot do: it would go public.",
+  "expect": "fail",
+  "errorMatches": "instagram: Instagram has no private or draft upload"
+}

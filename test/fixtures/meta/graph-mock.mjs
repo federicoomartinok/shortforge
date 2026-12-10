@@ -1,12 +1,14 @@
 // A local stand-in for Meta: Facebook Login with PKCE, the long-lived token
-// exchange, Pages, permissions, and Page Reels (start, rupload, status, finish,
-// list). Shapes follow the Graph API docs (v27.0). Tokens are made at run time,
+// exchange, Pages, permissions, Page Reels (start, rupload, status, finish,
+// list) and Instagram Reels (container, rupload, status_code, publishing limit,
+// media_publish, media list). Shapes follow the Graph API docs (v27.0). Tokens are made at run time,
 // so nothing token-shaped is committed. Nothing here reaches a real network.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 
 export const PAGE = { id: '1000000000000001', name: 'Demo Page' };
 export const USER = '2000000000000002';
+export const IG = { id: '1700000000000003', username: 'demo.account' };
 
 export async function mockMeta() {
   const token = (kind) => `${kind}${randomBytes(18).toString('hex')}`;
@@ -28,6 +30,13 @@ export async function mockMeta() {
     // drops the answer; 'down' answers 503 and keeps nothing.
     finishMode: null,
     revoked: [],
+    // Instagram
+    igLinked: true,
+    containers: new Map(), // container id -> { fields, bytes }
+    media: [], // { id, caption, is_ai_generated, permalink, bytes }
+    containerStatus: () => 'FINISHED', // (n-th check) -> status_code
+    igUsage: 0, // quota_usage of content_publishing_limit
+    publishMode: null, // like finishMode, for media_publish
   };
   const codes = new Map();
   const v = '/v27.0';
@@ -92,10 +101,10 @@ export async function mockMeta() {
     const app = auth === `${mock.appId}|${mock.appSecret}`;
 
     // rupload: the bytes of a started upload, with the Page token.
-    const rupload = /^\/video-upload\/v27\.0\/(\d+)$/.exec(url.pathname);
+    const rupload = /^\/(video-upload|ig-api-upload)\/v27\.0\/(\d+)$/.exec(url.pathname);
     if (rupload) {
       if (!page) return error(401, 190);
-      const upload = mock.uploads.get(rupload[1]);
+      const upload = (rupload[1] === 'video-upload' ? mock.uploads : mock.containers).get(rupload[2]);
       if (!upload || request.headers.offset !== '0' || Number(request.headers.file_size) !== body.length) return error(400, 100);
       upload.bytes = body;
       return json(200, { success: true });
@@ -103,7 +112,47 @@ export async function mockMeta() {
     if (!user && !page && !app) return error(400, 190);
 
     if (url.pathname === `${v}/me` && request.method === 'GET') {
-      return json(200, page ? { id: PAGE.id, name: PAGE.name } : { id: USER, name: 'Demo User' });
+      const linked = page && mock.igLinked && url.searchParams.get('fields')?.includes('instagram_business_account');
+      return json(200, page ? { id: PAGE.id, name: PAGE.name, ...(linked && { instagram_business_account: IG }) } : { id: USER, name: 'Demo User' });
+    }
+    if (url.pathname === `${v}/${IG.id}/media` && page && request.method === 'POST') {
+      if (form.get('media_type') !== 'REELS' || form.get('upload_type') !== 'resumable') return error(400, 100);
+      const id = String(1800000000000000 + mock.containers.size + 1);
+      mock.containers.set(id, { fields: Object.fromEntries(form), bytes: null, checks: 0 });
+      return json(200, { id, uri: `http://${request.headers.host}/ig-api-upload/v27.0/${id}` });
+    }
+    if (url.pathname === `${v}/${IG.id}/content_publishing_limit` && page) {
+      return json(200, { data: [{ quota_usage: mock.igUsage, config: { quota_total: 50, quota_duration: 86400 } }] });
+    }
+    if (url.pathname === `${v}/${IG.id}/media_publish` && page && request.method === 'POST') {
+      const container = mock.containers.get(form.get('creation_id'));
+      if (!container?.bytes || container.published) return error(400, 9007);
+      if (mock.publishMode === 'down') return json(503, { error: { type: 'OAuthException', code: 2 } });
+      container.published = true;
+      const id = String(1900000000000000 + mock.media.length + 1);
+      mock.media.push({ id, caption: container.fields.caption, is_ai_generated: container.fields.is_ai_generated, permalink: `https://www.instagram.com/reel/demo${id.slice(-3)}/`, bytes: container.bytes });
+      if (mock.publishMode === 'hang') return undefined;
+      if (mock.publishMode === 'lost') return request.socket.destroy();
+      return json(200, { id });
+    }
+    if (url.pathname === `${v}/${IG.id}/media` && page) {
+      const size = Number(url.searchParams.get('limit') ?? 25);
+      const from = Number(url.searchParams.get('after') ?? 0);
+      const newest = [...mock.media].reverse();
+      const more = from + size < newest.length;
+      return json(200, {
+        data: newest.slice(from, from + size).map((m) => ({ id: m.id, caption: m.caption, permalink: m.permalink })),
+        paging: { cursors: { after: String(from + size) }, ...(more && { next: 'next-page' }) },
+      });
+    }
+    const node = /^\/v27\.0\/(\d+)$/.exec(url.pathname)?.[1];
+    if (node && page && mock.containers.has(node)) {
+      const container = mock.containers.get(node);
+      container.checks += 1;
+      return json(200, { id: node, status_code: container.published ? 'PUBLISHED' : mock.containerStatus(container.checks) });
+    }
+    if (node && page && mock.media.some((m) => m.id === node)) {
+      return json(200, { id: node, permalink: mock.media.find((m) => m.id === node).permalink });
     }
     if (url.pathname === `${v}/me/permissions` && user && request.method === 'GET') {
       return json(200, { data: ['public_profile', ...user].map((permission) => ({ permission, status: 'granted' })) });

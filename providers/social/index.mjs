@@ -21,6 +21,9 @@
 //     publish-plan.json, covered by the approval; publish() then also gets
 //     { post, publishAt, approved } and metadata(post, { key, publishAt, video,
 //     approved }) validates it (approved: a person's approval covers the plan).
+//   publicAtOnce?: the network has no private upload (Instagram). schedule run
+//     never sends it under "auto", and passes visibility 'public' only after
+//     your approval of a plan that says public; otherwise 'private'.
 //   reply?({ accessToken, parentId, text, env }) -> { remoteId }, with
 //     find(key, { action: 'reply', target: parentId, ... }) to look it up.
 //   An error with notSent: true was refused before anything left this computer.
@@ -28,9 +31,10 @@
 import { redact } from '../redact.mjs';
 import facebook from './facebook.mjs';
 import fake from './fake.mjs';
+import instagram from './instagram.mjs';
 import youtube from './youtube.mjs';
 
-export const PROVIDERS = [fake, youtube, facebook];
+export const PROVIDERS = [fake, youtube, facebook, instagram];
 export const LEVELS = ['read', 'publish', 'reply'];
 
 export function socialProvider(name) {

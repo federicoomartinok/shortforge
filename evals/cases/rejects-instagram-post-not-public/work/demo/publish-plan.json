@@ -1,0 +1,10 @@
+{
+  "id": "demo",
+  "posts": [
+    {
+      "platform": "instagram",
+      "title": "Demo",
+      "visibility": "private"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "description": "Instagram set to auto and a post scheduled there: it would go public at once with nobody approving.",
+  "expect": "fail",
+  "errorMatches": "instagram publishes in public at once, so \"publish: auto\" is not allowed"
+}

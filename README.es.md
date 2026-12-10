@@ -104,9 +104,10 @@ La documentación detallada está en inglés.
 - [Conectores](docs/connectors/README.md): cuentas, permisos y política, y
   [YouTube](docs/connectors/youtube.md) (subidas privadas y respuestas; probado
   contra una imitación local, todavía no contra la API real; en inglés) y
-  [Facebook](docs/connectors/facebook.md) (Reels de una Página como borrador;
-  probado solo contra una imitación local de la Graph API de Meta, nunca contra
-  una cuenta real; en inglés).
+  [Facebook](docs/connectors/facebook.md) (Reels de una Página como borrador) e
+  [Instagram](docs/connectors/instagram.md) (Reels, públicos al instante, solo
+  con tu aprobación); los dos probados solo contra una imitación local de la
+  Graph API de Meta, nunca contra una cuenta real; en inglés).
 - [Cómo se detectan los errores](docs/verification.md): controles y revisiones.
 - [Reglas del arnés](docs/harness.md): quién escribe qué, pruebas de terminado y límites (en inglés).
 - [Cómo contribuir](CONTRIBUTING.md), [licencia](LICENSE),
