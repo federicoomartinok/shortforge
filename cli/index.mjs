@@ -10,6 +10,7 @@ import { checkWork } from './lib/check.mjs';
 import { triage } from './lib/comments.mjs';
 import { importMetrics, learn, report } from './lib/metrics.mjs';
 import { doctor } from './lib/doctor.mjs';
+import { networkStatus } from './lib/setup-status.mjs';
 import { runToolEval } from './lib/eval-tool.mjs';
 import { MIN_STOP_RATE, runOfflineEvals, stopRate } from './lib/eval.mjs';
 import { init } from './lib/init.mjs';
@@ -25,7 +26,10 @@ const HELP = `shortforge <command> [--dir <project>]
   sync --tool <list>|all      generate files for
        ${TOOLS.join(', ')}
        [--check]              only compare; exit 1 if anything is out of date
-  doctor                      check the setup, the hooks and generated files
+  doctor                      check the setup, the hooks and generated files,
+                              and where each network's connection stands
+       [--json]               the same, as JSON (for the connect-network skill)
+       [--online]             also check the stored token with one refresh
   render <id> [--tts silent|kokoro] [--voice <name>]
                               voice step, then video, sheet, cover, text boxes
   qa-prep <id>                build work/<id>/qa-input/ for blind review
@@ -92,6 +96,8 @@ async function main() {
       at: { type: 'string' },
       network: { type: 'string' },
       force: { type: 'boolean' },
+      json: { type: 'boolean' },
+      online: { type: 'boolean' },
       'confirm-absent': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -126,8 +132,14 @@ async function main() {
       return runSync(values.check);
     case 'doctor': {
       const results = doctor(root);
-      for (const r of results) console.log(`${r.level.padEnd(4)} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
+      const networks = await networkStatus(root, { online: values.online });
       if (results.some((r) => r.level === 'fail')) process.exitCode = 1;
+      if (values.json) return console.log(JSON.stringify({ checks: results, networks }, null, 2));
+      for (const r of results) console.log(`${r.level.padEnd(4)} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
+      for (const n of Object.values(networks)) {
+        const level = ['connected', 'no-client', 'client-ready'].includes(n.stage) ? 'ok' : 'warn';
+        console.log(`${level.padEnd(4)} ${n.network}: ${n.stage}${n.detail ? `: ${n.detail}` : ''}`);
+      }
       return;
     }
     case 'check': {

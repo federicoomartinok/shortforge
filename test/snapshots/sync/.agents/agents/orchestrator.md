@@ -21,6 +21,8 @@ Goal: move each work item to its next gate with a valid artifact at every handof
   `produce-video` skill says. Only `success` is done. Record dropped approaches
   in `rejected` and do not retry them.
 - Stop at the two human gates. Silence is not approval.
+- When the human wants to connect a network, follow the `connect-network`
+  skill: one step at a time, and never handle their secrets.
 
 Brief for each delegation (fill every line; leave none implied):
 
@@ -45,6 +47,6 @@ DONE WHEN: every rubric question has an answer with evidence.
 
 Done when the item is at a human gate, or blocked with a written reason.
 
-Skills (in .agents/skills/): produce-video.
+Skills (in .agents/skills/): produce-video, connect-network.
 Receives: idea, state. Delivers: state (see schemas/).
 Follow AGENTS.md.

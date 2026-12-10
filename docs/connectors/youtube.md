@@ -3,7 +3,14 @@
 [Back to connectors](README.md)
 
 ShortForge uploads to your channel with **your own** Google Cloud project and
-OAuth client. It ships no client ID or secret. Read the
+OAuth client. It ships no client ID or secret.
+
+> **Tested against a local mock of Google's endpoints, not yet against the real
+> API.** The first real upload will be the first time it meets YouTube.
+
+An AI agent can walk you through this page one step at a time with the
+`connect-network` skill. It never asks for your secret: you type it in your own
+terminal. Read the
 [connectors page](README.md) first: approval, policy, states and retries work
 the same for every network.
 
@@ -42,7 +49,37 @@ You do this once, in your browser, at [console.cloud.google.com](https://console
    ([native apps](https://developers.google.com/identity/protocols/oauth2/native-app)).
    Choose the channel you want to use when Google asks.
 
-Check it with `shortforge connections`. To change permissions, run
+Check it with `shortforge connections`. `shortforge doctor` also says where the
+YouTube setup stands (`--json` for a machine-readable form, `--online` to try the
+stored token once):
+
+| `stage` | Meaning |
+|---|---|
+| `no-client` | Nothing connected, and no `SHORTFORGE_YOUTUBE_CLIENT_ID` set. |
+| `client-ready` | A client ID is set; run `connect`. |
+| `connected` | A connection is stored (and works, with `--online`). |
+| `token-refused` | Google answered `invalid_grant` (in the last run, or to `--online`). |
+| `token-may-have-expired` | Connected more than 7 days ago: in Testing, Google ends it. |
+| `quota-cap-reached` | Today's local count is at a cap. |
+| `quota-unreadable` | The local count file is corrupt; `detail` says which file to delete. |
+| `keychain-locked` | The system keychain could not be read. |
+
+It prints no secret: only whether a client ID is set, the account, the
+permissions and dates. With `--online`, a refresh token Google rotates is saved
+at once.
+
+`shortforge check` fails when a file under `work/`, `memory/` or `channel/`
+(git-ignored, hidden and backup files such as `.env` or `*.bak` included) holds
+something shaped like a credential: a `GOCSPX-` client secret, a `ya29.` access
+token, a `1//` refresh token (also URL-encoded, `1%2F%2F`), an `AIza` API key, a
+GitHub token (`ghp_`, `gho_`, `ghs_`, `github_pat_`), an `sk-` API key, a PEM
+private key, a `Bearer` token, or a value of 20 or more characters with no
+spaces after a key like `client_secret`, `token`, `api_key`, `password` or
+`auth`: random, lowercase hex, or lowercase letters. A note that only names the
+field passes, as do placeholders (`your-secret-here`, `<...>`, `xxx`,
+`changeme`, `example`, `required`, `redacted`, `***`) and the hashes ShortForge writes (`videoSha256`, `sha1`, `hash`, `digest`,
+`checksum`, `etag`, git SHAs): hex counts only after a secret-like key. The
+error never repeats the value. To change permissions, run
 `shortforge disconnect youtube`, then connect again.
 
 ## Permissions and scopes

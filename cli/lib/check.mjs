@@ -79,6 +79,9 @@ export function checkWork(projectDir, { env = process.env } = {}) {
     checkAssets(projectDir, artifacts, fail);
     checkRender({ projectDir, dir, id, artifacts, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
   }
+  for (const folder of ['work', 'memory', 'channel']) {
+    checkCredentials(projectDir, folder, (file, message) => errors.push(`${file}: ${message}`));
+  }
   return { items, errors, notes };
 }
 
@@ -223,5 +226,73 @@ function checkApproval(dir, artifacts, fail, env, policy) {
   for (const result of byHand.filter((r) => r.status !== 'failed')) {
     if (!approval.platforms.includes(result.platform)) fail('publication.json', `${result.platform}: not a platform the human approved`);
     if (result.videoSha256 !== approval.videoSha256) fail('publication.json', `${result.platform}: uploaded file is not the approved one`);
+  }
+}
+
+// A credential pasted in a chat must not end up in the project, where every
+// agent reads it and git may commit it. Matched by the shape of the value, not
+// by a field name, so a note that names "client_secret" is fine. The message
+// never repeats it.
+/** Bits per character: a random token is high, words and hex hashes are lower. */
+function entropy(text) {
+  const counts = new Map();
+  for (const c of text) counts.set(c, (counts.get(c) ?? 0) + 1);
+  return [...counts.values()].reduce((sum, n) => sum - (n / text.length) * Math.log2(n / text.length), 0);
+}
+// Letters and digits mixed at random, not words joined by dashes.
+const mixed = (value) => /\d/.test(value) && /[a-z]/i.test(value) && entropy(value) >= 3.5;
+const random = (value) => mixed(value) && /[a-z]/.test(value) && /[A-Z]/.test(value);
+// Hex, or a short pattern repeated, is not random: 8 distinct characters at least.
+const hexSecret = (value) => /^[0-9a-f]{32,}$/.test(value) && /\d/.test(value) && /[a-f]/.test(value) && new Set(value).size >= 8;
+// Lowercase letters (and digits) only, no dashes, dots or underscores: words
+// joined by those, like your-secret-here, are notes. Placeholders are notes too,
+// and so is a short pattern repeated (8 distinct characters at least).
+const PLACEHOLDER = /your|xxx|changeme|example|required|redacted|placeholder|dummy|sample|goeshere|secret|token|password|\*\*\*/;
+const lowerSecret = (value) => /^[a-z0-9]{20,}$/.test(value) && /[g-z]/.test(value) && !PLACEHOLDER.test(value) && new Set(value).size >= 8;
+
+// [what it is, shape, optional test of the captured value]. A bare hex string
+// is never one: sha1 and sha256 fingerprints, git SHAs and etags are hex.
+const SHAPES = [
+  ['a Google OAuth client secret', /GOCSPX-[\w-]{20,}/],
+  ['a Google access token', /\bya29\.[\w.-]{20,}/],
+  // Also URL-encoded, as it appears in a copied request body or URL.
+  ['a Google refresh token', /(?<![\w/])1\/\/0[\w-]{20,}|(?<!\d)1%2F%2F0[\w-]{20,}/i],
+  ['a Google API key', /AIza[\w-]{35}/],
+  ['a GitHub token', /(?<![\w-])(?:gh[pos]_[A-Za-z0-9]{30,}|github_pat_\w{40,})/],
+  ['an API key (sk-)', /(?<![\w-])sk-(?:proj-|ant-(?:[a-z]+\d*-)?)?([\w-]{32,})/, mixed],
+  ['a private key', /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----\s*(?:[\w-]+:[^\n]*\n\s*)*[A-Za-z0-9+/=]{40,}/],
+  ['a bearer token', /\bBearer\s+([\w.~+/-]{20,}=*)/i, mixed],
+];
+// A secret-like key (also inside a name like YOUTUBE_CLIENT_SECRET) followed by
+// a value that looks random, or by lowercase hex as many API secrets are. Hash
+// fields (sha256, hash, digest, checksum, etag) are not secret-like keys.
+const ASSIGNED = /(?<![a-z0-9])(?:client_?secret|secret|api_?key|apikey|access_?key|access_?token|refresh_?token|token|password|auth(?:_?token|_?key)?)["']?\s*[:=]\s*["']?([\w.+/=-]{20,})/gi;
+const MAX_BYTES = 1_000_000;
+
+export function credentialIn(text) {
+  for (const [what, shape, test] of SHAPES) {
+    for (const match of text.matchAll(new RegExp(shape, 'g' + shape.flags))) {
+      if (!test || test(match[1])) return what;
+    }
+  }
+  for (const [, value] of text.matchAll(ASSIGNED)) if (random(value) || hexSecret(value) || lowerSecret(value)) return 'a secret value';
+  return null;
+}
+
+/** Every small text file under the folder, hidden and backup files included. */
+function checkCredentials(projectDir, folder, fail) {
+  const root = join(projectDir, folder);
+  if (!existsSync(root)) return;
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    if (statSync(path).size > MAX_BYTES) continue;
+    const bytes = readFileSync(path);
+    if (bytes.includes(0)) continue; // media and other binary files
+    const found = credentialIn(bytes.toString('utf8'));
+    if (found) {
+      const file = relative(projectDir, path).replaceAll('\\', '/');
+      fail(file, `holds what looks like ${found}: delete it, rotate it on the network, and type credentials only in your own terminal`);
+    }
   }
 }
