@@ -92,5 +92,20 @@
   {
     "exact": "https://github.com/federicoomartinok/shortforge",
     "reason": "The public repository URL, for git clone. Only this exact URL; other paths under it are still flagged."
+  },
+  {
+    "path": "assets/brand/logo.svg",
+    "license": "Apache-2.0 (word: Inter, OFL-1.1, as outlines)",
+    "source": "ShortForge original; word outlined from engine/fonts/Inter-Variable.ttf"
+  },
+  {
+    "path": "assets/brand/logo.dark.svg",
+    "license": "Apache-2.0 (word: Inter, OFL-1.1, as outlines)",
+    "source": "ShortForge original; word outlined from engine/fonts/Inter-Variable.ttf"
+  },
+  {
+    "path": "assets/brand/icon.svg",
+    "license": "Apache-2.0",
+    "source": "ShortForge original"
   }
 ]
