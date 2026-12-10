@@ -242,15 +242,21 @@ function entropy(text) {
 // Letters and digits mixed at random, not words joined by dashes.
 const mixed = (value) => /\d/.test(value) && /[a-z]/i.test(value) && entropy(value) >= 3.5;
 const random = (value) => mixed(value) && /[a-z]/.test(value) && /[A-Z]/.test(value);
-// Hex holds at most 4 bits per character, so its own lower floor.
-const hexSecret = (value) => /^[0-9a-f]{32,}$/.test(value) && /\d/.test(value) && /[a-f]/.test(value) && entropy(value) >= 3;
+// Hex, or a short pattern repeated, is not random: 8 distinct characters at least.
+const hexSecret = (value) => /^[0-9a-f]{32,}$/.test(value) && /\d/.test(value) && /[a-f]/.test(value) && new Set(value).size >= 8;
+// Lowercase letters (and digits) only, no dashes, dots or underscores: words
+// joined by those, like your-secret-here, are notes. Placeholders are notes too,
+// and so is a short pattern repeated (8 distinct characters at least).
+const PLACEHOLDER = /your|xxx|changeme|example|required|redacted|placeholder|dummy|sample|goeshere|secret|token|password|\*\*\*/;
+const lowerSecret = (value) => /^[a-z0-9]{20,}$/.test(value) && /[g-z]/.test(value) && !PLACEHOLDER.test(value) && new Set(value).size >= 8;
 
 // [what it is, shape, optional test of the captured value]. A bare hex string
 // is never one: sha1 and sha256 fingerprints, git SHAs and etags are hex.
 const SHAPES = [
   ['a Google OAuth client secret', /GOCSPX-[\w-]{20,}/],
   ['a Google access token', /\bya29\.[\w.-]{20,}/],
-  ['a Google refresh token', /(?<![\w/])1\/\/0[\w-]{20,}/],
+  // Also URL-encoded, as it appears in a copied request body or URL.
+  ['a Google refresh token', /(?<![\w/])1\/\/0[\w-]{20,}|(?<!\d)1%2F%2F0[\w-]{20,}/i],
   ['a Google API key', /AIza[\w-]{35}/],
   ['a GitHub token', /(?<![\w-])(?:gh[pos]_[A-Za-z0-9]{30,}|github_pat_\w{40,})/],
   ['an API key (sk-)', /(?<![\w-])sk-(?:proj-|ant-(?:[a-z]+\d*-)?)?([\w-]{32,})/, mixed],
@@ -269,7 +275,7 @@ export function credentialIn(text) {
       if (!test || test(match[1])) return what;
     }
   }
-  for (const [, value] of text.matchAll(ASSIGNED)) if (random(value) || hexSecret(value)) return 'a secret value';
+  for (const [, value] of text.matchAll(ASSIGNED)) if (random(value) || hexSecret(value) || lowerSecret(value)) return 'a secret value';
   return null;
 }
 

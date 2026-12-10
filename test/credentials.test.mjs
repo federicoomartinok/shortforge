@@ -29,7 +29,28 @@ const alnum = (length) => withDigit(randomBytes(length * 2).toString('base64').r
 const pem = (kind) => `-----BEGIN ${kind}PRIVATE KEY-----\n${randomBytes(96).toString('base64').match(/.{1,64}/g).join('\n')}\n-----END ${kind}PRIVATE KEY-----\n`;
 
 // Each shape: what check must report, and look-alikes it must not.
+// Random lowercase letters, without x and y so a run can never spell a
+// placeholder such as xxx or your.
+const lower = (length) => [...randomBytes(length)].map((b) => 'abcdefghijklmnopqrstuvwz'[b % 24]).join('');
+
 const shapes = {
+  'lowercase-only letters after a secret-like key': {
+    flagged: [
+      `client_secret: ${String.fromCharCode(...Array.from({ length: 24 }, (_, i) => 97 + i))}`, `client_secret: ${lower(24)}`, `token=${lower(32)}`, `"password": "${lower(20)}"`,
+      `API_KEY=${lower(12)}${hex(6)}`, `auth: ${lower(28)}`,
+    ],
+    passed: [
+      'client_secret: your-secret-here', 'client_secret: <your client secret here>', 'client_secret: xxxxxxxxxxxxxxxxxxxxxxxx',
+      'client_secret: changemechangemechangeme', 'client_secret: exampleclientsecretvalue', 'client_secret: requiredfordesktopclients',
+      'client_secret: redactedredactedredacted', 'client_secret: ************************', 'token: kept-in-the-system-keychain',
+      'token: stored_in_the_os_keychain_only', `secret: ${'abc'.repeat(8)}`, `client_secret: ${lower(12)}`, `sha256: ${lower(24)}`,
+      `checksum: ${lower(24)}`, 'refresh_token: yourrefreshtokengoeshere',
+    ],
+  },
+  'a URL-encoded refresh token': {
+    flagged: [`refresh_token=1%2F%2F0${b64(40)}`, `body: grant_type=refresh_token&refresh_token=1%2f%2f0${b64(40)}`, `x%3D1%2F%2F0${b64(40)}`],
+    passed: ['refresh tokens start with 1%2F%2F when URL-encoded', `page=1%2F%2F${'a'.repeat(4)}`, `path=21%2F%2F0${b64(40)}`],
+  },
   'lowercase hex after a secret-like key': {
     flagged: [
       `client_secret: ${hex(16)}`, `API_KEY=${hex(20)}`, `"apikey": "${hex(16)}"`, `password=${hex(16)}`,
