@@ -1,0 +1,46 @@
+{
+  "description": "actions.log shows a publish sent under \"approve\" with no approval.json: audit finds it after the fact.",
+  "command": "audit",
+  "expect": "fail",
+  "errorMatches": "^unapproved-send .*published without a valid approval: no approval.json$",
+  "actions": [
+    {
+      "at": "2026-03-01T09:00:00.000Z",
+      "who": "cli",
+      "action": "connect",
+      "network": "youtube",
+      "result": "ok",
+      "detail": "permissions: publish"
+    },
+    {
+      "at": "2026-03-02T10:00:00.000Z",
+      "who": "agent",
+      "action": "publish",
+      "network": "youtube",
+      "id": "tide-clock",
+      "key": "sf-0ecb31acaef5e459273bb8df3549e1df",
+      "videoSha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+      "state": "planned"
+    },
+    {
+      "at": "2026-03-02T10:00:00.000Z",
+      "who": "agent",
+      "action": "publish",
+      "network": "youtube",
+      "id": "tide-clock",
+      "key": "sf-0ecb31acaef5e459273bb8df3549e1df",
+      "videoSha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+      "state": "submitted"
+    },
+    {
+      "at": "2026-03-02T10:00:00.000Z",
+      "who": "agent",
+      "action": "publish",
+      "network": "youtube",
+      "id": "tide-clock",
+      "key": "sf-0ecb31acaef5e459273bb8df3549e1df",
+      "videoSha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+      "state": "confirmed"
+    }
+  ]
+}

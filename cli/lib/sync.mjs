@@ -30,8 +30,8 @@ const toolList = (tool, access) => [
 const body = (role) => [
   role.body,
   '',
-  `Skills (in .agents/skills/): ${role.skills.join(', ')}.`,
-  `Receives: ${role.inputs.join(', ')}. Delivers: ${role.outputs.join(', ')} (see schemas/).`,
+  ...(role.skills.length ? [`Skills (in .agents/skills/): ${role.skills.join(', ')}.`] : []),
+  `Receives: ${role.inputs.join(', ')}. Delivers: ${role.outputs.length ? `${role.outputs.join(', ')} (see schemas/)` : 'findings as text, no file'}.`,
   'Follow AGENTS.md.',
 ].join('\n');
 
