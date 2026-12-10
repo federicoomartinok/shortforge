@@ -38,7 +38,7 @@ const HELP = `shortforge <command> [--dir <project>]
   approve <id> --platforms <list> --by <name>
                               the human's approval; needs an interactive terminal
   connect <network>           log in with your own app; keeps the token in the
-       [--allow read,publish,reply]   OS keychain (youtube; "fake" for tests)
+       [--allow read,publish,reply]   OS keychain (youtube, facebook; "fake" for tests)
   connections                 networks, accounts and granted permissions
   disconnect <network>        revoke the token and delete it
        [--force]              delete even if the network cannot revoke it

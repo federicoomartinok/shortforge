@@ -99,7 +99,9 @@ review come before the **merge** into the main version.
 - [Memory](docs/memory.md), with the optional Obsidian note app: what is remembered between sessions.
 - [Connectors](docs/connectors/README.md): accounts, permissions and policy, and
   [YouTube](docs/connectors/youtube.md) (private uploads and replies; tested
-  against a local mock, not yet against the real API).
+  against a local mock, not yet against the real API) and
+  [Facebook](docs/connectors/facebook.md) (Page Reels as drafts; tested only
+  against a local mock of Meta's Graph API, never against a real account).
 - [How mistakes are caught](docs/verification.md): checks and reviews.
 - [Harness rules](docs/harness.md): who writes what, proof of done, loop limits.
 - [Contributing](CONTRIBUTING.md), [license](LICENSE),

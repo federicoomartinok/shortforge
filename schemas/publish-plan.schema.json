@@ -51,6 +51,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "aiGenerated": {
+            "type": "boolean",
+            "description": "The network's AI-generated label. Absent means true. false turns it off only under an approval that covers this plan, never under auto."
+          },
           "visibility": {
             "enum": [
               "private",

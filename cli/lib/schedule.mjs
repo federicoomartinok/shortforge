@@ -182,12 +182,14 @@ function gate(root, id, network, { policy, env, check, validators, provider = {}
     // A scheduled public release only with your approval of the plan that says so.
     const at = post.scheduledAt && Date.parse(post.scheduledAt);
     const publishAt = approval && post.visibility === 'public' && at > now.getTime() ? new Date(at).toISOString() : undefined;
+    // approved: a person approved this plan, so its opt-outs count (never under auto).
+    const approved = Boolean(approval);
     try {
-      provider.metadata(post, { key, publishAt });
+      provider.metadata(post, { key, publishAt, video, approved });
     } catch (error) {
       return { wait: error.message };
     }
-    publish = { post, ...(publishAt && { publishAt }) };
+    publish = { post, approved, ...(publishAt && { publishAt }) };
   }
   // Counted by video, so copying or renaming the item does not restart it.
   const sent = [...all.values()].filter((a) => a.videoSha256 === sha).reduce((sum, a) => sum + a.count, 0);

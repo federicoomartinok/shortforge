@@ -34,12 +34,15 @@ export async function approve(projectDir, id, { platforms, by, ask = askAtTermin
 
   const code = videoSha256.slice(0, 8);
   const texts = approval.publishPlanSha256 ? ` with the texts in work/${id}/publish-plan.json` : '';
-  // A scheduled public release happens on the network without anyone acting.
+  // A scheduled public release happens on the network without anyone acting,
+  // and a plan may turn the AI-generated label off: both are said out loud.
   let releases = [];
   try {
-    releases = (JSON.parse(readFileSync(plan, 'utf8')).posts ?? [])
-      .filter((p) => platforms.includes(p.platform) && p.visibility === 'public' && p.scheduledAt)
-      .map((p) => `\n${p.platform.toUpperCase()} WILL GO PUBLIC BY ITSELF at ${p.scheduledAt}.`);
+    const posts = (JSON.parse(readFileSync(plan, 'utf8')).posts ?? []).filter((p) => platforms.includes(p.platform));
+    releases = posts
+      .filter((p) => p.visibility === 'public' && p.scheduledAt)
+      .map((p) => `\n${p.platform.toUpperCase()} WILL GO PUBLIC BY ITSELF at ${p.scheduledAt}.`)
+      .concat(posts.filter((p) => p.aiGenerated === false).map((p) => `\n${p.platform.toUpperCase()} WITHOUT THE AI-GENERATED LABEL.`));
   } catch { /* no plan, or "check" reports it */ }
   const answer = await ask(`Approving work/${id}/out/video.mp4${texts} for ${platforms.join(', ')}.${releases.join('')}\nWatch it${texts ? ' and read them' : ''} first. To approve, type ${code}: `);
   if (answer.trim() !== code) throw new Error('not approved: the code did not match');

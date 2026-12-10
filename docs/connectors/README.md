@@ -7,6 +7,7 @@ A **connector** lets ShortForge act on your account on a social network.
 | Network | Page | Can |
 |---|---|---|
 | YouTube | [youtube.md](youtube.md) | publish (private), reply |
+| Facebook | [facebook.md](facebook.md) | publish (Page Reels, as drafts); tested against a mock only |
 | `fake` | | a network that does not exist, for the tests |
 
 ## Concepts

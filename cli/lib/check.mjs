@@ -258,6 +258,7 @@ const SHAPES = [
   // Also URL-encoded, as it appears in a copied request body or URL.
   ['a Google refresh token', /(?<![\w/])1\/\/0[\w-]{20,}|(?<!\d)1%2F%2F0[\w-]{20,}/i],
   ['a Google API key', /AIza[\w-]{35}/],
+  ['a Meta access token', /\bEAA[A-Za-z0-9]{30,}/],
   ['a GitHub token', /(?<![\w-])(?:gh[pos]_[A-Za-z0-9]{30,}|github_pat_\w{40,})/],
   ['an API key (sk-)', /(?<![\w-])sk-(?:proj-|ant-(?:[a-z]+\d*-)?)?([\w-]{32,})/, mixed],
   ['a private key', /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----\s*(?:[\w-]+:[^\n]*\n\s*)*[A-Za-z0-9+/=]{40,}/],

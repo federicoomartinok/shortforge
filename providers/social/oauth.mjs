@@ -49,7 +49,7 @@ export async function authorize(provider, { clientId, clientSecret, scopes, open
     reply(200, 'Done. You can close this tab and return to the terminal.');
     return settle.resolve(code);
   });
-  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve, reject) => server.once('error', reject).listen(provider.loopbackPort?.(env) ?? 0, '127.0.0.1', resolve));
   host = `127.0.0.1:${server.address().port}`;
   const redirectUri = `http://${host}/callback`;
   const timer = setTimeout(() => settle.reject(new Error('timed out waiting for the login')), timeoutMs);

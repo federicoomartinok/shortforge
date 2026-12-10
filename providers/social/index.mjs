@@ -1,7 +1,9 @@
 // Social networks. Interface of providers/social/<network>.mjs:
 //   name, hosts[] (HTTPS hosts it may contact), clientSecret ('none'|'required'),
 //   scopes { read, publish, reply } (leave out what the network cannot do),
-//   authorizeParams?, scopeSeparator?, endpoints(env) -> { authorize, token, revoke, ... },
+//   authorizeParams?, scopeSeparator?, loopbackPort?(env), endpoints(env) -> { authorize, token, revoke, ... },
+//   authorize?(provider, options) -> tokens, for a login with more steps than
+//     oauth.mjs takes; tokens.keep holds extra fields to store (no secrets),
 //   refresh(provider, record, env), revoke(provider, record, env),
 //   account(accessToken, env) -> { name },
 //   publish({ accessToken, video, id, key, visibility, env }) -> { remoteId, url }
@@ -17,16 +19,18 @@
 //   requires? { qa, plan }: checked by schedule run whatever the policy. qa: a
 //     passing blind QA of this exact video. plan: a post for this network in
 //     publish-plan.json, covered by the approval; publish() then also gets
-//     { post, publishAt } and metadata(post, { key, publishAt }) validates it.
+//     { post, publishAt, approved } and metadata(post, { key, publishAt, video,
+//     approved }) validates it (approved: a person's approval covers the plan).
 //   reply?({ accessToken, parentId, text, env }) -> { remoteId }, with
 //     find(key, { action: 'reply', target: parentId, ... }) to look it up.
 //   An error with notSent: true was refused before anything left this computer.
 // Every action goes through cli/lib/external.mjs.
 import { redact } from '../redact.mjs';
+import facebook from './facebook.mjs';
 import fake from './fake.mjs';
 import youtube from './youtube.mjs';
 
-export const PROVIDERS = [fake, youtube];
+export const PROVIDERS = [fake, youtube, facebook];
 export const LEVELS = ['read', 'publish', 'reply'];
 
 export function socialProvider(name) {

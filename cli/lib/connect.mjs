@@ -71,8 +71,9 @@ export async function connect(root, network, {
     conceal(clientSecret);
   }
 
-  const tokens = await authorize(provider, { clientId, clientSecret, scopes, open, env });
-  const record = { refreshToken: tokens.refreshToken, clientId, clientSecret };
+  // A network whose login takes more steps (Meta: a long-lived token, a Page) brings its own.
+  const tokens = await (provider.authorize ?? authorize)(provider, { clientId, clientSecret, scopes, open, env });
+  const record = { refreshToken: tokens.refreshToken, clientId, clientSecret, ...tokens.keep };
   let granted;
   let where;
   try {
