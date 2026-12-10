@@ -1,4 +1,9 @@
-# ShortForge
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo.dark.svg">
+    <img src="assets/brand/logo.svg" alt="ShortForge" width="360">
+  </picture>
+</h1>
 
 Haz videos cortos verticales con agentes de IA, y ten la última palabra.
 
