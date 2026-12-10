@@ -221,7 +221,10 @@ without the key, such as CI, cannot verify an approval and rejects it.
 
 Publishing needs your approval (`approve`, the default). The one exception is an
 action you set to `auto` in `channel/policy.yaml`, which still needs a passing
-blind QA of that video. The `approval` check does not cover `auto`. Only a test
+blind QA of that video. The `approval` check does not cover `auto`;
+`shortforge audit` does, after the fact: it flags an `auto` send the policy
+does not allow or that had no passing blind QA of that video
+([harness](harness.md#after-the-fact-shortforge-audit)). Only a test
 network exists so far. See [connectors](connectors/README.md).
 
 ## Known gaps
@@ -237,6 +240,7 @@ network exists so far. See [connectors](connectors/README.md).
 | Commands you type with `!` do not go through hooks | They are yours |
 | Skill `!` commands are guarded only from Claude Code 2.1.332 | `AGENTS.md`; this project's skills have none |
 | Codex does not run hooks again for input typed into a running command | `AGENTS.md`, the `approval` check |
+| A send that got past every gate before it (a policy changed later, a script of your own, a log written elsewhere) | `shortforge audit`, run daily: it reads the logs and state files and works in every tool, with or without hooks |
 
 ## Limits
 

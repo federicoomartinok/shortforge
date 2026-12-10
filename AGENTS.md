@@ -61,7 +61,7 @@ blind review. Connecting, publishing and replying are the human's (`connect`,
 `schedule run`, `reply`): stop at the approval gate instead of improvising
 publishing tools.
 
-Once the human has published, `shortforge metrics import`, `report` and
+Once the human has published, `shortforge metrics import`, `report`, `audit` and
 `comments triage` only read. Replies are drafts: nothing here sends them.
 
 ## Where things are

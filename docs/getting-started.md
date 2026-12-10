@@ -87,6 +87,8 @@ shortforge render glass-rain --dir examples/demo-channel --tts kokoro
 | `check` | Checks the artifacts, the facts, the approval and the video. |
 | `approve <id> --platforms <list> --by <name>` | Your approval of one video. You run it in your own terminal and type a code ([details](how-it-works.md#approving-a-video)). |
 | `status` (or `estado`) | Lists your videos and where each one is. |
+| `audit` (`--json`) | Reads the action logs and state files for what should not have happened: a send without approval, an unconnected network, an action left unresolved, a stored credential. Writes nothing; fits a daily timer ([details](harness.md#after-the-fact-shortforge-audit)). |
+| `eval new --from-lesson <line>` | Starts an eval case from a line of `memory/lessons.md`. |
 | `eval --offline` | Runs the example cases that the checks must accept or reject. |
 | `eval --tool <claude\|codex\|gemini>` | Tries the script step inside that tool, using your account. |
 

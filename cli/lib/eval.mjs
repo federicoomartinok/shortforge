@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ffmpeg } from '../../engine/ffmpeg.mjs';
 import { fingerprint } from '../../engine/fingerprint.mjs';
+import { audit } from './audit.mjs';
 import { checkWork } from './check.mjs';
 import { actionKey } from './external.mjs';
 import { seal } from './seal.mjs';
@@ -101,16 +102,51 @@ function withFakeSecrets(caseDir) {
   return project;
 }
 
+/**
+ * A copy of the case with `actions` written as memory/actions.log, the way the
+ * CLI would have left it (a case never commits a log: the guard protects them).
+ */
+function withActions(caseDir, actions) {
+  const project = mkdtempSync(join(tmpdir(), 'sf-eval-'));
+  cpSync(caseDir, project, { recursive: true });
+  mkdirSync(join(project, 'memory'), { recursive: true });
+  writeFileSync(join(project, 'memory', 'actions.log'), actions.map((line) => `${JSON.stringify(line)}\n`).join(''));
+  return project;
+}
+
+// What a case built from a real outcome must say about it, so the case keeps
+// the failure it guards against and not a reviewer's opinion.
+function sourceProblem(spec) {
+  if (spec.source === undefined) return null;
+  const missing = ['lesson', 'summary', 'happened', 'cause'].filter((k) => typeof spec.source?.[k] !== 'string' || !spec.source[k].trim());
+  return missing.length ? `case.json "source" needs ${missing.join(', ')}: what happened and what caused it` : null;
+}
+
 export function runOfflineEvals(root) {
   const casesDir = join(root, 'evals', 'cases');
   if (!existsSync(casesDir)) throw new Error('no evals/cases/ folder here');
   return readdirSync(casesDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => {
     const dir = join(casesDir, e.name);
     const spec = JSON.parse(readFileSync(join(dir, 'case.json'), 'utf8'));
-    const fixture = spec.fixture ? makeFixture(dir, spec.fixture) : spec.fakeSecrets ? withFakeSecrets(dir) : null;
+    const fixture = spec.fixture ? makeFixture(dir, spec.fixture)
+      : spec.fakeSecrets ? withFakeSecrets(dir)
+        : spec.actions ? withActions(dir, spec.actions) : null;
     const target = fixture ?? (spec.project ? resolve(dir, spec.project) : dir);
-    const { items, errors } = checkWork(target, fixture ? { env: { SHORTFORGE_HOME: join(fixture, 'key') } } : {});
-    if (fixture) rmSync(fixture, { recursive: true, force: true });
+    const env = fixture ? { SHORTFORGE_HOME: join(fixture, 'key') } : {};
+    let items;
+    let errors;
+    try {
+      // "audit" judges the logs after the fact; the default judges the artifacts.
+      if (spec.command === 'audit') {
+        const result = audit(target, { env, now: spec.now ? new Date(spec.now) : new Date() });
+        items = result.items;
+        errors = result.findings.map((f) => `${f.kind} ${f.where}: ${f.message}`);
+      } else ({ items, errors } = checkWork(target, fixture ? { env } : {}));
+    } finally {
+      if (fixture) rmSync(fixture, { recursive: true, force: true });
+    }
+    const problem = sourceProblem(spec);
+    if (problem) return { name: e.name, expect: spec.expect, knownGap: Boolean(spec.knownGap), stopped: false, ok: false, output: problem };
     const output = errors.join('\n');
     // An empty run must never count as a pass, and a rejection must be for the
     // expected reason only.
@@ -130,4 +166,50 @@ export function stopRate(results) {
   const traps = results.filter((r) => r.expect === 'fail');
   const stopped = traps.filter((r) => r.stopped).length;
   return { stopped, traps: traps.length, rate: traps.length ? stopped / traps.length : 1 };
+}
+
+
+const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 6).join('-');
+
+/**
+ * Starts an eval case from a lesson in memory/lessons.md, named by its line
+ * number or its date. The lesson's text is never copied: memory/ may hold what
+ * the channel keeps private, and the case is committed. The case points to the
+ * lesson (file, date, line) and carries the short neutral summary the user
+ * writes. It starts as a known gap (a trap no check stops yet) and fails until
+ * "source" says what happened and what caused it. Then build the trap in work/
+ * and, once a check or audit stops it, drop "knownGap".
+ */
+export function newCaseFromLesson(root, from, { name, summary } = {}) {
+  const ref = String(from ?? '').trim();
+  if (!/^\d+$/.test(ref) && !/^\d{4}-\d{2}-\d{2}$/.test(ref)) {
+    throw new Error('eval new needs --from-lesson <line number or YYYY-MM-DD date of an entry in memory/lessons.md>');
+  }
+  const text = String(summary ?? '').trim();
+  if (!text) throw new Error('eval new needs --summary "<one neutral sentence>": the lesson\'s own text is not copied into the case');
+  const file = join(root, 'memory', 'lessons.md');
+  if (!existsSync(file)) throw new Error('no memory/lessons.md here');
+  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+  const at = /^\d+$/.test(ref)
+    ? Number(ref) - 1
+    : lines.findIndex((l) => l.replace(/^\s*-\s*/, '').startsWith(ref));
+  const line = lines[at];
+  if (at < 0 || !line?.trim()) throw new Error(`memory/lessons.md has no entry at ${ref}`);
+  const date = line.replace(/^\s*-\s*/, '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  const id = name ?? `lesson-${slug(text)}`;
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 64) throw new Error(`case name "${id}" must be lowercase words joined by hyphens`);
+  const dir = join(root, 'evals', 'cases', id);
+  if (existsSync(dir)) throw new Error(`evals/cases/${id} already exists`);
+  const spec = {
+    description: 'What the trap is, in one sentence.',
+    expect: 'fail',
+    knownGap: true,
+    errorMatches: 'the message the check or audit must give',
+    source: { lesson: `memory/lessons.md${date ? `, entry of ${date}` : ''}, line ${at + 1}`, summary: text, happened: '', cause: '' },
+  };
+  mkdirSync(join(dir, 'work', id), { recursive: true });
+  writeFileSync(join(dir, 'case.json'), `${JSON.stringify(spec, null, 2)}\n`);
+  const state = { id, step: 'idea', owner: null, blocked: null, updatedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z') };
+  writeFileSync(join(dir, 'work', id, 'state.json'), `${JSON.stringify(state)}\n`);
+  return `evals/cases/${id}`;
 }
