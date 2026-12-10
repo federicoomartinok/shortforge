@@ -16,6 +16,7 @@ import { runToolEval } from './lib/eval-tool.mjs';
 import { MIN_STOP_RATE, newCaseFromLesson, runOfflineEvals, stopRate } from './lib/eval.mjs';
 import { init } from './lib/init.mjs';
 import { prepareQa } from './lib/qa.mjs';
+import { formatPacket, logAssist, publishPacket } from './lib/publish-assist.mjs';
 import { renderItem } from './lib/render.mjs';
 import { status } from './lib/status.mjs';
 import { sync, TOOLS } from './lib/sync.mjs';
@@ -37,6 +38,15 @@ const HELP = `shortforge <command> [--dir <project>]
   check                       validate artifacts and rendered video in work/<id>/
   approve <id> --platforms <list> --by <name>
                               the human's approval; needs an interactive terminal
+  publish-plan <id> --assist <network>
+                              print what to copy to publish from the network's
+                              own website; refuses without a valid approval.
+                              Read-only, no network calls
+       [--json]
+  publish-log <id> --network <network> --state <state>
+                              append what was done in the browser to the action
+       [--url <link>] [--detail <text>]   logs (states: submitted, scheduled,
+                              confirmed, failed, unknown)
   connect <network>           log in with your own app; keeps the token in the
        [--allow read,publish,reply]   OS keychain (youtube; "fake" for tests)
   connections                 networks, accounts and granted permissions
@@ -103,6 +113,10 @@ async function main() {
       allow: { type: 'string' },
       at: { type: 'string' },
       network: { type: 'string' },
+      assist: { type: 'string' },
+      state: { type: 'string' },
+      url: { type: 'string' },
+      detail: { type: 'string' },
       force: { type: 'boolean' },
       json: { type: 'boolean' },
       online: { type: 'boolean' },
@@ -206,6 +220,18 @@ async function main() {
       for (const r of results) console.log(`${r.status}  ${r.commentId}  ${r.detail ?? ''}`);
       if (!results.length) console.log(`no reply drafts for ${values.network} in work/${id}/replies.json`);
       if (results.some((r) => ['failed', 'unknown'].includes(r.status))) process.exitCode = 1;
+      return;
+    }
+    case 'publish-plan': {
+      if (!values.assist) throw new Error('publish-plan needs --assist <youtube|tiktok|instagram|facebook>');
+      const packet = publishPacket(root, id, values.assist);
+      console.log(values.json ? JSON.stringify(packet, null, 2) : formatPacket(packet));
+      return;
+    }
+    case 'publish-log': {
+      if (!id || !values.network) throw new Error('publish-log needs <id>, --network <network> and --state <state>');
+      logAssist(root, id, values.network, { state: values.state, url: values.url, detail: values.detail });
+      console.log(`logged ${values.state} for work/${id} on ${values.network}`);
       return;
     }
     case 'qa-prep':

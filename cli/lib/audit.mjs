@@ -133,7 +133,7 @@ export function audit(root, { env = process.env, now = new Date() } = {}) {
   // 3. state.json that says published with no confirmed publish behind it.
   const work = join(root, 'work');
   const ids = readdirSync(work, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
-  const confirmed = new Set(lines.filter((l) => l.action === 'publish' && l.state === 'confirmed').map((l) => l.id));
+  const confirmed = new Set(lines.filter((l) => ['publish', 'browser-publish'].includes(l.action) && l.state === 'confirmed').map((l) => l.id));
   let items = 0;
   for (const id of ids) {
     let state;

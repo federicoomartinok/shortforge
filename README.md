@@ -81,6 +81,28 @@ review come before the **merge** into the main version.
 
 <img src="assets/diagrams/pr-cycle.svg" alt="A change goes from a branch to a pull request, automatic checks, a review, at most two rounds of fixes, and merge." width="720">
 
+## Publishing
+
+ShortForge prepares everything: the video, the texts, the AI label, the date
+and the approval. Then the agent helps you publish **from each network's own
+website, in your own browser**, where you are already signed in: YouTube Studio,
+TikTok Studio, Meta Business Suite (Facebook) and Instagram on the web. It uses
+the browser tool your IDE has: [Claude in Chrome](https://claude.com/chrome) is
+the example; Playwright MCP, Cursor's browser or Antigravity's browser are
+alternatives. With none, it guides you step by step.
+
+```sh
+shortforge publish-plan <id> --assist tiktok   # what to copy; read-only
+```
+
+It refuses without your approval of that exact video. The agent never types
+your passwords or codes, never solves a CAPTCHA or accepts terms, and asks you
+before pressing "Schedule" or "Publish". See the
+[`publish-assist` skill](.agents/skills/publish-assist/SKILL.md).
+
+Advanced: for YouTube only, an [API connector](docs/connectors/README.md) can
+upload private videos from your own Google project.
+
 ## Compatibility
 
 | Tool | Ready-made setup | Tried inside the real tool |
@@ -97,9 +119,11 @@ review come before the **merge** into the main version.
 - [How it works](docs/how-it-works.md): who does what, how work is passed on,
   approval.
 - [Memory](docs/memory.md), with the optional Obsidian note app: what is remembered between sessions.
-- [Connectors](docs/connectors/README.md): accounts, permissions and policy, and
-  [YouTube](docs/connectors/youtube.md) (private uploads and replies; tested
-  against a local mock, not yet against the real API).
+- [Publishing from the browser](.agents/skills/publish-assist/SKILL.md): the
+  default way to publish.
+- [Connectors](docs/connectors/README.md) (advanced): accounts, permissions and
+  policy, and [YouTube](docs/connectors/youtube.md) (private uploads and
+  replies; tested against a local mock, not yet against the real API).
 - [How mistakes are caught](docs/verification.md): checks and reviews.
 - [Harness rules](docs/harness.md): who writes what, proof of done, loop limits.
 - [Contributing](CONTRIBUTING.md), [license](LICENSE),

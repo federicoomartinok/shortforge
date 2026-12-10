@@ -66,7 +66,7 @@ test('init then sync produces valid files for every tool', () => {
     assert.ok(!existsSync(join(dir, path)), path);
   }
 
-  assert.equal(readdirSync(join(dir, '.claude/skills')).length, 7);
+  assert.equal(readdirSync(join(dir, '.claude/skills')).length, 8);
   assert.equal(frontmatter(read(dir, '.claude/skills/research/SKILL.md'), 'research').data.name, 'research');
   assert.ok(JSON.parse(read(dir, '.claude/settings.json')).hooks.PreToolUse);
   assert.ok(JSON.parse(read(dir, '.codex/hooks.json')).hooks.PreToolUse);

@@ -18,6 +18,13 @@ are guardrails, not a security boundary.
    Control: hook `protect-files`, check `approval`, which does not cover `auto`.
    The private default: `schedule run` only sends private, and the YouTube
    connector refuses anything else (tests).
+   Publishing by hand in the human's browser (`publish-assist`) is the same
+   rule: only after their yes in that moment. The one `actions.log` write the
+   agent makes: what it published from the browser, with the link or id, through
+   `shortforge publish-log` (never by editing the file). Its only controls are
+   the skill's instructions and the refusal of `publish-plan` and `publish-log`
+   without a valid approval, a passing blind QA of that video and a clean
+   `check`; that line is the agent's own claim, not proof.
 2. **Never create or edit `approval.json`.** Only the human writes it, by running
    `shortforge approve` themselves. Never run that command or read its key.
    Control: hook `protect-files`, check `approval`.
@@ -59,7 +66,9 @@ idea -> researched -> [HUMAN picks] -> scripted -> render -> check -> blind QA
 `shortforge render <id>` builds the video; `shortforge qa-prep <id>` prepares the
 blind review. Connecting, publishing and replying are the human's (`connect`,
 `schedule run`, `reply`): stop at the approval gate instead of improvising
-publishing tools.
+publishing tools. After the human approves, the `publish-assist` skill helps
+them publish from their own browser, pressing the final button only on their
+yes.
 
 Once the human has published, `shortforge metrics import`, `report`, `audit` and
 `comments triage` only read. Replies are drafts: nothing here sends them.
