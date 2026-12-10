@@ -166,9 +166,13 @@ description that holds exactly that word:
 draft. Without it, the lookup cannot find the video.
 
 Whether `GET /{page-id}/video_reels` lists **drafts** is not stated in Meta's
-docs **(verificar)**; the tests assume it does. If it does not, every lookup
-after an `unknown` attempt says "not there" and a retry could create a second
-draft (never a public post).
+docs **(verificar)**, and the whole lookup depends on it; the tests assume it
+does. If it does not, every lookup after an `unknown` attempt says "not there",
+a retry 30 minutes later leaves a second draft, and publishing both would make
+a duplicate post. **Make the first real upload by hand and watch the Page:**
+schedule one Reel, run `shortforge schedule run` yourself, and check in Meta
+Business Suite that the draft is there and that a second run says "found on the
+network". Only then leave `schedule run` to a timer.
 
 ## Video spec
 

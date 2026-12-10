@@ -24,8 +24,17 @@ function* boxes(buffer, start = 0, end = buffer.length) {
 const child = (buffer, box, type) => box && [...boxes(buffer, box.start, box.end)].find((b) => b.type === type);
 const path = (buffer, box, ...types) => types.reduce((b, type) => child(buffer, b, type), box);
 
-/** { seconds, width, height, video, audio } or null when it is not an MP4. */
+/** { seconds, width, height, video, audio } or null when it is not a readable MP4. */
 export function probeMp4(buffer) {
+  try {
+    return read(buffer);
+  } catch {
+    // A truncated box reads past its end: not a file a network would take.
+    return null;
+  }
+}
+
+function read(buffer) {
   if (!Buffer.isBuffer(buffer)) return null;
   const top = [...boxes(buffer)];
   const moov = top.find((b) => b.type === 'moov');

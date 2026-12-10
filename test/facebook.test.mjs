@@ -339,6 +339,8 @@ test('the spec is checked locally: length, 9:16, codecs, MP4', async () => {
     [mp4({ video: 'vp09' }), /H\.264 or H\.265 video, not vp09/],
     [mp4({ audio: 'Opus' }), /AAC audio, not Opus/],
     [Buffer.from('not a video'), /not an MP4/],
+    // A moov whose mvhd is cut short: unreadable, not a crash.
+    [Buffer.concat([mp4().subarray(0, 16), Buffer.from([0, 0, 0, 24]), Buffer.from('moov'), Buffer.from([0, 0, 0, 16]), Buffer.from('mvhd'), Buffer.alloc(8)]), /not an MP4/],
   ];
   for (const [file, reason] of cases) {
     assert.match(specProblem(file), reason);
