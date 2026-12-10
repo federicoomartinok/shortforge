@@ -1,0 +1,47 @@
+# Risk tiers for pull requests. Advisory: CI labels the PR and writes one line
+# to the job summary; branch protection does not read this file.
+# Read by scripts/risk-tier.mjs. A PR takes the highest tier of its files.
+# What each tier needs before merging: CONTRIBUTING.md, "Risk tiers".
+#
+# Globs: "*" is any run of characters except "/", "**" any run including "/".
+
+# Can publish, send, approve, hold a credential or change what CI enforces.
+high:
+  - providers/social/**
+  - cli/lib/connect.mjs
+  - cli/lib/setup-status.mjs
+  - cli/lib/external.mjs
+  - cli/lib/actions.mjs
+  - cli/lib/schedule.mjs
+  - cli/lib/reply.mjs
+  - cli/lib/policy.mjs
+  # Approval: approve, the seal, and check.mjs, which holds the approval part of
+  # check and the credential detector (a path cannot pick out half a file).
+  - cli/lib/approve.mjs
+  - cli/lib/seal.mjs
+  - cli/lib/check.mjs
+  - schemas/approval.schema.json
+  - schemas/policy.schema.json
+  - hooks/**
+  - .github/workflows/**
+  - .github/review-policy.yml
+  - scripts/risk-tier.mjs
+  - LICENSE
+  - THIRD_PARTY.md
+  - .privacy-allowlist.json
+
+# Read by people, not run: documentation and diagram sources.
+low:
+  - docs/**
+  - README.md
+  - README.es.md
+  - assets/diagrams/**
+
+# Low only when the file is new: a new test or eval case adds a guard; editing
+# or deleting one can weaken it, so that stays medium.
+lowWhenAdded:
+  - test/**
+  - evals/cases/**
+
+# Anything else.
+default: medium

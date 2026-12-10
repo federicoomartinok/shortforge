@@ -25,7 +25,7 @@ test('init then sync produces valid files for every tool', () => {
 
   for (const folder of ['.claude/agents', '.gemini/agents', '.agents/agents']) {
     const files = readdirSync(join(dir, folder));
-    assert.equal(files.length, 6, folder);
+    assert.equal(files.length, 7, folder);
     for (const file of files) {
       const { data } = frontmatter(read(dir, `${folder}/${file}`), file);
       assert.equal(`${data.name}.md`, file);
@@ -33,13 +33,13 @@ test('init then sync produces valid files for every tool', () => {
     }
   }
   // Read-only and read-web roles get no write tools.
-  for (const role of ['analyst', 'blind-qa', 'researcher']) {
+  for (const role of ['analyst', 'blind-qa', 'researcher', 'reviewer']) {
     assert.doesNotMatch(frontmatter(read(dir, `.claude/agents/${role}.md`), role).data.tools, /Write|Edit|Bash/);
     assert.match(read(dir, `.codex/agents/${role}.toml`), /sandbox_mode = "read-only"/);
     assert.ok(!frontmatter(read(dir, `.gemini/agents/${role}.md`), role).data.tools.includes('write_file'));
   }
   const data = (path) => frontmatter(read(dir, path), path).data;
-  for (const role of ['analyst', 'blind-qa', 'researcher']) {
+  for (const role of ['analyst', 'blind-qa', 'researcher', 'reviewer']) {
     assert.equal(data(`.cursor/agents/${role}.md`).readonly, true);
     const { mode, permission } = data(`.opencode/agents/${role}.md`);
     assert.deepEqual([mode, permission.edit, permission.bash], ['subagent', 'deny', 'deny']);
@@ -53,7 +53,7 @@ test('init then sync produces valid files for every tool', () => {
   assert.ok(data('.github/agents/scriptwriter.agent.md').tools.includes('execute'));
   // Minimal tools: only the read-web role gets web tools, and a tool list leaves
   // out every MCP server, whose definitions would cost tokens on each call.
-  for (const role of ['analyst', 'blind-qa', 'community', 'orchestrator', 'scriptwriter']) {
+  for (const role of ['analyst', 'blind-qa', 'community', 'orchestrator', 'reviewer', 'scriptwriter']) {
     assert.doesNotMatch(data(`.claude/agents/${role}.md`).tools, /Web|mcp/);
     assert.ok(!data(`.gemini/agents/${role}.md`).tools.includes('web_fetch'));
     assert.ok(!data(`.devin/agents/${role}.md`)['allowed-tools'].includes('webfetch'));
@@ -77,7 +77,7 @@ test('init then sync produces valid files for every tool', () => {
     '.claude/settings.json', '.claude/agents/researcher.md', '.claude/skills/script/SKILL.md',
     '.codex/hooks.json', '.codex/agents/researcher.toml', '.gemini/settings.json', '.gemini/agents/researcher.md',
     '.cursor/hooks.json', '.opencode/plugins/shortforge.js', '.devin/hooks.v1.json', '.github/hooks/shortforge.json',
-    ...['analyst', 'blind-qa', 'community', 'orchestrator', 'researcher', 'scriptwriter'].flatMap((role) => [
+    ...['analyst', 'blind-qa', 'community', 'orchestrator', 'researcher', 'reviewer', 'scriptwriter'].flatMap((role) => [
       `.cursor/agents/${role}.md`, `.opencode/agents/${role}.md`, `.devin/agents/${role}.md`, `.github/agents/${role}.agent.md`,
     ]),
   ]) {

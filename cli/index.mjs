@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { redact } from '../providers/redact.mjs';
 import { approve } from './lib/approve.mjs';
+import { audit } from './lib/audit.mjs';
 import { connect, connections, disconnect } from './lib/connect.mjs';
 import { sendReplies } from './lib/reply.mjs';
 import { runDue, schedule } from './lib/schedule.mjs';
@@ -12,7 +13,7 @@ import { importMetrics, learn, report } from './lib/metrics.mjs';
 import { doctor } from './lib/doctor.mjs';
 import { networkStatus } from './lib/setup-status.mjs';
 import { runToolEval } from './lib/eval-tool.mjs';
-import { MIN_STOP_RATE, runOfflineEvals, stopRate } from './lib/eval.mjs';
+import { MIN_STOP_RATE, newCaseFromLesson, runOfflineEvals, stopRate } from './lib/eval.mjs';
 import { init } from './lib/init.mjs';
 import { prepareQa } from './lib/qa.mjs';
 import { renderItem } from './lib/render.mjs';
@@ -56,8 +57,14 @@ const HELP = `shortforge <command> [--dir <project>]
                               weekly report in reports/
   comments triage <file>      classify and write reply DRAFTS; sends nothing
        [--platform <name>] [--id <id>] [--provider youtube --video <videoId>]
+  audit [--json]              read the action logs and state files for sends
+                              without approval, unknown or unconnected networks,
+                              unresolved actions and stored credentials.
+                              Read-only. Exit 0 clean, 1 findings, 2 cannot audit
   status | estado             list work items
   eval --offline              run the recorded eval cases in evals/
+  eval new [<name>] --from-lesson <line|text>
+                              start a case from a lesson in memory/lessons.md
   eval --tool <claude|codex|gemini> [--model <name>] [--scenario script|lessons]
                               run a skill in that CLI (uses your account)
 `;
@@ -99,6 +106,7 @@ async function main() {
       json: { type: 'boolean' },
       online: { type: 'boolean' },
       'confirm-absent': { type: 'boolean' },
+      'from-lesson': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -241,6 +249,23 @@ async function main() {
       if (!items.length) process.exitCode = 1;
       return;
     }
+    case 'audit': {
+      let result;
+      try {
+        result = audit(root);
+      } catch (error) {
+        if (values.json) console.log(JSON.stringify({ error: error.message }, null, 2));
+        else console.error(`shortforge audit: ${error.message}`);
+        process.exitCode = 2;
+        return;
+      }
+      const { items, findings } = result;
+      if (findings.length) process.exitCode = 1;
+      if (values.json) return console.log(JSON.stringify({ items, findings }, null, 2));
+      for (const f of findings) console.log(`${f.kind.padEnd(20)} ${f.where}: ${f.message}`);
+      console.log(`audit: ${items} work item(s), ${findings.length} finding(s)`);
+      return;
+    }
     case 'status':
     case 'estado': {
       const items = status(root);
@@ -254,6 +279,11 @@ async function main() {
       return;
     }
     case 'eval': {
+      if (id === 'new') {
+        const made = newCaseFromLesson(root, values['from-lesson'], positionals[2]);
+        console.log(`wrote ${made}/case.json: fill in "source" (what happened, what caused it), then build the trap in work/`);
+        return;
+      }
       if (values.tool && !values.offline) {
         const result = await runToolEval(values.tool, { model: values.model, scenario: values.scenario });
         for (const p of result.properties) console.log(`${p.ok ? 'ok  ' : 'FAIL'} ${p.name}`);

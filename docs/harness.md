@@ -19,6 +19,7 @@ Sources:
   four agent tools, the same model cost up to 5 times more at similar accuracy,
   and on short tasks unused tool definitions were up to 31 % of the cost
   (HarnessTax, https://x.com/melissapan/status/2130469943196176856).
+- Risk tiers, re-approval only on a change of intent or shape, and evals from real outcomes: "Our PRs doubled every 45 days" (https://claude.dev/blog/our-prs-doubled-every-45-days/) and the ClaudeDevs post on risk detection (9 Dec 2026).
 
 ## The seven rules
 
@@ -80,6 +81,8 @@ Sources:
    and in AGENTS.md says why it exists. A lesson carries a review date
    (`shortforge metrics learn` adds one, 90 days on) and is retired with a dated
    line when newer evidence disagrees.
+   A failure becomes an eval case built from what happened, not from a review
+   comment: see [the outer loop](#the-outer-loop).
 
 ## How a run ends
 
@@ -126,6 +129,59 @@ schemas, and `check` now fails every item past `idea` until it has `evidence`.
      no `videoSha256`; run `shortforge qa-prep` and blind QA again.
    - "approve again": the report is current but the approval is of an earlier
      render; the human runs `shortforge approve` again.
+
+## The outer loop
+
+Rule 7 handles one failure at a time. The outer loop looks at all of them
+together, at the 90-day lesson review (the `Review by` date that
+`shortforge metrics learn` writes), or sooner when failures pile up:
+
+1. Collect what went wrong since the last pass: `shortforge audit` findings,
+   `failed` and `unknown` lines in `actions.log`, blind QA rejections and
+   their `unit`, items `blocked` at a cap, `rejected` approaches, and
+   reverted commits or PRs.
+2. For each, write what happened and what caused it. A cause seen twice becomes
+   a rule, a check or an eval case: `shortforge eval new --from-lesson <line>`
+   starts one ([contributing](../CONTRIBUTING.md#evals-from-real-outcomes)).
+3. Review the lessons that are due: keep, reword or retire each with a dated
+   line. Retire a rule or eval whose failure has not come back and costs more
+   than it catches; say why in `memory/decisions.md`.
+
+Review comments do not feed evals directly: only an outcome does, so a case
+guards against what happened and not against a reviewer's taste.
+
+## After the fact: `shortforge audit`
+
+Hooks and checks act before an action; `shortforge audit` reads what was done.
+It is read-only, needs no network and fits a daily timer. Over
+`work/*/actions.log`, `memory/actions.log` and every `state.json` it flags:
+
+| Kind | What |
+|---|---|
+| `unapproved-send` | a publish without a valid, sealed approval of that video for that network; a reply not confirmed at the terminal; an `auto` send the policy does not allow, or a publish without a passing blind QA of that video |
+| `not-configured` | a send to a network ShortForge has no connector for |
+| `not-connected` | a send with no `connect` logged before it (or a `disconnect` in between) |
+| `outside-scope` | a send to a network in neither `channel/platforms/` nor `channel/policy.yaml` |
+| `unresolved` | an action left `unknown`, or `submitted` for over an hour |
+| `unlogged-publication` | `state.json` at `published` or `measured` with no confirmed publish in the logs |
+| `credential` | a credential in `work/`, `memory/`, `channel/`, `reports/` or a top-level file, found by the same detector as `check` |
+
+Exit 0 when clean, 1 with findings, 2 when it cannot audit (no `work/`, an
+invalid policy). `--json` prints `{ items, findings: [{ kind, where, message }] }`.
+It judges against today's policy and approvals: an approval replaced after a
+send shows up as a finding to look at. It verifies seals, so run it where the
+approval key is; elsewhere every approved publish is flagged. Tests:
+`test/audit.test.mjs`; evals `rejects-logged-publish-without-approval` and
+`accepts-logged-reply-confirmed-at-terminal`.
+
+## Pull requests to ShortForge
+
+Risk tiers, when to approve again and the reviewer's rules are in
+[contributing](../CONTRIBUTING.md#risk-tiers) and
+[`roles/reviewer.md`](../roles/reviewer.md). In short: CI labels each PR
+`risk:high`, `risk:medium` or `risk:low` by the paths it changes (advisory,
+not branch protection); high also needs the owner's OK; a PR only updated with
+`main`, or fixing exactly what review asked, needs no new approval.
 
 ## Build order
 

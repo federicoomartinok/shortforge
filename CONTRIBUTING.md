@@ -32,6 +32,62 @@ flowchart LR
   RV -- no --> M["Merge"]
 ```
 
+### Risk tiers
+
+CI's `sync-check` job classifies each pull request by the paths it changes,
+with [`.github/review-policy.yml`](.github/review-policy.yml) and
+`scripts/risk-tier.mjs`, writes one line to the job summary and labels the PR
+`risk:high`, `risk:medium` or `risk:low`. A PR takes the tier of its riskiest
+file. The tier is advisory: branch protection does not read it, and a PR from a
+fork, whose token cannot label, only gets the summary line.
+
+| Tier | Paths | Merges with |
+|---|---|---|
+| high | `providers/social/`, connector, schedule, publish and reply code, `hooks/`, approval (`approve`, the seal, `check.mjs`, which holds the approval and credential checks), `.github/workflows/`, the review policy and its classifier, `LICENSE`, `THIRD_PARTY.md`, `.privacy-allowlist.json` | the owner's OK, besides a reviewer pass and green CI |
+| medium | anything else, the default | a reviewer pass with no `GRAVE` findings and green CI |
+| low | `docs/`, the READMEs, `assets/diagrams/`, and new tests or eval cases only | a reviewer pass with no `GRAVE` findings and green CI |
+
+Low and medium need the same today; the difference is how closely to read. An
+edited or deleted test is medium: it can weaken a guard. If you have the Claude
+GitHub app, Claude Approvals (beta) can hold the same policy as a required
+check; nothing here depends on it.
+
+**Approve again only when the intent or the shape changes.** A PR only brought
+up to date with `main`, or one that fixes exactly what review asked, needs no
+new approval or new review round. New scope, a new file in a high path, or a
+different approach does.
+
+### Reviewing
+
+The `reviewer` role ([`roles/reviewer.md`](roles/reviewer.md)) holds the rules,
+for an agent or a person:
+
+- each finding is a problem this change brings, marked `GRAVE` (blocks) or
+  `minor`, with the file, the line and what fails;
+- no nits, and no pre-existing problems as blocking;
+- a repeated problem is one finding: the pattern and where it occurs;
+- later rounds look only at what is new, and do not reopen closed findings.
+
+### Evals from real outcomes
+
+An eval case records something that went wrong, not a reviewer's opinion. Build
+it from a line in `memory/lessons.md` or from a logged failure (a
+`shortforge audit` finding, a failed or unknown line in `actions.log`, a QA
+rejection, a revert):
+
+```sh
+shortforge eval new --from-lesson 12          # line 12 of memory/lessons.md
+shortforge eval new hook-overlap --from-lesson "Captions covered the like button."
+```
+
+It writes `evals/cases/<name>/` as a known gap, with `source.lesson` filled in.
+`eval --offline` fails it until `source.happened` (what happened) and
+`source.cause` (what caused it) are written. Then build the trap in `work/`; a
+case can run `"command": "audit"` with the log lines in `"actions"`. Once a check
+or `audit` stops it, drop `knownGap`.
+
+The outer loop that feeds this: [harness](docs/harness.md#the-outer-loop).
+
 ## Rules
 
 - Code, skills and docs are in English (`README.es.md` and its diagrams are

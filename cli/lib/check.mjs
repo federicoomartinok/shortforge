@@ -280,7 +280,7 @@ export function credentialIn(text) {
 }
 
 /** Every small text file under the folder, hidden and backup files included. */
-function checkCredentials(projectDir, folder, fail) {
+export function checkCredentials(projectDir, folder, fail) {
   const root = join(projectDir, folder);
   if (!existsSync(root)) return;
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {

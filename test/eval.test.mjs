@@ -64,3 +64,34 @@ test('the installed package holds what "eval --tool" copies', () => {
     assert.ok(files.includes(`examples/demo-channel/${path}`), path);
   }
 });
+
+test('eval new --from-lesson starts a known-gap case that fails until its source is filled in', async () => {
+  const { mkdtempSync, mkdirSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { newCaseFromLesson } = await import('../cli/lib/eval.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'sf-lesson-'));
+  try {
+    mkdirSync(join(dir, 'memory'));
+    writeFileSync(join(dir, 'memory', 'lessons.md'), '# lessons\n\n- 2026-11-02: Hooks without a number lose to ones with a number. Review by: 2027-01-31.\n');
+    assert.throws(() => newCaseFromLesson(dir, '2'), /no text on line 2/);
+    assert.throws(() => newCaseFromLesson(dir, ''), /needs --from-lesson/);
+    const made = newCaseFromLesson(dir, '3');
+    assert.equal(made, 'evals/cases/lesson-hooks-without-a-number-lose-to');
+    assert.throws(() => newCaseFromLesson(dir, '3'), /already exists/);
+    const spec = JSON.parse(readFileSync(join(dir, made, 'case.json'), 'utf8'));
+    assert.match(spec.source.lesson, /^2026-11-02: Hooks without/);
+    assert.equal(spec.knownGap, true);
+    // Blocks: happened and cause still empty. Allows: once both say what went wrong.
+    let [result] = runOfflineEvals(dir);
+    assert.equal(result.ok, false);
+    assert.match(result.output, /needs happened, cause/);
+    writeFileSync(join(dir, made, 'case.json'), JSON.stringify({ ...spec, source: { ...spec.source, happened: 'Three videos opened on a vague hook.', cause: 'The script skill gave no rule for the first line.' } }));
+    [result] = runOfflineEvals(dir);
+    assert.deepEqual([result.ok, result.knownGap], [true, true], result.output);
+    // A lesson given as text, with a name.
+    assert.equal(newCaseFromLesson(dir, 'Captions overlap the like button.', 'caption-under-buttons'), 'evals/cases/caption-under-buttons');
+    assert.throws(() => newCaseFromLesson(dir, 'x', 'Bad Name'), /lowercase words/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

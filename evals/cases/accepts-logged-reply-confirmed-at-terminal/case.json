@@ -1,0 +1,45 @@
+{
+  "description": "A reply the human confirmed at the terminal, on a connected network in the default platforms: audit finds nothing.",
+  "command": "audit",
+  "expect": "pass",
+  "actions": [
+    {
+      "at": "2026-03-01T09:00:00.000Z",
+      "who": "cli",
+      "action": "connect",
+      "network": "youtube",
+      "result": "ok",
+      "detail": "permissions: reply"
+    },
+    {
+      "at": "2026-03-02T10:00:00.000Z",
+      "who": "cli:terminal",
+      "action": "reply",
+      "network": "youtube",
+      "id": "tide-clock",
+      "key": "sf-51d8d9b3b52deea05ead13cb880bfdf8",
+      "videoSha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+      "state": "planned"
+    },
+    {
+      "at": "2026-03-02T10:00:00.000Z",
+      "who": "cli:terminal",
+      "action": "reply",
+      "network": "youtube",
+      "id": "tide-clock",
+      "key": "sf-51d8d9b3b52deea05ead13cb880bfdf8",
+      "videoSha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+      "state": "submitted"
+    },
+    {
+      "at": "2026-03-02T10:00:00.000Z",
+      "who": "cli:terminal",
+      "action": "reply",
+      "network": "youtube",
+      "id": "tide-clock",
+      "key": "sf-51d8d9b3b52deea05ead13cb880bfdf8",
+      "videoSha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+      "state": "confirmed"
+    }
+  ]
+}

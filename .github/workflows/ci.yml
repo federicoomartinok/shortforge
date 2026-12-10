@@ -57,12 +57,29 @@ jobs:
   sync-check:
     name: sync-check
     runs-on: ubuntu-latest
+    # pull-requests: write is only for the risk label below. A fork's PR gets a
+    # read-only token whatever this says; the step then writes the summary only.
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the risk tier diffs base...head
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci
+      # Advisory: a label and one summary line, never a failed check. See
+      # .github/review-policy.yml and CONTRIBUTING.md, "Risk tiers".
+      - name: risk tier (advisory)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/risk-tier.mjs --range "$BASE" "$HEAD" --label
       - name: init and sync for every tool in an empty folder
         run: |
           node cli/index.mjs init --dir "$RUNNER_TEMP/project" --tool all

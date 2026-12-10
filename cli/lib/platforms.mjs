@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const defaults = fileURLToPath(new URL('../../templates/channel/platforms/', import.meta.url));
-const FOR = { youtube: 'youtube-shorts', tiktok: 'tiktok', instagram: 'reels', facebook: 'reels' };
+export const FOR = { youtube: 'youtube-shorts', tiktok: 'tiktok', instagram: 'reels', facebook: 'reels' };
 
 export function loadPlatform(projectDir, name) {
   const own = join(projectDir, 'channel', 'platforms', `${name}.json`);
