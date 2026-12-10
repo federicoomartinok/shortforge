@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { audit } from '../cli/lib/audit.mjs';
 import { formatPacket, logAssist, publishPacket } from '../cli/lib/publish-assist.mjs';
 import { seal } from '../cli/lib/seal.mjs';
 import { TOOLS } from '../cli/lib/sync.mjs';
@@ -122,6 +123,28 @@ test('it refuses on a hash mismatch, a changed plan, or a network the human did 
   other.approve({ videoSha256: sha('some other file') });
   assert.throws(() => other.packet('youtube'), /hash mismatch/);
   assert.throws(() => publishPacket(other.root, 'demo', 'x', { env: other.env }), /needs one of/);
+});
+
+test('blind QA: warned when missing or stale, refused when it failed', () => {
+  const s = setup();
+  assert.equal(s.packet('youtube').blindQa, 'missing');
+  assert.match(formatPacket(s.packet('youtube')), /Blind QA: missing/);
+  const qa = (change) => writeFileSync(join(s.item, 'qa-report.json'), JSON.stringify({ verdict: 'pass', videoSha256: sha('not a real video, just bytes'), ...change }));
+  qa({});
+  assert.equal(s.packet('youtube').blindQa, 'pass');
+  qa({ videoSha256: sha('an earlier render') });
+  assert.match(s.packet('youtube').blindQa, /stale/);
+  qa({ verdict: 'fail' });
+  assert.throws(() => s.packet('youtube'), /blind QA .* did not pass/);
+});
+
+test('audit counts a confirmed browser-publish, so a published item is not "unlogged"', () => {
+  const s = setup();
+  writeFileSync(join(s.item, 'state.json'), JSON.stringify({ id: 'demo', step: 'published', owner: 'human', updatedAt: '2027-01-02T00:00:00Z' }));
+  const findings = () => audit(s.root, { env: s.env }).findings.filter((f) => f.kind === 'unlogged-publication');
+  assert.equal(findings().length, 1);
+  logAssist(s.root, 'demo', 'youtube', { state: 'confirmed', url: 'https://studio.example.com/video/abc', env: s.env });
+  assert.equal(findings().length, 0);
 });
 
 test('the command prints the packet, and refuses with exit 1 without approval', () => {

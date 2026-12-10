@@ -103,6 +103,9 @@ export function publishPacket(projectDir, id, network, { env = process.env } = {
   if (approval.publishPlanSha256 !== sha256(planBytes)) {
     throw new Error('publish-plan.json is not the one the human approved (changed after approval, or approved without it): ask them to approve again');
   }
+  const qa = readJson('qa-report.json');
+  const blindQa = !qa ? 'missing' : qa.videoSha256 !== approval.videoSha256 ? 'stale (of another render)' : qa.verdict === 'pass' ? 'pass' : 'fail';
+  if (blindQa === 'fail') throw new Error('blind QA of the approved video did not pass: see work/<id>/qa-report.json');
   const post = plan.posts.find((p) => p.platform === network);
   if (!post) throw new Error(`publish-plan.json has no ${network} post`);
 
@@ -114,6 +117,7 @@ export function publishPacket(projectDir, id, network, { env = process.env } = {
     site: SITE[network].site,
     video: { path: `work/${id}/${approval.video}`, sha256: approval.videoSha256 },
     approval: { by: approval.approvedBy, at: approval.approvedAt },
+    blindQa,
     title: post.title,
     description: post.description ?? '',
     hashtags: hashtags(post.tags),
@@ -133,6 +137,7 @@ export function formatPacket(p) {
     '',
     line('Approved video', `${p.video.path}  sha256 ${p.video.sha256}`),
     line('Approved by', `${p.approval.by} at ${p.approval.at} (hash verified against the file)`),
+    line('Blind QA', p.blindQa === 'pass' ? 'pass' : `${p.blindQa}: tell the human before going on`),
     line('Visibility', p.visibility),
     line('Date and time', p.schedule ? `${p.schedule.local} (${p.schedule.utc} UTC)` : 'none in the plan: ask the human when'),
     line('AI label (always set it)', p.aiLabel),

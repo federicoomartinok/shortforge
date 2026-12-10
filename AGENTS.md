@@ -18,6 +18,10 @@ are guardrails, not a security boundary.
    Control: hook `protect-files`, check `approval`, which does not cover `auto`.
    The private default: `schedule run` only sends private, and the YouTube
    connector refuses anything else (tests).
+   Publishing by hand in the human's browser (`publish-assist`) is the same
+   rule: only after their yes in that moment. Its only controls are the skill's
+   instructions and `publish-plan`'s refusal without a valid approval; the
+   `publish-log` line the agent appends is its own claim, not proof.
 2. **Never create or edit `approval.json`.** Only the human writes it, by running
    `shortforge approve` themselves. Never run that command or read its key.
    Control: hook `protect-files`, check `approval`.
