@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkWork } from '../cli/lib/check.mjs';
 import { audit } from '../cli/lib/audit.mjs';
 import { formatPacket, logAssist, publishPacket } from '../cli/lib/publish-assist.mjs';
 import { seal } from '../cli/lib/seal.mjs';
@@ -16,6 +17,8 @@ const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
 const temps = [];
 const temp = () => temps[temps.push(mkdtempSync(join(tmpdir(), 'sf-assist-'))) - 1];
 after(() => { for (const dir of temps) rmSync(dir, { recursive: true, force: true }); });
+// The real check analyzes the video with ffmpeg; most tests stand in for it.
+const clean = () => ({ errors: [] });
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 
 const PLAN = {
@@ -37,12 +40,17 @@ function setup({ platforms = ['youtube', 'tiktok', 'facebook', 'instagram'], pla
   writeFileSync(join(item, 'out', 'video.mp4'), video);
   const planText = JSON.stringify(plan);
   writeFileSync(join(item, 'publish-plan.json'), planText);
+  writeFileSync(join(item, 'state.json'), JSON.stringify({ id: 'demo', step: 'scripted', owner: null, blocked: null, updatedAt: '2027-01-01T00:00:00Z', evidence: { step: 'scripted', kind: 'check', ref: 'shortforge check: 0 errors' } }));
+  const qa = (change = {}) => writeFileSync(join(item, 'qa-report.json'), JSON.stringify({
+    id: 'demo', video: 'out/video.mp4', videoSha256: sha(video), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'contact sheet', blocking: true }], ...change,
+  }));
+  qa();
   const approve = (change = {}) => writeFileSync(join(item, 'approval.json'), JSON.stringify(seal({
     id: 'demo', approvedBy: 'Tester', approvedAt: '2027-01-01T00:00:00Z', video: 'out/video.mp4',
     videoSha256: sha(video), platforms, publishPlanSha256: sha(planText), ...change,
   }, env)));
   approve();
-  return { root, env, item, approve, packet: (network) => publishPacket(root, 'demo', network, { env }) };
+  return { root, env, item, approve, qa, packet: (network, check = clean) => publishPacket(root, 'demo', network, { env, check }), check: (extra) => extra };
 }
 
 test('every IDE adapter gets the publish-assist skill', () => {
@@ -122,20 +130,38 @@ test('it refuses on a hash mismatch, a changed plan, or a network the human did 
   const other = setup();
   other.approve({ videoSha256: sha('some other file') });
   assert.throws(() => other.packet('youtube'), /hash mismatch/);
-  assert.throws(() => publishPacket(other.root, 'demo', 'x', { env: other.env }), /needs one of/);
+  assert.throws(() => publishPacket(other.root, 'demo', 'x', { env: other.env, check: clean }), /needs one of/);
 });
 
-test('blind QA: warned when missing or stale, refused when it failed', () => {
+test('it refuses without a blind QA that passed for this exact video', () => {
   const s = setup();
-  assert.equal(s.packet('youtube').blindQa, 'missing');
-  assert.match(formatPacket(s.packet('youtube')), /Blind QA: missing/);
-  const qa = (change) => writeFileSync(join(s.item, 'qa-report.json'), JSON.stringify({ verdict: 'pass', videoSha256: sha('not a real video, just bytes'), ...change }));
-  qa({});
   assert.equal(s.packet('youtube').blindQa, 'pass');
-  qa({ videoSha256: sha('an earlier render') });
-  assert.match(s.packet('youtube').blindQa, /stale/);
-  qa({ verdict: 'fail' });
-  assert.throws(() => s.packet('youtube'), /blind QA .* did not pass/);
+  assert.match(formatPacket(s.packet('youtube')), /Blind QA and check: passed/);
+  rmSync(join(s.item, 'qa-report.json'));
+  assert.throws(() => s.packet('youtube'), /no valid blind QA/);
+  s.qa({ videoSha256: sha('an earlier render') });
+  assert.throws(() => s.packet('youtube'), /another video than the approved one \(stale\)/);
+  s.qa({ verdict: 'fail', checks: [{ question: 'Does it read?', answer: 'no', evidence: 'cropped', blocking: true, unit: 'render' }] });
+  assert.throws(() => s.packet('youtube'), /did not pass/);
+  s.qa({ checks: [{ question: 'Does it read?', answer: 'no', evidence: 'cropped', blocking: true, unit: 'render' }] });
+  assert.throws(() => s.packet('youtube'), /did not pass/);
+});
+
+test('it runs "shortforge check" and refuses on the errors of this item only', () => {
+  const s = setup();
+  const seen = [];
+  const check = (dir, options) => { seen.push(options.env); return { errors: ['work/other/state.json: bad', 'work/demo/state.json: step "x" has no evidence'] }; };
+  assert.throws(() => s.packet('youtube', check), (error) => {
+    assert.match(error.message, /"shortforge check" fails/);
+    assert.match(error.message, /work\/demo\/state\.json: step "x"/);
+    assert.doesNotMatch(error.message, /work\/other/);
+    return true;
+  });
+  assert.equal(seen[0], s.env);
+  assert.doesNotThrow(() => s.packet('youtube', () => ({ errors: ['work/other/state.json: bad'] })));
+  // The real check, on bytes that are not a video, refuses too.
+  assert.throws(() => publishPacket(s.root, 'demo', 'youtube', { env: s.env }), /"shortforge check" fails[\s\S]*video\.mp4/);
+  assert.equal(typeof checkWork, 'function');
 });
 
 test('audit counts a confirmed browser-publish, so a published item is not "unlogged"', () => {
@@ -143,17 +169,17 @@ test('audit counts a confirmed browser-publish, so a published item is not "unlo
   writeFileSync(join(s.item, 'state.json'), JSON.stringify({ id: 'demo', step: 'published', owner: 'human', updatedAt: '2027-01-02T00:00:00Z' }));
   const findings = () => audit(s.root, { env: s.env }).findings.filter((f) => f.kind === 'unlogged-publication');
   assert.equal(findings().length, 1);
-  logAssist(s.root, 'demo', 'youtube', { state: 'confirmed', url: 'https://studio.example.com/video/abc', env: s.env });
+  logAssist(s.root, 'demo', 'youtube', { state: 'confirmed', url: 'https://studio.example.com/video/abc', env: s.env, check: clean });
   assert.equal(findings().length, 0);
 });
 
-test('the command prints the packet, and refuses with exit 1 without approval', () => {
+test('the command refuses with exit 1: the real check rejects a fake video, and no approval', () => {
   const s = setup();
   const run = (...args) => spawnSync(process.execPath, [cli, ...args, '--dir', s.root], { encoding: 'utf8', env: { ...process.env, ...s.env } });
-  const ok = run('publish-plan', 'demo', '--assist', 'tiktok');
-  assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /Nothing was sent/);
-  assert.equal(JSON.parse(run('publish-plan', 'demo', '--assist', 'tiktok', '--json').stdout).network, 'tiktok');
+  const noVideo = run('publish-plan', 'demo', '--assist', 'tiktok');
+  assert.equal(noVideo.status, 1);
+  assert.match(noVideo.stderr, /"shortforge check" fails/);
+  assert.equal(run('publish-plan', 'demo').status, 1);
   rmSync(join(s.item, 'approval.json'));
   const refused = run('publish-plan', 'demo', '--assist', 'tiktok');
   assert.equal(refused.status, 1);
@@ -162,13 +188,13 @@ test('the command prints the packet, and refuses with exit 1 without approval', 
 
 test('publish-log appends the same JSON lines as every action, and only with a valid approval', () => {
   const s = setup();
-  logAssist(s.root, 'demo', 'youtube', { state: 'confirmed', url: 'https://studio.example.com/video/abc?token=secret', env: s.env, now: new Date('2027-01-02T00:00:00Z') });
+  logAssist(s.root, 'demo', 'youtube', { state: 'confirmed', url: 'https://studio.example.com/video/abc?token=secret', env: s.env, check: clean, now: new Date('2027-01-02T00:00:00Z') });
   const line = JSON.parse(readFileSync(join(s.item, 'actions.log'), 'utf8').trim());
   assert.deepEqual([line.action, line.network, line.state, line.id, line.videoSha256], ['browser-publish', 'youtube', 'confirmed', 'demo', sha('not a real video, just bytes')]);
   assert.ok(!line.url.includes('secret'));
   assert.ok(existsSync(join(s.root, 'memory', 'actions.log')));
-  assert.throws(() => logAssist(s.root, 'demo', 'youtube', { state: 'confirmed', env: s.env }), /needs --url/);
-  assert.throws(() => logAssist(s.root, 'demo', 'youtube', { state: 'done', env: s.env }), /needs one of/);
+  assert.throws(() => logAssist(s.root, 'demo', 'youtube', { state: 'confirmed', env: s.env, check: clean }), /needs --url/);
+  assert.throws(() => logAssist(s.root, 'demo', 'youtube', { state: 'done', env: s.env, check: clean }), /needs one of/);
   rmSync(join(s.item, 'approval.json'));
-  assert.throws(() => logAssist(s.root, 'demo', 'youtube', { state: 'submitted', env: s.env }), /approval/);
+  assert.throws(() => logAssist(s.root, 'demo', 'youtube', { state: 'submitted', env: s.env, check: clean }), /approval/);
 });

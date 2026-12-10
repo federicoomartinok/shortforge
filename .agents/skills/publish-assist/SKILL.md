@@ -53,8 +53,9 @@ decision. A public mistake cannot be undone.
 1. **Packet.** Run `shortforge publish-plan <id> --assist <network>` (add
    `--json` if you prefer). It prints the approved video and its hash, title,
    description, hashtags, visibility, date and time, the AI label and the
-   network's notes, and a "Blind QA" line: if it says missing or stale, tell the
-   human before going on (a failed one is refused). It is read-only and contacts no network. If it refuses, say
+   network's notes. It is read-only and contacts no network. It refuses unless
+   a blind QA passed for this exact video and `shortforge check` is clean. If it
+   refuses, say
    why in one line and stop.
 2. **Browser tool.** Use the one your IDE has. Load the tool's own instructions
    first if it has a skill. If none is available, give the human **one step at a

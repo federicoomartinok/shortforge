@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { logAction } from './actions.mjs';
+import { checkWork } from './check.mjs';
 import { loadPlatform, FOR } from './platforms.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -60,7 +61,7 @@ export function hashtags(tags = []) {
  * Verifies the approval, then returns what to copy for one network. Throws,
  * saying why, when anything does not match.
  */
-export function publishPacket(projectDir, id, network, { env = process.env } = {}) {
+export function publishPacket(projectDir, id, network, { env = process.env, check = checkWork } = {}) {
   if (!NETWORKS.includes(network)) throw new Error(`--assist needs one of: ${NETWORKS.join(', ')}`);
   const dir = workItem(projectDir, id);
   const validators = loadValidators();
@@ -103,9 +104,14 @@ export function publishPacket(projectDir, id, network, { env = process.env } = {
   if (approval.publishPlanSha256 !== sha256(planBytes)) {
     throw new Error('publish-plan.json is not the one the human approved (changed after approval, or approved without it): ask them to approve again');
   }
+  // The same gate as "schedule run" for a real network: a blind QA that passed for
+  // this exact video, and a clean "shortforge check" for this item.
   const qa = readJson('qa-report.json');
-  const blindQa = !qa ? 'missing' : qa.videoSha256 !== approval.videoSha256 ? 'stale (of another render)' : qa.verdict === 'pass' ? 'pass' : 'fail';
-  if (blindQa === 'fail') throw new Error('blind QA of the approved video did not pass: see work/<id>/qa-report.json');
+  if (!qa || !validators['qa-report'](qa) || qa.id !== id) throw new Error(`no valid blind QA: work/${id}/qa-report.json is missing or invalid (run "shortforge qa-prep ${id}")`);
+  if (qa.videoSha256 !== approval.videoSha256) throw new Error('the blind QA is of another video than the approved one (stale): run "shortforge qa-prep" and blind QA again');
+  if (qa.verdict !== 'pass' || qa.checks.some((c) => c.blocking && c.answer === 'no')) throw new Error('blind QA of the approved video did not pass: see its qa-report.json');
+  const problems = check(projectDir, { env }).errors.filter((error) => error.startsWith(`work/${id}/`));
+  if (problems.length) throw new Error(`"shortforge check" fails for this item, fix these first:\n${problems.join('\n')}`);
   const post = plan.posts.find((p) => p.platform === network);
   if (!post) throw new Error(`publish-plan.json has no ${network} post`);
 
@@ -117,7 +123,7 @@ export function publishPacket(projectDir, id, network, { env = process.env } = {
     site: SITE[network].site,
     video: { path: `work/${id}/${approval.video}`, sha256: approval.videoSha256 },
     approval: { by: approval.approvedBy, at: approval.approvedAt },
-    blindQa,
+    blindQa: 'pass',
     title: post.title,
     description: post.description ?? '',
     hashtags: hashtags(post.tags),
@@ -137,7 +143,7 @@ export function formatPacket(p) {
     '',
     line('Approved video', `${p.video.path}  sha256 ${p.video.sha256}`),
     line('Approved by', `${p.approval.by} at ${p.approval.at} (hash verified against the file)`),
-    line('Blind QA', p.blindQa === 'pass' ? 'pass' : `${p.blindQa}: tell the human before going on`),
+    line('Blind QA and check', 'passed for this video'),
     line('Visibility', p.visibility),
     line('Date and time', p.schedule ? `${p.schedule.local} (${p.schedule.utc} UTC)` : 'none in the plan: ask the human when'),
     line('AI label (always set it)', p.aiLabel),
@@ -161,10 +167,10 @@ export function formatPacket(p) {
  * Appends what was done in the browser to the action logs (the same append-only
  * lines as every action). The approval must still be valid.
  */
-export function logAssist(projectDir, id, network, { state, url, detail, env = process.env, now = new Date() } = {}) {
+export function logAssist(projectDir, id, network, { state, url, detail, env = process.env, check, now = new Date() } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state needs one of: ${STATES.join(', ')}`);
   if (['scheduled', 'confirmed'].includes(state) && !url && !detail) throw new Error(`--state ${state} needs --url <link> or --detail <the video id shown on the network>`);
-  const packet = publishPacket(projectDir, id, network, { env });
+  const packet = publishPacket(projectDir, id, network, { env, check });
   logAction(projectDir, {
     who: 'assist:browser', action: 'browser-publish', network, id, state, result: state,
     url, detail, videoSha256: packet.video.sha256,
