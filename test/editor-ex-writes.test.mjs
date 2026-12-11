@@ -42,3 +42,14 @@ test('view +5 goes to a line without running anything', () => {
   }
   assert.equal(decision('vim +5 channel/policy.yaml'), 'block');
 });
+
+test('view +/text chained with another ex command is judged by what it chains', () => {
+  for (const target of ['work/a/approval.json', 'channel/policy.yaml']) {
+    for (const command of [String.raw`view +/x/\|wq! ${target}`,`view '+/x/|wq!' ${target}`, `view '+/x/|w! ${target}' README.md`, `vim -R '+/x/|w >> ${target}' README.md`, `view '+/x/|set nu|w! ${target}' README.md`]) {
+      assert.equal(decision(command), 'block', command);
+    }
+  }
+  for (const command of ["view '+/x/|set nu' README.md", "view '+/x/|w! notes.txt' README.md", 'view +/needle README.md']) {
+    assert.equal(decision(command), 'allow', command);
+  }
+});

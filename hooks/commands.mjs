@@ -20,8 +20,8 @@ const READ_ONLY_EDITORS = /^(?:view|rview|gview|rgview)$/;
 const VI_FAMILY = /^(?:vi|vim|nvim|ex|gvim|vimdiff|gvimdiff)$/;
 // Options that run commands or scripts (-c, +cmd, --cmd, -s, -S, -es, nvim -l) or write somewhere
 // (-w, -W, -V, -i, --remote-send): a read-only editor with one is judged as a normal editor.
-// `+5` and `+/text` only move the cursor.
-const EDITOR_COMMAND_OPTION = /^(?:-[a-zA-Z]*[csSlwWVi]|--cmd|--remote|\+(?!\d*$|\/).)/;
+// `+5` and `+/text` only move the cursor; a `|` or newline after the search chains another ex command.
+const EDITOR_COMMAND_OPTION = /^(?:-[a-zA-Z]*[csSlwWVi]|--cmd|--remote|\+(?!\d*$|\/[^|\n]*$).)/;
 // What an ex command that writes names: :w file, :w! file, :w >> file, :sav file, :up file, :wq file, :x file.
 const EX_WRITE = /^(?:w|wr|wri|writ|write|wq|x|xi|xit|exi|exit|sav|save|savea|saveas|up|upd|upda|updat|update)(?![a-zA-Z])!?\s*(?:>>\s*)?([^\s!>].*)$/;
 const CD = /^(?:cd|chdir|pushd|popd|set-location|sl|push-location|pop-location)$/;
