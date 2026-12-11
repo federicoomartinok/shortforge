@@ -79,7 +79,9 @@ herramienta.
 Un cambio en ShortForge se prepara en una **rama** (una copia aparte) y se
 propone como **pull request**. Antes del **merge** (sumarlo a la versión
 principal) pasa por controles automáticos (**CI**, uno por cada nombre de su
-caja) y por una revisión.
+caja) y por una revisión. Los agentes nunca editan, saltean ni debilitan un test
+para pasar a verde; un pull request que toca `test/` lo explica en una sección
+"Test changes".
 
 <img src="assets/diagrams/pr-cycle.es.svg" alt="Un cambio va de una rama a un pull request, controles automáticos, una revisión, como máximo dos rondas de correcciones, y merge." width="720">
 
