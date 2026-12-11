@@ -7,6 +7,8 @@ const pkg = fileURLToPath(new URL('../../', import.meta.url));
 const COPIES = [
   ['AGENTS.md'], ['CLAUDE.md'], ['OWNERS.md'], ['.agents/skills'], ['roles'], ['hooks'], ['schemas'],
   ['templates/channel', 'channel'],
+  ['templates/publishing', 'publishing'],
+  ['templates/scripts', 'scripts'],
   ['templates/shortforge.config.yaml', 'shortforge.config.yaml'],
   ['templates/gitignore', '.gitignore'],
 ];

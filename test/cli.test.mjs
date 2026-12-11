@@ -25,7 +25,7 @@ test('init then sync produces valid files for every tool', () => {
 
   for (const folder of ['.claude/agents', '.gemini/agents', '.agents/agents']) {
     const files = readdirSync(join(dir, folder));
-    assert.equal(files.length, 7, folder);
+    assert.equal(files.length, 9, folder);
     for (const file of files) {
       const { data } = frontmatter(read(dir, `${folder}/${file}`), file);
       assert.equal(`${data.name}.md`, file);

@@ -22,7 +22,7 @@ function expand(pattern) {
 }
 
 export function check({ event, agent, cwd = process.cwd(), paths = [], pattern = '' }) {
-  if (event !== 'pre-read' || agent !== 'blind-qa') return ALLOW;
+  if (event !== 'pre-read' || !['blind-qa', 'pre-qa'].includes(agent)) return ALLOW;
   const outside = (path) => {
     const full = resolve(cwd, path).replaceAll('\\', '/');
     return !ALLOWED.some((re) => re.test(full));

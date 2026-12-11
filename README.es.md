@@ -124,6 +124,8 @@ La documentación detallada está en inglés.
 - [Primeros pasos](docs/getting-started.md): instalación, ejemplo, comandos.
 - [Cómo funciona](docs/how-it-works.md): quién hace qué, cómo se pasa el trabajo,
   aprobación.
+- [Prácticas de un canal real](docs/practices.md) (en inglés): cola de publicación, carpetas por estado,
+  versiones por red, marca y plan de contenido, como plantillas.
 - [Memoria](docs/memory.md), con la app de notas Obsidian como opción: qué se recuerda entre sesiones.
 - [Publicar desde el navegador](.agents/skills/publish-assist/SKILL.md): la
   forma habitual de publicar (en inglés).
