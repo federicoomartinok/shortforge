@@ -207,9 +207,9 @@ function matching(root, patterns, cwds, anyCase) {
   }
 }
 
-// "tar -t" and "unzip -l" only list.
+// Only extracting overwrites: "tar -c", "tar -t" and "unzip -l" do not.
 const listingArchive = (name, args) => (name === 'tar' || name === 'bsdtar'
-  ? args.some((arg) => /^-[a-zA-Z]*t/.test(arg) || arg === '--list') && !args.some((arg) => /^-[a-zA-Z]*x|^--extract|^--get/.test(arg))
+  ? !(args.some((arg) => /^-[a-zA-Z]*x|^--extract|^--get/.test(arg)) || /^[a-zA-Z]*x[a-zA-Z]*$/.test(args[0] ?? ''))
   : args.some((arg) => /^-[a-zA-Z]*[lvZ]$/.test(arg) && name === 'unzip') || (/^7z/.test(name) && /^[lt]$/.test(args[0] ?? '')));
 
 function extracting(name, args, cwds, context) {
@@ -217,7 +217,7 @@ function extracting(name, args, cwds, context) {
     const words = args.filter((arg) => !arg.startsWith('-'));
     const deleting = args.some((arg) => /^--(?:delete|remove-source-files|del)/.test(arg));
     const destination = words.at(-1);
-    if (destination && !/^[w.-]+@?[w.-]*:/.test(destination)) {
+    if (destination && !/^[\w.-]+@?[\w.-]*:/.test(destination)) {
       if (deleting) remove(destination, cwds);
       else write(destination, cwds);
     }
@@ -296,6 +296,7 @@ function git(args, cwds, context) {
   for (let j = 0; j < rest.length; j += 1) {
     if (rest[j] === '--') { paths.push(...rest.slice(j + 1)); break; }
     if (verb === 'clean' && /^(?:-e|--exclude)$/.test(rest[j])) j += 1;
+    else if (verb === 'stash' && /^(?:-m|--message)$/.test(rest[j])) j += 1;
     else if (!rest[j].startsWith('-')) paths.push(rest[j]);
   }
   const has = (long, short) => rest.some((word) => word === long || (short && new RegExp(`^-[a-zA-Z]*${short}`).test(word)));
@@ -309,7 +310,7 @@ function git(args, cwds, context) {
   if (verb === 'clean' && !has('--dry-run', 'n')) for (const path of paths.length ? paths : ['.']) remove(path, where);
   // Sets untracked (or ignored) files aside, which is where an approval or a log lives.
   if (verb === 'stash' && (has('--include-untracked', 'u') || has('--all', 'a')) && !/^(?:list|show|apply|branch|drop|clear)$/.test(rest[0] ?? '')) {
-    const named = paths.filter((path, at) => !(at === 0 && rest[0] === path && /^(?:push|save)$/.test(path)));
+    const named = rest[0] === 'save' ? [] : paths.filter((path, at) => !(at === 0 && rest[0] === path && /^(?:push|save)$/.test(path)));
     for (const path of named.length ? named : ['.']) remove(path, where);
   }
 }
