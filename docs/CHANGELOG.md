@@ -11,3 +11,4 @@
   (`tmux send-keys`, `orca terminal send`, `screen -X stuff`, `wezterm cli send-text`, `zellij action write-chars`).
 - The hook no longer stops commands that only read `approval.json`, the policy or an actions log  (`cat`, `Get-Content`, `grep`...), also when typed into another terminal. Writing is still refused.
 - The same rule now covers the other ways to run a command in another terminal: `tmux run-shell`, `new-window`, `new-session`, `split-window`, `screen -dmS`, `kitty @ launch`, `wezterm cli spawn`, `zellij run` and `orca terminal create`/`split`.
+- The hook also judges `tmux set-buffer`, `load-buffer` and `paste-buffer` like `send-keys`, and refuses editors (`vim`, `nano`, `emacs`, `code`, `notepad`...) opened on `approval.json`, the policy or an actions log, in this shell and in another terminal alike.
