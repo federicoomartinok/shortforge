@@ -57,6 +57,15 @@ jobs:
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
           node scripts/check-trailers.mjs --message "$RUNNER_TEMP/pr-body.txt" --label "PR body"
 
+      # Changing a test needs a "Test changes" section in the description. Like the
+      # check above, it reads the body as of the last push.
+      - name: tests touched are explained in the PR body
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/check-test-changes.mjs --range "$BASE" "$HEAD" --body "$RUNNER_TEMP/pr-body.txt"
+
   sync-check:
     name: sync-check
     runs-on: ubuntu-latest
