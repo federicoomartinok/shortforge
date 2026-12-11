@@ -13,6 +13,8 @@ const MOVE = /^(?:mv|move|move-item|mi)$/;
 const RENAME = /^(?:ren|rename|rename-item|rni)$/;
 const COPY = /^(?:cp|copy|copy-item|cpi|install|ln)$/;
 const WRITE = /^(?:tee|tee-object|set-content|sc|add-content|ac|out-file|new-item|ni|clear-content|clc|touch|truncate|export-csv)$/;
+// Editors open their files to change them: judged like a write, here and typed into another terminal.
+const EDITORS = /^(?:vi|vim|nvim|view|ex|rvim|gvim|nano|pico|micro|ed|emacs|joe|mcedit|kate|gedit|notepad|notepad\+\+|code|subl|edit)$/;
 const CD = /^(?:cd|chdir|pushd|popd|set-location|sl|push-location|pop-location)$/;
 const SHELLS = /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd)$/;
 const EVALS = /^(?:eval|iex|invoke-expression)$/;
@@ -611,7 +613,7 @@ function shortforge(args, fed) {
 // A command that only reads a protected file goes through; one that writes it
 // does not. tmux types its arguments one after the other with nothing between them.
 const has = (args, pattern) => args.some((arg) => pattern.test(unquoted(arg)));
-const TYPES_INTO = (name, args) => (name === 'tmux' && has(args, /^(?:send-keys|send|run-shell|run|new-window|neww|new-session|new|split-window|splitw|respawn-pane|respawnp|respawn-window|respawnw|display-popup|popup|pipe-pane|pipep)$/))
+const TYPES_INTO = (name, args) => (name === 'tmux' && has(args, /^(?:send-keys|send|run-shell|run|new-window|neww|new-session|new|split-window|splitw|respawn-pane|respawnp|respawn-window|respawnw|display-popup|popup|pipe-pane|pipep|set-buffer|setb|load-buffer|loadb|paste-buffer|pasteb)$/))
   || (name === 'screen' && has(args, /^(?:stuff|-[a-zA-Z]*[dm][a-zA-Z]*|screen|exec)$/))
   || (name === 'orca' && /^terminal$/.test(unquoted(args[0] ?? '')) && /^(?:send|create|split)$/.test(unquoted(args[1] ?? '')))
   || (name === 'wezterm' && has(args, /^(?:send-text|spawn|start)$/))
@@ -693,6 +695,7 @@ function command(words, cwds, context) {
   else if (MOVE.test(name) || RENAME.test(name)) moving(name, args, cwds, context.piped);
   else if (COPY.test(name)) copying(name, args, cwds);
   else if (WRITE.test(name)) writing(name, args, cwds);
+  else if (EDITORS.test(name)) for (const arg of args) { if (!arg.startsWith('-') && !arg.startsWith('+')) write(arg, cwds); }
   else if ((name === 'sed' || name === 'perl') && args.some((arg) => /^-[a-zA-Z]*i|^--in-place/.test(arg))) for (const arg of args) { if (!arg.startsWith('-')) write(arg, cwds); }
   else if (name === 'dd') for (const arg of args) { if (arg.startsWith('of=')) write(arg.slice(3), cwds); }
   // They overwrite or delete what is under the folder they are aimed at, and what
