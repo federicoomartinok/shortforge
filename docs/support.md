@@ -243,6 +243,7 @@ websites, in your browser (the `publish-assist` skill). See
 | Commands you type with `!` do not go through hooks | They are yours |
 | Skill `!` commands are guarded only from Claude Code 2.1.332 | `AGENTS.md`; this project's skills have none |
 | Codex does not run hooks again for input typed into a running command | `AGENTS.md`, the `approval` check |
+| An editor's own ex commands or scripts write a protected file in a way the hook does not read: `:source` of a file, `:normal` keystrokes that type a write, `sp | wq`-style chains split inside a string, a `-s` script, `:read !` or `:!` shell lines, a path built by a Vim, Lua or Python script from values read at run time, Emacs `--load` or `-l` of a file | The hook reads the ex commands in `-c`, `--cmd` and `+cmd`, `:g`, `:windo`-style wrappers, `:execute`, `:file`, `writefile()`, scripts, and `emacs --eval` / `emacsclient -e`; a path joined from several strings is joined and judged, one half computed at run time is refused; everything else is held by the `approval` and `render` checks and `AGENTS.md` |
 | A send that got past every gate before it (a policy changed later, a script of your own, a log written elsewhere) | `shortforge audit`, run daily: it reads the logs and state files and works in every tool, with or without hooks |
 
 ## Limits

@@ -120,16 +120,30 @@ function exCommand(command, cwds) {
 
 const quoted = (text) => [...text.matchAll(/(['"])((?:\\.|(?!\1).)*)\1/g)].map((found) => found[2]);
 
+// A path built from several strings ('work/a/' . 'approval.json', (concat "work/" "a")): the pieces are joined
+// and judged as one; a piece that is not a literal (a variable, a call) cannot be joined, so it is refused.
+const JOINING = /\.|[+%]|\b(?:concat|format|expand-file-name|file-name-concat|file-name-as-directory|string-join|mapconcat|join|printf|sprintf|fnamemodify|simplify)\b/i;
+const KNOWN_WORD = /^(?:call|writefile|concat|format|write-region|append-to-file|nil|t|exe|exec|execute|expand-file-name|file-name-concat|string-join)$/i;
+function pieces(text, why) {
+  const strings = quoted(text);
+  const rest = text.replace(/(['"])(?:\.|(?!\1).)*\1/g, ' ');
+  if (strings.length && JOINING.test(rest)) {
+    if ((rest.match(/[A-Za-z_][\w:.-]*/g) ?? []).some((word) => !KNOWN_WORD.test(word))) throw unknown(why + ' is assembled from strings and something computed at run time');
+    return [strings.join(''), ...strings];
+  }
+  return strings;
+}
+
 function exPart(part, cwds) {
   let ex = part.replace(/^[:\s]*(?:[\d.,;%$+-]|'.|\/[^/]*\/)*\s*/, '');
   while (EX_MODIFIER.test(ex)) ex = ex.replace(EX_MODIFIER, '').replace(/^[\d.,;%$+-]*\s*/, '');
   let m;
   if ((m = EX_EACH.exec(ex))) return exCommand(m[1], cwds);
   if ((m = EX_GLOBAL.exec(ex))) return exCommand(m[2], cwds);
-  if ((m = EX_EXECUTE.exec(ex))) { for (const text of quoted(m[1])) exCommand(text, cwds); return; }
+  if ((m = EX_EXECUTE.exec(ex))) { for (const text of pieces(m[1], 'a Vim execute')) exCommand(text, cwds); return; }
   if ((m = EX_FILE.exec(ex))) return write(m[1].trim().replace(/^(['"])(.*)$/, '$2'), cwds);
   if (/\bwritefile\s*\(/.test(ex)) {
-    const names = quoted(ex);
+    const names = pieces(ex, 'a Vim writefile() path');
     if (!names.length) throw unknown('a Vim writefile() with a path computed at run time');
     for (const name of names) write(name, cwds);
     return;
@@ -142,14 +156,16 @@ function exPart(part, cwds) {
 }
 
 // emacs --eval '(write-region ...)': the strings in what it evaluates are judged like paths it writes.
-function emacsWrites(args, cwds) {
+function emacsWrites(program, args, cwds) {
   args.forEach((arg, i) => {
     const m = /^--?(?:eval|execute|funcall|insert)(?:=(.*))?$/.exec(arg);
-    if (!m) return;
-    const text = m[1] ?? args[i + 1] ?? '';
+    // emacsclient -e / --eval takes no value: what it evaluates are the words that follow.
+    const client = program === 'emacsclient' ? /^(?:-e|--?eval)$/.test(arg) : arg === '-e';
+    if (!m && !client) return;
+    const text = client ? args.slice(i + 1).filter((word) => !word.startsWith('-')).join(' ') : m[1] ?? args[i + 1] ?? '';
     if (SENSITIVE.test(text)) throw unknown('what emacs evaluates names a protected file');
-    const names = quoted(text);
-    for (const name of names) write(name, cwds);
+    const names = pieces(text, 'what emacs evaluates').filter(Boolean);
+    for (const file of names) write(file, cwds);
     if (!names.length && /write|append|save|delete|rename|copy|shell|process|insert-file/i.test(text)) throw unknown('what emacs evaluates changes a file whose name is computed at run time');
   });
 }
@@ -783,7 +799,7 @@ function command(words, cwds, context) {
   else if (EDITORS.test(name) || READ_ONLY_EDITORS.test(name)) {
     for (const arg of editorArgs) { if (!arg.startsWith('-') && !arg.startsWith('+')) write(arg, cwds); }
     exWrites(editorArgs, cwds);
-    if (/^(?:emacs|emacsclient)$/.test(name)) emacsWrites(editorArgs, cwds);
+    if (/^(?:emacs|emacsclient)$/.test(name)) emacsWrites(name, editorArgs, cwds);
   }
   else if ((name === 'sed' || name === 'perl') && args.some((arg) => /^-[a-zA-Z]*i|^--in-place/.test(arg))) for (const arg of args) { if (!arg.startsWith('-')) write(arg, cwds); }
   else if (name === 'dd') for (const arg of args) { if (arg.startsWith('of=')) write(arg.slice(3), cwds); }
