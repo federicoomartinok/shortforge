@@ -5,6 +5,8 @@ secrets/
 work/*/out/
 work/*/qa-input/
 memory/sessions/
+# Saved conversations can hold private text: they stay on this computer.
+memory/conversations/
 memory/actions.lock
 .obsidian/workspace*.json
 .obsidian/plugins/

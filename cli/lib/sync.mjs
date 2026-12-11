@@ -48,6 +48,10 @@ const locate = (tool, phase, { env, mark } = {}) =>
 // PowerShell, where "${CLAUDE_PROJECT_DIR}" would expand to nothing.
 const claudeCommand = (phase) => locate('claude', phase, { env: 'CLAUDE_PROJECT_DIR' });
 
+// Saves the conversation as Markdown before it is shortened or closed (scripts/memory-export.mjs).
+// It must never stop the agent: a missing script or any error is ignored.
+const memoryCommand = `node -e "const p=require('path'),f=require('fs');let d=process.env.CLAUDE_PROJECT_DIR||process.cwd();while(!f.existsSync(p.join(d,'scripts','memory-export.mjs'))&&d!==p.dirname(d))d=p.dirname(d);import(require('url').pathToFileURL(p.join(d,'scripts','memory-export.mjs'))).catch(()=>{})" hook`;
+
 const group = (matcher, hook) => [{ matcher, hooks: [{ type: 'command', ...hook }] }];
 const STATUS = `shortforge guard (${MARKER})`;
 
@@ -78,6 +82,8 @@ const generators = {
         PreToolUse: group('Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob', { command: claudeCommand('pre') }),
         PreSkillShellCommand: group('Bash|PowerShell', { command: claudeCommand('pre') }),
         PostToolUse: group('Write|Edit|MultiEdit|NotebookEdit', { command: claudeCommand('post') }),
+        PreCompact: [{ hooks: [{ type: 'command', command: memoryCommand, timeout: 60 }] }],
+        SessionEnd: [{ hooks: [{ type: 'command', command: memoryCommand, timeout: 30 }] }],
       },
     }));
     return files;

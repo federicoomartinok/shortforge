@@ -87,6 +87,7 @@ Once the human has published, `shortforge metrics import`, `report`, `audit` and
 |---|---|
 | `channel/profile.md` | Brand, tone, language, limits. Read it before writing anything. |
 | `work/<id>/` | `state.json` plus one JSON artifact per handoff. |
+| `publishing/` | Queue and rules per network (`INSTRUCTIONS.md`), and one folder per video by state. `STATUS.md` is generated. |
 | `channel/platforms/` | Safe area and length limits per platform. |
 | `schemas/` | The contract for each artifact. |
 | `.agents/skills/` | How to do each step. Load only the one you need. |

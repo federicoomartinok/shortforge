@@ -42,7 +42,8 @@ Sources:
    JSON artifact per handoff, and dated lines in `memory/` (see
    [memory](memory.md)). Control: hook `protect-files` for `actions.log`,
    which is append-only; schemas and `shortforge check` for artifacts.
-   `memory/decisions.md` is append-only by instruction only.
+   `memory/decisions.md` is append-only: hook `protect-decisions` blocks rewriting
+   or deleting an entry where the tool runs hooks, and instructions elsewhere.
 4. **The reviewer has a clean context.** Why: a reviewer who read the script
    fills the gaps from it. Prevents: text a viewer cannot read passing review.
    Blind QA gets only `work/<id>/qa-input/` from `shortforge qa-prep`: stills and

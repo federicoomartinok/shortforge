@@ -120,6 +120,8 @@ upload private videos from your own Google project.
 - [Getting started](docs/getting-started.md): install, demo, commands.
 - [How it works](docs/how-it-works.md): who does what, how work is passed on,
   approval.
+- [Practices of a real channel](docs/practices.md): publishing queue, folders by state,
+  versions per network, brand and content plan, as templates.
 - [Memory](docs/memory.md), with the optional Obsidian note app: what is remembered between sessions.
 - [Publishing from the browser](.agents/skills/publish-assist/SKILL.md): the
   default way to publish.

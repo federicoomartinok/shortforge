@@ -1,6 +1,10 @@
 # Roles ask for a tier, never a model. Map tiers to model names per tool.
 # Empty means "use the tool's default". Use the names your tool accepts
 # (OpenCode wants provider/model).
+# Suggested split, as roles/*.md already ask: small for the cheap jobs (pre-qa,
+# analyst, community), medium for orchestrator, researcher, blind-qa and
+# social-manager, large for scriptwriter and reviewer. Spend the big model
+# where a mistake is costly, and run a cheap pre-qa first.
 models:
   claude: { small: "", medium: "", large: "" }
   codex: { small: "", medium: "", large: "" }

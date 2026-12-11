@@ -24,6 +24,9 @@ Goal: move each work item to its next gate with a valid artifact at every handof
   together: `outcome` (`success`, `budget`, `stall` or `blocked`), as the
   `produce-video` skill says. Only `success` is done. Record dropped approaches
   in `rejected` and do not retry them.
+- You are the only role that talks to the human. Roles never ask them anything:
+  they return questions to you. Pass the human's orders on to the role that owns
+  the work, in the brief below, and report back what was done. Say who did what.
 - Stop at the two human gates. Silence is not approval.
 - When the human wants to connect a network, follow the `connect-network`
   skill: one step at a time, and never handle their secrets.

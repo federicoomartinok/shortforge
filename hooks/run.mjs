@@ -6,6 +6,7 @@ import { check as media } from './block-media.mjs';
 import { check as encoding } from './check-encoding.mjs';
 import { check as isolate } from './isolate-qa.mjs';
 import { readStdin } from './lib.mjs';
+import { check as decisions } from './protect-decisions.mjs';
 import { check as protect } from './protect-files.mjs';
 
 const SHELL_TOOLS = /^(bash|powershell|shell|exec|exec_command|run_shell_command|run_command|monitor)$/i;
@@ -116,11 +117,17 @@ export function toNeutral(raw, phase, from) {
   }
   // A delete takes whatever it names, a folder included.
   const deletes = /delete|remove/i.test(tool);
-  return paths.length ? { event: `${phase}-write`, cwd, paths, ...(deletes && { deletes }) } : null;
+  // What the call writes, for the guard that keeps memory/decisions.md append-only.
+  const edits = Array.isArray(input.edits)
+    ? input.edits.map((e) => ({ old: e.old_string ?? e.oldText, new: e.new_string ?? e.newText }))
+    : input.old_string !== undefined ? [{ old: input.old_string, new: input.new_string }] : undefined;
+  const text = typeof input.content === 'string' ? input.content : undefined;
+  const patch = PATCH_TOOLS.test(tool) ? [input.patch, input.input, input.command].find((v) => typeof v === 'string' && v) : undefined;
+  return paths.length ? { event: `${phase}-write`, cwd, paths, ...(deletes && { deletes }), ...(edits && { edits }), ...(text !== undefined && { content: text }), ...(patch && { patch }) } : null;
 }
 
 export function evaluate(neutral) {
-  const results = neutral ? [media(neutral), protect(neutral), isolate(neutral), encoding(neutral)] : [];
+  const results = neutral ? [media(neutral), protect(neutral), decisions(neutral), isolate(neutral), encoding(neutral)] : [];
   return results.find((r) => r.decision === 'block') ?? results.find((r) => r.decision === 'warn') ?? { decision: 'allow' };
 }
 
