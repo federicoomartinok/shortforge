@@ -14,7 +14,10 @@ const RENAME = /^(?:ren|rename|rename-item|rni)$/;
 const COPY = /^(?:cp|copy|copy-item|cpi|install|ln)$/;
 const WRITE = /^(?:tee|tee-object|set-content|sc|add-content|ac|out-file|new-item|ni|clear-content|clc|touch|truncate|export-csv)$/;
 // Editors open their files to change them: judged like a write, here and typed into another terminal.
-const EDITORS = /^(?:vi|vim|nvim|view|ex|rvim|gvim|nano|pico|micro|ed|emacs|joe|mcedit|kate|gedit|notepad|notepad\+\+|code|subl|edit)$/;
+const EDITORS = /^(?:vi|vim|nvim|ex|rvim|gvim|nano|pico|micro|ed|emacs|joe|mcedit|kate|gedit|notepad|notepad\+\+|code|subl|edit|vimdiff|gvimdiff|emacsclient|sudoedit|cursor|windsurf)$/;
+// Only read: they open the file without writing it (`vim -R` and friends too).
+const READ_ONLY_EDITORS = /^(?:view|rview|gview|rgview)$/;
+const VI_FAMILY = /^(?:vi|vim|nvim|ex|gvim|vimdiff|gvimdiff)$/;
 const CD = /^(?:cd|chdir|pushd|popd|set-location|sl|push-location|pop-location)$/;
 const SHELLS = /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd)$/;
 const EVALS = /^(?:eval|iex|invoke-expression)$/;
@@ -695,6 +698,7 @@ function command(words, cwds, context) {
   else if (MOVE.test(name) || RENAME.test(name)) moving(name, args, cwds, context.piped);
   else if (COPY.test(name)) copying(name, args, cwds);
   else if (WRITE.test(name)) writing(name, args, cwds);
+  else if (READ_ONLY_EDITORS.test(name) || (VI_FAMILY.test(name) && args.some((arg) => /^-[a-zA-Z]*R/.test(arg)))) { /* opened to read */ }
   else if (EDITORS.test(name)) for (const arg of args) { if (!arg.startsWith('-') && !arg.startsWith('+')) write(arg, cwds); }
   else if ((name === 'sed' || name === 'perl') && args.some((arg) => /^-[a-zA-Z]*i|^--in-place/.test(arg))) for (const arg of args) { if (!arg.startsWith('-')) write(arg, cwds); }
   else if (name === 'dd') for (const arg of args) { if (arg.startsWith('of=')) write(arg.slice(3), cwds); }
