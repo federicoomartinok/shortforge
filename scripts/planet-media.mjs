@@ -4,8 +4,7 @@
 // first seconds. Needs FFmpeg. Plays nothing.
 //
 //   npm run demo:gif                  silent voice, no extra packages
-//   npm run demo:gif -- --tts kokoro  voiced, after:
-//     npm install --prefix node_modules/.cache/voice kokoro-js
+//   npm run demo:gif -- --tts <name>  your own voice (tts/<name>.mjs in the copy)
 import { copyFileSync, cpSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

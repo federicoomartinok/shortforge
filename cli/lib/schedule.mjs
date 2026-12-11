@@ -10,12 +10,12 @@ import { tokenStore } from '../../providers/social/store.mjs';
 import { cleanUrl, logAction } from './actions.mjs';
 import { checkWork } from './check.mjs';
 import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, tooSoon, transition, unresolved } from './external.mjs';
+import { sha1 } from './hash.mjs';
 import { itemIds, readJson } from './items.mjs';
 import { withProjectLock } from './lock.mjs';
 import { loadPolicy } from './policy.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
-import { sealProblem } from './seal.mjs';
 
 // A time without a zone would mean a different moment on another computer.
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
@@ -145,11 +145,9 @@ function gate(root, id, network, { policy, env, check, validators, provider = {}
   }
   if (!auto) {
     approval = readJson(join(dir, 'approval.json'));
-    if (!approval) return { wait: `needs your approval: shortforge approve ${id} --platforms ${network} --by <your name>` };
+    if (!approval) return { wait: `needs your approval: shortforge approve ${id} --by <your name>` };
     if (!validators.approval(approval) || approval.id !== id) return { wait: 'approval.json is not valid' };
-    const forged = sealProblem(approval, env);
-    if (forged) return { wait: `approval.json ${forged}` };
-    if (approval.videoSha256 !== sha) return { wait: 'the video changed after approval' };
+    if (approval.videoSha256 !== sha || approval.videoSha1 !== sha1(video)) return { wait: 'the video changed after approval' };
     if (!approval.platforms.includes(network)) return { wait: `the approval does not include ${network}` };
     who = approval.approvedBy;
   }
@@ -177,7 +175,7 @@ function gate(root, id, network, { policy, env, check, validators, provider = {}
     const post = plan.posts.find((p) => p.platform === network);
     if (!post) return { wait: `publish-plan.json has no ${network} post` };
     if (approval && approval.publishPlanSha256 !== createHash('sha256').update(bytes).digest('hex')) {
-      return { wait: `publish-plan.json changed after approval, or the approval does not cover it: shortforge approve ${id} --platforms ${network} --by <your name>` };
+      return { wait: `publish-plan.json changed after approval, or the approval does not cover it: shortforge approve ${id} --by <your name>` };
     }
     // A scheduled public release only with your approval of the plan that says so.
     const at = post.scheduledAt && Date.parse(post.scheduledAt);

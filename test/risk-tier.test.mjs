@@ -12,7 +12,7 @@ const tier = (path, status = 'M') => tierOf({ status, path }, policy);
 test('high: connectors, hooks, approval, credentials, publishing, CI and licences', () => {
   for (const path of [
     'providers/social/youtube.mjs', 'providers/social/store.mjs', 'cli/lib/connect.mjs', 'hooks/protect-files.mjs',
-    'cli/lib/approve.mjs', 'cli/lib/seal.mjs', 'cli/lib/check.mjs', 'cli/lib/schedule.mjs', 'cli/lib/external.mjs',
+    'cli/lib/approve.mjs', 'cli/lib/check.mjs', 'cli/lib/schedule.mjs', 'cli/lib/external.mjs',
     'cli/lib/reply.mjs', '.github/workflows/ci.yml', 'LICENSE', 'THIRD_PARTY.md', '.privacy-allowlist.json',
     '.github/review-policy.yml', 'scripts/risk-tier.mjs', 'package.json', 'package-lock.json', 'providers/redact.mjs',
     'cli/lib/comments.mjs', 'roles/reviewer.md', 'roles/orchestrator.md',

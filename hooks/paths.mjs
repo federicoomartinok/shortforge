@@ -15,9 +15,9 @@ const LOCK = /\/memory\/actions\.lock$/i;
 export const PROTECTED_NAME = /approval\.json|policy\.yaml|actions\.lo(?:g|ck)/i;
 const GENERATED = /\/work\/[^/]+\/(?:out|qa-input)(?:\/|$)/i;
 
-// The approval key and the stored connections live outside the project, in
+// The stored connections live outside the project, in
 // ~/.shortforge or SHORTFORGE_HOME. Nothing here reads, moves or writes them.
-export const SECRET_NAME = /connections\.(?:enc|key|lock)|connections\.\*|approval\.key/i;
+export const SECRET_NAME = /connections\.(?:enc|key|lock)|connections\.\*/i;
 const secretHomes = () => [process.env.SHORTFORGE_HOME, join(homedir(), '.shortforge')].filter(Boolean).map(canonical);
 const same = (path) => (WINDOWS ? path.toLowerCase() : path);
 
@@ -25,13 +25,13 @@ export function isSecret(path) {
   const full = canonical(path);
   if (/\/\.shortforge(?:\/|$)/i.test(full)) return true;
   return secretHomes().some((home) => same(full) === same(home)
-    || (same(dirname(full)) === same(home) && /^(?:connections\.|approval\.key|keychain\.json)/i.test(basename(full))));
+    || (same(dirname(full)) === same(home) && /^(?:connections\.|keychain\.json)/i.test(basename(full))));
 }
 export const holdsSecrets = (full) => secretHomes().some((home) => existsSync(home) && same(home).startsWith(`${same(full).replace(/\/$/, '')}/`));
 
 export const REASONS = {
-  secret: 'The approval key and the connection tokens belong to the human.',
-  approval: 'approval.json is written by the human only.',
+  secret: 'The connection tokens belong to the human.',
+  approval: 'approval.json is written only by "shortforge approve", after the owner says OK.',
   policy: 'channel/policy.yaml is changed by the human only.',
   log: 'actions.log is append-only and written by shortforge itself.',
   lock: 'memory/actions.lock is created and released by shortforge itself while it publishes.',

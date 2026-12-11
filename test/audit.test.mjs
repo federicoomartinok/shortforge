@@ -11,7 +11,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { audit, STALE_MS } from '../cli/lib/audit.mjs';
 import { actionKey } from '../cli/lib/external.mjs';
-import { seal } from '../cli/lib/seal.mjs';
 
 const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
 const temps = [];
@@ -49,9 +48,9 @@ function send({ network = 'fake', action = 'publish', who = 'fixture', at = '202
     ...(final ? [{ at, ...base, state: final }] : []),
   ];
 }
-const approval = (platforms = ['fake'], videoSha256 = SHA) => (env) => seal({
-  id: 'a', approvedBy: 'fixture', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256, platforms,
-}, env);
+const approval = (platforms = ['fake'], videoSha256 = SHA) => () => ({
+  id: 'a', approvedBy: 'fixture', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha1: 'a'.repeat(40), videoSha256, platforms,
+});
 const qa = (verdict = 'pass') => ({
   id: 'a', video: 'out/video.mp4', videoSha256: SHA, verdict,
   checks: [{ question: 'Readable?', answer: verdict === 'pass' ? 'yes' : 'no', evidence: 'sheet.jpg', blocking: true, ...(verdict === 'pass' ? {} : { unit: 'text' }) }],
@@ -63,9 +62,9 @@ test('a publish needs a valid approval of that video for that network', () => {
   const lines = [connect(), ...send()];
   assert.deepEqual(kinds(project({ lines, files: { 'work/a/approval.json': approval() } })), []);
   assert.deepEqual(kinds(project({ lines })), ['unapproved-send']);
-  // Written by hand: no seal.
-  const forged = { id: 'a', approvedBy: 'x', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256: SHA, platforms: ['fake'] };
-  assert.deepEqual(kinds(project({ lines, files: { 'work/a/approval.json': forged } })), ['unapproved-send']);
+  // An approval that does not follow the contract (no sha1 of the video) backs nothing.
+  const incomplete = { id: 'a', approvedBy: 'x', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256: SHA, platforms: ['fake'] };
+  assert.deepEqual(kinds(project({ lines, files: { 'work/a/approval.json': incomplete } })), ['unapproved-send']);
   assert.deepEqual(kinds(project({ lines, files: { 'work/a/approval.json': approval(['youtube']) } })), ['unapproved-send']);
   assert.deepEqual(kinds(project({ lines, files: { 'work/a/approval.json': approval(['fake'], 'c'.repeat(64)) } })), ['unapproved-send']);
   // One finding per action, not one per log line.

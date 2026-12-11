@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
 import { audit } from '../cli/lib/audit.mjs';
 import { formatPacket, logAssist, publishPacket } from '../cli/lib/publish-assist.mjs';
-import { seal } from '../cli/lib/seal.mjs';
 import { TOOLS } from '../cli/lib/sync.mjs';
 
 const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
@@ -19,6 +18,7 @@ const temp = () => temps[temps.push(mkdtempSync(join(tmpdir(), 'sf-assist-'))) -
 after(() => { for (const dir of temps) rmSync(dir, { recursive: true, force: true }); });
 // The real check analyzes the video with ffmpeg; most tests stand in for it.
 const clean = () => ({ errors: [] });
+const sha1 = (text) => createHash('sha1').update(text).digest('hex');
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 
 const PLAN = {
@@ -45,10 +45,10 @@ function setup({ platforms = ['youtube', 'tiktok', 'facebook', 'instagram'], pla
     id: 'demo', video: 'out/video.mp4', videoSha256: sha(video), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'contact sheet', blocking: true }], ...change,
   }));
   qa();
-  const approve = (change = {}) => writeFileSync(join(item, 'approval.json'), JSON.stringify(seal({
+  const approve = (change = {}) => writeFileSync(join(item, 'approval.json'), JSON.stringify({
     id: 'demo', approvedBy: 'Tester', approvedAt: '2027-01-01T00:00:00Z', video: 'out/video.mp4',
-    videoSha256: sha(video), platforms, publishPlanSha256: sha(planText), ...change,
-  }, env)));
+    videoSha1: sha1(video), videoSha256: sha(video), platforms, publishPlanSha256: sha(planText), ...change,
+  }));
   approve();
   return { root, env, item, approve, qa, packet: (network, check = clean) => publishPacket(root, 'demo', network, { env, check }), check: (extra) => extra };
 }
@@ -104,32 +104,30 @@ test('it refuses without a valid approval', () => {
   const { item, packet, env } = setup();
   rmSync(join(item, 'approval.json'));
   assert.throws(() => packet('youtube'), /approval\.json is missing/);
-  // Written by hand: no valid seal.
+  // An approval without the hash of the video is not one "shortforge approve" wrote.
   writeFileSync(join(item, 'approval.json'), JSON.stringify({
     id: 'demo', approvedBy: 'x', approvedAt: '2027-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256: sha('not a real video, just bytes'), platforms: ['youtube'],
   }));
-  assert.throws(() => packet('youtube'), /(cannot be verified|not written by)/);
-  // Another machine's key.
-  writeFileSync(join(item, 'approval.json'), JSON.stringify(seal({
-    id: 'demo', approvedBy: 'x', approvedAt: '2027-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256: sha('not a real video, just bytes'), platforms: ['youtube'],
-  }, { SHORTFORGE_HOME: temp() })));
-  assert.throws(() => packet('youtube'), /not written by "shortforge approve"/);
+  assert.throws(() => packet('youtube'), /approval\.json is not valid/);
   assert.ok(env);
 });
 
 test('it refuses on a hash mismatch, a changed plan, or a network the human did not approve', () => {
   const s = setup({ platforms: ['youtube'] });
   assert.doesNotThrow(() => s.packet('youtube'));
-  assert.throws(() => s.packet('tiktok'), /did not approve tiktok/);
+  assert.throws(() => s.packet('tiktok'), /does not include tiktok/);
   writeFileSync(join(s.item, 'out', 'video.mp4'), 'a different render');
   assert.throws(() => s.packet('youtube'), /hash mismatch/);
   writeFileSync(join(s.item, 'out', 'video.mp4'), 'not a real video, just bytes');
   assert.doesNotThrow(() => s.packet('youtube'));
   writeFileSync(join(s.item, 'publish-plan.json'), JSON.stringify({ ...PLAN, posts: [{ ...PLAN.posts[0], title: 'Changed after approval' }] }));
-  assert.throws(() => s.packet('youtube'), /not the one the human approved/);
+  assert.throws(() => s.packet('youtube'), /not the one the owner approved/);
   const other = setup();
   other.approve({ videoSha256: sha('some other file') });
   assert.throws(() => other.packet('youtube'), /hash mismatch/);
+  const third = setup();
+  third.approve({ videoSha1: '0'.repeat(40) });
+  assert.throws(() => third.packet('youtube'), /hash mismatch/);
   assert.throws(() => publishPacket(other.root, 'demo', 'x', { env: other.env, check: clean }), /needs one of/);
 });
 

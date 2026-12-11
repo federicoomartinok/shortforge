@@ -31,7 +31,7 @@ flowchart TD
   C -- fails --> S
   C -- passes --> Q["Blind QA<br/>blind-qa"]
   Q -- fails --> S
-  Q -- passes --> G2{{"Human gate 2<br/>you run shortforge approve"}}
+  Q -- passes --> G2{{"Human gate 2<br/>you say OK, shortforge approve records it"}}
   G2 -.-> N["Schedule and publish: test network only<br/>then measure"]
 ```
 
@@ -64,7 +64,7 @@ sequenceDiagram
   O->>Q: only the folder with still images of the video
   Q-->>O: review report with evidence
   O->>H: please approve
-  H-->>O: runs shortforge approve for this exact video file
+  H-->>O: says OK to this exact video; the orchestrator runs shortforge approve
 ```
 
 Your approval records a **hash** of the video: a fingerprint of the file. If the
@@ -72,29 +72,28 @@ video changes afterwards, the approval stops counting.
 
 ## Approving a video
 
-Watch the finished video. Then, **in your own terminal** and from your project
-folder, run:
+Watch the finished video. Then tell the orchestrator "OK" for that video. It
+runs, from the project folder:
 
 ```sh
-shortforge approve <id> --platforms youtube,tiktok --by "your name"
+shortforge approve <id> --by "your name"
 ```
 
-It asks you to type a short code (the start of the video's hash) and writes
-`work/<id>/approval.json`. `--platforms` takes `youtube`, `tiktok`, `instagram`
-and `facebook`.
+It writes `work/<id>/approval.json`: who said OK, when, and the **sha1 and sha256
+of the video file** (and of `publish-plan.json`, when there is one). There is no
+key and no terminal prompt. `--platforms` narrows the approval to some of
+`youtube`, `tiktok`, `instagram` and `facebook`; the default is all four.
 
-- The command refuses to run without an interactive terminal, so run it yourself,
-  not through an agent or a pipe.
 - It refuses a silent draft, and any video that does not pass the checks.
-- `shortforge check` rejects an `approval.json` written or changed by hand. The
-  command **seals** the file (signs it) with a key kept in `~/.shortforge/`, or in
-  the folder named by `SHORTFORGE_HOME`.
-- A computer without that key, such as an automatic test server, cannot verify an
-  approval and rejects it.
+- `shortforge check` compares the recorded hashes with `out/video.mp4`: if the
+  video changes after your OK, the approval stops counting and you approve again.
+- `approval.json` is never written by hand: the hook blocks it in the tools that
+  run hooks, and `AGENTS.md` tells agents to run `approve` only right after your
+  OK to that exact video.
 
-**Known gap.** A program running as your own user could read the key, or drive a
-fake terminal, and approve. Agents are told never to do it, and the safety scripts
-block the plain commands in the tools that run them. See
+**Known gap.** Nothing proves who said OK: `approve` trusts the agent that runs
+it, and the approval file is not signed. The hashes only prove it is the same
+video. Keep an eye on what the orchestrator reports. See
 [tool support](support.md#known-gaps).
 
 **Publishing.** Nothing is published without your approval. The one exception: an
@@ -116,7 +115,7 @@ checks the facts, nobody approves it, and it only works with one company's AI.
 ShortForge does the opposite:
 
 - **Sourced facts.** No source, no claim.
-- **You stay in charge.** You approve with a command that you run, for one
+- **You stay in charge.** Nothing moves on without your OK, recorded for one
   exact video ([what that guarantees](#approving-a-video)).
 - **Not tied to one tool.** The instructions are plain text files.
 - **Not tied to one AI model.** Roles ask for a size (`small`, `medium` or

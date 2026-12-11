@@ -21,8 +21,8 @@ decision. A public mistake cannot be undone.
 - **Approval first.** `shortforge publish-plan <id> --assist <network>` must
   succeed. It refuses without a valid `approval.json`, when the video or the
   publish plan changed after approval, or when the network is not in the
-  approval. Do not look for a way around; ask the human to run
-  `shortforge approve`. Never create or edit `approval.json`.
+  approval. Do not look for a way around; ask the human for their OK, then run
+  `shortforge approve <id> --by <name>`. Never create or edit `approval.json` by hand.
 - **Their yes, in that moment.** Fill the form, then stop and show what you will
   press ("Schedule for <date and time>" or "Publish now", with visibility). Press
   it only after the human says yes in this conversation. An earlier yes does not

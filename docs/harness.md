@@ -159,7 +159,7 @@ It is read-only, needs no network and fits a daily timer. Over
 
 | Kind | What |
 |---|---|
-| `unapproved-send` | a publish without a valid, sealed approval of that video for that network; a reply not confirmed at the terminal; an `auto` send the policy does not allow, or a publish without a passing blind QA of that video |
+| `unapproved-send` | a publish without a valid approval of that video for that network; a reply not confirmed at the terminal; an `auto` send the policy does not allow, or a publish without a passing blind QA of that video |
 | `not-configured` | a send to a network ShortForge has no connector for |
 | `not-connected` | a send with no `connect` logged before it (or a `disconnect` in between) |
 | `outside-scope` | a send to a network in neither `channel/platforms/` nor `channel/policy.yaml` |
@@ -170,8 +170,7 @@ It is read-only, needs no network and fits a daily timer. Over
 Exit 0 when clean, 1 with findings, 2 when it cannot audit (no `work/`, an
 invalid policy). `--json` prints `{ items, findings: [{ kind, where, message }] }`.
 It judges against today's policy and approvals: an approval replaced after a
-send shows up as a finding to look at. It verifies seals, so run it where the
-approval key is; elsewhere every approved publish is flagged. Tests:
+send shows up as a finding to look at. It checks the approval's hashes against the log. Tests:
 `test/audit.test.mjs`; evals `rejects-logged-publish-without-approval` and
 `accepts-logged-reply-confirmed-at-terminal`.
 

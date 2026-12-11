@@ -17,7 +17,7 @@ orchestrator saves it unchanged, so the role stays the owner. Within one item,
 | `work/<id>/replies.json` | community | writes drafts after `shortforge comments triage` |
 | `work/<id>/metrics.json` | shortforge | `shortforge metrics import` |
 | `work/<id>/insights.json` | analyst | returns; orchestrator saves |
-| `work/<id>/approval.json` | human | `shortforge approve`, in their own terminal |
+| `work/<id>/approval.json` | human | `shortforge approve`, run after the owner's OK |
 | `work/<id>/schedule.json` | shortforge | `shortforge schedule`, run by the human |
 | `work/<id>/publish-plan.json`, `publication.json` | human | no real network can be connected yet |
 | `work/<id>/out/`, `work/<id>/qa-input/` | shortforge | `shortforge render`, `shortforge qa-prep` |

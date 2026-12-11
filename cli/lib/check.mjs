@@ -7,7 +7,7 @@ import { INVISIBLE, looksLikeInstruction } from './comments.mjs';
 import { actionKey } from './external.mjs';
 import { loadPolicy } from './policy.mjs';
 import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
-import { sealProblem } from './seal.mjs';
+import { sha1 } from './hash.mjs';
 
 const ON_NETWORK = ['uploaded', 'scheduled', 'published'];
 
@@ -207,8 +207,6 @@ function checkApproval(dir, artifacts, fail, env, policy) {
   const uploadsPublic = artifacts['publish-plan']?.posts.some((p) => p.visibility === 'public');
   if (uploadsPublic && !approval) fail('publish-plan.json', 'public visibility without a valid approval.json');
   if (!approval) return;
-  const forged = sealProblem(approval, env);
-  if (forged) fail('approval.json', forged);
   for (const post of artifacts['publish-plan']?.posts ?? []) {
     if (post.visibility === 'public' && !approval.platforms.includes(post.platform)) {
       fail('publish-plan.json', `${post.platform}: public, but not a platform the human approved`);
@@ -220,7 +218,7 @@ function checkApproval(dir, artifacts, fail, env, policy) {
   if (!video.startsWith(resolve(dir) + sep)) fail('approval.json', 'video path leaves the work folder');
   else if (existsSync(video)) {
     const hash = createHash('sha256').update(readFileSync(video)).digest('hex');
-    if (hash !== approval.videoSha256) fail('approval.json', 'video changed after approval (hash mismatch)');
+    if (sha1(readFileSync(video)) !== approval.videoSha1 || hash !== approval.videoSha256) fail('approval.json', 'video changed after approval (hash mismatch)');
   } else if (!publication) fail('approval.json', 'approved video file not found');
   // A failed upload put nothing on the network, so there is no file to compare.
   for (const result of byHand.filter((r) => r.status !== 'failed')) {

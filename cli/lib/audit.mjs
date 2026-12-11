@@ -13,7 +13,6 @@ import { readJson } from './items.mjs';
 import { FOR } from './platforms.mjs';
 import { loadPolicy } from './policy.mjs';
 import { loadValidators } from './schemas.mjs';
-import { sealProblem } from './seal.mjs';
 
 const SENDS = ['upload', 'publish', 'reply'];
 // Lines written before actions had states.
@@ -54,8 +53,6 @@ function approvalProblem(root, line, env, validators) {
   const approval = readJson(join(root, 'work', line.id, 'approval.json'));
   if (!approval) return 'no approval.json';
   if (!validators.approval(approval) || approval.id !== line.id) return 'approval.json is not valid';
-  const forged = sealProblem(approval, env);
-  if (forged) return `approval.json ${forged}`;
   if (!approval.platforms.includes(line.network)) return `the approval does not include ${line.network}`;
   if (line.videoSha256 && approval.videoSha256 !== line.videoSha256) return 'the approval is of another video';
   return null;

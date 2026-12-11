@@ -14,8 +14,8 @@ Make short vertical videos with AI agents, and keep the final say.
 
 - **What it does:** AI agents (assistants that read files and run commands)
   research with sources, write the script and build the video. You pick the idea,
-  and [you approve the video](docs/how-it-works.md#approving-a-video) by running
-  `shortforge approve` and typing a code.
+  and [you approve the video](docs/how-it-works.md#approving-a-video) by saying
+  OK; `shortforge approve` records it with the video's hash.
 - **Who it is for:** people who use an AI coding tool and can type a few commands.
 - **Any tool, any model:** the instructions are plain text files. Ready-made setup
   exists for [some tools](#compatibility) so far.

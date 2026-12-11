@@ -32,12 +32,14 @@ const HELP = `shortforge <command> [--dir <project>]
                               and where each network's connection stands
        [--json]               the same, as JSON (for the connect-network skill)
        [--online]             also check the stored token with one refresh
-  render <id> [--tts silent|kokoro] [--voice <name>]
-                              voice step, then video, sheet, cover, text boxes
+  render <id> [--tts <voice>] [--voice <name>]
+       [--audio <file>]       voice step, then video, sheet, cover, text boxes.
+                              --tts: "silent" or your own (tts/<voice>.mjs);
+                              --audio: your own recording (see docs/voice.md)
   qa-prep <id>                build work/<id>/qa-input/ for blind review
   check                       validate artifacts and rendered video in work/<id>/
-  approve <id> --platforms <list> --by <name>
-                              the human's approval; needs an interactive terminal
+  approve <id> --by <name>    record the owner's OK: writes approval.json with the
+       [--platforms <list>]   hashes of the video (default: all four networks)
   publish-plan <id> --assist <network>
                               print what to copy to publish from the network's
                               own website; refuses without a valid approval.
@@ -98,6 +100,7 @@ async function main() {
       memory: { type: 'string' },
       tts: { type: 'string' },
       voice: { type: 'string' },
+      audio: { type: 'string' },
       model: { type: 'string' },
       platforms: { type: 'string' },
       by: { type: 'string' },
@@ -175,13 +178,13 @@ async function main() {
       return;
     }
     case 'render': {
-      const result = await renderItem(root, id, { tts: values.tts, voice: values.voice });
+      const result = await renderItem(root, id, { tts: values.tts, voice: values.voice, audio: values.audio });
       for (const path of Object.values(result)) console.log(`wrote ${path}`);
       return;
     }
     case 'approve': {
       const platforms = (values.platforms ?? '').split(',').map((p) => p.trim()).filter(Boolean);
-      console.log(`wrote ${await approve(root, id, { platforms, by: values.by })}`);
+      console.log(`wrote ${approve(root, id, { platforms, by: values.by })}`);
       return;
     }
     case 'connect': {

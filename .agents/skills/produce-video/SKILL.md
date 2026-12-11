@@ -18,7 +18,9 @@ State lives in files, so you can stop and resume at any step: read
    wait.
 4. **Script.** Use the `script` skill.
 5. **Render.** Run `shortforge render <id>`. The default voice is silent (a
-   draft). For a real voice use `--tts kokoro` (English, optional install).
+   draft). For a real voice use `--audio <file>` (your own recording) or
+   `--tts <name>` (your own text-to-speech in `tts/<name>.mjs`); see
+   `docs/voice.md`.
 6. **Check and blind QA.** Run `shortforge check`, then `shortforge qa-prep <id>`
    and use the `blind-qa` skill in a fresh context that has not seen the script.
    If it fails, redo only the `unit` each failed check names and keep the rest:
@@ -27,9 +29,10 @@ State lives in files, so you can stop and resume at any step: read
    captions in its `narration` (or the caption layer in `render-plan.json`). Then
    render and run blind QA again; never edit files in `out/`. A QA of an
    earlier render is stale and backs nothing.
-7. **Gate: the human approves** by running
-   `shortforge approve <id> --platforms <list> --by <name>` in their own terminal.
-   Give them the command; never run it or write `approval.json`. Nothing is
+7. **Gate: the human approves.** Ask for their OK to that exact video. Only
+   after they say OK in this conversation, run
+   `shortforge approve <id> --by <name>` with their name. Never write
+   `approval.json` by hand. Nothing is
    published without it. Publishing is not available in this version.
 
 Run `shortforge check` after each step. When a step is done, set `step` in

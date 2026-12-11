@@ -14,7 +14,7 @@ const valid = {
   'render-plan': { width: 1080, height: 1920, fps: 30, voice: { provider: 'silent' }, scenes: [{ scene: 's1', seconds: 3, layers: [{ type: 'background' }] }] },
   'text-boxes': { videoSha256: hash, sourceSha256: hash, width: 1080, height: 1920, boxes: [] },
   'qa-report': { video: 'out/a.mp4', verdict: 'pass', checks: [{ question: 'q', answer: 'yes', evidence: 'e' }] },
-  approval: { approvedBy: 'owner', approvedAt: at, video: 'out/a.mp4', videoSha256: hash, platforms: ['tiktok'] },
+  approval: { approvedBy: 'owner', approvedAt: at, video: 'out/a.mp4', videoSha1: hash.slice(0, 40), videoSha256: hash, platforms: ['tiktok'] },
   'publish-plan': { posts: [{ platform: 'youtube', title: 't', visibility: 'private' }] },
   publication: { results: [{ platform: 'youtube', status: 'uploaded', at, videoSha256: hash }] },
   metrics: { snapshots: [{ platform: 'youtube', takenAt: at, views: 1 }] },

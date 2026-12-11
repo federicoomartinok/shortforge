@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "approval",
-  "description": "Written by \"shortforge approve\", run by a human. Valid for exactly one video file.",
+  "description": "Written by \"shortforge approve\" after the owner says OK. Valid for exactly one video file: it records the hashes of that file.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -9,6 +9,7 @@
     "approvedBy",
     "approvedAt",
     "video",
+    "videoSha1",
     "videoSha256",
     "platforms"
   ],
@@ -30,6 +31,10 @@
       "type": "string",
       "minLength": 1
     },
+    "videoSha1": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
     "videoSha256": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
@@ -47,18 +52,14 @@
       },
       "minItems": 1
     },
+    "notes": {
+      "type": "string",
+      "minLength": 1
+    },
     "publishPlanSha256": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$",
       "description": "SHA-256 of publish-plan.json when it was approved: the texts sent with the video."
-    },
-    "seal": {
-      "type": "string",
-      "pattern": "^[a-f0-9]{64}$"
-    },
-    "notes": {
-      "type": "string",
-      "minLength": 1
     }
   }
 }
