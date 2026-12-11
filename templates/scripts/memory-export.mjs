@@ -9,7 +9,11 @@
 //
 // A subagent's transcript (a "subagents" folder beside the session file) is saved
 // too and linked from its parent. Passwords, tokens and keys are replaced by
-// "[redacted]". memory/conversations/ is in .gitignore: chats can hold private
+// "[redacted]" on a best-effort basis (PEM private keys, JWTs, github_pat_/ghp_/
+// ghs_ and sk- tokens, ya29. and 1// Google tokens, AKIA and AIza keys, Bearer
+// values, passwords in URLs, and name=value or "name": "value" where the name
+// contains token, secret, password, api key, access key or private key).
+// Anything else, such as a secret in plain prose, is not caught. memory/conversations/ is in .gitignore: chats can hold private
 // text, so they stay on this computer. A hook must never stop an agent, so
 // this script never exits with an error in hook mode.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,10 +23,18 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'memory', 'conversations');
 
+const NAME = '[A-Za-z0-9_-]*(?:token|secret|password|passwd|passphrase|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|credential)[A-Za-z0-9_-]*';
 const SECRETS = [
-  [/\b(?:sk|pk|ghp|gho|xox[baprs])[-_][A-Za-z0-9_-]{16,}/g, '[redacted]'],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|$)/g, '[redacted]'],
+  [/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g, '[redacted]'],
+  [/\b(?:github_pat|gh[pousr]|sk|pk|xox[baprs])[-_][A-Za-z0-9_-]{16,}/g, '[redacted]'],
+  [/\bya29\.[A-Za-z0-9._-]{16,}/g, '[redacted]'],
+  [/(?<![A-Za-z0-9/])1\/\/[A-Za-z0-9._-]{20,}/g, '[redacted]'],
+  [/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, '[redacted]'],
+  [/\bAIza[A-Za-z0-9_-]{30,}/g, '[redacted]'],
   [/\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/gi, 'Bearer [redacted]'],
-  [/\b(client_secret|api[_-]?key|password|passwd|token|secret)(["']?\s*[:=]\s*["']?)[^\s"',}]{6,}/gi, '$1$2[redacted]'],
+  [/(:\/\/[^\s:/@]+:)[^\s@/]+@/g, '$1[redacted]@'],
+  [new RegExp(String.raw`(${NAME}|[?&]key)(["']?\s*[:=]\s*["']?)[^\s"',}&]{6,}`, 'gi'), '$1$2[redacted]'],
 ];
 export const redact = (text) => SECRETS.reduce((t, [re, to]) => t.replace(re, to), text);
 

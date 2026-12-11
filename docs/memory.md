@@ -42,6 +42,6 @@ A plain `shortforge init` creates a simple `memory/` folder without links.
 In Claude Code, `shortforge sync` adds two hooks (PreCompact and SessionEnd) that
 run `scripts/memory-export.mjs`. It saves each chat, and each subagent it
 launched, as Markdown in `memory/conversations/`, so nothing is lost when a chat
-is shortened or closed. Passwords and tokens are blanked. The folder is in
+is shortened or closed. Known secret shapes are blanked as `[redacted]`: private-key blocks, JWTs, GitHub, OpenAI-style, Google and AWS keys and tokens, Bearer values, passwords inside URLs, and any `token`, `secret`, `password`, `api_key`, `access_key` or `private_key` value written as `name=value` or `"name": "value"`. It is best effort: a secret in plain prose is not caught. The folder is in
 `.gitignore`, because chats can hold private text. Notes for decisions stay in
 `decisions.md`, which is append-only ([practices](practices.md)).

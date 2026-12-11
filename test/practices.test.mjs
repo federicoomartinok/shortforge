@@ -244,3 +244,35 @@ test('roles: pre-qa is cheap and read-only, social-manager writes only the queue
   assert.match(roles.get('orchestrator').body, /only role that talks to the human/);
   assert.ok(roles.has('analyst') && roles.has('community'), 'nothing was removed');
 });
+
+// Every secret shape is built from pieces so the privacy scanner does not read a stand-in as a real one.
+test('memory-export: redact blanks each known secret shape', async () => {
+  const p = project();
+  const { redact } = await load(p, 'scripts/memory-export.mjs');
+  const j = (...a) => a.join('');
+  const body = 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4';
+  const cases = {
+    'access_token=': j('access_token=', body),
+    'refresh_token json': j('{"refresh_token": "', body, '"}'),
+    'AWS_SECRET_ACCESS_KEY': j('AWS_SECRET_ACCESS_KEY=', body),
+    'ya29': j('token is ya29', '.', body),
+    '1// refresh': j('got 1/', '/', body, 'xyz'),
+    'github_pat_': j('github_pat', '_', body, body),
+    'ghs_': j('ghs', '_', body),
+    'AKIA': j('AKIA', 'ABCDEFGHIJKLMNOP'),
+    'AIza': j('AIza', 'SyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p'),
+    'JWT': j('eyJhbGciOiJIUzI1NiJ9', '.', 'eyJzdWIiOiIxMjM0NTYifQ', '.', 'SflKxwRJSMeKKF2QT4fwpM'),
+    'PEM': j('-----BEGIN ', 'PRIVATE KEY-----\nMIIEvQIBADANBgkq\nhkiG9w0BAQEFAASC\n-----END ', 'PRIVATE KEY-----'),
+    'PEM RSA': j('-----BEGIN RSA ', 'PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END RSA ', 'PRIVATE KEY-----'),
+    'url password': j('https://user:', 'hunter2hunter2', '@example.com/x'),
+    'url key': j('https://api.example.com/v1?key=', body),
+    'Bearer': j('Authorization: Bearer ', body),
+  };
+  for (const [name, text] of Object.entries(cases)) {
+    const out = redact(`before ${text} after`);
+    assert.match(out, /\[redacted\]/, name);
+    assert.doesNotMatch(out, /A1b2C3d4E5f6|MIIEvQ|hunter2|SflKxw|ABCDEFGHIJKLMNOP|hkiG9w0/, name);
+  }
+  assert.equal(redact('a normal sentence about tokens and keys'), 'a normal sentence about tokens and keys');
+  assert.equal(redact('see https://example.com/a/b'), 'see https://example.com/a/b');
+});
