@@ -18,8 +18,12 @@ const EDITORS = /^(?:vi|vim|nvim|ex|rvim|gvim|nano|pico|micro|ed|emacs|joe|mcedi
 // Only read: they open the file without writing it (`vim -R` and friends too).
 const READ_ONLY_EDITORS = /^(?:view|rview|gview|rgview)$/;
 const VI_FAMILY = /^(?:vi|vim|nvim|ex|gvim|vimdiff|gvimdiff)$/;
-// Options that run commands or scripts (-c, +cmd, --cmd, -s, -S, -es, nvim -l): a read-only editor with one can write.
-const EDITOR_COMMAND_OPTION = /^(?:-[a-zA-Z]*[csSl]|--cmd|\+.)/;
+// Options that run commands or scripts (-c, +cmd, --cmd, -s, -S, -es, nvim -l) or write somewhere
+// (-w, -W, -V, -i, --remote-send): a read-only editor with one is judged as a normal editor.
+// `+5` and `+/text` only move the cursor; a `|` or newline after the search chains another ex command.
+const EDITOR_COMMAND_OPTION = /^(?:-[a-zA-Z]*[csSlwWVi]|--cmd|--remote|\+(?!\d*$|\/[^|\n]*$).)/;
+// What an ex command that writes names: :w file, :w! file, :w >> file, :sav file, :up file, :wq file, :x file.
+const EX_WRITE = /^(?:w|wr|wri|writ|write|wq|x|xi|xit|exi|exit|sav|save|savea|saveas|up|upd|upda|updat|update)(?![a-zA-Z])!?\s*(?:>>\s*)?([^\s!>].*)$/;
 const CD = /^(?:cd|chdir|pushd|popd|set-location|sl|push-location|pop-location)$/;
 const SHELLS = /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd)$/;
 const EVALS = /^(?:eval|iex|invoke-expression)$/;
@@ -80,6 +84,22 @@ function remove(word, cwds) {
 
 // A word that is about to be written. An unknown folder is let through only when
 // the file name is plain and cannot be one of the protected ones.
+// The ex commands an editor is told to run (-c, --cmd, +cmd) may write on another file.
+function exWrites(args, cwds) {
+  const commands = [];
+  args.forEach((arg, i) => {
+    let m;
+    if ((m = /^-[a-zA-Z]*?c(.*)$/.exec(arg))) commands.push(m[1] || args[i + 1] || '');
+    else if (arg === '--cmd') commands.push(args[i + 1] || '');
+    else if ((m = /^\+(.+)$/.exec(arg))) commands.push(m[1]);
+  });
+  for (const command of commands) for (const part of command.split(/[|\n]/)) {
+    const ex = part.replace(/^[:\s]*(?:[\d.,;%$+-]|'.|\/[^/]*\/)*\s*/, '');
+    const m = EX_WRITE.exec(ex);
+    if (m) write(m[1].trim().replace(/^(['"])(.*)$/, '$2'), cwds);
+  }
+}
+
 function write(word, cwds) {
   if (!word || NULL_DEVICE.test(word) || PS_DRIVE.test(word)) return;
   let paths;
@@ -629,7 +649,10 @@ function typing(name, args, cwds, context) {
   // Each word alone, every tail of the line, and the words run together.
   // The key that ends the line ("Enter") is not part of what is typed.
   const typed = words.slice(0, words.findLastIndex((word) => !/^(?:Enter|C-m|C-j|KPEnter)$/.test(word)) + 1);
-  const texts = new Set([typed.join(''), ...typed.map((_, at) => typed.slice(at).join('')), ...words, ...words.map((_, at) => words.slice(at).join(' '))]);
+  // The inner quotes kept, so a `|` inside them is not taken for a pipe.
+  const quoted = args.map((arg) => unquoted(arg));
+  const last = quoted.findLastIndex((word) => !/^(?:Enter|C-m|C-j|KPEnter)$/.test(word)) + 1;
+  const texts = new Set([quoted.slice(0, last).join(' '), ...quoted.slice(0, last).map((_, at) => quoted.slice(at, last).join(' ')), typed.join(''), ...typed.map((_, at) => typed.slice(at).join('')), ...words, ...words.map((_, at) => words.slice(at).join(' '))]);
   for (const text of texts) {
     try {
       script(text, cwds, context, false);
@@ -701,7 +724,10 @@ function command(words, cwds, context) {
   else if (COPY.test(name)) copying(name, args, cwds);
   else if (WRITE.test(name)) writing(name, args, cwds);
   else if ((READ_ONLY_EDITORS.test(name) || (VI_FAMILY.test(name) && args.some((arg) => /^-[a-zA-Z]*R/.test(arg)))) && !args.some((arg) => EDITOR_COMMAND_OPTION.test(arg))) { /* opened to read, runs nothing */ }
-  else if (EDITORS.test(name) || READ_ONLY_EDITORS.test(name)) for (const arg of args) { if (!arg.startsWith('-') && !arg.startsWith('+')) write(arg, cwds); }
+  else if (EDITORS.test(name) || READ_ONLY_EDITORS.test(name)) {
+    for (const arg of args) { if (!arg.startsWith('-') && !arg.startsWith('+')) write(arg, cwds); }
+    exWrites(args, cwds);
+  }
   else if ((name === 'sed' || name === 'perl') && args.some((arg) => /^-[a-zA-Z]*i|^--in-place/.test(arg))) for (const arg of args) { if (!arg.startsWith('-')) write(arg, cwds); }
   else if (name === 'dd') for (const arg of args) { if (arg.startsWith('of=')) write(arg.slice(3), cwds); }
   // They overwrite or delete what is under the folder they are aimed at, and what
