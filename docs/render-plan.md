@@ -23,6 +23,10 @@ from the plan: the same plan gives the same frames.
 | `note` | The scene's `note`, a footnote at the bottom of the safe area | `animate`, `delay` |
 | `image` | A licensed image | `asset` (required, with `<asset>.license.json`) |
 
+`note` and `caption` text is never drawn smaller than 2% of the frame height
+(38 px of 1920): text that does not fit at that size makes `render` ask you to shorten it, and `check` refuses a
+render with smaller text. `render-plan.json` has no setting for it.
+
 Scenes with space layers center their text on the frame, as far
 as the safe area allows.
 

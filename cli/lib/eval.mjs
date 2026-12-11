@@ -73,7 +73,7 @@ function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, voice = 'f
     sourceSha256: fingerprint(plan, script, project),
     boxes: [
       { scene: 's1', kind: 'text', text: scene.onScreen, x: 300, y: 600, width: 400, height: 140 },
-      { scene: 's1', kind: 'caption', text: scene.narration, x: 200, y: captionY, width: 600, height: 100 },
+      { scene: 's1', kind: 'caption', size: 40, text: scene.narration, x: 200, y: captionY, width: 600, height: 100 },
     ],
   });
   save('script.json', editAfterRender ? { ...script, scenes: [{ ...scene, narration: editAfterRender }] } : script);

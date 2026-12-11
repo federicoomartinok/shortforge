@@ -72,8 +72,16 @@ shortforge render glass-rain --dir examples/demo-channel --tts kokoro
   own buttons and captions do not cover. The margins are in
   `channel/platforms/*.json`. They are estimates, so adjust them to what the apps
   show today;
+- that credits (`note`) and captions are at least 2% of the frame height (38 px of
+  1920), so they stay legible when the video is shown small. The render records
+  each text's size in `out/textBoxes.json`;
 - that the script, the settings and the images have not changed since the video
   was built.
+
+A video rendered before the size was recorded fails `check` ("of unknown size"),
+and so does one with smaller text. Both block `shortforge approve` and
+`schedule run`: run `shortforge render` again, then approve again, because the
+approval is for the exact video.
 
 ## Commands
 
