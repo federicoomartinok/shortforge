@@ -11,12 +11,18 @@ GlobalFonts.registerFromPath(fileURLToPath(new URL('./fonts/Inter-Variable.ttf',
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
 const MARGIN = 24;
+/**
+ * Smallest font size (px) for a credit or a caption: 2% of the frame height.
+ * At README width (~300 px, a 0.28 scale) that is still about 10 px tall.
+ * `check` verifies it on the rendered boxes.
+ */
+export const MIN_TEXT = Math.round(HEIGHT * 0.02);
 const STYLE = {
   text: { weight: 800, max: 112, min: 40, lines: 4, color: '#ffd166' },
   label: { weight: 600, max: 36, min: 28, lines: 1, color: '#67e8f9', spacing: 12 },
-  note: { weight: 500, max: 32, min: 26, lines: 1, color: 'rgba(255,255,255,0.6)' },
-  line: { weight: 500, max: 50, min: 36, lines: 1, color: 'rgba(255,255,255,0.82)' },
-  caption: { weight: 600, max: 60, min: 34, lines: 3, color: '#ffffff', plate: 'rgba(0,0,0,0.55)', padding: 28 },
+  note: { weight: 500, max: 40, min: MIN_TEXT, lines: 1, color: 'rgba(255,255,255,0.6)' },
+  line: { weight: 500, max: 50, min: MIN_TEXT, lines: 1, color: 'rgba(255,255,255,0.82)' },
+  caption: { weight: 600, max: 60, min: MIN_TEXT, lines: 3, color: '#ffffff', plate: 'rgba(0,0,0,0.55)', padding: 28 },
 };
 
 /** Safe margins as a rectangle. */
