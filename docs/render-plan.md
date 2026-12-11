@@ -25,7 +25,9 @@ from the plan: the same plan gives the same frames.
 
 `note` and `caption` text is never drawn smaller than 2% of the frame height
 (38 px of 1920): text that does not fit at that size makes `render` ask you to shorten it, and `check` refuses a
-render with smaller text. `render-plan.json` has no setting for it.
+render with smaller text. A `size` is a largest size, not a smallest: below 38 on a
+`caption` or `note`, `render` stops with the same "shorten it" message even for a
+short text, so leave `size` at 38 or more.
 
 Scenes with space layers center their text on the frame, as far
 as the safe area allows.
