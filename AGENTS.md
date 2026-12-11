@@ -55,6 +55,14 @@ are guardrails, not a security boundary.
    a permanent rule: a lesson has a review date and is retired when newer
    evidence disagrees.
    Control: none.
+10. **Never weaken a test to get green.** Do not edit, delete, skip or hollow out
+    a test (an always-true assert, a hardcoded expected value, a `skip`, an
+    excluded case) so a failing run passes. Fix the code. If the test itself is
+    wrong, change it in its own change, with the reason. Weakened tests make
+    every later green meaningless.
+    Control: none. CI only flags a pull request that touches `test/` or `evals/` without a
+    "Test changes" section in its description (`scripts/check-test-changes.mjs`);
+    it cannot tell a weakened test from a fixed one, so the reviewer reads those.
 
 ## Flow
 

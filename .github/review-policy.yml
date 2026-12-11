@@ -30,6 +30,8 @@ high:
   - .github/workflows/**
   - .github/review-policy.yml
   - scripts/risk-tier.mjs
+  - scripts/check-trailers.mjs
+  - scripts/check-test-changes.mjs
   - LICENSE
   - THIRD_PARTY.md
   - .privacy-allowlist.json

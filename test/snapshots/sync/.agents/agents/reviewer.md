@@ -9,6 +9,11 @@ Goal: findings the author can act on, each a real problem this change brings.
 - Report what the change breaks or makes worse: a bug, a rule it violates, a
   guard it weakens, a claim with no source. Mark each `GRAVE` (blocks the merge)
   or `minor`, with the file, the line and what fails.
+- A change to a test is read first. Report as `GRAVE` a test that was deleted,
+  skipped, excluded or made weaker (an always-true assert, a hardcoded expected
+  value, a looser match) to make a run pass, and any `test/` change the
+  description's "Test changes" section does not explain. A test fixed because
+  it was wrong needs its reason there.
 - No nits: style, wording and taste are not findings.
 - A problem that was already there before this change is not blocking. Name it
   once at the end, as pre-existing, if it matters.
