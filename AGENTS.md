@@ -60,7 +60,7 @@ are guardrails, not a security boundary.
     excluded case) so a failing run passes. Fix the code. If the test itself is
     wrong, change it in its own change, with the reason. Weakened tests make
     every later green meaningless.
-    Control: none. CI only flags a pull request that touches `test/` without a
+    Control: none. CI only flags a pull request that touches `test/` or `evals/` without a
     "Test changes" section in its description (`scripts/check-test-changes.mjs`);
     it cannot tell a weakened test from a fixed one, so the reviewer reads those.
 

@@ -35,7 +35,7 @@ flowchart LR
 ### Tests
 
 Never edit, delete, skip or weaken a test to make a run pass: fix the code. If a
-test is wrong, change it with the reason. A pull request that touches `test/`
+test is wrong, change it with the reason. A pull request that touches `test/` or `evals/`
 must have a "Test changes" section in its description (the template has one);
 CI's `privacy-scan` job fails without it. It cannot tell a weakened test from a
 fixed one, so the reviewer reads every test change.
