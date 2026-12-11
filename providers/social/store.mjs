@@ -36,7 +36,7 @@ export function tokenStore({ env = process.env, projectDir = '.', keyring = syst
   const list = (network, present) => {
     const others = listed().filter((n) => n !== network);
     mkdirSync(home, { recursive: true, mode: 0o700 });
-    writeFileSync(listFile, JSON.stringify(present ? [...others, network] : others));
+    writeFileSync(listFile, JSON.stringify(present ? [...others, network] : others), { mode: 0o600 });
   };
 
   const chain = async () => {
