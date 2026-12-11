@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { SILENCE_LUFS, TARGET_LUFS } from '../../engine/audio.mjs';
 import { binary, probe } from '../../engine/ffmpeg.mjs';
 import { fingerprint } from '../../engine/fingerprint.mjs';
+import { MIN_TEXT } from '../../engine/draw.mjs';
 import { inside } from '../../engine/index.mjs';
 import { selectProfile } from './platforms.mjs';
 
@@ -131,6 +132,10 @@ function checkBoxes(boxes, id, profile, artifacts, fail) {
   if (boxes.id !== id) report(`id "${boxes.id}" does not match folder "${id}"`);
   const { top, right, bottom, left } = profile.safeArea;
   for (const box of boxes.boxes) {
+    // Credits and captions must stay legible when the video is shown small.
+    if ((box.kind === 'note' || box.kind === 'caption') && !(box.size >= MIN_TEXT)) {
+      report(`${box.kind} "${box.text}" is ${box.size ? `${box.size}px` : 'of unknown size'}, under the minimum of ${MIN_TEXT}px (2% of the frame height): render again`);
+    }
     if (box.x < left || box.y < top || box.x + box.width > boxes.width - right || box.y + box.height > boxes.height - bottom) {
       report(`${box.kind} "${box.text}" is outside the safe area of ${profile.name}`);
     }

@@ -152,7 +152,7 @@ export async function render(plan, context) {
     width: WIDTH,
     height: HEIGHT,
     boxes: scenes.flatMap((s) => s.blocks.map((b) => ({
-      scene: s.id, kind: b.kind, text: b.text, x: b.x, y: b.y, width: b.width, height: b.height,
+      scene: s.id, kind: b.kind, size: b.size, text: b.text, x: b.x, y: b.y, width: b.width, height: b.height,
       start: round(b.start), end: round(b.end),
     }))),
   }, null, 2)}\n`);
