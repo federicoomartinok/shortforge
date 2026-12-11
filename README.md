@@ -77,7 +77,9 @@ tool expects.
 
 A change to ShortForge is prepared on a **branch** (a separate copy) and proposed
 as a **pull request**. Automatic checks (**CI**, one per name in its box) and a
-review come before the **merge** into the main version.
+review come before the **merge** into the main version. Agents never edit,
+skip or weaken a test to get a green run; a pull request that touches `test/`
+must explain it in a "Test changes" section.
 
 <img src="assets/diagrams/pr-cycle.svg" alt="A change goes from a branch to a pull request, automatic checks, a review, at most two rounds of fixes, and merge." width="720">
 

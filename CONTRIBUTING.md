@@ -32,6 +32,14 @@ flowchart LR
   RV -- no --> M["Merge"]
 ```
 
+### Tests
+
+Never edit, delete, skip or weaken a test to make a run pass: fix the code. If a
+test is wrong, change it with the reason. A pull request that touches `test/`
+must have a "Test changes" section in its description (the template has one);
+CI's `privacy-scan` job fails without it. It cannot tell a weakened test from a
+fixed one, so the reviewer reads every test change.
+
 ### Risk tiers
 
 CI's `risk-label` job classifies each pull request by the paths it changes,
