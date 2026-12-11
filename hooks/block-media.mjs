@@ -10,10 +10,22 @@ const RULES = [
   new RegExp(`${COMMAND}(?:["']?(?:[^\\s"';&|]*[\\\\/])?)(?:${PLAYERS})(?:\\.exe)?["']?(?=\\s|$|[;&|)])`, 'i'),
   new RegExp(`${COMMAND}(?:start|open|xdg-open|explorer(?:\\.exe)?|Invoke-Item|ii|Start-Process)\\s[^;&|\\n]*${MEDIA}`, 'i'),
   /Media\.SoundPlayer|System\.Speech|SpeechSynthesizer|(?:^|[;&|]\s*)say\s+["']/i,
+  // Opening a file through the shell's own handler, from a script or rundll32.
+  /\bstartfile\s*\(|\brundll32(?:\.exe)?\b[^;&|\n]*(?:FileProtocolHandler|ShellExec_RunDLL)/i,
+  // ffmpeg writing to a sound card or a window is playing.
+  /\bffmpeg(?:\.exe)?["']?\s[^;&|\n]*-f\s+(?:sdl2?|opengl|xv|caca|audiotoolbox|alsa|pulse|oss)\b/i,
 ];
 
+// What a shell is handed with -c, /c or -Command is a command line of its own.
+const INNER = /(?:^|\s)(?:-[A-Za-z]*c|-command|\/[ck])\s+(?:(["'])([\s\S]*?)\1|([^\n]*))/gi;
+function lines(command) {
+  const found = [command];
+  for (const match of command.matchAll(INNER)) found.push(match[2] ?? match[3]);
+  return found;
+}
+
 export function check({ event, command = '' }) {
-  if (event === 'pre-shell' && RULES.some((re) => re.test(command))) {
+  if (event === 'pre-shell' && lines(command).some((line) => RULES.some((re) => re.test(line)))) {
     return block('Playing audio or video on this computer is not allowed. Inspect the file with ffprobe or a contact sheet.');
   }
   return ALLOW;

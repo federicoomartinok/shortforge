@@ -1,0 +1,13 @@
+# Keeps the pinned actions and the npm dependencies current. Each update is a
+# pull request like any other: CI runs, and a person merges.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

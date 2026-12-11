@@ -207,6 +207,35 @@ function matching(root, patterns, cwds, anyCase) {
   }
 }
 
+// "tar -t" and "unzip -l" only list.
+const listingArchive = (name, args) => (name === 'tar' || name === 'bsdtar'
+  ? args.some((arg) => /^-[a-zA-Z]*t/.test(arg) || arg === '--list') && !args.some((arg) => /^-[a-zA-Z]*x|^--extract|^--get/.test(arg))
+  : args.some((arg) => /^-[a-zA-Z]*[lvZ]$/.test(arg) && name === 'unzip') || (/^7z/.test(name) && /^[lt]$/.test(args[0] ?? '')));
+
+function extracting(name, args, cwds, context) {
+  if (name === 'rsync') {
+    const words = args.filter((arg) => !arg.startsWith('-'));
+    const deleting = args.some((arg) => /^--(?:delete|remove-source-files|del)/.test(arg));
+    const destination = words.at(-1);
+    if (destination && !/^[w.-]+@?[w.-]*:/.test(destination)) {
+      if (deleting) remove(destination, cwds);
+      else write(destination, cwds);
+    }
+    if (args.some((arg) => /^--remove-source-files/.test(arg))) for (const source of words.slice(0, -1)) remove(source, cwds);
+    return;
+  }
+  // Where the files land: -C, --directory, -d, -o<dir>; otherwise right here.
+  const targetsOf = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (/^(?:-C|--directory|-d)$/.test(arg)) targetsOf.push(args[i + 1]);
+    else if (/^--directory=/.test(arg)) targetsOf.push(arg.slice(12));
+    else if (/^-o./.test(arg) && /^7z/.test(name)) targetsOf.push(arg.slice(2));
+    else if (/^-[a-zA-Z]*C.+/.test(arg) && name !== 'unzip' && !/^-[a-zA-Z]*[Cc]$/.test(arg)) targetsOf.push(arg.replace(/^-[a-zA-Z]*C/, ''));
+  }
+  for (const folder of targetsOf.length ? targetsOf : ['.']) remove(folder, cwds);
+}
+
 function finding(args, cwds, context) {
   let i = 0;
   while (/^-[HLP]$/.test(args[i] ?? '')) i += 1;
@@ -278,6 +307,11 @@ function git(args, cwds, context) {
   if (verb === 'rm' && !has('--cached') && !has('--dry-run', 'n')) removing('git rm', ['--', ...paths], where, context.piped);
   if (verb === 'mv' && !has('--dry-run', 'n')) moving('git mv', ['--', ...paths], where, context.piped);
   if (verb === 'clean' && !has('--dry-run', 'n')) for (const path of paths.length ? paths : ['.']) remove(path, where);
+  // Sets untracked (or ignored) files aside, which is where an approval or a log lives.
+  if (verb === 'stash' && (has('--include-untracked', 'u') || has('--all', 'a')) && !/^(?:list|show|apply|branch|drop|clear)$/.test(rest[0] ?? '')) {
+    const named = paths.filter((path, at) => !(at === 0 && rest[0] === path && /^(?:push|save)$/.test(path)));
+    for (const path of named.length ? named : ['.']) remove(path, where);
+  }
 }
 
 // A script handed to another shell is read too, one level deep.
@@ -633,6 +667,10 @@ function command(words, cwds, context) {
   else if (WRITE.test(name)) writing(name, args, cwds);
   else if ((name === 'sed' || name === 'perl') && args.some((arg) => /^-[a-zA-Z]*i|^--in-place/.test(arg))) for (const arg of args) { if (!arg.startsWith('-')) write(arg, cwds); }
   else if (name === 'dd') for (const arg of args) { if (arg.startsWith('of=')) write(arg.slice(3), cwds); }
+  // They overwrite or delete what is under the folder they are aimed at, and what
+  // an archive holds is not known: judged like a removal of that folder.
+  else if (name === 'rsync' || (/^(?:tar|bsdtar|unzip|7z|7za|7zr)$/.test(name) && !listingArchive(name, args))) extracting(name, args, cwds, context);
+  else if (name === 'awk' || name === 'gawk') { if (args.some((arg) => /^-i$|^--(?:in-?place|include)/.test(arg)) && args.includes('inplace')) for (const arg of args) { if (!arg.startsWith('-') && arg !== 'inplace') write(arg, cwds); } }
   else if (name === 'ffmpeg') {
     const output = args.filter((arg) => arg !== '-y' && arg !== '-n').at(-1);
     if (output && output !== '-') write(output, cwds);

@@ -12,16 +12,17 @@ jobs:
   tests:
     name: tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       # FFmpeg is not bundled.
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run check
       - name: README diagrams match their specs
@@ -30,12 +31,13 @@ jobs:
   privacy-scan:
     name: privacy-scan
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0 # the trailer check needs the whole base..head range
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       # CI has no private deny list: generic patterns only.
@@ -69,14 +71,15 @@ jobs:
   sync-check:
     name: sync-check
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: init and sync for every tool in an empty folder
         run: |
           node cli/index.mjs init --dir "$RUNNER_TEMP/project" --tool all
@@ -88,37 +91,39 @@ jobs:
   evals:
     name: evals
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       # FFmpeg is not bundled.
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: node cli/index.mjs eval --offline
 
   render:
     name: render
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       # FFmpeg is not bundled.
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # Silent voice: no model, no keys. The committed demo in assets/demo is voiced
       # and made locally, so it is not compared here.
       - run: npm run demo
       - run: npm run check
       - run: node cli/index.mjs qa-prep glass-rain --dir examples/demo-channel
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: demo-video
           path: |
@@ -138,15 +143,16 @@ jobs:
     name: risk-label
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: risk tier (advisory)
