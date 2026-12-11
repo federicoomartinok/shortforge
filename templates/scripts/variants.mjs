@@ -6,6 +6,9 @@
 //   short   <id>_short.mp4   a shorter cut (TikTok)
 // and the text for each network. The sha1 says which exact file was approved:
 // if a file changes afterwards, `check` fails and the video needs approval again.
+// It is sha1 on purpose: it only detects that a file of this channel changed, it
+// is not a signature (approval.json is what authorizes, and it uses sha256), and
+// channels that already run this flow store sha1 in their variants.json.
 //
 //   node scripts/variants.mjs write <folder>   fills in each sha1
 //   node scripts/variants.mjs check <folder>   lists what is missing or changed

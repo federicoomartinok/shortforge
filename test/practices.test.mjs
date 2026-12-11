@@ -276,3 +276,71 @@ test('memory-export: redact blanks each known secret shape', async () => {
   assert.equal(redact('a normal sentence about tokens and keys'), 'a normal sentence about tokens and keys');
   assert.equal(redact('see https://example.com/a/b'), 'see https://example.com/a/b');
 });
+
+test('memory-export: redact stays linear on long runs, so the hook is never cut by a timeout', async () => {
+  const p = project();
+  const { redact } = await load(p, 'scripts/memory-export.mjs');
+  const inputs = {
+    'letters': 'a'.repeat(64000),
+    'token repeated': 'token'.repeat(16000),
+    'token_ repeated': 'token_'.repeat(16000),
+    'secret= repeated': 'secret='.repeat(10000),
+    'api_key repeated': 'api_key'.repeat(10000),
+    'underscores': '_'.repeat(64000),
+    'BEGIN without END': ['-----BEGIN ', 'PRIVATE KEY-----'].join('').repeat(3000),
+    'urls': '://a'.repeat(20000),
+  };
+  for (const [name, text] of Object.entries(inputs)) {
+    const start = process.hrtime.bigint();
+    redact(text);
+    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    assert.ok(ms < 1000, `${name}: ${Math.round(ms)} ms`);
+  }
+  assert.equal(redact('AWS_SECRET_ACCESS_KEY=A1b2C3d4E5f6G7h8'), 'AWS_SECRET_ACCESS_KEY=[redacted]');
+});
+
+test('decisions: relative paths, a cd and .. reach the same file, and are blocked', () => {
+  const shell = (command) => decisions({ event: 'pre-shell', cwd: dir, command }).decision;
+  for (const c of [
+    'cd memory && rm decisions.md', 'cd memory && echo x > decisions.md', 'cd memory; mv decisions.md old.md',
+    '(cd memory && sed -i s/a/b/ decisions.md)', 'pushd memory; truncate -s 0 decisions.md', 'Set-Location memory; Set-Content decisions.md x',
+    'rm ./memory/decisions.md', 'rm memory/../memory/decisions.md', 'rm memory//decisions.md', 'cd templates && rm ../memory/decisions.md',
+    `rm ${join(dir, 'memory', 'decisions.md').split(String.fromCharCode(92)).join('/')}`,
+  ]) assert.equal(shell(c), 'block', c);
+  for (const p of ['memory/../memory/decisions.md', './memory/decisions.md', join(dir, 'memory', 'decisions.md')]) {
+    assert.equal(decisions(write({ paths: [p], content: 'gone' })).decision, 'block', p);
+    assert.equal(decisions(write({ paths: [p], deletes: true })).decision, 'block', p);
+  }
+  const moved = '*** Begin Patch\n*** Update File: notes.md\n*** Move to: memory/decisions.md\n+x\n*** End Patch';
+  assert.equal(decisions(write({ paths: ['notes.md'], patch: moved })).decision, 'block');
+});
+
+test('decisions: only memory/decisions.md is guarded, not other files with that name', () => {
+  const shell = (command) => decisions({ event: 'pre-shell', cwd: dir, command }).decision;
+  for (const c of [
+    'rm templates/memory/decisions.md', 'echo x > evals/cases/decisions.md', 'rm decisions.md', 'cd templates && rm decisions.md',
+    'cd memory && echo x >> decisions.md', 'cd memory && cat decisions.md', 'rm other/memory/decisions.md',
+  ]) assert.equal(shell(c), 'allow', c);
+  mkdirSync(join(dir, 'evals', 'cases'), { recursive: true });
+  writeFileSync(join(dir, 'evals', 'cases', 'decisions.md'), 'old\n');
+  assert.equal(decisions({ event: 'pre-write', cwd: dir, paths: ['evals/cases/decisions.md'], content: 'new\n' }).decision, 'allow');
+  assert.equal(decisions({ event: 'pre-write', cwd: dir, paths: ['evals/cases/decisions.md'], deletes: true }).decision, 'allow');
+});
+
+test('decisions: changing the middle of an old line is blocked, adding after it is not', () => {
+  const edit = (old, text) => decisions(write({ edits: [{ old, new: text }] })).decision;
+  assert.equal(edit('three', 'three or four'), 'block', 'text inserted inside the line');
+  assert.equal(edit('- 2026-01-05', '- 2026-01-05 (draft)'), 'block', 'text inserted before the end');
+  assert.equal(edit('2026-01-05', '2027-01-05'), 'block', 'a date changed');
+  assert.equal(edit('a day\n', 'a day\n- 2026-02-01 - human - note\n'), 'allow');
+  assert.equal(edit('a day', 'a day - replaced by 2026-02-01'), 'allow', 'text after the line');
+  assert.equal(decisions(write({ edits: [{ old: 'three', new: 'five' }, { old: 'voice', new: 'voice, again' }] })).decision, 'block');
+  assert.equal(decisions(write({ edits: [{ new: 'x' }] })).decision, 'block');
+});
+
+test('decisions: a patch that moves the file away is blocked too', () => {
+  const away = '*** Begin Patch\n*** Update File: memory/decisions.md\n*** Move to: elsewhere.md\n+x\n*** End Patch';
+  assert.equal(decisions(write({ patch: away })).decision, 'block');
+  const other = '*** Begin Patch\n*** Update File: a.md\n*** Move to: b.md\n+x\n*** End Patch';
+  assert.equal(decisions(write({ paths: ['a.md'], patch: other })).decision, 'allow');
+});
