@@ -1,53 +1,35 @@
-// The only writer of approval.json. It needs a person at a terminal.
-import { createHash } from 'node:crypto';
+// The only writer of approval.json. The owner says OK (in the chat or at the
+// terminal) and whoever is working for them runs this: it records who approved
+// and the hashes of the exact video that was approved. Nothing else.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import { checkWork } from './check.mjs';
+import { sha1, sha256 } from './hash.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
-import { seal } from './seal.mjs';
 
-async function askAtTerminal(question) {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    throw new Error('approve needs a person at an interactive terminal: run it yourself, not through an agent or a pipe');
-  }
-  const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return await terminal.question(question);
-  } finally {
-    terminal.close();
-  }
-}
+export const ALL_PLATFORMS = ['youtube', 'tiktok', 'instagram', 'facebook'];
 
-export async function approve(projectDir, id, { platforms, by, ask = askAtTerminal, env = process.env } = {}) {
+export function approve(projectDir, id, { platforms, by } = {}) {
   const dir = workItem(projectDir, id);
   const video = join(dir, 'out', 'video.mp4');
   if (!existsSync(video)) throw new Error(`work/${id}/out/video.mp4 is missing: run "shortforge render ${id}" first`);
-  if (!platforms?.length || !by) throw new Error('approve needs --platforms <list> and --by <your name>');
-  const videoSha256 = createHash('sha256').update(readFileSync(video)).digest('hex');
-  const approval = { id, approvedBy: by, approvedAt: new Date().toISOString(), video: 'out/video.mp4', videoSha256, platforms };
+  if (!by) throw new Error('approve needs --by <name of the person who said OK>');
+  const bytes = readFileSync(video);
+  const approval = {
+    id, approvedBy: by, approvedAt: new Date().toISOString(), video: 'out/video.mp4',
+    videoSha1: sha1(bytes), videoSha256: sha256(bytes),
+    platforms: platforms?.length ? platforms : ALL_PLATFORMS,
+  };
   // The publish plan (titles, texts, release time) is approved with the video.
   const plan = join(dir, 'publish-plan.json');
-  if (existsSync(plan)) approval.publishPlanSha256 = createHash('sha256').update(readFileSync(plan)).digest('hex');
+  if (existsSync(plan)) approval.publishPlanSha256 = sha256(readFileSync(plan));
   if (!loadValidators().approval(approval)) throw new Error('invalid platform: use youtube, tiktok, instagram or facebook');
-
-  const code = videoSha256.slice(0, 8);
-  const texts = approval.publishPlanSha256 ? ` with the texts in work/${id}/publish-plan.json` : '';
-  // A scheduled public release happens on the network without anyone acting.
-  let releases = [];
-  try {
-    releases = (JSON.parse(readFileSync(plan, 'utf8')).posts ?? [])
-      .filter((p) => platforms.includes(p.platform) && p.visibility === 'public' && p.scheduledAt)
-      .map((p) => `\n${p.platform.toUpperCase()} WILL GO PUBLIC BY ITSELF at ${p.scheduledAt}.`);
-  } catch { /* no plan, or "check" reports it */ }
-  const answer = await ask(`Approving work/${id}/out/video.mp4${texts} for ${platforms.join(', ')}.${releases.join('')}\nWatch it${texts ? ' and read them' : ''} first. To approve, type ${code}: `);
-  if (answer.trim() !== code) throw new Error('not approved: the code did not match');
 
   const file = join(dir, 'approval.json');
   const previous = existsSync(file) ? readFileSync(file) : null;
-  writeFileSync(file, `${JSON.stringify(seal(approval, env), null, 2)}\n`);
-  const errors = checkWork(projectDir, { env }).errors.filter((error) => error.startsWith(`work/${id}/`));
+  writeFileSync(file, `${JSON.stringify(approval, null, 2)}\n`);
+  const errors = checkWork(projectDir).errors.filter((error) => error.startsWith(`work/${id}/`));
   if (errors.length) {
     if (previous) writeFileSync(file, previous);
     else rmSync(file);

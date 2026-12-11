@@ -14,8 +14,8 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
 
 - **Qué hace:** agentes de IA (asistentes que leen archivos y ejecutan comandos)
   investigan con fuentes, escriben el guion y arman el video. Tú eliges la idea y
-  [apruebas el video](docs/how-it-works.md#approving-a-video) ejecutando
-  `shortforge approve` y escribiendo un código.
+  [apruebas el video](docs/how-it-works.md#approving-a-video) diciendo
+  OK; `shortforge approve` lo registra con el hash del video.
 - **Para quién:** quienes usan una herramienta de programación con IA y pueden
   escribir algunos comandos.
 - **Cualquier herramienta y modelo:** las instrucciones son archivos de texto. Por

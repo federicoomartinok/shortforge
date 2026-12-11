@@ -9,15 +9,13 @@ import { fingerprint } from '../../engine/fingerprint.mjs';
 import { audit } from './audit.mjs';
 import { checkWork } from './check.mjs';
 import { actionKey } from './external.mjs';
-import { seal } from './seal.mjs';
 
 /**
  * Builds a tiny render in a temporary copy of the case, because media is never
  * committed. A mono sine of amplitude A measures about 20*log10(A) - 3 LUFS.
  * `editAfterRender` changes the narration once the render exists. `approve` and
  * `publish` stand in for the human's approval and an upload record; "other" means
- * a hash that is not the video's, and `approve: "forged"` an approval written
- * straight to disk, without the seal. `publish.logged` writes the actions.log
+ * a hash that is not the video's. `publish.logged` writes the actions.log
  * transition the scheduler would have left.
  */
 function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, voice = 'fixture', editAfterRender, approve, publish }) {
@@ -49,10 +47,10 @@ function makeFixture(caseDir, { item, lufs, seconds, captionY = 1200, voice = 'f
   if (approve) {
     const approval = {
       id: item, approvedBy: 'fixture', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4',
+      videoSha1: approve === 'other' ? '0'.repeat(40) : createHash('sha1').update(readFileSync(video)).digest('hex'),
       videoSha256: hashOf(approve), platforms: ['youtube'],
     };
-    const sealed = seal(approval, env);
-    save('approval.json', approve === 'forged' ? approval : sealed);
+    save('approval.json', approval);
   }
   if (publish) {
     const sha = hashOf(publish.hash);

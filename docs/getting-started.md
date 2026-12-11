@@ -55,12 +55,11 @@ rebuilds it, plus a local mp4). Its [render plan layers](render-plan.md) draw
 everything without image files.
 
 The demo uses a **silent voice**, which makes a draft: no sound, timing estimated
-from the number of words, and it cannot be approved. For a spoken English voice
-that runs on your own computer:
+from the number of words, and it cannot be approved. To give it a real voice, use
+your own recording or plug in your own text-to-speech: see [voice](voice.md).
 
 ```sh
-npm install kokoro-js          # once; the voice model downloads on first use
-shortforge render glass-rain --dir examples/demo-channel --tts kokoro
+shortforge render glass-rain --dir examples/demo-channel --audio my-voice.wav
 ```
 
 `check` looks at the finished video:
@@ -93,7 +92,7 @@ approval is for the exact video.
 | `render <id>` | Builds the video in `work/<id>/out/`: the mp4, a cover, a sheet of still frames and the position of every text. |
 | `qa-prep <id>` | Copies what the blind reviewer may see into `work/<id>/qa-input/`. |
 | `check` | Checks the artifacts, the facts, the approval and the video. |
-| `approve <id> --platforms <list> --by <name>` | Your approval of one video. You run it in your own terminal and type a code ([details](how-it-works.md#approving-a-video)). |
+| `approve <id> --by <name>` | Records that the owner said OK to this exact video: writes `approval.json` with its sha1 and sha256 ([details](how-it-works.md#approving-a-video)). |
 | `status` (or `estado`) | Lists your videos and where each one is. |
 | `audit` (`--json`) | Reads the action logs and state files for what should not have happened: a send without approval, an unconnected network, an action left unresolved, a stored credential. Writes nothing; fits a daily timer ([details](harness.md#after-the-fact-shortforge-audit)). |
 | `eval new --from-lesson <line>` | Starts an eval case from a line of `memory/lessons.md`. |
@@ -111,7 +110,7 @@ approval is for the exact video.
 | `roles/` | `orchestrator`, `researcher`, `scriptwriter`, `blind-qa`. |
 | `schemas/` | What each artifact must contain. |
 | `engine/` | The program that draws and builds the video. |
-| `providers/tts/` | Voices (text to speech): `silent` and `kokoro`. |
+| `providers/tts/` | Voices (text to speech): `silent` and the hook for your own voice ([voice](voice.md)). |
 | `hooks/` | The guard scripts. |
 | `cli/` | The `shortforge` command. |
 | `docs/` | [Tool support and limits](support.md), [design decisions](decisions/). |

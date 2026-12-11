@@ -19,10 +19,9 @@ high:
   - cli/lib/schedule.mjs
   - cli/lib/reply.mjs
   - cli/lib/policy.mjs
-  # Approval: approve, the seal, and check.mjs, which holds the approval part of
+  # Approval: approve and check.mjs, which holds the approval part of
   # check and the credential detector (a path cannot pick out half a file).
   - cli/lib/approve.mjs
-  - cli/lib/seal.mjs
   - cli/lib/check.mjs
   - schemas/approval.schema.json
   - schemas/policy.schema.json

@@ -1,20 +1,18 @@
 // Read-only packet for publishing by hand, or with an agent in the human's own
 // browser: everything to copy, per network, after the approval is verified.
 // It contacts no network. "publish-log" only appends a line to the action logs.
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { logAction } from './actions.mjs';
 import { checkWork } from './check.mjs';
+import { sha1, sha256 } from './hash.mjs';
 import { loadPlatform, FOR } from './platforms.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
-import { sealProblem } from './seal.mjs';
 
 export const NETWORKS = ['youtube', 'tiktok', 'instagram', 'facebook'];
 export const STATES = ['submitted', 'scheduled', 'confirmed', 'failed', 'unknown'];
 
-const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // Where each network keeps its own "made with AI" disclosure. Generic labels:
 // the sites rename them, so the agent looks for the closest one.
@@ -76,16 +74,15 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
   };
 
   const approval = readJson('approval.json');
-  if (!approval) throw new Error(`no approval: work/${id}/approval.json is missing. Only the human writes it, with "shortforge approve ${id} --platforms ${network} --by <name>"`);
+  if (!approval) throw new Error(`no approval: work/${id}/approval.json is missing. Once the owner says OK it is written with "shortforge approve ${id} --by <name>"`);
   if (!validators.approval(approval) || approval.id !== id) throw new Error(`work/${id}/approval.json is not valid for this item`);
-  const forged = sealProblem(approval, env);
-  if (forged) throw new Error(`work/${id}/approval.json ${forged}`);
-  if (!approval.platforms.includes(network)) throw new Error(`the human did not approve ${network}: run "shortforge approve ${id} --platforms <list including ${network}> --by <name>"`);
+  if (!approval.platforms.includes(network)) throw new Error(`the approval does not include ${network}: approve again with --platforms <list including ${network}>`);
   if (approval.video !== 'out/video.mp4') throw new Error('approval.json: video must be "out/video.mp4"');
   const video = resolve(dir, approval.video);
   if (!video.startsWith(resolve(dir) + sep)) throw new Error('approval.json: video path leaves the work folder');
   if (!existsSync(video)) throw new Error(`the approved video is missing: work/${id}/${approval.video}`);
-  if (sha256(readFileSync(video)) !== approval.videoSha256) throw new Error('the video changed after approval (hash mismatch): ask the human to approve it again');
+  const approved = readFileSync(video);
+  if (sha256(approved) !== approval.videoSha256 || sha1(approved) !== approval.videoSha1) throw new Error('the video changed after approval (hash mismatch): ask the human to approve it again');
 
   const state = readJson('state.json');
   if (state?.step === 'discarded') throw new Error('the item was discarded');
@@ -102,7 +99,7 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
   }
   if (!validators['publish-plan'](plan) || plan.id !== id) throw new Error('publish-plan.json is not valid: see "shortforge check"');
   if (approval.publishPlanSha256 !== sha256(planBytes)) {
-    throw new Error('publish-plan.json is not the one the human approved (changed after approval, or approved without it): ask them to approve again');
+    throw new Error('publish-plan.json is not the one the owner approved (changed after approval, or approved without it): approve again');
   }
   // The same gate as "schedule run" for a real network: a blind QA that passed for
   // this exact video, and a clean "shortforge check" for this item.

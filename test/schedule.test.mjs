@@ -11,7 +11,6 @@ import { actionKey, transition } from '../cli/lib/external.mjs';
 import { init } from '../cli/lib/init.mjs';
 import { loadPolicy } from '../cli/lib/policy.mjs';
 import { runDue, schedule } from '../cli/lib/schedule.mjs';
-import { seal } from '../cli/lib/seal.mjs';
 import fake from '../providers/social/fake.mjs';
 import { tokenStore } from '../providers/social/store.mjs';
 import { mockNetwork } from './fixtures/oauth/mock-server.mjs';
@@ -29,6 +28,7 @@ const past = '2026-01-01T10:00:00Z';
 const passes = () => ({ errors: [], notes: [] });
 const video = Buffer.from('not really a video');
 const sha = createHash('sha256').update(video).digest('hex');
+const sha1 = createHash('sha1').update(video).digest('hex');
 
 async function project({ policy, levels = ['publish'], check = passes, qa = 'pass' } = {}) {
   const root = temp();
@@ -62,9 +62,9 @@ async function project({ policy, levels = ['publish'], check = passes, qa = 'pas
     states: () => read('work/a/actions.log').trim().split('\n').map(JSON.parse).filter((l) => l.state).map((l) => l.state),
     schedule: (options = {}) => schedule(root, 'a', { at: past, network: 'fake', env, ask: async (q) => assert.fail(`asked: ${q}`), ...options }),
     entry: () => JSON.parse(read('work/a/schedule.json')).entries[0],
-    approve: (change = {}) => writeFileSync(join(item, 'approval.json'), JSON.stringify(seal({
-      id: 'a', approvedBy: 'owner', approvedAt: past, video: 'out/video.mp4', videoSha256: sha, platforms: ['fake'], ...change,
-    }, env))),
+    approve: (change = {}) => writeFileSync(join(item, 'approval.json'), JSON.stringify({
+      id: 'a', approvedBy: 'owner', approvedAt: past, video: 'out/video.mp4', videoSha1: sha1, videoSha256: sha, platforms: ['fake'], ...change,
+    })),
   };
 }
 
@@ -94,7 +94,7 @@ test('policy: a typo or bad value is an error, reported by check', () => {
   }
 });
 
-test('under approve, nothing is sent without a sealed approval of this video', async () => {
+test('under approve, nothing is sent without an approval of this video', async () => {
   const p = await project();
   await p.schedule();
   const waits = async (reason) => {
@@ -105,10 +105,12 @@ test('under approve, nothing is sent without a sealed approval of this video', a
   };
   await waits(/needs your approval/);
   writeFileSync(join(p.item, 'approval.json'), JSON.stringify({ id: 'a', approvedBy: 'x', approvedAt: past, video: 'out/video.mp4', videoSha256: sha, platforms: ['fake'] }));
-  await waits(/cannot be verified|not written by "shortforge approve"/);
+  await waits(/approval\.json is not valid/);
   p.approve({ platforms: ['youtube'] });
   await waits(/does not include fake/);
   p.approve({ videoSha256: '0'.repeat(64) });
+  await waits(/changed after approval/);
+  p.approve({ videoSha1: '0'.repeat(40) });
   await waits(/changed after approval/);
   p.approve();
   const [result] = await p.run();

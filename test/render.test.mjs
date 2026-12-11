@@ -1,7 +1,8 @@
 // Renders for real (no media is committed) and verifies the output with check.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +11,7 @@ import { checkWork } from '../cli/lib/check.mjs';
 import { loadPlatform, selectProfile } from '../cli/lib/platforms.mjs';
 import { prepareQa } from '../cli/lib/qa.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
+import { writeWav } from '../engine/audio.mjs';
 import { chunks } from '../engine/draw.mjs';
 import { probe } from '../engine/ffmpeg.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
@@ -43,12 +45,28 @@ test('silent render: 1080x1920 files, timing in the plan, check passes with a no
   assert.match(notes.join(), /silent draft/);
 });
 
-test('approve writes a sealed approval that check accepts', async () => {
+test('approve records the owner and the video hashes, and check accepts it', async () => {
   await renderItem(project, 'venus-day', { tts: 'tone' });
-  const env = { SHORTFORGE_HOME: join(project, 'key') };
-  const code = json('out/textBoxes.json').videoSha256.slice(0, 8);
-  await approve(project, 'venus-day', { platforms: ['youtube'], by: 'test', ask: async () => code, env });
-  assert.deepEqual(checkWork(project, { env }).errors, []);
+  const sha = (name) => createHash(name).update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex');
+  approve(project, 'venus-day', { platforms: ['youtube'], by: 'test' });
+  const approval = json('approval.json');
+  assert.equal(approval.approvedBy, 'test');
+  assert.equal(approval.videoSha1, sha('sha1'));
+  assert.equal(approval.videoSha256, sha('sha256'));
+  assert.equal(approval.seal, undefined);
+  assert.deepEqual(checkWork(project).errors, []);
+  // The texts to publish are approved with the video: their hash is recorded.
+  const plan = { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] };
+  save('publish-plan.json', plan);
+  approve(project, 'venus-day', { by: 'test' });
+  assert.equal(json('approval.json').publishPlanSha256, createHash('sha256').update(readFileSync(join(item, 'publish-plan.json'))).digest('hex'));
+  rmSync(join(item, 'publish-plan.json'));
+  // Without --platforms the owner's OK covers the four networks.
+  approve(project, 'venus-day', { by: 'test' });
+  assert.deepEqual(json('approval.json').platforms, ['youtube', 'tiktok', 'instagram', 'facebook']);
+  // The video changes after approval: check says so.
+  writeFileSync(join(item, 'approval.json'), JSON.stringify({ ...approval, videoSha1: '0'.repeat(40) }));
+  assert.match(checkWork(project).errors.join(), /changed after approval/);
   rmSync(join(item, 'approval.json'));
   await renderItem(project, 'venus-day', { tts: 'silent' });
 });
@@ -56,10 +74,38 @@ test('approve writes a sealed approval that check accepts', async () => {
 test('a silent draft cannot be approved', () => {
   save('approval.json', {
     id: 'venus-day', approvedBy: 'owner', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4',
+    videoSha1: createHash('sha1').update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex'),
     videoSha256: json('out/textBoxes.json').videoSha256, platforms: ['youtube'],
   });
   assert.match(checkWork(project).errors.join(), /silent draft cannot be approved/);
   rmSync(join(item, 'approval.json'));
+});
+
+test('--audio: your own recording is cut into the scenes and used as the voice', async () => {
+  const wav = join(project, 'own.wav');
+  const samples = Float32Array.from({ length: 24000 * 6 }, (_, i) => 0.05 * Math.sin((2 * Math.PI * 330 * i) / 24000));
+  writeWav(wav, samples, 24000);
+  const { mp4 } = await renderItem(project, 'venus-day', { audio: wav });
+  const plan = json('render-plan.json');
+  assert.deepEqual(plan.voice, { provider: 'file', name: 'own.wav' });
+  assert.ok(Math.abs(plan.scenes.reduce((sum, scene) => sum + scene.seconds - 0.3, 0) - 6) < 0.3);
+  assert.ok(Math.abs(probe(mp4).lufs + 14) <= 1);
+  assert.deepEqual(checkWork(project).errors, []);
+  // Rendering again without it must not fall back to silence by accident.
+  await assert.rejects(renderItem(project, 'venus-day', {}), /pass --audio/);
+  await assert.rejects(renderItem(project, 'venus-day', { audio: wav, tts: 'silent' }), /not both/);
+  await assert.rejects(renderItem(project, 'venus-day', { audio: join(project, 'missing.wav') }), /no such audio file/);
+  await renderItem(project, 'venus-day', { tts: 'silent' });
+});
+
+test('a voice of your own: tts/<name>.mjs in the project plugs in; an unknown voice says how', async () => {
+  mkdirSync(join(project, 'tts'));
+  writeFileSync(join(project, 'tts', 'mine.mjs'), 'export async function synthesize() { return { samples: new Float32Array(12000), sampleRate: 24000 }; }');
+  await renderItem(project, 'venus-day', { tts: 'mine' });
+  assert.equal(json('render-plan.json').voice.provider, 'mine');
+  await assert.rejects(renderItem(project, 'venus-day', { tts: 'nope' }), /unknown voice "nope".*tts\/nope\.mjs/);
+  await assert.rejects(renderItem(project, 'venus-day', { tts: '../x' }), /unknown voice/);
+  await renderItem(project, 'venus-day', { tts: 'silent' });
 });
 
 test('qa-input holds only the sheet, cover and metadata, with no script text', () => {

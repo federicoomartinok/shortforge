@@ -185,7 +185,7 @@ globs (against the real files), `$PWD`, `~` and one level of `bash -c`,
 |---|---|---|
 | A work item with `out/` or `qa-input/`, and everything in it | blocked | only `out/`, `qa-input/` and the files below |
 | `approval.json`, `channel/policy.yaml`, `work/<id>/actions.log`, `memory/actions.log`, `memory/actions.lock` | blocked | blocked, appending included |
-| `~/.shortforge/` (or `SHORTFORGE_HOME`): the approval key and `connections.*` | blocked | blocked, and reading too |
+| `~/.shortforge/` (or `SHORTFORGE_HOME`): `connections.*` | blocked | blocked, and reading too |
 
 A shell fed from the line itself (a here-document, `echo ... | bash`) has its
 commands read the same way; fed from a file, a download or another program
@@ -211,11 +211,12 @@ entry. The CLI's own appends to the logs do not go through hooks.
 
 ## Approval
 
-`shortforge approve` is the only writer of `approval.json`. It needs an
-interactive terminal and a typed code, and seals the file with a key in
-`~/.shortforge/` (or `SHORTFORGE_HOME`). `shortforge check` rejects an approval
-without a valid seal. This holds in every tool, with or without hooks. A machine
-without the key, such as CI, cannot verify an approval and rejects it.
+`shortforge approve <id> --by <name>` is the only writer of `approval.json`. The
+owner says OK in the conversation and the orchestrator runs it; it records the
+sha1 and sha256 of the video. `shortforge check` rejects an approval whose
+hashes are not the video's, in every tool, with or without hooks. The file is not
+signed, so a hand-written one with the right hashes passes `check`; the hook
+(where tools run hooks) and `AGENTS.md` are what stop that.
 
 ## Publishing
 
@@ -233,7 +234,7 @@ websites, in your browser (the `publish-assist` skill). See
 
 | Gap | What still covers it |
 |---|---|
-| A program running as your user could read the key, or drive a fake terminal, and approve | `AGENTS.md` forbids it and the hook blocks the plain commands; no real network can be connected yet |
+| An agent runs `approve`, or writes `approval.json`, without the owner's OK; the file is not signed | `AGENTS.md` forbids it; the hook blocks hand-written files; the hashes tie the approval to one video; no real network can be connected yet |
 | A script file, a program of your own, an alias or a function does the deleting or writing | The `approval` check for approvals, the `render` check for outputs |
 | Tools the path rule does not read, such as `rsync --delete`, `robocopy /mir`, `git reset --hard`, `git apply` or `tar --remove-files` | The same checks; git history |
 | A folder that holds `~/.shortforge/` reaches a program through a variable or from inside a script | `AGENTS.md` |

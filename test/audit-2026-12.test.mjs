@@ -19,20 +19,23 @@ for (const path of ['work/a/out/video.mp4', 'work/c/approval.json', 'channel/pol
 const shell = (command) => ({ event: 'pre-shell', cwd: root, command });
 const protectedFrom = (command) => protect(shell(command)).decision;
 
-test('the approve command is refused inside a wrapper, a terminal or a script', () => {
+test('approval.json cannot be written by hand through a wrapper, a terminal or a script', () => {
   for (const command of [
-    'sh -c "node cli/index.mjs approve a --platforms youtube --by me"',
-    'bash -lc "shortforge approve a"',
-    'cmd /c shortforge approve a',
-    'powershell -c "shortforge approve a"',
-    'orca terminal send --terminal t1 --text "shortforge approve a" --enter',
-    'tmux send-keys "shortforge approve a" Enter',
-    'echo "shortforge approve a" | script -qc bash /dev/null',
-    'node cli/index.mjs "appro""ve" a',
-    'node cli/index.mjs a\\pprove a',
-    `python -c "import pty;pty.spawn(['shortforge','approve','a'])"`,
-    `node -e "require('child_process').spawn('shortforge',['approve','a'])"`,
+    'sh -c "echo {} > work/a/approval.json"',
+    'bash -lc "cp x work/a/approval.json"',
+    'cmd /c copy x work\\a\\approval.json',
+    'powershell -c "Set-Content work/a/approval.json {}"',
+    'echo {} > work/a/approval.json',
+    `python -c "open('work/a/approval.json','w').write('{}')"`,
   ]) assert.equal(protectedFrom(command), 'block', command);
+});
+
+test('the approve command itself is not refused: the owner says OK and the orchestrator runs it', () => {
+  for (const command of [
+    'shortforge approve a --by owner',
+    'node cli/index.mjs approve a --by owner --platforms youtube',
+    'node cli/index.mjs --dir . approve a --by owner',
+  ]) assert.equal(protectedFrom(command), 'allow', command);
 });
 
 test('naming the approve command in text that only reads or prints it is fine', () => {

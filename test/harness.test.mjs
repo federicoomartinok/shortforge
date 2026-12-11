@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { checkWork } from '../cli/lib/check.mjs';
 import { report } from '../cli/lib/metrics.mjs';
-import { seal } from '../cli/lib/seal.mjs';
 import { LIMITS, loadLimits, loadRoles } from '../cli/lib/source.mjs';
 import { status } from '../cli/lib/status.mjs';
 
@@ -119,9 +118,9 @@ test('outcome: only "success" is done, and a stopped run names its reason', () =
 });
 
 test('blind QA: a fail names the unit to redo, and a QA of another video backs no approval', () => {
-  const env = { SHORTFORGE_HOME: mkdtempSync(join(tmpdir(), 'sf-key-')) };
   const video = Buffer.from('not really a video');
   const sha = createHash('sha256').update(video).digest('hex');
+  const sha1 = createHash('sha1').update(video).digest('hex');
   const qa = (fields, check = {}) => JSON.stringify({
     id: 'a', video: 'out/video.mp4', verdict: 'pass', ...fields,
     checks: [{ question: 'Is all text inside the safe area?', answer: 'yes', evidence: 'Frame 1.', blocking: true, ...check }],
@@ -134,10 +133,10 @@ test('blind QA: a fail names the unit to redo, and a QA of another video backs n
     writeFileSync(join(item, 'state.json'), JSON.stringify({ id: 'a', step: 'idea', owner: null, blocked: null, updatedAt: '2026-01-01T00:00:00Z' }));
     writeFileSync(join(item, 'qa-report.json'), report);
     if (approved) {
-      const approval = { id: 'a', approvedBy: 'fixture', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256: approved === true ? sha : approved, platforms: ['youtube'] };
-      writeFileSync(join(item, 'approval.json'), JSON.stringify(seal(approval, env)));
+      const approval = { id: 'a', approvedBy: 'fixture', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha1: sha1, videoSha256: approved === true ? sha : approved, platforms: ['youtube'] };
+      writeFileSync(join(item, 'approval.json'), JSON.stringify(approval));
     }
-    const { errors, notes } = checkWork(dir, { env });
+    const { errors, notes } = checkWork(dir);
     rmSync(dir, { recursive: true, force: true });
     return { errors: errors.filter((e) => e.includes('qa-report.json')).join('\n'), notes: notes.join('\n') };
   };
@@ -152,7 +151,6 @@ test('blind QA: a fail names the unit to redo, and a QA of another video backs n
   assert.match(run(qa({ videoSha256: sha }), { approved: '0'.repeat(64) }).errors, /approve again/);
   assert.match(run(qa({ videoSha256: '0'.repeat(64) })).notes, /earlier render \(stale\)/);
   assert.doesNotMatch(run(qa({ videoSha256: sha })).notes, /stale/);
-  rmSync(env.SHORTFORGE_HOME, { recursive: true, force: true });
 });
 
 test('status and the weekly report show how each run ended', () => {

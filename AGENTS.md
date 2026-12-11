@@ -25,9 +25,13 @@ are guardrails, not a security boundary.
    the skill's instructions and the refusal of `publish-plan` and `publish-log`
    without a valid approval, a passing blind QA of that video and a clean
    `check`; that line is the agent's own claim, not proof.
-2. **Never create or edit `approval.json`.** Only the human writes it, by running
-   `shortforge approve` themselves. Never run that command or read its key.
-   Control: hook `protect-files`, check `approval`.
+2. **Never create or edit `approval.json` by hand.** It is written only by
+   `shortforge approve <id> --by <name>`, and you run that only right after the
+   owner said OK to that exact video in this conversation, naming them in `--by`.
+   It records the sha1 and sha256 of the approved video; `check` fails if the
+   video changes afterwards. Without the owner's OK, do not run it.
+   Control: hook `protect-files` (hand edits), check `approval` (the hashes, not
+   who said OK).
 3. **Facts need a source.** Without one, mark the fact `unverified` and do not
    state it. Invented figures destroy trust.
    Control: check `facts` (numbers and cited facts only).

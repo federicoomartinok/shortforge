@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import { logAction } from '../cli/lib/actions.mjs';
 import { checkWork, credentialIn } from '../cli/lib/check.mjs';
 import { actionKey, transition } from '../cli/lib/external.mjs';
-import { seal } from '../cli/lib/seal.mjs';
 
 const temps = [];
 const temp = () => temps[temps.push(mkdtempSync(join(tmpdir(), 'sf-cred-'))) - 1];
@@ -110,7 +109,6 @@ test('check reports the new shapes in a project without repeating them', () => {
 
 test("ShortForge's own hex fingerprints are never flagged", () => {
   const root = temp();
-  const env = { SHORTFORGE_HOME: temp() };
   const item = join(root, 'work', 'demo');
   mkdirSync(join(item, 'out'), { recursive: true });
   mkdirSync(join(root, 'memory'), { recursive: true });
@@ -118,10 +116,10 @@ test("ShortForge's own hex fingerprints are never flagged", () => {
   const videoSha256 = sha256();
   const write = (path, value) => writeFileSync(join(root, path), typeof value === 'string' ? value : `${JSON.stringify(value, null, 2)}\n`);
 
-  // approval.json as "shortforge approve" writes it: hashes plus an HMAC seal.
-  write('work/demo/approval.json', seal({
-    id: 'demo', approvedBy: 'Human', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha256, platforms: ['youtube'], publishPlanSha256: sha256(),
-  }, env));
+  // approval.json as "shortforge approve" writes it: the hashes of the video.
+  write('work/demo/approval.json', {
+    id: 'demo', approvedBy: 'Human', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4', videoSha1: sha1(), videoSha256, platforms: ['youtube'], publishPlanSha256: sha256(),
+  });
   write('work/demo/qa-report.json', { id: 'demo', videoSha256, verdict: 'pass', reviewer: 'blind-qa' });
   write('work/demo/out/boxes.json', { sourceSha256: sha256(), boxes: [] });
   write('work/demo/publication.json', { id: 'demo', videoSha256, network: 'youtube', url: 'https://youtu.be/abc' });

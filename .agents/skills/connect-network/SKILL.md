@@ -23,7 +23,7 @@ grants something is theirs. You explain, wait, and check.
   Google: open the client, add a new secret and delete the old one, or delete
   the client and create another; for a token: `shortforge disconnect <network>`
   and connect again), then type the new one only in their terminal.
-- `connect`, `disconnect`, `approve`, `schedule run` and `reply` are the
+- `connect`, `disconnect`, `schedule run` and `reply` are the
   human's. The hooks block them for you; do not look for a way around.
 - You may run only read-only checks: `shortforge connections`,
   `shortforge doctor --json`, `shortforge check`, `shortforge status`.
@@ -104,8 +104,8 @@ mock, not yet against the real API: say so if asked.
 
 Offer, do not push: a first upload of **their own** video, sent **private**. It
 follows the normal flow: render, `shortforge check`, blind QA, then
-**they** run `shortforge approve <id> --platforms youtube --by <name>`,
-`shortforge schedule <id> --at <time> --network youtube` and
+they say OK and `shortforge approve <id> --by <name>` records it, then
+**they** run `shortforge schedule <id> --at <time> --network youtube` and
 `shortforge schedule run`. You stop at the approval gate.
 
 ## Adding a network

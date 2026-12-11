@@ -51,9 +51,16 @@ program.
   meet the license of your build.
 - H.264 and AAC can be subject to patent licensing in some countries.
 
-## Optional local voice (`--tts kokoro`)
+## Voice
 
-Not installed by default: `npm install kokoro-js`.
+ShortForge ships no voice model. Whatever you plug in (see `docs/voice.md`) has its own
+license; check it, and whether the platform needs a synthetic-voice label.
+
+## Kokoro voice (demo video audio only)
+
+This applies only to the audio of the demo mp4 attached to the public release. The
+code no longer includes Kokoro or `kokoro-js`: they are not a dependency and ShortForge
+ships no voice model. The attribution stays while that mp4 keeps this voice.
 
 | Component | License | Notes |
 |---|---|---|

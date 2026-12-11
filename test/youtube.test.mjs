@@ -10,7 +10,6 @@ import { actionKey } from '../cli/lib/external.mjs';
 import { init } from '../cli/lib/init.mjs';
 import { sendReplies } from '../cli/lib/reply.mjs';
 import { runDue } from '../cli/lib/schedule.mjs';
-import { seal } from '../cli/lib/seal.mjs';
 import { checkUrl } from '../providers/social/http.mjs';
 import youtube, { youtubeAt } from '../providers/social/youtube.mjs';
 import { tokenStore } from '../providers/social/store.mjs';
@@ -34,6 +33,7 @@ const past = '2026-01-01T10:00:00Z';
 const passes = () => ({ errors: [], notes: [] });
 const video = Buffer.from('not really a video, but enough bytes to cut in half');
 const sha = createHash('sha256').update(video).digest('hex');
+const sha1 = createHash('sha1').update(video).digest('hex');
 const yt = youtubeAt({ base: mock.url, settleMs: 0, retryDelayMs: 0, callTimeoutMs: 2000, uploadTimeoutMs: 2000 });
 const demoSecret = 'not-a-real-secret';
 const plan = (post = {}) => JSON.stringify({ id: 'a', posts: [{ platform: 'youtube', title: 'Glass rain on a far planet', description: 'A short about weather elsewhere.', tags: ['space', 'weather'], visibility: 'private', ...post }] });
@@ -68,9 +68,9 @@ async function project({ policy, levels = ['publish'], qa = true, posts } = {}) 
     entry: () => JSON.parse(read('work/a/schedule.json')).entries[0],
     publication: () => JSON.parse(read('work/a/publication.json')).results[0],
     log: () => read('work/a/actions.log').trim().split('\n').map(JSON.parse),
-    approve: (change = {}) => writeFileSync(join(item, 'approval.json'), JSON.stringify(seal({
-      id: 'a', approvedBy: 'owner', approvedAt: past, video: 'out/video.mp4', videoSha256: sha, platforms: ['youtube'], publishPlanSha256: planSha(), ...change,
-    }, env))),
+    approve: (change = {}) => writeFileSync(join(item, 'approval.json'), JSON.stringify({
+      id: 'a', approvedBy: 'owner', approvedAt: past, video: 'out/video.mp4', videoSha1: sha1, videoSha256: sha, platforms: ['youtube'], publishPlanSha256: planSha(), ...change,
+    })),
     writePlan: (post) => writeFileSync(join(item, 'publish-plan.json'), plan(post)),
   };
 }

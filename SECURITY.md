@@ -15,7 +15,7 @@ Expect an answer within a few days.
 
 - Ways to publish, reply or change the publishing policy without a person's
   approval (`approval.json`, `channel/policy.yaml`, the action logs).
-- Ways to read or leak the approval key or the stored tokens.
+- Ways to read or leak the stored tokens.
 - Ways for content from outside (web pages, comments, files) to make an agent
   act against the rules in `AGENTS.md`.
 - Workflow changes that expose a secret or write access to a pull request from
