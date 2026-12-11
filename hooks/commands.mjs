@@ -20,8 +20,26 @@ const READ_ONLY_EDITORS = /^(?:view|rview|gview|rgview)$/;
 const VI_FAMILY = /^(?:vi|vim|nvim|ex|gvim|vimdiff|gvimdiff)$/;
 // Options that run commands or scripts (-c, +cmd, --cmd, -s, -S, -es, nvim -l) or write somewhere
 // (-w, -W, -V, -i, --remote-send): a read-only editor with one is judged as a normal editor.
-// `+5` and `+/text` only move the cursor; a `|` or newline after the search chains another ex command.
-const EDITOR_COMMAND_OPTION = /^(?:-[a-zA-Z]*[csSlwWVi]|--cmd|--remote|\+(?!\d*$|\/[^|\n]*$).)/;
+// `+5` and `+/text` only move the cursor; a `|`, a newline (real, or written \n or \x0a inside $'...')
+// or any backslash after the search may chain another ex command, so it is judged as a command.
+const EDITOR_COMMAND_OPTION = /^(?:-[a-zA-Z]*[csSlwWVi]|--cmd|--remote)/;
+const CURSOR_ONLY = /^\+(?:\d*|\/[^|\n\r\\]*)$/;
+const commandOption = (arg) => EDITOR_COMMAND_OPTION.test(arg) || (arg.startsWith('+') && !CURSOR_ONLY.test(arg));
+// `-i NONE` writes no viminfo, so it is not a write.
+const withoutNoViminfo = (args) => args.filter((arg, i) => !(arg === '-i' && args[i + 1] === 'NONE') && !(arg === 'NONE' && args[i - 1] === '-i'));
+// What $'...' writes as text once the shell has decoded it: \n, \r, \xHH, \NNN, \uHHHH.
+const decodeEscapes = (text) => text
+  .replace(/\\([nr])/g, (_, c) => (c === 'n' ? '\n' : '\r'))
+  .replace(/\\x([0-9a-fA-F]{1,2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  .replace(/\\([0-7]{1,3})/g, (_, o) => String.fromCharCode(parseInt(o, 8)))
+  .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+// Words that go before an ex command without changing it, and commands that run another one.
+const EX_MODIFIER = /^(?:sil|silent|uns|unsilent|keepj|keepjumps|keepm|keepmarks|keepp|keeppatterns|keepalt|lockm|lockmarks|noa|noautocmd|nos|noswapfile|verb|verbose|vert|vertical|bel|belowright|abo|aboveleft|bo|botright|to|topleft|tab|hid|hide|conf|confirm|sandbox|san)!?\s+/;
+const EX_EACH = /^(?:windo|bufdo|argdo|tabdo|cdo|cfdo|ldo|lfdo)!?\s+(.*)$/;
+const EX_GLOBAL = /^(?:g|gl|glo|glob|globa|global|v|vg|vgl|vglo|vglob|vgloba|vglobal)!?\s*([^\w\s\\"|])(?:\\.|(?!\1).)*\1?\s*(.*)$/;
+const EX_FILE = /^(?:f|fi|fil|file)!?\s+(\S.*)$/;
+const EX_EXECUTE = /^(?:exe|exec|execu|execut|execute)\s+(.*)$/;
+const EX_SCRIPT = /^(?:py|pyt|pyth|pytho|python|py3|python3|pyx|pythonx|pydo|py3do|pyfile|py3file|pyxdo|lua|luado|luafile|perl|perld|perldo|ruby|rub|rubydo|tcl|tcld|tcldo|mz|mzscheme)(?![a-zA-Z0-9_])/;
 // What an ex command that writes names: :w file, :w! file, :w >> file, :sav file, :up file, :wq file, :x file.
 const EX_WRITE = /^(?:w|wr|wri|writ|write|wq|x|xi|xit|exi|exit|sav|save|savea|saveas|up|upd|upda|updat|update)(?![a-zA-Z])!?\s*(?:>>\s*)?([^\s!>].*)$/;
 const CD = /^(?:cd|chdir|pushd|popd|set-location|sl|push-location|pop-location)$/;
@@ -93,11 +111,47 @@ function exWrites(args, cwds) {
     else if (arg === '--cmd') commands.push(args[i + 1] || '');
     else if ((m = /^\+(.+)$/.exec(arg))) commands.push(m[1]);
   });
-  for (const command of commands) for (const part of command.split(/[|\n]/)) {
-    const ex = part.replace(/^[:\s]*(?:[\d.,;%$+-]|'.|\/[^/]*\/)*\s*/, '');
-    const m = EX_WRITE.exec(ex);
-    if (m) write(m[1].trim().replace(/^(['"])(.*)$/, '$2'), cwds);
+  for (const command of commands) exCommand(command, cwds);
+}
+
+function exCommand(command, cwds) {
+  for (const part of decodeEscapes(command).split(/[|\n\r]/)) exPart(part, cwds);
+}
+
+const quoted = (text) => [...text.matchAll(/(['"])((?:\\.|(?!\1).)*)\1/g)].map((found) => found[2]);
+
+function exPart(part, cwds) {
+  let ex = part.replace(/^[:\s]*(?:[\d.,;%$+-]|'.|\/[^/]*\/)*\s*/, '');
+  while (EX_MODIFIER.test(ex)) ex = ex.replace(EX_MODIFIER, '').replace(/^[\d.,;%$+-]*\s*/, '');
+  let m;
+  if ((m = EX_EACH.exec(ex))) return exCommand(m[1], cwds);
+  if ((m = EX_GLOBAL.exec(ex))) return exCommand(m[2], cwds);
+  if ((m = EX_EXECUTE.exec(ex))) { for (const text of quoted(m[1])) exCommand(text, cwds); return; }
+  if ((m = EX_FILE.exec(ex))) return write(m[1].trim().replace(/^(['"])(.*)$/, '$2'), cwds);
+  if (/\bwritefile\s*\(/.test(ex)) {
+    const names = quoted(ex);
+    if (!names.length) throw unknown('a Vim writefile() with a path computed at run time');
+    for (const name of names) write(name, cwds);
+    return;
   }
+  if (EX_SCRIPT.test(ex)) {
+    if (CODE_CHANGES.test(ex) || FILE_API.test(ex) || SENSITIVE.test(ex)) throw unknown('a script run by the editor could change files');
+    return;
+  }
+  if ((m = EX_WRITE.exec(ex))) write(m[1].trim().replace(/^(['"])(.*)$/, '$2'), cwds);
+}
+
+// emacs --eval '(write-region ...)': the strings in what it evaluates are judged like paths it writes.
+function emacsWrites(args, cwds) {
+  args.forEach((arg, i) => {
+    const m = /^--?(?:eval|execute|funcall|insert)(?:=(.*))?$/.exec(arg);
+    if (!m) return;
+    const text = m[1] ?? args[i + 1] ?? '';
+    if (SENSITIVE.test(text)) throw unknown('what emacs evaluates names a protected file');
+    const names = quoted(text);
+    for (const name of names) write(name, cwds);
+    if (!names.length && /write|append|save|delete|rename|copy|shell|process|insert-file/i.test(text)) throw unknown('what emacs evaluates changes a file whose name is computed at run time');
+  });
 }
 
 function write(word, cwds) {
@@ -705,6 +759,8 @@ function command(words, cwds, context) {
   }
   const name = words[i] === '.' ? '.' : base(words[i]);
   const args = words.slice(i + 1);
+  // $'...' leaves a $ in front of the word.
+  const editorArgs = args.map((arg) => arg.replace(/^\$(?=[+-])/, ''));
   if (/^shortforge(?:@[\w.-]+)?$/.test(name)) shortforge(args, fed || context.piped);
   else if (/^(?:index\.mjs)$/.test(name)) shortforge(args, fed || context.piped);
   else if (TYPES_INTO(name, args)) typing(name, args, cwds, context);
@@ -723,10 +779,11 @@ function command(words, cwds, context) {
   else if (MOVE.test(name) || RENAME.test(name)) moving(name, args, cwds, context.piped);
   else if (COPY.test(name)) copying(name, args, cwds);
   else if (WRITE.test(name)) writing(name, args, cwds);
-  else if ((READ_ONLY_EDITORS.test(name) || (VI_FAMILY.test(name) && args.some((arg) => /^-[a-zA-Z]*R/.test(arg)))) && !args.some((arg) => EDITOR_COMMAND_OPTION.test(arg))) { /* opened to read, runs nothing */ }
+  else if ((READ_ONLY_EDITORS.test(name) || (VI_FAMILY.test(name) && editorArgs.some((arg) => /^-[a-zA-Z]*R/.test(arg)))) && !withoutNoViminfo(editorArgs).some(commandOption)) { /* opened to read, runs nothing */ }
   else if (EDITORS.test(name) || READ_ONLY_EDITORS.test(name)) {
-    for (const arg of args) { if (!arg.startsWith('-') && !arg.startsWith('+')) write(arg, cwds); }
-    exWrites(args, cwds);
+    for (const arg of editorArgs) { if (!arg.startsWith('-') && !arg.startsWith('+')) write(arg, cwds); }
+    exWrites(editorArgs, cwds);
+    if (/^(?:emacs|emacsclient)$/.test(name)) emacsWrites(editorArgs, cwds);
   }
   else if ((name === 'sed' || name === 'perl') && args.some((arg) => /^-[a-zA-Z]*i|^--in-place/.test(arg))) for (const arg of args) { if (!arg.startsWith('-')) write(arg, cwds); }
   else if (name === 'dd') for (const arg of args) { if (arg.startsWith('of=')) write(arg.slice(3), cwds); }
