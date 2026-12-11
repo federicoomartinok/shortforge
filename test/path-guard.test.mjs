@@ -539,7 +539,7 @@ test('keywords on a line of their own read nothing', () => {
 // is one of the false positives fixed on purpose.
 const FIXED = [
   // 2026-12-11: the owner says OK in the chat and the orchestrator runs "shortforge approve"; the command is no longer refused. Writing approval.json by hand still is.
-  { why: 'the approve command is allowed', test: (c) => /(?:shortforge|index\.mjs)\s+(?:--dir \S+\s+)?approve/.test(c) },
+  { why: 'the approve command is allowed', test: (c) => /^(?:shortforge|node (?:\S+\/)?index\.mjs)(?: --dir \S+)? approve \S+(?: --by \S+)?(?: --platforms \S+)?$/.test(c) },
   // The name filter is read.
   { why: 'find with a name filter that matches nothing protected', test: (c) => /find \S+ -name "\*\.tmp" -delete/.test(c) },
   // Quoted text and comments are not commands.
@@ -610,7 +610,7 @@ test('regression table: nothing main blocked is allowed now', () => {
 
 // Against main after #13, with the secrets beside the project and inside reach.
 // Loosening is allowed only for the false positives the review of #14 named.
-const NARROWED = [/(?:shortforge|index\.mjs)\s+(?:--dir \S+\s+)?approve/, /^cat <<EOF \| if true; then cat/, /\{ echo ls; \} \| bash/, /^sed 's\/(?:\{e\}|\[\/\])/, /awk 'BEGIN\{system\("date"\)\}'/, /\| (?:python probe\.py|node -e )/, /echo "ls build"/];
+const NARROWED = [/^(?:shortforge|node (?:\S+\/)?index\.mjs)(?: --dir \S+)? approve \S+(?: --by \S+)?(?: --platforms \S+)?$/, /^cat <<EOF \| if true; then cat/, /\{ echo ls; \} \| bash/, /^sed 's\/(?:\{e\}|\[\/\])/, /awk 'BEGIN\{system\("date"\)\}'/, /\| (?:python probe\.py|node -e )/, /echo "ls build"/];
 
 test('regression table: nothing main blocks today is allowed', () => {
   const extra = [...SWEEPS, ...LOOKS, '{ echo ls; } | bash', "sed 's/{e}/x/g' README.md", 'echo work/a/out/video.mp4 | python probe.py'];

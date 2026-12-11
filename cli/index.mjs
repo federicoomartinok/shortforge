@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { redact } from '../providers/redact.mjs';
@@ -184,7 +185,10 @@ async function main() {
     }
     case 'approve': {
       const platforms = (values.platforms ?? '').split(',').map((p) => p.trim()).filter(Boolean);
-      console.log(`wrote ${approve(root, id, { platforms, by: values.by })}`);
+      const file = approve(root, id, { platforms, by: values.by });
+      console.log(`wrote ${file}`);
+      const approved = JSON.parse(readFileSync(file, 'utf8')).platforms;
+      console.log(`approved for: ${approved.join(', ')}${platforms.length ? '' : ' (no --platforms given: all of them)'}`);
       return;
     }
     case 'connect': {
