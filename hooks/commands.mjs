@@ -606,6 +606,21 @@ function shortforge(args, fed) {
   }
 }
 
+// Programs that type text into another terminal: what they type runs there, out of
+// this guard's sight, so a protected file named in it is refused here.
+// tmux types its arguments one after the other with nothing between them.
+const TYPES_INTO = (name, args) => (name === 'tmux' && args.some((a) => /^(?:send-keys|send)$/.test(unquoted(a))))
+  || (name === 'screen' && args.some((a) => unquoted(a) === 'stuff'))
+  || (name === 'orca' && /^terminal$/.test(unquoted(args[0] ?? '')) && /^send$/.test(unquoted(args[1] ?? '')))
+  || (name === 'wezterm' && args.some((a) => unquoted(a) === 'send-text'))
+  || (name === 'zellij' && args.some((a) => /^write(?:-chars)?$/.test(unquoted(a))));
+function typing(name, args) {
+  const words = args.map((arg) => unquoted(arg).replace(/["'`\\]/g, ''));
+  if ([words.join(''), words.join(' ')].some((text) => SENSITIVE.test(text) || PROTECTED_NAME.test(text))) {
+    throw new Blocked(`"${name}" would type a protected file into another terminal. approval.json is written only by "shortforge approve"; the policy and the logs by the human.`);
+  }
+}
+
 // Programs that save to a file named by an option.
 function saving(name, args, cwds) {
   const long = name === 'wget' ? '--output-document' : '--output';
@@ -650,6 +665,7 @@ function command(words, cwds, context) {
   const args = words.slice(i + 1);
   if (/^shortforge(?:@[\w.-]+)?$/.test(name)) shortforge(args, fed || context.piped);
   else if (/^(?:index\.mjs)$/.test(name)) shortforge(args, fed || context.piped);
+  else if (TYPES_INTO(name, args)) typing(name, args);
   else if (/^(?:node|nodejs|tsx|ts-node|bun|deno)$/.test(name)) {
     const entry = args.findIndex((arg) => /(?:^|[\\/])(?:index\.mjs|shortforge)$/i.test(arg));
     if (entry >= 0) shortforge(args.slice(entry + 1), fed || context.piped);

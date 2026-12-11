@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import { PROVIDERS } from '../../providers/social/index.mjs';
 import { readActions } from './actions.mjs';
 import { checkCredentials, credentialIn } from './check.mjs';
+import { sha1, sha256 } from './hash.mjs';
 import { actionKey, attempts, unresolved } from './external.mjs';
 import { readJson } from './items.mjs';
 import { FOR } from './platforms.mjs';
@@ -55,6 +56,13 @@ function approvalProblem(root, line, env, validators) {
   if (!validators.approval(approval) || approval.id !== line.id) return 'approval.json is not valid';
   if (!approval.platforms.includes(line.network)) return `the approval does not include ${line.network}`;
   if (line.videoSha256 && approval.videoSha256 !== line.videoSha256) return 'the approval is of another video';
+  // Like check, schedule and publish: sha1 too. The logs hold only sha256, so the
+  // video on disk (when it is still the one that was sent) must also match the sha1.
+  const video = join(root, 'work', line.id, 'out', 'video.mp4');
+  if (line.videoSha256 && existsSync(video)) {
+    const bytes = readFileSync(video);
+    if (sha256(bytes) === line.videoSha256 && sha1(bytes) !== approval.videoSha1) return 'the approval is of another video (sha1 differs)';
+  }
   return null;
 }
 
