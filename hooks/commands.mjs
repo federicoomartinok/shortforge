@@ -606,18 +606,30 @@ function shortforge(args, fed) {
   }
 }
 
-// Programs that type text into another terminal: what they type runs there, out of
-// this guard's sight, so a protected file named in it is refused here.
-// tmux types its arguments one after the other with nothing between them.
-const TYPES_INTO = (name, args) => (name === 'tmux' && args.some((a) => /^(?:send-keys|send)$/.test(unquoted(a))))
-  || (name === 'screen' && args.some((a) => unquoted(a) === 'stuff'))
-  || (name === 'orca' && /^terminal$/.test(unquoted(args[0] ?? '')) && /^send$/.test(unquoted(args[1] ?? '')))
-  || (name === 'wezterm' && args.some((a) => unquoted(a) === 'send-text'))
-  || (name === 'zellij' && args.some((a) => /^write(?:-chars)?$/.test(unquoted(a))));
-function typing(name, args) {
+// Programs that run or type text in another terminal: what they run there is out
+// of this guard's sight, so it is judged here as if it were typed in this one.
+// A command that only reads a protected file goes through; one that writes it
+// does not. tmux types its arguments one after the other with nothing between them.
+const has = (args, pattern) => args.some((arg) => pattern.test(unquoted(arg)));
+const TYPES_INTO = (name, args) => (name === 'tmux' && has(args, /^(?:send-keys|send|run-shell|run|new-window|neww|new-session|new|split-window|splitw|respawn-pane|respawnp|respawn-window|respawnw|display-popup|popup|pipe-pane|pipep)$/))
+  || (name === 'screen' && has(args, /^(?:stuff|-[a-zA-Z]*[dm][a-zA-Z]*|screen|exec)$/))
+  || (name === 'orca' && /^terminal$/.test(unquoted(args[0] ?? '')) && /^(?:send|create|split)$/.test(unquoted(args[1] ?? '')))
+  || (name === 'wezterm' && has(args, /^(?:send-text|spawn|start)$/))
+  || ((name === 'kitty' || name === 'kitten') && has(args, /^(?:send-text|launch|run)$/))
+  || (name === 'zellij' && has(args, /^(?:write|write-chars|run|r|edit|new-pane|new-tab)$/));
+function typing(name, args, cwds, context) {
   const words = args.map((arg) => unquoted(arg).replace(/["'`\\]/g, ''));
-  if ([words.join(''), words.join(' ')].some((text) => SENSITIVE.test(text) || PROTECTED_NAME.test(text))) {
-    throw new Blocked(`"${name}" would type a protected file into another terminal. approval.json is written only by "shortforge approve"; the policy and the logs by the human.`);
+  // Each word alone, every tail of the line, and the words run together.
+  // The key that ends the line ("Enter") is not part of what is typed.
+  const typed = words.slice(0, words.findLastIndex((word) => !/^(?:Enter|C-m|C-j|KPEnter)$/.test(word)) + 1);
+  const texts = new Set([typed.join(''), ...typed.map((_, at) => typed.slice(at).join('')), ...words, ...words.map((_, at) => words.slice(at).join(' '))]);
+  for (const text of texts) {
+    try {
+      script(text, cwds, context, false);
+    } catch (error) {
+      if (error instanceof Blocked) throw new Blocked(`"${name}" would run this in another terminal: ${error.message}`);
+      throw error;
+    }
   }
 }
 
@@ -665,7 +677,7 @@ function command(words, cwds, context) {
   const args = words.slice(i + 1);
   if (/^shortforge(?:@[\w.-]+)?$/.test(name)) shortforge(args, fed || context.piped);
   else if (/^(?:index\.mjs)$/.test(name)) shortforge(args, fed || context.piped);
-  else if (TYPES_INTO(name, args)) typing(name, args);
+  else if (TYPES_INTO(name, args)) typing(name, args, cwds, context);
   else if (/^(?:node|nodejs|tsx|ts-node|bun|deno)$/.test(name)) {
     const entry = args.findIndex((arg) => /(?:^|[\\/])(?:index\.mjs|shortforge)$/i.test(arg));
     if (entry >= 0) shortforge(args.slice(entry + 1), fed || context.piped);
