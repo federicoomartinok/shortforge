@@ -36,3 +36,40 @@ motif and a progress bar. A scene does not inherit layers: repeat them, and use
 you wrote.
 
 See `examples/demo-channel/work/glass-rain/render-plan.json` for a full example.
+
+## Images and credits
+
+For each scene, use engine layers or find a freely reusable image. Only use
+an image the human offers if you can document its rights. Open the source
+page and the license terms for that specific file. Check that the intended
+use and any edits are allowed. If you cannot verify that, or a download
+fails, use `background`, `text` and `caption` and keep going.
+
+Save the file inside the video's `assets/` folder, outside generated `out/`.
+The engine resolves `asset` from the project root and draws the first image
+layer in a scene. For example, use
+`{"type":"image","asset":"work/seedling/assets/leaf.png"}`.
+Keep the extension when naming the adjacent record
+`work/seedling/assets/leaf.png.license.json`. This example is fictional.
+
+```json
+{
+  "license": "CC-BY-4.0",
+  "source": "https://example.org/collection/leaf",
+  "author": "Demo Herbarium",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+}
+```
+
+For required on-screen credit, put the attribution in the matching
+`script.json` scene's `note` and include `{"type":"note"}` in its layers.
+Include any required links and edit notices. Choose another visual if the
+credit cannot fit legibly. The license record alone displays nothing.
+
+`shortforge check` validates the plan schema, rejects paths outside the
+project and existing non-file targets, and requires readable JSON with
+truthy `license` and `source` for each image. Keep these records in the
+subfolder because the item root only accepts known JSON artifacts.
+A missing image can pass this check if its record exists. Render must
+read and decode the actual file. Verify the author, rights and visible
+credit yourself. The checker does not verify them.
