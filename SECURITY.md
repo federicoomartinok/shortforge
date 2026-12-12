@@ -2,7 +2,8 @@
 
 ShortForge produces videos and, only after a person approves them, helps
 publish. The parts that matter most for security are the approval gate, the
-hooks that guard it, the stored connections (OS keychain) and the CI workflows.
+hooks that guard it, the stored connections (OS keychain or
+[explicitly enabled file storage](docs/connectors/README.md)) and the CI workflows.
 
 ## Reporting a vulnerability
 

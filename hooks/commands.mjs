@@ -310,11 +310,31 @@ const listingArchive = (name, args) => (name === 'tar' || name === 'bsdtar'
   : args.some((arg) => /^-[a-zA-Z]*[lvZ]$/.test(arg) && name === 'unzip') || (/^7z/.test(name) && /^[lt]$/.test(args[0] ?? '')));
 
 function extracting(name, args, cwds, context) {
+  // Recognize simple creation forms only. For other forms keep the conservative
+  // extraction check. The archive itself is a write, even when its inputs are safe.
+  if (name === 'tar' || name === 'bsdtar') {
+    const options = args[0] ?? '';
+    const short = /^-?[zjJv]*c[zjJv]*f(.*)$/.exec(options);
+    let output;
+    let inputs;
+    if (short) {
+      output = short[1] || args[1];
+      inputs = args.slice(short[1] ? 1 : 2);
+    } else if (options === '--create' || /^-?c[zjJv]*$/.test(options)) {
+      const separate = /^(?:-f|--file)$/.test(args[1]);
+      output = separate ? args[2] : /^--file=(.+)$/.exec(args[1])?.[1];
+      inputs = args.slice(separate ? 3 : 2);
+    }
+    if (output && !inputs.some((arg) => arg.startsWith('-'))) {
+      write(output, cwds);
+      return;
+    }
+  }
   if (name === 'rsync') {
     const words = args.filter((arg) => !arg.startsWith('-'));
     const deleting = args.some((arg) => /^--(?:delete|remove-source-files|del)/.test(arg));
     const destination = words.at(-1);
-    if (destination && !/^[w.-]+@?[w.-]*:/.test(destination)) {
+    if (destination && !/^(?![a-z]:[\\/])(?:[\w.-]+@)?[\w.-]+:/i.test(destination)) {
       if (deleting) remove(destination, cwds);
       else write(destination, cwds);
     }
@@ -393,6 +413,7 @@ function git(args, cwds, context) {
   for (let j = 0; j < rest.length; j += 1) {
     if (rest[j] === '--') { paths.push(...rest.slice(j + 1)); break; }
     if (verb === 'clean' && /^(?:-e|--exclude)$/.test(rest[j])) j += 1;
+    else if (verb === 'stash' && /^(?:-m|--message)$/.test(rest[j])) j += 1;
     else if (!rest[j].startsWith('-')) paths.push(rest[j]);
   }
   const has = (long, short) => rest.some((word) => word === long || (short && new RegExp(`^-[a-zA-Z]*${short}`).test(word)));
@@ -406,7 +427,7 @@ function git(args, cwds, context) {
   if (verb === 'clean' && !has('--dry-run', 'n')) for (const path of paths.length ? paths : ['.']) remove(path, where);
   // Sets untracked (or ignored) files aside, which is where an approval or a log lives.
   if (verb === 'stash' && (has('--include-untracked', 'u') || has('--all', 'a')) && !/^(?:list|show|apply|branch|drop|clear)$/.test(rest[0] ?? '')) {
-    const named = paths.filter((path, at) => !(at === 0 && rest[0] === path && /^(?:push|save)$/.test(path)));
+    const named = rest[0] === 'save' ? [] : rest[0] === 'push' ? paths.slice(1) : paths;
     for (const path of named.length ? named : ['.']) remove(path, where);
   }
 }
@@ -516,6 +537,12 @@ function shell(name, args, cwds, context) {
 // node, python and the like cannot be followed: code they are fed is refused
 // when it cannot be read, or could change files or run programs.
 function code(name, args, context) {
+  for (const arg of args) {
+    if (!/\b(?:rm|rmtree|unlink|rmdir|remove)(?:Sync)?\s*\(/i.test(arg)) continue;
+    for (const [, , path] of arg.matchAll(/(["'\x60])([^"'\x60\r\n]+)\1/g)) {
+      if (/(?:^|[\\/])(?:work(?:[\\/].*)?|memory|channel)[\\/]*$/i.test(path)) remove(path, context.cwds);
+    }
+  }
   let operand;
   let given = false;
   for (let i = 0; i < args.length && operand === undefined; i += 1) {

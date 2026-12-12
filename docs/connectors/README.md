@@ -169,11 +169,15 @@ Keychain, or the Linux Secret Service): the refresh token, your client ID and
 secret, the account name and the permissions. They are per computer user, so all
 your projects share them. Access tokens are never saved.
 
-**Without a keychain** (for example a Linux server with no desktop), they go to an
-encrypted file in `~/.shortforge/`, or `SHORTFORGE_HOME`, never inside the
-project, with a warning. Set `SHORTFORGE_PASSPHRASE` to encrypt it with your own
-phrase. Without one, the key is kept next to the file, which protects little more
-than against reading it by accident. `SHORTFORGE_KEYCHAIN=off` forces this file.
+**Without a keychain**, set `SHORTFORGE_PASSPHRASE` to encrypt connections
+in `~/.shortforge/` or `SHORTFORGE_HOME`, outside the project. The less secure
+option, `SHORTFORGE_ALLOW_PLAIN_FILE=1`, stores the key beside the encrypted
+file. Anyone who can read both files can read the tokens.
+
+Without either setting, saving a connection to disk fails, even with
+`SHORTFORGE_KEYCHAIN=off`. Existing connections with an adjacent key can
+still be read and disconnected with a warning. To switch to a passphrase,
+disconnect those accounts before setting it, then reconnect.
 
 **What is protected.** Tokens are not printed or logged, and each connector only
 contacts its network's own addresses over HTTPS (`fake`: only your computer).

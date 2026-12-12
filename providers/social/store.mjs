@@ -57,9 +57,9 @@ export function tokenStore({ env = process.env, projectDir = '.', keyring = syst
     if (!path.startsWith('..') && !isAbsolute(path)) throw new Error('SHORTFORGE_HOME is inside the project: tokens must be kept outside it');
   }
 
-  function key(salt) {
+  function key(salt, create = false) {
     if (env.SHORTFORGE_PASSPHRASE) return scryptSync(env.SHORTFORGE_PASSPHRASE, salt, 32);
-    if (!existsSync(keyFile)) writeFileSync(keyFile, randomBytes(32), { mode: 0o600, flag: 'wx' });
+    if (create && !existsSync(keyFile)) writeFileSync(keyFile, randomBytes(32), { mode: 0o600, flag: 'wx' });
     return scryptSync(readFileSync(keyFile), salt, 32);
   }
 
@@ -83,7 +83,7 @@ export function tokenStore({ env = process.env, projectDir = '.', keyring = syst
     mkdirSync(home, { recursive: true, mode: 0o700 });
     const salt = randomBytes(16);
     const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', key(salt), iv);
+    const cipher = createCipheriv('aes-256-gcm', key(salt, true), iv);
     const data = Buffer.concat([cipher.update(JSON.stringify(entries)), cipher.final()]);
     writeFileSync(`${file}.tmp`, Buffer.concat([salt, iv, cipher.getAuthTag(), data]), { mode: 0o600 });
     renameSync(`${file}.tmp`, file);
@@ -132,7 +132,9 @@ export function tokenStore({ env = process.env, projectDir = '.', keyring = syst
         reason = error.message;
       }
       outsideProject();
-      mkdirSync(home, { recursive: true, mode: 0o700 });
+      if (!env.SHORTFORGE_PASSPHRASE && env.SHORTFORGE_ALLOW_PLAIN_FILE !== '1') {
+        throw new Error('Cannot save this connection. Unlock the OS keychain, set SHORTFORGE_PASSPHRASE, or explicitly allow a key beside the file with SHORTFORGE_ALLOW_PLAIN_FILE=1.');
+      }
       writeEntries({ ...readEntries(), [network]: record });
       loud(reason);
       return 'file';
@@ -151,6 +153,7 @@ export function tokenStore({ env = process.env, projectDir = '.', keyring = syst
       }
       const entries = readEntries();
       if (entries[network]) {
+        loud('removing a connection saved in the file');
         delete entries[network];
         writeEntries(entries);
       }
