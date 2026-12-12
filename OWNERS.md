@@ -20,7 +20,8 @@ orchestrator saves it unchanged, so the role stays the owner. Within one item,
 | `work/<id>/insights.json` | analyst | returns; orchestrator saves |
 | `work/<id>/approval.json` | human | `shortforge approve`, run after the owner's OK |
 | `work/<id>/schedule.json` | shortforge | `shortforge schedule`, run by the human |
-| `work/<id>/publish-plan.json`, `publication.json` | human | no real network can be connected yet |
+| `work/<id>/publish-plan.json` | orchestrator | prepares the posts for human approval |
+| `work/<id>/publication.json` | human | records publication results |
 | `work/<id>/out/`, `work/<id>/qa-input/` | shortforge | `shortforge render`, `shortforge qa-prep` |
 | `work/<id>/actions.log`, `memory/actions.log` | shortforge | append-only |
 | `memory/*.md` | any role | one dated line per entry; `decisions.md` is append-only (hook `protect-decisions`) |

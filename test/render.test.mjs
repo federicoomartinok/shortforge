@@ -57,12 +57,17 @@ test('approve records the owner and the video hashes, and check accepts it', asy
   assert.deepEqual(checkWork(project).errors, []);
   // The texts to publish are approved with the video: their hash is recorded.
   const plan = { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] };
+  save('publish-plan.json', { ...plan, posts: [{ ...plan.posts[0], platform: 'tiktok' }] });
+  approve(project, 'venus-day', { by: 'test' });
+  assert.deepEqual(json('approval.json').platforms, ['tiktok']);
   save('publish-plan.json', plan);
   approve(project, 'venus-day', { by: 'test' });
   assert.equal(json('approval.json').publishPlanSha256, createHash('sha256').update(readFileSync(join(item, 'publish-plan.json'))).digest('hex'));
   rmSync(join(item, 'publish-plan.json'));
-  // Without --platforms the owner's OK covers the four networks.
+  // With no plan, the idea supplies the default. All four still work explicitly.
   approve(project, 'venus-day', { by: 'test' });
+  assert.deepEqual(json('approval.json').platforms, ['youtube']);
+  approve(project, 'venus-day', { by: 'test', platforms: ['youtube', 'tiktok', 'instagram', 'facebook'] });
   assert.deepEqual(json('approval.json').platforms, ['youtube', 'tiktok', 'instagram', 'facebook']);
   // The video changes after approval: check says so.
   writeFileSync(join(item, 'approval.json'), JSON.stringify({ ...approval, videoSha1: '0'.repeat(40) }));

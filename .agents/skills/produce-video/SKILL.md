@@ -21,7 +21,7 @@ State lives in files, so you can stop and resume at any step: read
    offers only if cleared. Never ask for images to proceed. If a search or
    rights check fails, use the built-in layers and continue to render.
 5. **Render.** Run `shortforge render <id>`. The default voice is silent (a
-   draft). For a real voice use `--audio <file>` (your own recording) or
+   draft that cannot be approved). For a real voice use `--audio <file>` or
    `--tts <name>` (your own text-to-speech in `tts/<name>.mjs`); see
    `docs/voice.md`.
 6. **Check and blind QA.** Run `shortforge check`, then `shortforge qa-prep <id>`
@@ -32,11 +32,20 @@ State lives in files, so you can stop and resume at any step: read
    captions in its `narration` (or the caption layer in `render-plan.json`). Then
    render and run blind QA again; never edit files in `out/`. A QA of an
    earlier render is stale and backs nothing.
-7. **Gate: the human approves.** Ask for their OK to that exact video. Only
+7. **Prepare posts.** Write `work/<id>/publish-plan.json` yourself before
+   asking for approval. Follow `schemas/publish-plan.schema.json`. Use the item
+   `id` and one entry in `posts` per intended network from the idea or human.
+   Include `platform`, `title` and `visibility` (private or draft by default).
+   Add the description, tags and `scheduledAt` with time zone when known.
+   Run `shortforge check`. Show the posts and networks with the exact video.
+8. **Gate: the human approves.** Ask for their OK to that video and plan. Only
    after they say OK in this conversation, run
    `shortforge approve <id> --by <name>` with their name. Never write
-   `approval.json` by hand. Nothing is
-   published without it. Publishing is not available in this version.
+   `approval.json` by hand. Changes to the video or plan need fresh approval.
+9. **Optional publishing help.** On request, use `publish-assist` to prepare
+   the packet with `shortforge publish-plan <id> --assist <network>` and guide
+   the human in their browser. Wait for a separate yes before pressing Publish
+   or Schedule.
 
 Run `shortforge check` after each step. When a step is done, set `step` in
 `state.json` and its `evidence`: what proves it (`check` with the output line,

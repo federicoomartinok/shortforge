@@ -40,7 +40,7 @@ const HELP = `shortforge <command> [--dir <project>]
   qa-prep <id>                build work/<id>/qa-input/ for blind review
   check                       validate artifacts and rendered video in work/<id>/
   approve <id> --by <name>    record the owner's OK: writes approval.json with the
-       [--platforms <list>]   hashes of the video (default: all four networks)
+       [--platforms <list>]   networks from publish plan, then idea, or specify the list
   publish-plan <id> --assist <network>
                               print what to copy to publish from the network's
                               own website; refuses without a valid approval.
@@ -134,7 +134,10 @@ async function main() {
   if (values.help || !command) return console.log(HELP);
 
   const root = resolve(values.dir);
-  const tools = values.all || values.tool === 'all' ? TOOLS : (values.tool ?? '').split(',').map((t) => t.trim()).filter(Boolean);
+  // PowerShell can pass a comma list as one space-separated argument.
+  const toolArgs = values.tool && (command === 'init' || command === 'sync')
+    ? [values.tool, ...positionals.slice(1)] : [];
+  const tools = values.all || values.tool === 'all' ? TOOLS : toolArgs.flatMap((arg) => arg.split(/[,\s]+/)).filter(Boolean);
 
   const runSync = (check) => {
     const r = sync(root, tools, { check });
@@ -185,10 +188,12 @@ async function main() {
     }
     case 'approve': {
       const platforms = (values.platforms ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+      if (values.platforms !== undefined && !platforms.length) throw new Error('provide a nonempty --platforms list');
       const file = approve(root, id, { platforms, by: values.by });
       console.log(`wrote ${file}`);
-      const approved = JSON.parse(readFileSync(file, 'utf8')).platforms;
-      console.log(`approved for: ${approved.join(', ')}${platforms.length ? '' : ' (no --platforms given: all of them)'}`);
+      const { platforms: approved, publishPlanSha256 } = JSON.parse(readFileSync(file, 'utf8'));
+      const source = publishPlanSha256 ? 'publish-plan.json' : 'idea.json';
+      console.log(`approved for: ${approved.join(', ')}${platforms.length ? '' : ` (from ${source})`}`);
       return;
     }
     case 'connect': {

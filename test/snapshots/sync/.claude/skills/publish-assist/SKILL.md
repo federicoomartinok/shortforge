@@ -19,6 +19,11 @@ decision. A public mistake cannot be undone.
 
 ## Limits (always)
 
+- **Plan first.** If `work/<id>/publish-plan.json` is missing, prepare it
+  using the posts step in `produce-video` and `schemas/publish-plan.schema.json`.
+  Show the plan, run `shortforge check` and obtain fresh approval for the
+  video and posts. The packet command only reads the plan.
+
 - **Approval first.** `shortforge publish-plan <id> --assist <network>` must
   succeed. It refuses without a valid `approval.json`, when the video or the
   publish plan changed after approval, or when the network is not in the

@@ -10,20 +10,35 @@ import { loadValidators } from './schemas.mjs';
 
 export const ALL_PLATFORMS = ['youtube', 'tiktok', 'instagram', 'facebook'];
 
+function intendedPlatforms(dir, planBytes) {
+  if (planBytes) {
+    const plan = JSON.parse(planBytes.toString('utf8'));
+    if (plan.posts?.length) return [...new Set(plan.posts.map((post) => post.platform))];
+  }
+  const idea = join(dir, 'idea.json');
+  if (existsSync(idea)) {
+    const { platforms } = JSON.parse(readFileSync(idea, 'utf8'));
+    if (platforms?.length) return [...new Set(platforms)];
+  }
+  throw new Error('approve needs --platforms <list> when neither the publish plan nor the idea names a network');
+}
+
 export function approve(projectDir, id, { platforms, by } = {}) {
   const dir = workItem(projectDir, id);
   const video = join(dir, 'out', 'video.mp4');
   if (!existsSync(video)) throw new Error(`work/${id}/out/video.mp4 is missing: run "shortforge render ${id}" first`);
   if (!by) throw new Error('approve needs --by <name of the person who said OK>');
+  const plan = join(dir, 'publish-plan.json');
+  const planBytes = existsSync(plan) ? readFileSync(plan) : null;
+  const networks = platforms?.length ? platforms : intendedPlatforms(dir, planBytes);
   const bytes = readFileSync(video);
   const approval = {
     id, approvedBy: by, approvedAt: new Date().toISOString(), video: 'out/video.mp4',
     videoSha1: sha1(bytes), videoSha256: sha256(bytes),
-    platforms: platforms?.length ? platforms : ALL_PLATFORMS,
+    platforms: networks,
   };
   // The publish plan (titles, texts, release time) is approved with the video.
-  const plan = join(dir, 'publish-plan.json');
-  if (existsSync(plan)) approval.publishPlanSha256 = sha256(readFileSync(plan));
+  if (planBytes) approval.publishPlanSha256 = sha256(planBytes);
   if (!loadValidators().approval(approval)) throw new Error('invalid platform: use youtube, tiktok, instagram or facebook');
 
   const file = join(dir, 'approval.json');

@@ -24,6 +24,10 @@
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
     },
+    "blind": {
+      "type": "boolean",
+      "description": "Whether the reviewer reports seeing only the QA input. Omitted on older reports."
+    },
     "verdict": {
       "enum": [
         "pass",

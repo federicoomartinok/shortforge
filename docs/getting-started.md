@@ -28,7 +28,7 @@ npm link        # makes the `shortforge` command available
 
 mkdir ../my-channel
 cd ../my-channel
-shortforge init --tool claude,codex,gemini
+shortforge init --tool "claude,codex,gemini"
 shortforge doctor
 ```
 
@@ -40,6 +40,11 @@ this first `init` ([why](memory.md#using-obsidian-optional)).
 
 Then describe your channel (name, tone, language) in `channel/profile.md`, open
 the folder in your AI tool and ask it to produce a video about a topic.
+The default silent draft cannot be approved. [Add a voice](voice.md) first.
+Tell the agent which networks you want. It prepares the posts in
+`work/<id>/publish-plan.json` and shows them with the video before asking for
+approval. After approval, ask for the packet or run
+`shortforge publish-plan <id> --assist tiktok` for a TikTok post.
 
 ## Try the demo video
 
@@ -87,7 +92,7 @@ approval is for the exact video.
 | Command | What it does |
 |---|---|
 | `init` | Creates a project. Never overwrites your files. |
-| `sync --tool claude,cursor` (or `all`) | Writes each tool's files. With `--check` it only reports what is out of date. |
+| `sync --tool "claude,cursor"` (or `all`) | Writes each tool's files. With `--check` it only reports what is out of date. |
 | `doctor` | Checks your setup, tries the hooks and finds outdated files. |
 | `render <id>` | Builds the video in `work/<id>/out/`: the mp4, a cover, a sheet of still frames and the position of every text. |
 | `qa-prep <id>` | Copies what the blind reviewer may see into `work/<id>/qa-input/`. |
