@@ -165,7 +165,7 @@ test('connections lists account and permissions, and no token', async () => {
 });
 
 test('without a keychain: an encrypted file outside the project, with a warning', async () => {
-  const { root, env, options, store, warnings } = setup({ keyring: noKeyring });
+  const { root, env, options, store, warnings } = setup({ keyring: noKeyring, env: { SHORTFORGE_ALLOW_PLAIN_FILE: '1' } });
   const result = await connect(root, 'fake', { ...options, allow: 'read' });
   assert.equal(result.where, 'file');
   const file = join(env.SHORTFORGE_HOME, 'connections.enc');
@@ -215,7 +215,7 @@ test('a locked keychain is an error, not "not connected", and nothing is forgott
 test('an older keychain token that cannot be deleted is reported, also with a file entry', async () => {
   let locked = false;
   const memory = memoryKeyring();
-  const { store } = setup({ keyring: async () => { if (locked) throw new Error('locked'); return memory.load(); } });
+  const { store } = setup({ env: { SHORTFORGE_ALLOW_PLAIN_FILE: '1' }, keyring: async () => { if (locked) throw new Error('locked'); return memory.load(); } });
   await store.save('fake', { refreshToken: 'older-token-1234' });
   locked = true;
   await store.save('fake', { refreshToken: 'newer-token-1234' });
@@ -237,7 +237,7 @@ test('a provider only reaches its own hosts', () => {
 });
 
 test('the CLI never prints a token, also when the provider echoes it back', async () => {
-  const { root, env, options } = setup({ keyring: noKeyring, env: { SHORTFORGE_KEYCHAIN: 'off' } });
+  const { root, env, options } = setup({ keyring: noKeyring, env: { SHORTFORGE_ALLOW_PLAIN_FILE: '1', SHORTFORGE_KEYCHAIN: 'off' } });
   await connect(root, 'fake', { ...options, allow: 'publish' });
   const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
   // Not spawnSync: the mock server runs in this process and must keep answering.

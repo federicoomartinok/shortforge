@@ -43,7 +43,7 @@ async function project({ policy, levels = ['publish'], check = passes, qa = 'pas
   }));
   if (qa) review({ verdict: qa });
   // Own approval key and token file: never the user's.
-  const env = { SHORTFORGE_HOME: temp(), SHORTFORGE_KEYCHAIN: 'off', SHORTFORGE_FAKE_URL: mock.url };
+  const env = { SHORTFORGE_HOME: temp(), SHORTFORGE_ALLOW_PLAIN_FILE: '1', SHORTFORGE_KEYCHAIN: 'off', SHORTFORGE_FAKE_URL: mock.url };
   const store = tokenStore({ env, projectDir: root, warn: () => {} });
   const refreshToken = `refresh-${root.slice(-6)}-0123456789`;
   mock.refreshTokens.set(refreshToken, 'fake.upload');
