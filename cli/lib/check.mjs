@@ -245,7 +245,8 @@ const hexSecret = (value) => /^[0-9a-f]{32,}$/.test(value) && /\d/.test(value) &
 // Lowercase letters (and digits) only, no dashes, dots or underscores: words
 // joined by those, like your-secret-here, are notes. Placeholders are notes too,
 // and so is a short pattern repeated (8 distinct characters at least).
-const PLACEHOLDER = /your|xxx|changeme|example|required|redacted|placeholder|dummy|sample|goeshere|secret|token|password|\*\*\*/;
+const MARKER = 'your|xxx|changeme|example|required|redacted|placeholder|dummy|sample|goeshere|secret|token|password';
+const PLACEHOLDER = new RegExp(`^(?:${MARKER})|(?:${MARKER})$`);
 const lowerSecret = (value) => /^[a-z0-9]{20,}$/.test(value) && /[g-z]/.test(value) && !PLACEHOLDER.test(value) && new Set(value).size >= 8;
 
 // [what it is, shape, optional test of the captured value]. A bare hex string

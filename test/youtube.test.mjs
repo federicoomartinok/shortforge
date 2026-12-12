@@ -51,7 +51,7 @@ async function project({ policy, levels = ['publish'], qa = true, posts } = {}) 
     id: 'a', video: 'out/video.mp4', videoSha256: sha, verdict: 'pass', checks: [{ question: 'q', answer: 'yes', evidence: 'e' }], ...change,
   }));
   if (qa) review();
-  const env = { SHORTFORGE_HOME: temp(), SHORTFORGE_KEYCHAIN: 'off' };
+  const env = { SHORTFORGE_HOME: temp(), SHORTFORGE_ALLOW_PLAIN_FILE: '1', SHORTFORGE_KEYCHAIN: 'off' };
   const store = tokenStore({ env, projectDir: root, warn: () => {} });
   const refreshToken = `refresh-${root.slice(-6)}-0123456789`;
   const scopes = { publish: [`${S}youtube.upload`, `${S}youtube.readonly`], reply: [`${S}youtube.force-ssl`] };
@@ -82,7 +82,7 @@ const noSecrets = (text) => {
 
 test('connect: PKCE, loopback, offline access, and the least scopes per permission', async () => {
   const root = temp();
-  const env = { SHORTFORGE_HOME: temp(), SHORTFORGE_YOUTUBE_CLIENT_ID: 'demo-client', SHORTFORGE_YOUTUBE_CLIENT_SECRET: demoSecret };
+  const env = { SHORTFORGE_HOME: temp(), SHORTFORGE_ALLOW_PLAIN_FILE: '1', SHORTFORGE_YOUTUBE_CLIENT_ID: 'demo-client', SHORTFORGE_YOUTUBE_CLIENT_SECRET: demoSecret };
   const store = tokenStore({ env, projectDir: root, keyring: async () => { throw new Error('no keychain in tests'); }, warn: () => {} });
   mock.clientSecret = demoSecret;
   const result = await connect(root, 'youtube', {

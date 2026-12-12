@@ -3,7 +3,7 @@ import { ALLOW, block, runIfMain } from './lib.mjs';
 
 const PLAYERS = 'ffplay|vlc|cvlc|mpv|mplayer|afplay|aplay|paplay|mpg123|wmplayer';
 // A player only counts in command position, so searching for its name is fine.
-const COMMAND = '(?:^|[;&|\\n(`]\\s*|\\b(?:sudo|nohup|exec|xargs|call)\\s+|\\bstart\\s+(?:""\\s+|/\\w+\\s+)*)';
+const COMMAND = '(?:^|[;&|\\n({`]\\s*|\\b(?:sudo|nohup|exec|xargs|call)\\s+|\\bstart\\s+(?:""\\s+|/\\w+\\s+)*)';
 const MEDIA = '\\.(?:mp4|mov|mkv|webm|avi|wav|mp3|m4a|flac|ogg|opus)\\b';
 
 const RULES = [
@@ -18,9 +18,14 @@ const RULES = [
 
 // What a shell is handed with -c, /c or -Command is a command line of its own.
 const INNER = /(?:^|\s)(?:-[A-Za-z]*c|-command|\/[ck])\s+(?:(["'])([\s\S]*?)\1|([^\n]*))/gi;
+// Only these direct invocations use -c for data. Keep unknown launchers conservative.
+const DATA_OPTION = /(?:^|[;&|\n(\x60{])\s*(?:grep|rg|sort|git)(?:\.exe)?\s*$/i;
 function lines(command) {
   const found = [command];
-  for (const match of command.matchAll(INNER)) found.push(match[2] ?? match[3]);
+  for (const match of command.matchAll(INNER)) {
+    if (/^\s*-c\s/i.test(match[0]) && DATA_OPTION.test(command.slice(0, match.index))) continue;
+    found.push(match[2] ?? match[3]);
+  }
   return found;
 }
 
