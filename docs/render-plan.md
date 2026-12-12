@@ -57,14 +57,32 @@ Keep the extension when naming the adjacent record
   "license": "CC-BY-4.0",
   "source": "https://example.org/collection/leaf",
   "author": "Demo Herbarium",
-  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "title": "Seedling leaf",
+  "changes": "cropped"
 }
 ```
 
-For required on-screen credit, put the attribution in the matching
-`script.json` scene's `note` and include `{"type":"note"}` in its layers.
-Include any required links and edit notices. Choose another visual if the
-credit cannot fit legibly. The license record alone displays nothing.
+Required attribution goes in two places. The license record alone displays
+nothing.
+
+- **On screen, short:** author or title and the license, in the matching
+  `script.json` scene's `note`, with `{"type":"note"}` in its layers. A note is
+  one line: `Demo Herbarium, CC BY 4.0` fits, links do not.
+- **In the video description, complete:** `posts[].description` in
+  `work/<id>/publish-plan.json`, in every post. For each such image add a line
+  with its title and author, the source link, the license name and link, and
+  the edits made:
+
+  ```text
+  "Seedling leaf" by Demo Herbarium, https://example.org/collection/leaf,
+  CC BY 4.0 https://creativecommons.org/licenses/by/4.0/, cropped.
+  ```
+
+The owner approves that file with the video, and `shortforge publish-plan <id>
+--assist <network>` prints the description to copy. Choose another visual if
+the terms require more on screen than a short credit, if even that cannot fit
+legibly, or if the description has no room for the full attribution.
 
 `shortforge check` validates the plan schema, rejects paths outside the
 project and existing non-file targets, and requires readable JSON with
