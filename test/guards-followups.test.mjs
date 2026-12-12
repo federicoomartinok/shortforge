@@ -38,6 +38,21 @@ test('media: an option named -c of another program is not a shell script', () =>
   }
 });
 
+test('media: script options still work after shell flags and their values', () => {
+  for (const command of [
+    'powershell -ExecutionPolicy Bypass -Command "vlc a.mkv"',
+    'pwsh -ep bypass -c "mpv a.mp4"',
+    'powershell -WindowStyle Hidden -c "vlc a.mkv"',
+    'bash --login -c "mpv a.mp4"',
+    'bash --norc -c "vlc a.mkv"',
+    'bash -o pipefail -c "mpv a.mp4"',
+    'su -c "mpv a.mp4"',
+  ]) assert.equal(decision(media, command), 'block', command);
+  for (const tool of ['grep', 'rg', 'sort', 'git']) {
+    assert.equal(decision(media, `${tool} -c vlc notes`), 'allow', tool);
+  }
+});
+
 test('media: a player after a brace or a call operator inside a shell is refused', () => {
   for (const command of ['pwsh -NoProfile -Command "& { mpv a.mp4 }"', 'powershell -c "{ vlc a.mkv }"', 'bash -c "{ mpv a.mp4; }"']) {
     assert.equal(decision(media, command), 'block', command);

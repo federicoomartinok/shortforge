@@ -17,10 +17,15 @@ const RULES = [
 ];
 
 // What a shell is handed with -c, /c or -Command is a command line of its own.
-const INNER = /\b(?:sh|bash|zsh|dash|ksh|fish|cmd|powershell|pwsh)(?:\.exe)?["']?\s+(?:[-/][A-Za-z]+\s+)*?(?:-[A-Za-z]*c|-command|\/[ck])\s+(?:(["'])([\s\S]*?)\1|([^\n]*))/gi;
+const INNER = /(?:^|\s)(?:-[A-Za-z]*c|-command|\/[ck])\s+(?:(["'])([\s\S]*?)\1|([^\n]*))/gi;
+// Only these direct invocations use -c for data. Keep unknown launchers conservative.
+const DATA_OPTION = /(?:^|[;&|\n(\x60{])\s*(?:grep|rg|sort|git)(?:\.exe)?\s*$/i;
 function lines(command) {
   const found = [command];
-  for (const match of command.matchAll(INNER)) found.push(match[2] ?? match[3]);
+  for (const match of command.matchAll(INNER)) {
+    if (/^\s*-c\s/i.test(match[0]) && DATA_OPTION.test(command.slice(0, match.index))) continue;
+    found.push(match[2] ?? match[3]);
+  }
   return found;
 }
 
