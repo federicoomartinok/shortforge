@@ -37,6 +37,9 @@ State lives in files, so you can stop and resume at any step: read
    `id` and one entry in `posts` per intended network from the idea or human.
    Include `platform`, `title` and `visibility` (private or draft by default).
    Add the description, tags and `scheduledAt` with time zone when known.
+   For each image whose `.license.json` requires attribution, put the full
+   attribution in every post's `description`: title, author, source link,
+   license name and link, and edits made (`docs/render-plan.md`).
    Run `shortforge check`. Show the posts and networks with the exact video.
 8. **Gate: the human approves.** Ask for their OK to that video and plan. Only
    after they say OK in this conversation, run

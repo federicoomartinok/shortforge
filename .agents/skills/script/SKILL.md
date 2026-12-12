@@ -36,10 +36,14 @@ permission, and record its source, author and terms like any other image.
   planned use and edits. Never infer rights from the host or search results.
   Save the image under `work/<id>/assets/` and append `.license.json` to its
   full filename. In that JSON record `license`, `source` (the file page),
-  `author` and the license URL. For required attribution put the credit in
-  the scene's `note` in `script.json` and add a `note` layer. Include required
-  links and changes. If the credit cannot fit, the file is unavailable or
-  rights are uncertain, draw the scene and continue without asking for files.
+  `author`, `licenseUrl`, the file's `title` and, under `changes`, any edit
+  such as cropping. For required attribution put a short credit, author or
+  title and license (`Demo Herbarium, CC BY 4.0`), in the scene's `note` in
+  `script.json` and add a `note` layer. It is one line: no links or edit
+  notices there. Those go in the video description (see `docs/render-plan.md`).
+  If even the short credit cannot fit, the terms require more on screen, the
+  file is unavailable or rights are uncertain,
+  draw the scene and continue without asking for files.
 
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
 relative to the project root. Here the first scene uses a photo and the
