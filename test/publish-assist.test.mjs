@@ -133,8 +133,8 @@ test('it refuses on a hash mismatch, a changed plan, or a network the human did 
 
 test('it refuses without a blind QA that passed for this exact video', () => {
   const s = setup();
-  assert.equal(s.packet('youtube').blindQa, 'pass');
-  assert.match(formatPacket(s.packet('youtube')), /Blind QA and check: passed/);
+  assert.deepEqual(s.packet('youtube').qa, { verdict: 'pass', blind: null });
+  assert.match(formatPacket(s.packet('youtube')), /QA and check: passed for this video.*blind review not declared/);
   rmSync(join(s.item, 'qa-report.json'));
   assert.throws(() => s.packet('youtube'), /no valid blind QA/);
   s.qa({ videoSha256: sha('an earlier render') });

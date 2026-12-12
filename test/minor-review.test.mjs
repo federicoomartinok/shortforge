@@ -30,7 +30,7 @@ PROVIDERS.tone = {
   },
 };
 
-test('approve prints which networks were approved, and says when it was all four', async () => {
+test('approve prints explicit and inferred networks', async () => {
   const project = folder('sf-minor-');
   cpSync(fileURLToPath(new URL('../examples/demo-channel', import.meta.url)), project, { recursive: true, filter: (path) => !/[\/](out|qa-input)$/.test(path) });
   await renderItem(project, 'venus-day', { tts: 'tone' });
@@ -39,9 +39,12 @@ test('approve prints which networks were approved, and says when it was all four
   const some = run('approve', 'venus-day', '--by', 'test', '--platforms', 'youtube');
   assert.equal(some.status, 0, some.stderr);
   assert.match(some.stdout, /approved for: youtube\s*$/);
-  const all = run('approve', 'venus-day', '--by', 'test');
+  const inferred = run('approve', 'venus-day', '--by', 'test');
+  assert.equal(inferred.status, 0, inferred.stderr);
+  assert.match(inferred.stdout, /approved for: youtube \(from idea.json\)\s*$/);
+  const all = run('approve', 'venus-day', '--by', 'test', '--platforms', 'youtube,tiktok,instagram,facebook');
   assert.equal(all.status, 0, all.stderr);
-  assert.match(all.stdout, /approved for: youtube, tiktok, instagram, facebook \(no --platforms given: all of them\)/);
+  assert.match(all.stdout, /approved for: youtube, tiktok, instagram, facebook\s*$/);
 });
 
 test('audit also compares the sha1 of the approval with the video that was sent', () => {
