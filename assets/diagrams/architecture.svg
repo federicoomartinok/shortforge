@@ -7,14 +7,13 @@
 <path d="M0 0-7-4-7 4Z" class="a" transform="translate(358 203)rotate(0)"/>
 <path id="e2" d="M470 203L506 203" class="e"/>
 <path d="M0 0-7-4-7 4Z" class="a" transform="translate(506 203)rotate(0)"/>
-<path id="e3" d="M90 400L90 346" class="e"/>
-<path d="M0 0-7-4-7 4Z" class="a" transform="translate(90 346)rotate(-90)"/>
-<path id="e4" d="M248 400L248 346" class="e"/>
-<path d="M0 0-7-4-7 4Z" class="a" transform="translate(248 346)rotate(-90)"/>
+<path id="e3" d="M90 400L90 373L540 373L540 346" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(540 346)rotate(-90)"/>
+<path id="e4" d="M248 400L248 373" class="e"/>
 <path id="e5" d="M580 346L580 400" class="e"/>
 <path d="M0 0-7-4-7 4Z" class="a" transform="translate(580 400)rotate(90)"/>
-<path id="e6" d="M654 450L666 450" class="e x"/>
-<path d="M0 0-7-4-7 4Z" class="ax" transform="translate(666 450)rotate(0)"/>
+<path id="e6" d="M654 450L666 450" class="e"/>
+<path d="M0 0-7-4-7 4Z" class="a" transform="translate(666 450)rotate(0)"/>
 <rect x="16" y="60" width="306" height="286" rx="8" class="box"/>
 <use href="#i-file-text" x="31" y="75" width="26" height="26" class="i "/>
 <text x="66" y="94" class="t l">Neutral core</text>
@@ -60,13 +59,14 @@
 <use href="#i-film" x="568" y="412" width="24" height="24" class="i "/>
 <text x="580" y="456" class="t">video.mp4</text>
 <text x="580" y="480" class="s">you approve it</text>
-<rect x="666" y="400" width="148" height="100" rx="8" class="later"/>
+<rect x="666" y="400" width="148" height="100" rx="8" class="box"/>
 <use href="#i-smartphone" x="728" y="412" width="24" height="24" class="i "/>
 <text x="740" y="456" class="t">Publishing</text>
-<text x="740" y="480" class="s">coming soon</text>
+<text x="740" y="480" class="s">in your browser</text>
 <g class="packet"><circle r="7" fill="#6aaaf5" opacity=".25"/><circle r="3.5" fill="#6aaaf5"/><animateMotion dur="1s" begin="-0s" repeatCount="indefinite"><mpath href="#e1"/></animateMotion></g>
 <g class="packet"><circle r="7" fill="#6aaaf5" opacity=".25"/><circle r="3.5" fill="#6aaaf5"/><animateMotion dur="1s" begin="-0s" repeatCount="indefinite"><mpath href="#e2"/></animateMotion></g>
-<g class="packet"><circle r="7" fill="#6aaaf5" opacity=".25"/><circle r="3.5" fill="#6aaaf5"/><animateMotion dur="1.5s" begin="-0s" repeatCount="indefinite"><mpath href="#e3"/></animateMotion></g>
-<g class="packet"><circle r="7" fill="#6aaaf5" opacity=".25"/><circle r="3.5" fill="#6aaaf5"/><animateMotion dur="1.5s" begin="-0.7s" repeatCount="indefinite"><mpath href="#e4"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#6aaaf5" opacity=".25"/><circle r="3.5" fill="#6aaaf5"/><animateMotion dur="3s" begin="-0s" repeatCount="indefinite"><mpath href="#e3"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#6aaaf5" opacity=".25"/><circle r="3.5" fill="#6aaaf5"/><animateMotion dur="1s" begin="-0.5s" repeatCount="indefinite"><mpath href="#e4"/></animateMotion></g>
 <g class="packet"><circle r="7" fill="#6aaaf5" opacity=".25"/><circle r="3.5" fill="#6aaaf5"/><animateMotion dur="1.5s" begin="-0s" repeatCount="indefinite"><mpath href="#e5"/></animateMotion></g>
+<g class="packet"><circle r="7" fill="#6aaaf5" opacity=".25"/><circle r="3.5" fill="#6aaaf5"/><animateMotion dur="1s" begin="-0s" repeatCount="indefinite"><mpath href="#e6"/></animateMotion></g>
 </svg>

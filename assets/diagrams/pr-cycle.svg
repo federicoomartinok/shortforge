@@ -48,6 +48,8 @@
 <text x="652" y="114" class="t">Merge</text>
 <text x="652" y="136" class="s">green and</text>
 <text x="652" y="155" class="s">reviewed</text>
+<text x="652" y="174" class="s">high risk:</text>
+<text x="652" y="193" class="s">owner's OK</text>
 <rect x="275" y="278" width="170" height="56" rx="8" class="box"/>
 <use href="#i-wrench" x="286" y="295" width="22" height="22" class="i "/>
 <text x="317" y="303" class="t l">Fixes</text>
