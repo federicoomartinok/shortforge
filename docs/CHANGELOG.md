@@ -2,6 +2,9 @@
 
 ## 2026-12-12
 
+- **Incompatible JSON packet:** `shortforge publish-plan <id> --assist <network>
+  --json` no longer has `blindQa`. Read `qa.verdict` and `qa.blind` (`true`,
+  `false`, or `null` when the report does not say) instead.
 - Approval now defaults to networks in the publish plan or idea. Supply
   `--platforms` if neither names a network.
 - Publish packets distinguish the QA verdict from the reviewer's declaration
