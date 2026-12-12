@@ -59,6 +59,7 @@ shortforge init --dir ../mi-canal --tool claude,codex,gemini
 ```
 
 Después abre `mi-canal` en tu herramienta de IA y pide un video.
+No hace falta que pases imágenes. El agente dibuja cada escena o busca una imagen con licencia libre.
 [Guía completa y ejemplo](docs/getting-started.md) (en inglés).
 
 ## Quién hace qué

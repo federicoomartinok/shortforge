@@ -13,6 +13,7 @@ orchestrator saves it unchanged, so the role stays the owner. Within one item,
 | `work/<id>/research.json` | researcher | returns; orchestrator saves |
 | `work/<id>/script.json` | scriptwriter | writes |
 | `work/<id>/render-plan.json` | scriptwriter | writes layers; `shortforge render` fills in timing and keeps them |
+| `work/<id>/assets/` | scriptwriter | saves images and their license records as part of the render plan |
 | `work/<id>/qa-report.json` | blind-qa | returns; orchestrator saves |
 | `work/<id>/replies.json` | community | writes drafts after `shortforge comments triage` |
 | `work/<id>/metrics.json` | shortforge | `shortforge metrics import` |

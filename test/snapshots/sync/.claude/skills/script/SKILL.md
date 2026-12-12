@@ -22,5 +22,48 @@ metadata:
 5. `onScreen` is short enough to read at a glance. `visual` describes material
    that is original or freely licensed.
 
+## Prepare visuals before rendering
+
+For each scene, choose a drawing or one image. Never require the human to
+supply images. Use one they offer only with documented rights or saved
+permission, and record its source, author and terms like any other image.
+
+- **Draw.** Use `background`, `text` and `caption` for any topic. For example,
+  show the stages of germination as a sequence of short labels on changing
+  backgrounds. The engine adds a motif and progress bar automatically.
+- **Find an image.** Search Wikimedia Commons, NASA or an open collection
+  yourself, or use the researcher's help. Open the file page and license
+  terms for that exact image. Verify the author and permission for the
+  planned use and edits. Never infer rights from the host or search results.
+  Save the image under `work/<id>/assets/` and append `.license.json` to its
+  full filename. In that JSON record `license`, `source` (the file page),
+  `author` and the license URL. For required attribution put the credit in
+  the scene's `note` in `script.json` and add a `note` layer. Include required
+  links and changes. If the credit cannot fit, the file is unavailable or
+  rights are uncertain, draw the scene and continue without asking for files.
+
+Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
+relative to the project root. Here the first scene uses a photo and the
+second works offline. Replace the sample IDs and file. For a new plan use
+positive placeholder seconds. Render replaces timing from the voice and
+keeps your layers. Preserve existing voice settings when revising a plan.
+
+```json
+{
+  "id": "seedling", "width": 1080, "height": 1920, "fps": 30,
+  "voice": { "provider": "silent" },
+  "scenes": [
+    { "scene": "leaf", "seconds": 1, "layers": [
+      { "type": "image", "asset": "work/seedling/assets/leaf.png" },
+      { "type": "text" }, { "type": "caption" }, { "type": "note" }
+    ] },
+    { "scene": "growth", "seconds": 1, "layers": [
+      { "type": "background", "color": "#163a29" },
+      { "type": "text" }, { "type": "caption" }
+    ] }
+  ]
+}
+```
+
 **Done when:** `shortforge check` passes and reading only the narration still
 makes sense.

@@ -17,7 +17,10 @@ State lives in files, so you can stop and resume at any step: read
 2. **Research.** Use the `research` skill (researcher subagent if available).
 3. **Gate: the human picks the idea.** Show the title and verified facts, then
    wait.
-4. **Script.** Use the `script` skill.
+4. **Script and visuals.** Use the `script` skill. For each scene, draw with
+   engine layers or find and license an image yourself. Use images the human
+   offers only if cleared. Never ask for images to proceed. If a search or
+   rights check fails, use the built-in layers and continue to render.
 5. **Render.** Run `shortforge render <id>`. The default voice is silent (a
    draft). For a real voice use `--audio <file>` (your own recording) or
    `--tts <name>` (your own text-to-speech in `tts/<name>.mjs`); see

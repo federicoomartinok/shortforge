@@ -58,6 +58,7 @@ shortforge init --dir ../my-channel --tool claude,codex,gemini
 ```
 
 Then open `my-channel` in your AI tool and ask for a video.
+You don't need to provide images. The agent draws each scene or finds a freely licensed image.
 [Full guide and demo](docs/getting-started.md).
 
 ## Who does what
