@@ -122,11 +122,11 @@ const quoted = (text) => [...text.matchAll(/(['"])((?:\\.|(?!\1).)*)\1/g)].map((
 
 // A path built from several strings ('work/a/' . 'approval.json', (concat "work/" "a")): the pieces are joined
 // and judged as one; a piece that is not a literal (a variable, a call) cannot be joined, so it is refused.
-const JOINING = /\.|[+%]|\b(?:concat|format|expand-file-name|file-name-concat|file-name-as-directory|string-join|mapconcat|join|printf|sprintf|fnamemodify|simplify)\b/i;
-const KNOWN_WORD = /^(?:call|writefile|concat|format|write-region|append-to-file|nil|t|exe|exec|execute|expand-file-name|file-name-concat|string-join)$/i;
+const JOINING = /\.|[+%]|\b(?:concat|format|expand-file-name|file-name-concat|file-name-as-directory|string-join|mapconcat|join|printf|sprintf|fnamemodify|simplify|replace-regexp-in-string|replace-in-string|string-replace|substitute|subst-char-in-string|substring|substitute-in-file-name)\b/i;
+const KNOWN_WORD = /^(?:call|writefile|concat|write-region|append-to-file|nil|t|exe|exec|execute|expand-file-name|file-name-concat|string-join)$/i;
 function pieces(text, why) {
   const strings = quoted(text);
-  const rest = text.replace(/(['"])(?:\.|(?!\1).)*\1/g, ' ');
+  const rest = text.replace(/(['"])(?:\\.|(?!\1).)*\1/g, ' ');
   if (strings.length && JOINING.test(rest)) {
     if ((rest.match(/[A-Za-z_][\w:.-]*/g) ?? []).some((word) => !KNOWN_WORD.test(word))) throw unknown(why + ' is assembled from strings and something computed at run time');
     return [strings.join(''), ...strings];
