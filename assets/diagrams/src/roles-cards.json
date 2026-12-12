@@ -1,15 +1,11 @@
 {
  "style": "flow",
  "width": 720,
- "height": 398,
+ "height": 418,
  "seconds": 8,
  "title": {
   "en": "Who does what",
   "es": "Quién hace qué"
- },
- "pill": {
-  "en": 96,
-  "es": 106
  },
  "steps": [
   {
@@ -21,26 +17,32 @@
    "sub": {
     "en": "Every fact gets a source.",
     "es": "Cada dato lleva su fuente."
-   }
+   },
+   "file": "researcher"
   },
   {
    "icon": "pen-line",
    "title": {
-    "en": "Script",
-    "es": "Guion"
+    "en": "Script and visuals",
+    "es": "Guion e imágenes"
    },
    "sub": {
-    "en": "States only verified facts.",
-    "es": "Solo datos verificados."
-   }
+    "en": "Draws or finds each scene.",
+    "es": "Dibuja o busca cada escena."
+   },
+   "file": "scriptwriter"
   },
   {
    "icon": "film",
-   "title": "Render",
+   "title": {
+    "en": "Render and check",
+    "es": "Render y control"
+   },
    "sub": {
-    "en": "Voice and images to video.",
-    "es": "Voz e imágenes a video."
-   }
+    "en": "Built, then verified.",
+    "es": "Se arma y se verifica."
+   },
+   "file": "shortforge check"
   },
   {
    "icon": "eye",
@@ -51,36 +53,56 @@
    "sub": {
     "en": "Reviews without the script.",
     "es": "Revisa sin ver el guion."
-   }
+   },
+   "file": "blind-qa"
   },
   {
    "icon": "lock",
    "done": "circle-check",
    "gate": true,
+   "hold": 1.5,
    "title": {
     "en": "Human approval",
     "es": "Aprobación humana"
    },
    "sub": {
-    "en": "You approve with a code.",
-    "es": "Apruebas con un código."
+    "en": "Your yes to video and posts.",
+    "es": "Tu sí al video y los textos."
    },
-   "hold": 1.5
+   "file": {
+    "en": "you",
+    "es": "tú"
+   }
   },
   {
    "icon": "smartphone",
-   "soon": {
-    "en": "coming soon",
-    "es": "próximamente"
-   },
    "title": {
-    "en": "Publish",
-    "es": "Publicar"
-   }
+    "en": "Assisted publishing",
+    "es": "Publicación asistida"
+   },
+   "sub": {
+    "en": "Your browser, after your yes.",
+    "es": "Tu navegador, tras tu sí."
+   },
+   "file": "publish-assist"
   }
  ],
  "fonts": {
   "t": 17,
-  "s": 14
+  "s": 14,
+  "m": 13
+ },
+ "card": [
+  200,
+  152
+ ],
+ "layout": {
+  "icon": [
+   40,
+   32
+  ],
+  "title": 90,
+  "sub": 113,
+  "file": 138
  }
 }

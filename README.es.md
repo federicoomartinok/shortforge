@@ -27,11 +27,13 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
 > [estadísticas](docs/metrics.md) y ordenar [comentarios](docs/comments.md) de
 > archivos que exportas, y dejarte borradores para que los envíes tú.
 
-<img src="assets/diagrams/video-flow.es.svg" alt="Un video de punta a punta: idea, investigación, tú eliges la idea, guion, render, control, QA ciego, tú apruebas. Después viene la publicación asistida." width="720">
+<img src="assets/diagrams/video-flow.es.svg" alt="Un video de punta a punta, en doce pasos: idea, investigación, tú eliges la idea, guion, imágenes, render, control, QA ciego, publicaciones para las redes elegidas, tú apruebas el video y los textos, publicación en tu navegador con tu sí, y medición con las cifras que exportas." width="720">
 
 Palabras del dibujo: **orchestrator** es el rol que lleva el trabajo de un paso al
 siguiente. **Render** es armar el video. El **QA ciego** es una revisión hecha por
-un agente que nunca vio el guion. El **área segura** es la parte de la pantalla
+un agente que nunca vio el guion. Las **imágenes** son los dibujos o imágenes con
+licencia que el agente prepara para cada escena, sin pedírtelas. Las
+**publicaciones** son los títulos y textos de cada red. El **área segura** es la parte de la pantalla
 que no tapan los botones de la app, y **loudness** es cuán fuerte suena. En una
 **puerta humana** el agente tiene la instrucción de esperarte.
 
@@ -65,27 +67,28 @@ El borrador silencioso inicial no se puede aprobar. Primero [añade una grabaci�
 
 ## Quién hace qué
 
-Cada paso tiene su tarea, desde la investigación hasta tu aprobación.
+Cada paso tiene su tarea, desde la investigación hasta la publicación.
 
-<img src="assets/diagrams/roles-cards.es.svg" alt="Seis pasos numerados en orden: investigación, guion, render, QA ciego (una revisión sin ver el guion), aprobación humana, donde desbloqueas el video, y publicación asistida." width="720">
+<img src="assets/diagrams/roles-cards.es.svg" alt="Seis pasos numerados en orden: investigación; guion e imágenes; render y control; QA ciego (una revisión sin ver el guion); tu aprobación del video y los textos; y publicación asistida desde tu navegador, tras tu sí." width="720">
 
 ## Un núcleo, varias herramientas
 
 Editas un solo grupo de archivos y `shortforge sync` escribe lo que espera cada
 herramienta.
 
-<img src="assets/diagrams/architecture.es.svg" alt="El núcleo neutro (reglas, guías de pasos, roles, formatos, protecciones) pasa por el comando sync a tu herramienta de IA: Claude Code, Codex, Gemini CLI, Cursor, OpenCode, Devin o Windsurf, Copilot o, en parte, Antigravity. Publicar llegará pronto." width="830">
+<img src="assets/diagrams/architecture.es.svg" alt="El núcleo neutro (reglas, guías de pasos, roles, formatos, protecciones) pasa por el comando sync a tu herramienta de IA: Claude Code, Codex, Gemini CLI, Cursor, OpenCode, Devin o Windsurf, Copilot o, en parte, Antigravity. Las fuentes y las notas de memoria alimentan la herramienta, que crea video.mp4; tú lo apruebas y después se publica desde tu navegador." width="830">
 
 ## Cómo se hacen los cambios
 
 Un cambio en ShortForge se prepara en una **rama** (una copia aparte) y se
 propone como **pull request**. Antes del **merge** (sumarlo a la versión
 principal) pasa por controles automáticos (**CI**, uno por cada nombre de su
-caja) y por una revisión. Los agentes nunca editan, saltean ni debilitan un test
-para pasar a verde; un pull request que toca `test/` lo explica en una sección
+caja; `risk-label` solo etiqueta el riesgo del cambio y no bloquea nada) y por
+una revisión. Los agentes nunca editan, saltean ni debilitan un test
+para pasar a verde; un pull request que toca `test/` o `evals/` lo explica en una sección
 "Test changes".
 
-<img src="assets/diagrams/pr-cycle.es.svg" alt="Un cambio va de una rama a un pull request, controles automáticos, una revisión, como máximo dos rondas de correcciones, y merge." width="720">
+<img src="assets/diagrams/pr-cycle.es.svg" alt="Un cambio va de una rama a un pull request, seis controles automáticos (tests, privacy-scan, sync-check, evals, render y risk-label), una revisión, como máximo dos rondas de correcciones, y merge. Un cambio de riesgo alto necesita además el OK del dueño." width="720">
 
 ## Publicar
 

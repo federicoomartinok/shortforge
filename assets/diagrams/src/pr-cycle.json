@@ -1,7 +1,7 @@
 {
  "style": "platform",
  "width": 720,
- "height": 354,
+ "height": 366,
  "seconds": 6,
  "title": {
   "en": "How a change reaches main",
@@ -12,7 +12,7 @@
    "x": 16,
    "y": 58,
    "w": 104,
-   "h": 180,
+   "h": 198,
    "icon": "git-branch",
    "title": {
     "en": "Branch",
@@ -33,7 +33,7 @@
    "x": 146,
    "y": 58,
    "w": 112,
-   "h": 180,
+   "h": 198,
    "icon": "git-pull-request",
    "title": "Pull request",
    "text": [
@@ -51,7 +51,7 @@
    "x": 285,
    "y": 58,
    "w": 150,
-   "h": 180,
+   "h": 198,
    "icon": "shield-check",
    "title": "CI",
    "list": [
@@ -59,14 +59,15 @@
     "privacy-scan",
     "sync-check",
     "evals",
-    "render"
+    "render",
+    "risk-label"
    ]
   },
   {
    "x": 462,
    "y": 58,
    "w": 112,
-   "h": 180,
+   "h": 198,
    "icon": "eye",
    "title": {
     "en": "Review",
@@ -87,7 +88,7 @@
    "x": 600,
    "y": 58,
    "w": 104,
-   "h": 180,
+   "h": 198,
    "icon": "git-merge",
    "title": "Merge",
    "text": [
@@ -98,13 +99,21 @@
     {
      "en": "reviewed",
      "es": "revisado"
+    },
+    {
+     "en": "high risk:",
+     "es": "riesgo alto:"
+    },
+    {
+     "en": "owner's OK",
+     "es": "OK del dueño"
     }
    ]
   },
   {
    "kind": "row",
    "x": 275,
-   "y": 278,
+   "y": 290,
    "w": 170,
    "h": 56,
    "icon": "wrench",
@@ -170,15 +179,15 @@
    "points": [
     [
      518,
-     238
+     256
     ],
     [
      518,
-     306
+     318
     ],
     [
      445,
-     306
+     318
     ]
    ],
    "steps": [
@@ -189,15 +198,15 @@
    "points": [
     [
      275,
-     306
+     318
     ],
     [
      202,
-     306
+     318
     ],
     [
      202,
-     238
+     256
     ]
    ],
    "steps": [
@@ -223,7 +232,7 @@
  "notes": [
   {
    "x": 528,
-   "y": 278,
+   "y": 290,
    "left": true,
    "text": {
     "en": "findings",

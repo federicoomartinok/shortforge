@@ -1,8 +1,8 @@
 {
  "style": "flow",
  "width": 720,
- "height": 586,
- "seconds": 11,
+ "height": 610,
+ "seconds": 14,
  "fonts": {
   "t": 16,
   "s": 14,
@@ -29,10 +29,6 @@
   "title": 74,
   "sub": 95,
   "file": 134
- },
- "pill": {
-  "en": 96,
-  "es": 106
  },
  "steps": [
   {
@@ -89,6 +85,24 @@
    "file": "script.json"
   },
   {
+   "icon": "images",
+   "title": {
+    "en": "Visuals",
+    "es": "Imágenes"
+   },
+   "sub": [
+    {
+     "en": "draws or finds",
+     "es": "dibuja o busca"
+    },
+    {
+     "en": "licensed images",
+     "es": "imágenes libres"
+    }
+   ],
+   "file": "render-plan.json"
+  },
+  {
    "icon": "film",
    "title": "Render",
    "sub": [
@@ -107,10 +121,13 @@
    },
    "sub": [
     {
-     "en": "facts, safe area,",
-     "es": "datos, área segura,"
+     "en": "facts, rights,",
+     "es": "datos, derechos,"
     },
-    "loudness"
+    {
+     "en": "safe area, sound",
+     "es": "área y sonido"
+    }
    ],
    "file": "shortforge check"
   },
@@ -133,15 +150,37 @@
    "file": "qa-report.json"
   },
   {
+   "icon": "file-text",
+   "title": {
+    "en": "Posts",
+    "es": "Publicaciones"
+   },
+   "sub": [
+    {
+     "en": "titles, texts,",
+     "es": "títulos, textos,"
+    },
+    {
+     "en": "chosen networks",
+     "es": "redes elegidas"
+    }
+   ],
+   "file": "publish-plan.json"
+  },
+  {
    "icon": "lock",
-   "done": "circle-check",
-   "gate": true,
-   "hold": 1.5,
    "title": {
     "en": "You approve",
     "es": "Tú apruebas"
    },
+   "done": "circle-check",
+   "gate": true,
+   "hold": 1.5,
    "sub": [
+    {
+     "en": "video and posts",
+     "es": "video y textos"
+    },
     {
      "en": "human gate 2",
      "es": "puerta humana 2"
@@ -150,32 +189,49 @@
    "file": "approval.json"
   },
   {
-   "icon": "calendar",
+   "icon": "smartphone",
    "title": {
-    "en": "Publish, measure",
-    "es": "Publicar, medir"
+    "en": "Publish",
+    "es": "Publicar"
    },
-   "soon": {
-    "en": "coming soon",
-    "es": "próximamente"
-   }
+   "sub": [
+    {
+     "en": "your browser,",
+     "es": "tu navegador,"
+    },
+    {
+     "en": "after your yes",
+     "es": "con tu sí"
+    }
+   ],
+   "file": "actions.log"
+  },
+  {
+   "icon": "clipboard-check",
+   "title": {
+    "en": "Measure",
+    "es": "Medir"
+   },
+   "sub": [
+    {
+     "en": "from the figures",
+     "es": "con las cifras"
+    },
+    {
+     "en": "you export",
+     "es": "que exportas"
+    }
+   ],
+   "file": "metrics.json"
   }
  ],
  "notes": [
   {
-   "x": 440,
-   "y": 484,
+   "x": 360,
+   "y": 594,
    "text": {
-    "en": "A failed check or review:",
-    "es": "Si falla un control o la revisión:"
-   }
-  },
-  {
-   "x": 440,
-   "y": 503,
-   "text": {
-    "en": "fix the source, render again.",
-    "es": "corrige la fuente y renderiza de nuevo."
+    "en": "A failed check or review: fix the source and render again.",
+    "es": "Si falla un control o la revisión: corrige la fuente y renderiza de nuevo."
    }
   }
  ]

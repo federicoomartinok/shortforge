@@ -177,11 +177,10 @@
    },
    "text": [
     {
-     "en": "coming soon",
-     "es": "próximamente"
+     "en": "in your browser",
+     "es": "en tu navegador"
     }
-   ],
-   "kind": "dashed"
+   ]
   }
  ],
  "edges": [
@@ -219,10 +218,18 @@
     ],
     [
      90,
+     373
+    ],
+    [
+     540,
+     373
+    ],
+    [
+     540,
      346
     ]
    ],
-   "repeat": 1.5
+   "repeat": 3
   },
   {
    "points": [
@@ -232,11 +239,12 @@
     ],
     [
      248,
-     346
+     373
     ]
    ],
-   "repeat": 1.5,
-   "offset": 0.7
+   "arrow": false,
+   "repeat": 1,
+   "offset": 0.5
   },
   {
    "points": [
@@ -262,7 +270,7 @@
      450
     ]
    ],
-   "idle": true
+   "repeat": 1
   }
  ]
 }

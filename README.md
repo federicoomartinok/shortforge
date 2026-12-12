@@ -26,11 +26,13 @@ Make short vertical videos with AI agents, and keep the final say.
 > [statistics](docs/metrics.md) and sort [comments](docs/comments.md) from files
 > you export, and draft answers for you to send.
 
-<img src="assets/diagrams/video-flow.svg" alt="One video end to end: idea, research, you pick the idea, script, render, check, blind QA, you approve. Assisted publishing follows approval." width="720">
+<img src="assets/diagrams/video-flow.svg" alt="One video end to end, in twelve steps: idea, research, you pick the idea, script, visuals, render, check, blind QA, posts for your chosen networks, you approve the video and posts, publishing in your browser after your yes, and measuring from the figures you export." width="720">
 
 Words in the picture: **orchestrator** is the role that moves the work from step
 to step. **Render** means building the video. **Blind QA** is a review by an agent
-that never saw the script. **Safe area** is the part of the screen the app's
+that never saw the script. **Visuals** are the drawings or licensed images the
+agent prepares for each scene, without asking you for any. **Posts** are the
+titles and texts for each network. **Safe area** is the part of the screen the app's
 buttons do not cover, and **loudness** is how loud it sounds. At a **human gate**
 the agent is told to wait for you.
 
@@ -64,26 +66,27 @@ The default silent draft cannot be approved. [Add a recording or text-to-speech]
 
 ## Who does what
 
-Each step has its own job, from research to your approval.
+Each step has its own job, from research to publishing.
 
-<img src="assets/diagrams/roles-cards.svg" alt="Six numbered steps in order: research, script, render, blind QA (a review without the script), human approval, where you unlock the video, and assisted publishing." width="720">
+<img src="assets/diagrams/roles-cards.svg" alt="Six numbered steps in order: research; script and visuals; render and check; blind QA (a review without the script); your approval of the video and posts; and assisted publishing from your browser after your yes." width="720">
 
 ## One core, several tools
 
 You edit one set of files, and the `shortforge sync` command writes what each AI
 tool expects.
 
-<img src="assets/diagrams/architecture.svg" alt="The neutral core (rules, how-to guides, roles, file formats, safety scripts) goes through the sync command to your AI tool: Claude Code, Codex, Gemini CLI, Cursor, OpenCode, Devin or Windsurf, Copilot or, partly, Antigravity. Publishing is coming soon." width="830">
+<img src="assets/diagrams/architecture.svg" alt="The neutral core (rules, how-to guides, roles, file formats, safety scripts) goes through the sync command to your AI tool: Claude Code, Codex, Gemini CLI, Cursor, OpenCode, Devin or Windsurf, Copilot or, partly, Antigravity. Sources and memory notes feed the tool, which makes video.mp4; you approve it, then publish from your browser." width="830">
 
 ## How changes are made
 
 A change to ShortForge is prepared on a **branch** (a separate copy) and proposed
-as a **pull request**. Automatic checks (**CI**, one per name in its box) and a
+as a **pull request**. Automatic checks (**CI**, one per name in its box;
+`risk-label` only labels how risky the change is and blocks nothing) and a
 review come before the **merge** into the main version. Agents never edit,
 skip or weaken a test to get a green run; a pull request that touches `test/` or `evals/`
 must explain it in a "Test changes" section.
 
-<img src="assets/diagrams/pr-cycle.svg" alt="A change goes from a branch to a pull request, automatic checks, a review, at most two rounds of fixes, and merge." width="720">
+<img src="assets/diagrams/pr-cycle.svg" alt="A change goes from a branch to a pull request, six automatic checks (tests, privacy-scan, sync-check, evals, render and risk-label), a review, at most two rounds of fixes, and merge. A high-risk change also needs the owner's OK." width="720">
 
 ## Publishing
 
