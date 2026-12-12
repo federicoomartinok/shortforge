@@ -89,7 +89,7 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
   if (state?.blocked) throw new Error(`the item is blocked: ${state.blocked}`);
 
   const planFile = join(dir, 'publish-plan.json');
-  if (!existsSync(planFile)) throw new Error(`work/${id}/publish-plan.json is missing`);
+  if (!existsSync(planFile)) throw new Error(`work/${id}/publish-plan.json is missing. Ask the agent to prepare it using schemas/publish-plan.schema.json, run shortforge check and have the owner approve again.`);
   const planBytes = readFileSync(planFile);
   let plan;
   try {
@@ -120,7 +120,7 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
     site: SITE[network].site,
     video: { path: `work/${id}/${approval.video}`, sha256: approval.videoSha256 },
     approval: { by: approval.approvedBy, at: approval.approvedAt },
-    blindQa: 'pass',
+    qa: { verdict: qa.verdict, blind: reportedBlind(qa) },
     title: post.title,
     description: post.description ?? '',
     hashtags: hashtags(post.tags),
@@ -133,14 +133,26 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
   };
 }
 
+// Older reports can disclose a non-blind review in the checklist alone.
+function reportedBlind(qa) {
+  const disclosure = /\b(?:non[- ]blind|not (?:a )?blind|no (?:fue |es |era )?(?:a )?cieg[ao]s?|no fue (?:una )?revisi[oó]n ciega)\b/i;
+  for (const { question, answer, evidence } of qa.checks) {
+    if (disclosure.test(evidence) || (answer === 'yes' && disclosure.test(question))) return false;
+    if (answer === 'no' && /\b(?:blind|cieg[ao]s?)\b/i.test(question) && !disclosure.test(question)) return false;
+  }
+  return qa.blind ?? null;
+}
+
 export function formatPacket(p) {
+  const review = p.qa.blind === false ? 'WARNING: review was not blind'
+    : p.qa.blind ? 'review reported as blind' : 'blind review not declared';
   const line = (label, value) => `${label}: ${value}`;
   return [
     `Publish packet: ${p.id} on ${p.network} (${p.site}). Nothing was sent; this only prints what to copy.`,
     '',
     line('Approved video', `${p.video.path}  sha256 ${p.video.sha256}`),
     line('Approved by', `${p.approval.by} at ${p.approval.at} (hash verified against the file)`),
-    line('Blind QA and check', 'passed for this video'),
+    line('QA and check', `passed for this video (${review})`),
     line('Visibility', p.visibility),
     line('Date and time', p.schedule ? `${p.schedule.local} (${p.schedule.utc} UTC)` : 'none in the plan: ask the human when'),
     line('AI label (always set it)', p.aiLabel),

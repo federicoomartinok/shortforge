@@ -57,6 +57,9 @@ test('approve records the owner and the video hashes, and check accepts it', asy
   assert.deepEqual(checkWork(project).errors, []);
   // The texts to publish are approved with the video: their hash is recorded.
   const plan = { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] };
+  save('publish-plan.json', { ...plan, posts: [{ ...plan.posts[0], platform: 'tiktok' }] });
+  approve(project, 'venus-day', { by: 'test' });
+  assert.deepEqual(json('approval.json').platforms, ['tiktok']);
   save('publish-plan.json', plan);
   approve(project, 'venus-day', { by: 'test' });
   assert.equal(json('approval.json').publishPlanSha256, createHash('sha256').update(readFileSync(join(item, 'publish-plan.json'))).digest('hex'));

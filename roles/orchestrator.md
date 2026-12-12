@@ -4,7 +4,7 @@ description: Routes work between roles, tracks state and asks the human for deci
 tier: medium
 access: write-work
 inputs: [idea, state]
-outputs: [state]
+outputs: [state, publish-plan]
 skills: [produce-video, connect-network]
 ---
 
@@ -32,6 +32,9 @@ Goal: move each work item to its next gate with a valid artifact at every handof
   a scene, ask the researcher to check the image rights and pass the result
   to the scriptwriter. If unavailable, use engine layers. Never ask the human
   to supply images.
+- Before asking for approval, prepare `publish-plan.json` as described in
+  `produce-video` and show the posts with the exact video. Use `publish-assist`
+  only after approval and a request for help publishing.
 - When the human wants to connect a network, follow the `connect-network`
   skill: one step at a time, and never handle their secrets.
 

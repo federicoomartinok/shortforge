@@ -22,11 +22,11 @@ Make short vertical videos with AI agents, and keep the final say.
 - **One agent is enough:** it can do every step. A program that coordinates
   several agents, such as Orca, is optional.
 
-> **Early:** it does not publish videos or send replies. It can read
+> **Early:** publishing needs your confirmation in the browser. ShortForge can read
 > [statistics](docs/metrics.md) and sort [comments](docs/comments.md) from files
 > you export, and draft answers for you to send.
 
-<img src="assets/diagrams/video-flow.svg" alt="One video end to end: idea, research, you pick the idea, script, render, check, blind QA, you approve. Publishing comes later." width="720">
+<img src="assets/diagrams/video-flow.svg" alt="One video end to end: idea, research, you pick the idea, script, render, check, blind QA, you approve. Assisted publishing follows approval." width="720">
 
 Words in the picture: **orchestrator** is the role that moves the work from step
 to step. **Render** means building the video. **Blind QA** is a review by an agent
@@ -54,18 +54,19 @@ git clone https://github.com/federicoomartinok/shortforge
 cd shortforge
 npm ci
 npm link
-shortforge init --dir ../my-channel --tool claude,codex,gemini
+shortforge init --dir ../my-channel --tool "claude,codex,gemini"
 ```
 
 Then open `my-channel` in your AI tool and ask for a video.
 You don't need to provide images. The agent draws each scene or finds a freely licensed image.
+The default silent draft cannot be approved. [Add a recording or text-to-speech](docs/voice.md) first.
 [Full guide and demo](docs/getting-started.md).
 
 ## Who does what
 
 Each step has its own job, from research to your approval.
 
-<img src="assets/diagrams/roles-cards.svg" alt="Six numbered steps in order: research, script, render, blind QA (a review without the script), human approval, where you unlock the video, and publishing, which is coming soon." width="720">
+<img src="assets/diagrams/roles-cards.svg" alt="Six numbered steps in order: research, script, render, blind QA (a review without the script), human approval, where you unlock the video, and assisted publishing." width="720">
 
 ## One core, several tools
 
@@ -85,6 +86,8 @@ must explain it in a "Test changes" section.
 <img src="assets/diagrams/pr-cycle.svg" alt="A change goes from a branch to a pull request, automatic checks, a review, at most two rounds of fixes, and merge." width="720">
 
 ## Publishing
+
+Before you approve, the agent prepares `work/<id>/publish-plan.json` and shows you the posts and networks. Ask for the packet after approval.
 
 ShortForge prepares everything: the video, the texts, the AI label, the date
 and the approval. Then the agent helps you publish **from each network's own

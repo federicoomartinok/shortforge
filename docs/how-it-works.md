@@ -81,8 +81,10 @@ shortforge approve <id> --by "your name"
 
 It writes `work/<id>/approval.json`: who said OK, when, and the **sha1 and sha256
 of the video file** (and of `publish-plan.json`, when there is one). There is no
-key and no terminal prompt. `--platforms` narrows the approval to some of
-`youtube`, `tiktok`, `instagram` and `facebook`; the default is all four.
+key and no terminal prompt. Approval covers the posts' networks in the plan,
+or the networks in `idea.json` if there is no plan. An explicit list such as
+`--platforms "youtube,tiktok"` takes priority and is required if neither file
+names a network. A new or changed plan needs fresh approval.
 
 - It refuses a silent draft, and any video that does not pass the checks.
 - `shortforge check` compares the recorded hashes with `out/video.mp4`: if the

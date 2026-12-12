@@ -23,11 +23,11 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
 - **Basta con un agente:** puede hacer todos los pasos. Un programa
   que coordine varios agentes, como Orca, es opcional.
 
-> **Inicial:** todavía no publica videos ni envía respuestas. Puede leer
+> **Inicial:** publicar requiere tu confirmación en el navegador. ShortForge puede leer
 > [estadísticas](docs/metrics.md) y ordenar [comentarios](docs/comments.md) de
 > archivos que exportas, y dejarte borradores para que los envíes tú.
 
-<img src="assets/diagrams/video-flow.es.svg" alt="Un video de punta a punta: idea, investigación, tú eliges la idea, guion, render, control, QA ciego, tú apruebas. La publicación llegará más adelante." width="720">
+<img src="assets/diagrams/video-flow.es.svg" alt="Un video de punta a punta: idea, investigación, tú eliges la idea, guion, render, control, QA ciego, tú apruebas. Después viene la publicación asistida." width="720">
 
 Palabras del dibujo: **orchestrator** es el rol que lleva el trabajo de un paso al
 siguiente. **Render** es armar el video. El **QA ciego** es una revisión hecha por
@@ -55,18 +55,19 @@ git clone https://github.com/federicoomartinok/shortforge
 cd shortforge
 npm ci
 npm link
-shortforge init --dir ../mi-canal --tool claude,codex,gemini
+shortforge init --dir ../mi-canal --tool "claude,codex,gemini"
 ```
 
 Después abre `mi-canal` en tu herramienta de IA y pide un video.
 No hace falta que pases imágenes. El agente dibuja cada escena o busca una imagen con licencia libre.
+El borrador silencioso inicial no se puede aprobar. Primero [añade una grabación o voz sintética](docs/voice.md).
 [Guía completa y ejemplo](docs/getting-started.md) (en inglés).
 
 ## Quién hace qué
 
 Cada paso tiene su tarea, desde la investigación hasta tu aprobación.
 
-<img src="assets/diagrams/roles-cards.es.svg" alt="Seis pasos numerados en orden: investigación, guion, render, QA ciego (una revisión sin ver el guion), aprobación humana, donde desbloqueas el video, y publicación, que llegará pronto." width="720">
+<img src="assets/diagrams/roles-cards.es.svg" alt="Seis pasos numerados en orden: investigación, guion, render, QA ciego (una revisión sin ver el guion), aprobación humana, donde desbloqueas el video, y publicación asistida." width="720">
 
 ## Un núcleo, varias herramientas
 
@@ -87,6 +88,8 @@ para pasar a verde; un pull request que toca `test/` lo explica en una sección
 <img src="assets/diagrams/pr-cycle.es.svg" alt="Un cambio va de una rama a un pull request, controles automáticos, una revisión, como máximo dos rondas de correcciones, y merge." width="720">
 
 ## Publicar
+
+Antes de pedir tu aprobación, el agente prepara `work/<id>/publish-plan.json` y te muestra las publicaciones y las redes. Después puedes pedirle el paquete.
 
 ShortForge lo prepara todo: el video, los textos, la etiqueta de IA, la fecha y
 la aprobación. Después el agente te ayuda a publicar **desde el sitio web de cada

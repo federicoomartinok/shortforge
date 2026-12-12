@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-12
+
+- Approval now defaults to networks in the publish plan or idea. Supply
+  `--platforms` if neither names a network.
+- Publish packets distinguish the QA verdict from the reviewer's declaration
+  of a blind review. Older reports can leave the review context unspecified.
+
 ## 2026-12-11
 
 - **Approvals made with a seal are no longer valid.** `approval.json` now records the

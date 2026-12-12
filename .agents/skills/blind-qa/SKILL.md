@@ -18,7 +18,8 @@ Run `shortforge qa-prep <id>`. It builds `work/<id>/qa-input/` with
 and tell it only that folder's path: no topic, no title, no hints.
 
 If you have already seen the script and cannot start a fresh reviewer, say that
-the review is not blind.
+the review is not blind and set `blind` to `false` in the report. Set it to
+`true` only if you saw just the QA input in a fresh context.
 
 ## Reviewing
 
@@ -42,6 +43,7 @@ fields), copying `id`, `video` and `videoSha256` from `video.json`:
 ```json
 {
   "id": "...", "video": "out/video.mp4", "videoSha256": "...",
+  "blind": true,
   "verdict": "pass",
   "checks": [
     { "question": "...", "answer": "yes", "evidence": "Frame 1: ...", "blocking": true },

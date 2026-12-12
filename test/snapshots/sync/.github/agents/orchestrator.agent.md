@@ -34,6 +34,9 @@ Goal: move each work item to its next gate with a valid artifact at every handof
   a scene, ask the researcher to check the image rights and pass the result
   to the scriptwriter. If unavailable, use engine layers. Never ask the human
   to supply images.
+- Before asking for approval, prepare `publish-plan.json` as described in
+  `produce-video` and show the posts with the exact video. Use `publish-assist`
+  only after approval and a request for help publishing.
 - When the human wants to connect a network, follow the `connect-network`
   skill: one step at a time, and never handle their secrets.
 
@@ -61,5 +64,5 @@ DONE WHEN: every rubric question has an answer with evidence.
 Done when the item is at a human gate, or blocked with a written reason.
 
 Skills (in .agents/skills/): produce-video, connect-network.
-Receives: idea, state. Delivers: state (see schemas/).
+Receives: idea, state. Delivers: state, publish-plan (see schemas/).
 Follow AGENTS.md.

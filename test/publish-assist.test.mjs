@@ -196,3 +196,26 @@ test('publish-log appends the same JSON lines as every action, and only with a v
   rmSync(join(s.item, 'approval.json'));
   assert.throws(() => logAssist(s.root, 'demo', 'youtube', { state: 'submitted', env: s.env, check: clean }), /approval/);
 });
+test('a missing publish plan tells the agent how to prepare it before fresh approval', () => {
+  const s = setup();
+  rmSync(join(s.item, 'publish-plan.json'));
+  assert.throws(() => s.packet('tiktok'), /publish-plan.json is missing.*schemas\/publish-plan.schema.json.*approve again/);
+});
+
+test('the packet distinguishes reported blind reviews from non-blind ones', () => {
+  const s = setup();
+  for (const change of [
+    { blind: false },
+    { checks: [{ question: 'Review context', answer: 'yes', evidence: 'This review was not blind.' }] },
+    { checks: [{ question: '¿Fue una revisión ciega?', answer: 'no', evidence: 'Leí el guion.', blocking: false, unit: 'script' }] },
+  ]) {
+    s.qa(change);
+    const packet = s.packet('tiktok');
+    assert.deepEqual(packet.qa, { verdict: 'pass', blind: false });
+    assert.match(formatPacket(packet), /WARNING: review was not blind/);
+    assert.doesNotMatch(formatPacket(packet), /Blind QA and check: passed/);
+  }
+  s.qa({ blind: true });
+  assert.equal(s.packet('tiktok').qa.blind, true);
+  assert.match(formatPacket(s.packet('tiktok')), /reported as blind/);
+});
