@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { binary, fingerprint, inside, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
 import { selectProfile } from './platforms.mjs';
+import { unfinished } from './render.mjs';
 import { loadLoudness } from './source.mjs';
 
 const LUFS_TOLERANCE = 1;
@@ -57,6 +58,9 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
     checkSources(boxes, projectDir, artifacts, fail);
   }
   if (!hasVideo) return;
+  if (existsSync(unfinished(projectDir, id))) {
+    fail('out/video.mp4', `a render that asked for another voice or recording did not finish, so this is still the previous video: run that render again, or render with the previous voice (shortforge render ${id} --tts <name> or --audio <file>)`);
+  }
 
   if (boxes && boxes.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) {
     fail('out/textBoxes.json', 'belongs to a different video: render again');

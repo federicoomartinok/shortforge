@@ -223,6 +223,11 @@
         }
       }
     },
+    "recordingSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The file given to --audio, so that another take under the same name is told apart."
+    },
     "track": {
       "type": "string",
       "minLength": 1,

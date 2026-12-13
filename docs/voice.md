@@ -93,6 +93,10 @@ are timed by their length within each scene. `render-plan.json` records
 `voice.provider: "file"`. To render again, pass `--audio` again (it is not
 silently replaced by a silent voice). Use `--audio` or `--tts`, not both.
 
+If a render with another voice or recording fails, the video there is still the
+previous one, so `check`, `approve` and `publish-plan` refuse it until a render
+works: run that render again, or render with the previous voice.
+
 **2. A text-to-speech of your own (the hook).** Create `tts/<name>.mjs` in your
 project, exporting one function:
 

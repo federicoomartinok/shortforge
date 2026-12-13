@@ -10,3 +10,4 @@
 2026-12-13 — A character the font lacks was drawn as whatever the rendering computer had, or as an empty box, and nothing said so. Check the text against the font's own character map. Review 2027-03-13.
 2026-12-13 — On Windows the guard refused to delete temporary files when TEMP held a short 8.3 name, and Linux CI could not show it. Run the suite on the system people use. Review 2027-03-13.
 2026-12-13 — A video published from the browser could not be matched to its figures: its link went to the action log, and metrics read only publication.json. Test a record from where it is written to where it is used. Review 2027-03-13.
+2026-12-13 — A render with another voice that failed left the old video ready to approve, and clearing up could delete a running render. Test what is left after each step that can fail. Review 2027-03-13.
