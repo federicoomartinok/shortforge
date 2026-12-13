@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { RATE, writePcm, writeWav } from '../../engine/audio.mjs';
 import { render } from '../../engine/index.mjs';
 import { ffmpeg } from '../../engine/ffmpeg.mjs';
-import { undrawable } from '../../engine/glyphs.mjs';
+import { DEFAULT_LAYERS, undrawable } from '../../engine/glyphs.mjs';
 import { loadProvider } from '../../providers/tts/index.mjs';
 import { sceneFrames, silences } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
@@ -140,7 +140,7 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
         seconds: Math.round((frames / fps) * 10000) / 10000,
         ...(own ? {} : { audio: `out/audio/${index + 1}.wav` }),
         ...(own?.[index].estimated ? { estimatedStart: true } : {}),
-        layers: old?.layers ?? [{ type: 'background' }, { type: 'text' }, { type: 'caption' }],
+        layers: old?.layers ?? DEFAULT_LAYERS,
       });
     }
     const plan = {

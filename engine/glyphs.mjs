@@ -5,6 +5,9 @@ import { readFileSync } from 'node:fs';
 
 export const FONT_FILE = new URL('./fonts/Inter-Variable.ttf', import.meta.url);
 
+/** The layers "render" gives a scene that has none yet. */
+export const DEFAULT_LAYERS = [{ type: 'background' }, { type: 'text' }, { type: 'caption' }];
+
 // Each text of a scene and the layer that shows it.
 const SHOWN = { narration: 'caption', onScreen: 'text', note: 'note', label: 'label' };
 // Spaces and marks that only steer their neighbours have no drawing of their own.
@@ -55,11 +58,11 @@ export function codePoints(font) {
 
 let drawable;
 
-// The texts a scene shows. With no plan for it, every layer is shown.
+// The texts a scene shows, by the layers it has or is about to be given.
 function shown(scene, plan) {
-  const layers = plan?.scenes.find((s) => s.scene === scene.id)?.layers;
+  const layers = plan?.scenes.find((s) => s.scene === scene.id)?.layers ?? DEFAULT_LAYERS;
   return Object.entries(SHOWN)
-    .filter(([field, layer]) => scene[field] && (!layers || layers.some((l) => l.type === layer)))
+    .filter(([field, layer]) => scene[field] && layers.some((l) => l.type === layer))
     .map(([field]) => [field, scene[field].normalize('NFC')]);
 }
 

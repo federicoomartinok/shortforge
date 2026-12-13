@@ -53,6 +53,13 @@ test('a text whose layer the plan leaves out is not shown, so it is not judged',
   writeFileSync(join(item, 'render-plan.json'), plan);
 });
 
+test('before the first render, the layers a scene will be given decide', () => {
+  rmSync(join(item, 'render-plan.json'));
+  assert.deepEqual(drawing(check({ note: '🚀', label: '🚀' })), []);
+  assert.equal(drawing(check({ narration: '🚀', onScreen: '🚀' })).length, 2);
+  writeFileSync(join(item, 'render-plan.json'), plan);
+});
+
 test('a script that joins its letters is a separate note, which blocks nothing by itself', () => {
   for (const narration of ['مرحبا', 'नमस्ते']) {
     const { errors, notes } = check({ narration });
