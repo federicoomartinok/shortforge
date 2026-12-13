@@ -23,8 +23,9 @@ const MEDIA_FILE = new RegExp(`${MEDIA}$`, 'i');
 const PREFIX = /^(?:sudo|nohup|exec|call|env|time|then|do|else|if|while|!|\.|-exec)$/;
 // A line ending in " \" or " `" goes on in bash or PowerShell.
 const CONTINUED = /[ \t][`\\]\r?\n/g;
-// The items of a PowerShell array are data, one per line or not.
-const QUOTED_LIST = /@\(\s*(?:(["'])[^"'\n]*\1[\s,]*)+\)/g;
+// A quoted media path is a string (PowerShell prints it) unless "&", "." or a
+// wrapper runs it.
+const QUOTED_DATA = new RegExp(`(?<!(?:&|(?:^|[\\s;|({])\\.|\\b(?:sudo|nohup|exec|call|env|time))\\s*)(["'])[^"'\\n]*${MEDIA}\\1`, 'gi');
 
 function program(words) {
   let i = 0;
@@ -36,7 +37,7 @@ function program(words) {
 
 // Read as bash, or as PowerShell when bash cannot read it.
 function opensFile(line) {
-  const text = line.replace(CONTINUED, ' ').replace(QUOTED_LIST, '@()');
+  const text = line.replace(CONTINUED, ' ').replace(QUOTED_DATA, '""');
   for (const powershell of [false, true]) {
     try {
       return parse(text, powershell).segments.some((words) => MEDIA_FILE.test(program(words)));

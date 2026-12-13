@@ -103,7 +103,9 @@ export function toNeutral(raw, phase, from) {
   if (SHELL_TOOLS.test(tool)) {
     // Gemini says where the command runs in dir_path.
     const where = input.dir_path ? resolve(cwd, input.dir_path) : cwd;
-    return phase === 'pre' ? { event: 'pre-shell', cwd: where, command: [input.command ?? ''].flat().join(' ') } : null;
+    // Which shell reads the line, when the tool's name says so.
+    const shell = /^(?:bash|powershell)$/i.test(tool) ? tool.toLowerCase() : undefined;
+    return phase === 'pre' ? { event: 'pre-shell', cwd: where, command: [input.command ?? ''].flat().join(' '), ...(shell && { shell }) } : null;
   }
   const paths = pathsOf(input);
   if (PATCH_TOOLS.test(tool)) {
