@@ -35,7 +35,7 @@ export function writePcm(file, data, sampleRate) {
  * "track" (your own recording) is one take under all the scenes: it is used
  * whole, and only its end is filled up to "frames".
  */
-export function mix(scenes, outFile, { track, frames, fps } = {}) {
+export function mix(scenes, outFile, { track, frames, fps, lufs = TARGET_LUFS } = {}) {
   const inputs = [];
   const takes = track ? [] : scenes;
   const chains = takes.map(({ audioFile, seconds }, i) => {
@@ -52,7 +52,7 @@ export function mix(scenes, outFile, { track, frames, fps } = {}) {
   ffmpeg(['-y', ...inputs, '-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s16le', joined]);
 
   // Two passes: measure, then correct with the measured values.
-  const target = `I=${TARGET_LUFS}:TP=-1.5:LRA=11`;
+  const target = `I=${lufs}:TP=-1.5:LRA=11`;
   const log = ffmpeg(['-i', joined, '-af', `loudnorm=${target}:print_format=json`, '-f', 'null', '-']);
   const m = JSON.parse(log.slice(log.lastIndexOf('{'), log.lastIndexOf('}') + 1));
   const silent = !(Number(m.input_i) > SILENCE_LUFS);
@@ -64,7 +64,7 @@ export function mix(scenes, outFile, { track, frames, fps } = {}) {
 
   // Speech with sharp peaks can stop short of the target. Close the gap with
   // plain gain, holding peaks under the same ceiling.
-  const gap = silent ? 0 : TARGET_LUFS - integrated(leveled);
+  const gap = silent ? 0 : lufs - integrated(leveled);
   const trim = Math.abs(gap) > 0.3 ? `volume=${gap.toFixed(2)}dB,alimiter=limit=0.84:level=false` : 'anull';
   ffmpeg(['-y', '-i', leveled, '-af', trim, '-ar', String(RATE), '-c:a', 'pcm_s16le', outFile]);
   return { silent };

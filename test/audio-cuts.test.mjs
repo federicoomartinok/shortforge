@@ -105,3 +105,13 @@ test('separate takes, one per scene, keep their pause of 0.3 s', async () => {
   await renderItem(project, 'venus-day', { tts: 'second' });
   assert.deepEqual(json('render-plan.json').scenes.map((s) => s.seconds), [1.3, 1.3, 1.3, 1.3]);
 });
+
+test('your own recording is levelled to the loudness the channel asks for', async () => {
+  const config = join(project, 'shortforge.config.yaml');
+  writeFileSync(config, 'audio:\n  lufs: -20\n');
+  const { mp4 } = await renderItem(project, 'venus-day', { audio: record('quiet.wav', SPEECH) });
+  const { lufs } = probe(mp4);
+  assert.ok(Math.abs(lufs + 20) <= 1, `${lufs} LUFS`);
+  assert.deepEqual(checkWork(project).errors, []);
+  rmSync(config);
+});
