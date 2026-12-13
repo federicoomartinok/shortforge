@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { stringify } from 'yaml';
 import { MARKER } from '../../hooks/protect-files.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
@@ -280,6 +281,27 @@ function checkRunners(root, tools) {
 
 const sameText = (a, b) => a.toString().replace(/\r\n/g, '\n') === b.toString().replace(/\r\n/g, '\n');
 
+// The files that wire the guard into a tool.
+const HOOK_FILE = /(?:^|\/)(?:settings\.json|hooks(?:\.v1)?\.json|shortforge\.json|plugins\/shortforge\.js)$/;
+
+// Whether a hook file of your own still has every entry of ours that runs the
+// guard, at the same place. Entries you added beside them are yours.
+function keepsGuard(path, ours, theirs) {
+  if (path.endsWith('.js')) return theirs.includes('hooks/opencode.mjs');
+  const kept = (mine, yours) => {
+    if (Array.isArray(mine)) {
+      return mine.every((entry) => !JSON.stringify(entry).includes('run.mjs')
+        || (Array.isArray(yours) && yours.some((other) => isDeepStrictEqual(other, entry))));
+    }
+    return !mine || typeof mine !== 'object' || Object.entries(mine).every(([key, value]) => kept(value, yours?.[key]));
+  };
+  try {
+    return kept(JSON.parse(ours), JSON.parse(theirs));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Writes (or with check: true, only compares) the files for the given tools.
  * Files without the marker belong to the user and are never overwritten.
@@ -291,7 +313,9 @@ export function sync(root, tools, { check = false } = {}) {
   if (!roles.length) throw new Error('no roles/ found: run "shortforge init" first');
   checkRunners(root, tools);
   const models = loadModels(root);
-  const result = { written: [], unchanged: [], removed: [], conflicts: [], drift: [] };
+  // "managed" are the existing files that are ours; "unguarded", the hook files
+  // of your own that do not run the guard.
+  const result = { written: [], unchanged: [], removed: [], conflicts: [], drift: [], managed: [], unguarded: [] };
 
   for (const tool of tools) {
     const files = generators[tool](root, roles, models[tool] ?? {});
@@ -300,6 +324,7 @@ export function sync(root, tools, { check = false } = {}) {
       const next = Buffer.from(content);
       if (existsSync(target)) {
         const current = readFileSync(target);
+        if (current.includes(MARKER)) result.managed.push(path);
         if (sameText(current, next)) {
           result.unchanged.push(path);
           continue;
@@ -307,6 +332,7 @@ export function sync(root, tools, { check = false } = {}) {
         const isSkillResource = path.startsWith('.claude/skills/') && !path.endsWith('/SKILL.md');
         if (!current.includes(MARKER) && !isSkillResource) {
           result.conflicts.push(path);
+          if (HOOK_FILE.test(path) && !keepsGuard(path, content, current.toString())) result.unguarded.push(path);
           continue;
         }
       }
@@ -326,6 +352,7 @@ export function sync(root, tools, { check = false } = {}) {
         const path = relative(root, full).replaceAll('\\', '/');
         if (files.has(path) || !readFileSync(full).includes(MARKER)) continue;
         if (check) {
+          result.managed.push(path);
           result.drift.push(path);
         } else {
           rmSync(full);
