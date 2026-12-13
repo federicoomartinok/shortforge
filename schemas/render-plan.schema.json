@@ -218,6 +218,11 @@
           "minLength": 1
         }
       }
+    },
+    "track": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Your own recording, whole: one track under all the scenes, in place of an audio file per scene."
     }
   }
 }

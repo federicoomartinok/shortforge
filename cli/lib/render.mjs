@@ -2,10 +2,11 @@
 // audio durations; layers a human or agent chose are kept.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { writeWav } from '../../engine/audio.mjs';
+import { RATE, writePcm, writeWav } from '../../engine/audio.mjs';
 import { render } from '../../engine/index.mjs';
 import { ffmpeg } from '../../engine/ffmpeg.mjs';
 import { loadProvider } from '../../providers/tts/index.mjs';
+import { sceneFrames, silences } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -54,22 +55,21 @@ export function workItem(projectDir, id) {
   return dir;
 }
 
-// Your own recording, cut into the scenes in proportion to their narration.
-function sliceAudio(file, script, audioDir) {
-  const log = ffmpeg(['-i', file, '-f', 'null', '-']);
-  const match = log.match(/Duration: (\d+):(\d+):([\d.]+)/);
-  if (!match) throw new Error(`cannot read the audio file ${file}`);
-  const total = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
-  const words = script.scenes.map((scene) => Math.max(1, scene.narration.split(/\s+/).filter(Boolean).length));
-  const all = words.reduce((a, b) => a + b, 0);
-  let start = 0;
-  return words.map((count, index) => {
-    const length = total * count / all;
-    const out = join(audioDir, `${index + 1}.wav`);
-    ffmpeg(['-y', '-ss', String(start), '-t', String(length), '-i', file, '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', out]);
-    start += length;
-    return length;
-  });
+// Your own recording stays whole, as one track: nothing is cut out of it or put
+// into it. Only the moments the scenes change are worked out from it.
+function ownTrack(file, script, fps, audioDir) {
+  const raw = join(audioDir, 'recording.pcm');
+  try {
+    ffmpeg(['-y', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', String(RATE), '-c:a', 'pcm_s16le', '-f', 's16le', raw]);
+  } catch {
+    throw new Error(`cannot read the audio file ${file}`);
+  }
+  const data = readFileSync(raw);
+  rmSync(raw);
+  if (!data.length) throw new Error(`the audio file ${file} is empty`);
+  writePcm(join(audioDir, 'recording.wav'), data, RATE);
+  const samples = new Int16Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
+  return sceneFrames(script, silences(samples, RATE), samples.length / RATE, fps);
 }
 
 /** A failed render says that the video still there is not the one asked for. */
@@ -119,30 +119,30 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
   mkdirSync(audioDir, { recursive: true });
   try {
     const scenes = [];
-    const lengths = audio ? sliceAudio(resolve(audio), script, audioDir) : null;
+    const own = audio ? ownTrack(resolve(audio), script, fps, audioDir) : null;
     for (const [index, scene] of script.scenes.entries()) {
-      let length;
-      if (lengths) length = lengths[index];
-      else {
+      let frames = own?.[index];
+      if (!own) {
         const { samples, sampleRate } = await provider.synthesize({
           text: scene.narration, language: script.language, voice: voiceName, projectDir,
         });
         writeWav(join(audioDir, `${index + 1}.wav`), samples, sampleRate);
-        length = samples.length / sampleRate;
+        // A separate take per scene, with a short pause after each.
+        frames = Math.ceil((samples.length / sampleRate + PAUSE) * fps);
       }
-      const audioPath = `out/audio/${index + 1}.wav`;
       const old = previous?.scenes.find((s) => s.scene === scene.id);
       scenes.push({
         scene: scene.id,
         // Whole frames, so audio and video stay aligned.
-        seconds: Math.round(Math.ceil((length + PAUSE) * fps) / fps * 10000) / 10000,
-        audio: audioPath,
+        seconds: Math.round((frames / fps) * 10000) / 10000,
+        ...(own ? {} : { audio: `out/audio/${index + 1}.wav` }),
         layers: old?.layers ?? [{ type: 'background' }, { type: 'text' }, { type: 'caption' }],
       });
     }
     const plan = {
       id, width: 1080, height: 1920, fps,
       voice: { provider: providerName, ...(voiceName ? { name: voiceName } : {}) },
+      ...(own ? { track: 'out/audio/recording.wav' } : {}),
       scenes,
     };
     writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);

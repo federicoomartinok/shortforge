@@ -96,10 +96,11 @@ export async function render(plan, context) {
   mkdirSync(tmp, { recursive: true });
   const { scenes, total, safe } = await timeline(plan, context);
 
-  const audio = join(tmp, 'mix.wav');
-  mix(scenes, audio, { lufs: context.lufs });
-
   const frames = Math.round(total * plan.fps);
+  const audio = join(tmp, 'mix.wav');
+  const track = plan.track ? inside(context.workDir, plan.track) : null;
+  mix(scenes, audio, { track, frames, fps: plan.fps, lufs: context.lufs });
+
   const sceneAt = (time) => scenes.find((s) => time < s.end) ?? scenes.at(-1);
   const shotAt = (time) => {
     const scene = sceneAt(time);
