@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { TARGET_LUFS } from '../../engine/audio.mjs';
+import { TARGET_LUFS } from './engine.mjs';
 
 export const TIERS = ['small', 'medium', 'large'];
 export const ACCESS = ['read-only', 'read-web', 'write-work', 'publish'];

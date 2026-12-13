@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
-import { ffmpeg } from '../engine/ffmpeg.mjs';
+import { ffmpeg } from '../cli/lib/engine.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const at = process.argv.indexOf('--tts');

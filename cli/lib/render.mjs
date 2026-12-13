@@ -2,10 +2,7 @@
 // audio durations; layers a human or agent chose are kept.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { RATE, writePcm, writeWav } from '../../engine/audio.mjs';
-import { render } from '../../engine/index.mjs';
-import { ffmpeg } from '../../engine/ffmpeg.mjs';
-import { DEFAULT_LAYERS, undrawable } from '../../engine/glyphs.mjs';
+import { DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
 import { loadProvider } from '../../providers/tts/index.mjs';
 import { sceneFrames, silences } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';

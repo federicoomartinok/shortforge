@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
-import { joined, undrawable } from '../../engine/glyphs.mjs';
+import { joined, undrawable } from './engine.mjs';
 import { INVISIBLE, looksLikeInstruction } from './comments.mjs';
 import { actionKey } from './external.mjs';
 import { loadPolicy } from './policy.mjs';

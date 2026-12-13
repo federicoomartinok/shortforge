@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { encoders, shortcomings, version } from '../../engine/ffmpeg.mjs';
+import { encoders, shortcomings, version } from './engine.mjs';
 import { loadLimits, loadModels, loadRoles, loadSkills } from './source.mjs';
 import { outdatedHooks, sync, TOOLS } from './sync.mjs';
 
