@@ -16,3 +16,8 @@ limits:
   maxTurns: 4      # automatic steps in a row before saving state and asking the human
   maxRetries: 2    # failed review or blind QA rounds per item
   maxCostUsd: 5    # model spend per item, as the tool reports it
+
+# The loudness your channel publishes at, in LUFS (-30 to -8). "render" levels the
+# track to it and "check" measures the finished video against it.
+audio:
+  lufs: -14

@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { TARGET_LUFS } from '../../engine/audio.mjs';
 
 export const TIERS = ['small', 'medium', 'large'];
 export const ACCESS = ['read-only', 'read-web', 'write-work', 'publish'];
@@ -63,6 +64,17 @@ const readConfig = (root) => {
 
 export function loadModels(root) {
   return readConfig(root).models ?? {};
+}
+
+/** The loudness this channel publishes at, in LUFS. */
+export function loadLoudness(root) {
+  const set = readConfig(root).audio ?? {};
+  if (typeof set !== 'object' || Array.isArray(set)) throw new Error('shortforge.config.yaml: audio must be a mapping, such as "audio: { lufs: -16 }"');
+  const unknown = Object.keys(set).find((key) => key !== 'lufs');
+  if (unknown) throw new Error(`shortforge.config.yaml: audio has an unknown setting "${unknown}" (known: lufs)`);
+  const lufs = set.lufs ?? TARGET_LUFS;
+  if (typeof lufs !== 'number' || !(lufs >= -30 && lufs <= -8)) throw new Error('shortforge.config.yaml: audio.lufs must be a number from -30 to -8');
+  return lufs;
 }
 
 // Loop exits for agents. A missing value falls back to the default.

@@ -2,7 +2,7 @@
 //
 //   render(plan, context) -> { mp4, sheet, cover, textBoxes }   (file paths)
 //
-//   context = { script, safeArea, projectDir, workDir }
+//   context = { script, safeArea, projectDir, workDir, lufs }
 //
 // The plan owns timing and layers; the script owns every word shown.
 import { createCanvas, loadImage } from '@napi-rs/canvas';
@@ -97,7 +97,7 @@ export async function render(plan, context) {
   const { scenes, total, safe } = await timeline(plan, context);
 
   const audio = join(tmp, 'mix.wav');
-  mix(scenes, audio);
+  mix(scenes, audio, { lufs: context.lufs });
 
   const frames = Math.round(total * plan.fps);
   const sceneAt = (time) => scenes.find((s) => time < s.end) ?? scenes.at(-1);
