@@ -139,11 +139,8 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
     }
     const plan = {
       id, width: 1080, height: 1920, fps,
-      voice: {
-        provider: providerName,
-        ...(voiceName ? { name: voiceName } : {}),
-        ...(own ? { track: 'out/audio/recording.wav' } : {}),
-      },
+      voice: { provider: providerName, ...(voiceName ? { name: voiceName } : {}) },
+      ...(own ? { track: 'out/audio/recording.wav' } : {}),
       scenes,
     };
     writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);

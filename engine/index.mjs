@@ -98,7 +98,7 @@ export async function render(plan, context) {
 
   const frames = Math.round(total * plan.fps);
   const audio = join(tmp, 'mix.wav');
-  const track = plan.voice.track ? inside(context.workDir, plan.voice.track) : null;
+  const track = plan.track ? inside(context.workDir, plan.track) : null;
   mix(scenes, audio, { track, frames, fps: plan.fps });
 
   const sceneAt = (time) => scenes.find((s) => time < s.end) ?? scenes.at(-1);

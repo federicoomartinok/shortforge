@@ -64,9 +64,9 @@ test('the recording comes out whole, as one track: nothing is inserted or lost',
   const wav = record('own.wav', SPEECH);
   await renderItem(project, 'venus-day', { audio: wav });
   const plan = json('render-plan.json');
-  assert.deepEqual(plan.voice, { provider: 'file', name: 'own.wav', track: 'out/audio/recording.wav' });
+  assert.equal(plan.track, 'out/audio/recording.wav');
   assert.deepEqual(plan.scenes.filter((s) => s.audio), []);
-  const track = join(item, plan.voice.track);
+  const track = join(item, plan.track);
   assert.ok(pcm(track).equals(pcm(wav)), 'the kept track is not the recording');
   // The track before loudness and encoding.
   const out = join(project, 'mix.wav');
