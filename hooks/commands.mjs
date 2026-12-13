@@ -1035,10 +1035,10 @@ function inspect(line, cwds, depth) {
 }
 
 /** Why this command may not run, or null. */
-export function pathReason(line, cwd) {
+export function pathReason(line, cwd, shell) {
   try {
     budget(8000);
-    inspect(temporaries(line.replaceAll(LITERAL_DOLLAR, ''), cwd), [cwd], 0);
+    inspect(temporaries(line.replaceAll(LITERAL_DOLLAR, ''), cwd, shell), [cwd], 0);
     return null;
   } catch (error) {
     if (error instanceof Blocked || error instanceof RangeError) return error.message;
