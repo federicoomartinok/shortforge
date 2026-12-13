@@ -94,7 +94,7 @@ test('--audio: your own recording is cut into the scenes and used as the voice',
   const { mp4 } = await renderItem(project, 'venus-day', { audio: wav });
   const plan = json('render-plan.json');
   assert.deepEqual(plan.voice, { provider: 'file', name: 'own.wav' });
-  assert.ok(Math.abs(plan.scenes.reduce((sum, scene) => sum + scene.seconds - 0.3, 0) - 6) < 0.3);
+  assert.ok(Math.abs(plan.scenes.reduce((sum, scene) => sum + scene.seconds, 0) - 6) < 0.05);
   assert.ok(Math.abs(probe(mp4).lufs + 14) <= 1);
   assert.deepEqual(checkWork(project).errors, []);
   // Rendering again without it must not fall back to silence by accident.
