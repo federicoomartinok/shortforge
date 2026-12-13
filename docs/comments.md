@@ -3,8 +3,9 @@
 [Back to the README](../README.md)
 
 ShortForge sorts comments and writes reply **drafts**. Triage never sends. You
-send the drafts you like yourself, by hand or, on YouTube, with
-`shortforge reply` (see [YouTube replies](connectors/youtube.md#replies)), which
+send the drafts you like yourself, by hand or, on YouTube, with the optional API
+connector (never tried against the real API): `shortforge reply` (see
+[YouTube replies](connectors/youtube.md#replies)), which
 asks you before each one unless your policy says `auto`.
 
 ```sh

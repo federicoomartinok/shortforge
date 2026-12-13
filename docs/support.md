@@ -2,6 +2,9 @@
 
 [Back to the README](../README.md)
 
+Recommended: **Claude Code** and **Codex**, the two we use. The other tools are
+also available and have not been tried.
+
 ## One shared core
 
 A **skill** is a file with instructions for one kind of task. A **role** is the
@@ -225,16 +228,16 @@ action you set to `auto` in `channel/policy.yaml`, which still needs a passing
 blind QA of that video. The `approval` check does not cover `auto`;
 `shortforge audit` does, after the fact: it flags an `auto` send the policy
 does not allow or that had no passing blind QA of that video
-([harness](harness.md#after-the-fact-shortforge-audit)). Only a test
-network exists so far. Publishing to the other networks is done from their
-websites, in your browser (the `publish-assist` skill). See
-[connectors](connectors/README.md).
+([harness](harness.md#after-the-fact-shortforge-audit)). The recommended
+way to publish is from each network's website, in your browser (the
+`publish-assist` skill). The YouTube API connector is optional and has never been
+tried against the real API. See [connectors](connectors/README.md).
 
 ## Known gaps
 
 | Gap | What still covers it |
 |---|---|
-| An agent runs `approve`, or writes `approval.json`, without the owner's OK; the file is not signed | `AGENTS.md` forbids it; the hook blocks hand-written files; the hashes tie the approval to one video; no real network can be connected yet |
+| An agent runs `approve`, or writes `approval.json`, without the owner's OK; the file is not signed | `AGENTS.md` forbids it; the hook blocks hand-written files; the hashes tie the approval to one video; the optional YouTube connector has never been tried against the real API |
 | A script file, a program of your own, an alias or a function does the deleting or writing | The `approval` check for approvals, the `render` check for outputs |
 | Tools the path rule does not read, such as `rsync --delete`, `robocopy /mir`, `git reset --hard`, `git apply` or `tar --remove-files` | The same checks; git history |
 | A folder that holds `~/.shortforge/` reaches a program through a variable or from inside a script | `AGENTS.md` |
@@ -274,7 +277,7 @@ websites, in your browser (the `publish-assist` skill). See
 Each script in `hooks/` reads JSON on stdin and writes JSON on stdout:
 
 ```
-in:  { "event": "pre-shell|pre-read|pre-write|post-write", "cwd", "agent"?, "command"?, "paths"?, "deletes"? }
+in:  { "event": "pre-shell|pre-read|pre-write|post-write", "cwd", "agent"?, "command"?, "shell"?, "paths"?, "deletes"? }
 out: { "decision": "allow|warn|block", "reason"? }     exit code 2 when blocking
 ```
 

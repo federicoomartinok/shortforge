@@ -13,8 +13,9 @@ metadata:
 
 **Goal:** the approved video is on the network, scheduled or published as the
 human decided, and `work/<id>/actions.log` says what was done, with the link.
-**Why:** ShortForge builds no API connector for these networks. The human's own
-browser session is already signed in; you do the clicking, they keep every
+**Why:** this is the recommended way; the one API connector (YouTube) is optional
+and never tried against the real API. The human's own browser session is already
+signed in; you do the clicking, they keep every
 decision. A public mistake cannot be undone.
 
 ## Limits (always)
@@ -56,6 +57,11 @@ decision. A public mistake cannot be undone.
 
 ## Steps
 
+0. **Channel rules.** If `publishing/INSTRUCTIONS.md` exists, read it: the rules
+   per network, exceptions, expiry dates and the video's block (pinned comment).
+   They can only hold a video back or add a step; they never loosen a limit above
+   or replace the packet. Past its expiry, or if its texts differ from the
+   packet, stop and ask.
 1. **Packet.** Run `shortforge publish-plan <id> --assist <network>` (add
    `--json` if you prefer). It prints the approved video and its hash, title,
    description, hashtags, visibility, date and time, the AI label and the

@@ -57,10 +57,11 @@ git clone https://github.com/federicoomartinok/shortforge
 cd shortforge
 npm ci
 npm link
-shortforge init --dir ../mi-canal --tool "claude,codex,gemini"
+shortforge init --dir ../mi-canal --tool "claude,codex"
 ```
 
-Después abre `mi-canal` en tu herramienta de IA y pide un video.
+Después describe tu canal en `mi-canal/channel/profile.md`, abre la carpeta en tu herramienta de IA y pide un video.
+`shortforge doctor` dice qué le falta al proyecto.
 No hace falta que pases imágenes. El agente dibuja cada escena o busca una imagen con licencia libre.
 El borrador silencioso inicial no se puede aprobar. Primero [añade una grabación o voz sintética](docs/voice.md).
 [Guía completa y ejemplo](docs/getting-started.md) (en inglés).
@@ -111,16 +112,21 @@ contraseñas ni códigos, no resuelve CAPTCHA ni acepta términos, y te pregunta
 antes de pulsar "Programar" o "Publicar". Ver la
 [skill `publish-assist`](.agents/skills/publish-assist/SKILL.md) (en inglés).
 
-Avanzado: solo para YouTube existe un [conector de API](docs/connectors/README.md)
-que sube videos privados desde tu propio proyecto de Google.
+Esta es la forma recomendada. Opcional: solo para YouTube existe un
+[conector de API](docs/connectors/README.md) que sube videos privados desde tu
+propio proyecto de Google. Nunca se probó contra la API real.
 
 ## Compatibilidad
+
+Recomendadas, las dos que usamos:
 
 | Herramienta | Configuración lista | Probado dentro de la herramienta real |
 |---|---|---|
 | Claude Code | sí | en parte: algunas protecciones y el revisor |
-| Codex, Gemini CLI, Cursor, OpenCode, Devin / Windsurf, Copilot | sí | no |
-| Antigravity CLI | parcial | no |
+| Codex | sí | no |
+
+También disponibles, **sin probar**: Gemini CLI, Cursor, OpenCode, Devin /
+Windsurf, Copilot (configuración lista) y Antigravity CLI (configuración parcial).
 
 [Qué recibe y qué impone cada herramienta](docs/support.md).
 
@@ -136,9 +142,9 @@ La documentación detallada está en inglés.
 - [Memoria](docs/memory.md), con la app de notas Obsidian como opción: qué se recuerda entre sesiones.
 - [Publicar desde el navegador](.agents/skills/publish-assist/SKILL.md): la
   forma habitual de publicar (en inglés).
-- [Conectores](docs/connectors/README.md) (avanzado): cuentas, permisos y política, y
+- [Conectores](docs/connectors/README.md) (opcional): cuentas, permisos y política, y
   [YouTube](docs/connectors/youtube.md) (subidas privadas y respuestas; probado
-  contra una imitación local, todavía no contra la API real; en inglés).
+  contra una imitación local, nunca contra la API real; en inglés).
 - [Cómo se detectan los errores](docs/verification.md): controles y revisiones.
 - [Reglas del arnés](docs/harness.md): quién escribe qué, pruebas de terminado y límites (en inglés).
 - [Cómo contribuir](CONTRIBUTING.md), [licencia](LICENSE),

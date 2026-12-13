@@ -14,6 +14,8 @@ metadata:
 permissions the human chose.
 **Why:** connecting gives access to the human's account, so every step that
 grants something is theirs. You explain, wait, and check.
+The connector is optional: publishing from the browser (`publish-assist`) is the
+recommended way and needs no connection.
 
 ## Limits (always)
 
