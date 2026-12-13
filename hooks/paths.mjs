@@ -302,7 +302,8 @@ export function targets(word, cwds) {
     const value = temp && (bashNames || !(temp[1] ?? temp[2])) && temporary.get(spelledName(temp));
     if (value) {
       text = value + text.slice(temp[0].length);
-      inside = canonical(value);
+      // As written and as resolved: Windows may hold it as a short 8.3 name.
+      inside = forms(value);
     } else if (process.env.SHORTFORGE_HOME && SHORTFORGE_HOME.test(text)) text = text.replace(SHORTFORGE_HOME, () => process.env.SHORTFORGE_HOME.replaceAll('\\', '/'));
     else if (HOME.test(text)) text = text.replace(HOME, () => homedir().replaceAll('\\', '/'));
     else if (PWD.test(text)) {
@@ -320,7 +321,8 @@ export function targets(word, cwds) {
       const full = resolve(base || '/', text).replaceAll('\\', '/');
       const expansion = expandGlob(full);
       // A temporary variable reaches what is below its folder, and nothing else.
-      if (inside && !expansion.every((path) => forms(path).every((form) => same(form) !== same(inside) && within(form, inside)))) {
+      if (inside && !expansion.every((path) => forms(path).every((form) => inside.every((folder) => same(form) !== same(folder))
+        && inside.some((folder) => within(form, folder))))) {
         throw new Unresolved(`"${unquoted(word)}" is not inside the temporary folder`);
       }
       found.push(...expansion);

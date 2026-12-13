@@ -11,6 +11,7 @@ import { renderItem } from '../cli/lib/render.mjs';
 import { mix, writeWav } from '../engine/audio.mjs';
 import { probe } from '../engine/ffmpeg.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
+import { needsFfmpeg } from '../scripts/needs-ffmpeg.mjs';
 
 const RATE = 48000;
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
@@ -60,7 +61,7 @@ function pcm(file) {
 const within = (time, [start, end]) => time >= start && time <= end;
 const starts = (scenes) => scenes.map((_, i) => scenes.slice(0, i).reduce((sum, s) => sum + s.seconds, 0));
 
-test('the recording comes out whole, as one track: nothing is inserted or lost', async () => {
+test('the recording comes out whole, as one track: nothing is inserted or lost', needsFfmpeg, async () => {
   const wav = record('own.wav', SPEECH);
   await renderItem(project, 'venus-day', { audio: wav });
   const plan = json('render-plan.json');
@@ -76,7 +77,7 @@ test('the recording comes out whole, as one track: nothing is inserted or lost',
   assert.ok(pcm(`${out}.joined.wav`).equals(pcm(wav)), 'the mixed track is not the recording');
 });
 
-test('scene changes land in the pauses of the recording', () => {
+test('scene changes land in the pauses of the recording', needsFfmpeg, () => {
   const at = starts(json('render-plan.json').scenes);
   assert.ok(within(at[1], PAUSES[0]), `s2 starts at ${at[1]}`);
   assert.ok(within(at[2], PAUSES[1]), `s3 starts at ${at[2]}`);
@@ -84,7 +85,7 @@ test('scene changes land in the pauses of the recording', () => {
   assert.deepEqual(checkWork(project).errors, []);
 });
 
-test('with no pause at all, the changes stay where the words put them', async () => {
+test('with no pause at all, the changes stay where the words put them', needsFfmpeg, async () => {
   await renderItem(project, 'venus-day', { audio: record('nonstop.wav', [[0, 12]]) });
   const at = starts(json('render-plan.json').scenes);
   const words = json('script.json').scenes.map((s) => s.narration.split(/\s+/).length);
@@ -95,18 +96,18 @@ test('with no pause at all, the changes stay where the words put them', async ()
   }
 });
 
-test('the video lasts as long as the recording', async () => {
+test('the video lasts as long as the recording', needsFfmpeg, async () => {
   const { mp4 } = await renderItem(project, 'venus-day', { audio: record('length.wav', SPEECH) });
   assert.ok(Math.abs(probe(mp4).seconds - 12) <= 1 / 30, `${probe(mp4).seconds}s`);
 });
 
-test('separate takes, one per scene, keep their pause of 0.3 s', async () => {
+test('separate takes, one per scene, keep their pause of 0.3 s', needsFfmpeg, async () => {
   PROVIDERS.second = { async synthesize() { return { samples: new Float32Array(24000), sampleRate: 24000 }; } };
   await renderItem(project, 'venus-day', { tts: 'second' });
   assert.deepEqual(json('render-plan.json').scenes.map((s) => s.seconds), [1.3, 1.3, 1.3, 1.3]);
 });
 
-test('your own recording is levelled to the loudness the channel asks for', async () => {
+test('your own recording is levelled to the loudness the channel asks for', needsFfmpeg, async () => {
   const config = join(project, 'shortforge.config.yaml');
   writeFileSync(config, 'audio:\n  lufs: -20\n');
   const { mp4 } = await renderItem(project, 'venus-day', { audio: record('quiet.wav', SPEECH) });
@@ -116,7 +117,7 @@ test('your own recording is levelled to the loudness the channel asks for', asyn
   rmSync(config);
 });
 
-test('check says which scene changes are estimates, for lack of a pause near them', async () => {
+test('check says which scene changes are estimates, for lack of a pause near them', needsFfmpeg, async () => {
   const estimates = () => checkWork(project).notes.filter((note) => note.includes('starts at an estimate'));
   await renderItem(project, 'venus-day', { audio: record('paused.wav', SPEECH) });
   assert.deepEqual(estimates(), []);
