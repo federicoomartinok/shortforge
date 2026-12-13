@@ -169,6 +169,7 @@ const PWD = /^(?:\$\{PWD\}|\$PWD\b|\$env:PWD\b|%CD%)/i;
 // The system's temporary folder, so it can be cleaned. $TEMP, ${TEMP},
 // $env:TEMP and %TEMP% (also TMP and TMPDIR) are followed only when the line
 // names them as a value and the project is neither inside nor above that folder.
+// Without "env:" the name is a variable of bash only: to PowerShell it is empty.
 const TEMP_NAMES = 'TMPDIR|TEMP|TMP';
 const TEMPORARY = new RegExp(`^(?:\\$\\{(${TEMP_NAMES})\\}|\\$(${TEMP_NAMES})\\b|\\$\\{?env:(${TEMP_NAMES})\\b\\}?|%(${TEMP_NAMES})%)(?=$|/)`, 'i');
 // PowerShell spellings, whose backslashes the bash reading would otherwise drop.
@@ -179,22 +180,28 @@ const TEMP_MENTION = new RegExp(`(?<![A-Za-z0-9_])(?:${TEMP_NAMES})(?![A-Za-z0-9
 function onlyRead(line, { index, 0: name }) {
   const before = line.slice(0, index);
   const after = line.slice(index + name.length);
-  if (/(?:\$\{?|\$\{?env:)$/i.test(before)) return !/^\}?\s*(?:[-+*/:]?=|,)/.test(after);
+  if (/(?:\$\{?|\$\{?env:)$/i.test(before)) return !/^\}?\s*(?:<#[\s\S]*?#>\s*)*(?:[-+*/:]?=|,)/.test(after);
   if (before.endsWith('%')) return after.startsWith('%');
-  return /(?:(?<!:)[\\/]|\.|\w-)$/.test(before);
+  return /(?:(?<!:[\\/]*)[\\/]|\.|\w-)$/.test(before);
 }
 
 // PowerShell and cmd ignore case in a variable name; bash does not.
 const spelledName = ([, braced, plain, powershell, cmd]) => braced ?? plain ?? (powershell ?? cmd).toUpperCase();
 
 let temporary = new Map();
+let bashNames = false;
+
+// A sourced script may give the variable any value.
+const SOURCES = /(?:^|[;&|\n({]\s*)(?:\.|source)\s/;
 
 const within = (path, folder) => `${same(path)}/`.startsWith(`${same(folder).replace(/\/$/, '')}/`);
 
 /** Reads which temporary variables this line may use; returns the line ready to parse. */
-export function temporaries(line, cwd) {
+export function temporaries(line, cwd, shell) {
   temporary = new Map();
-  if (![...line.matchAll(TEMP_MENTION)].every((mention) => onlyRead(line, mention))) return line;
+  // On Windows a shell that does not say it is bash may be PowerShell.
+  bashNames = shell === 'bash' || (!WINDOWS && shell !== 'powershell');
+  if (SOURCES.test(line) || ![...line.matchAll(TEMP_MENTION)].every((mention) => onlyRead(line, mention))) return line;
   const project = canonical(cwd);
   const home = canonical(homedir());
   for (const name of TEMP_NAMES.split('|')) {
@@ -292,7 +299,7 @@ export function targets(word, cwds) {
     let bases = cwds;
     let inside = null;
     const temp = text.match(TEMPORARY);
-    const value = temp && temporary.get(spelledName(temp));
+    const value = temp && (bashNames || !(temp[1] ?? temp[2])) && temporary.get(spelledName(temp));
     if (value) {
       text = value + text.slice(temp[0].length);
       inside = canonical(value);

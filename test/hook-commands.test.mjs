@@ -96,7 +96,7 @@ test('commands that publish or send stay blocked', () => {
 test('an audio or video file is not opened as a command', () => {
   expect('block', [
     '.\\work\\v1\\out\\video.mp4', '& "work/v1/out/video.mp4"', '& .\\work\\v1\\out\\video.mp4', '& "C:\\my videos\\a.mp4"', './work/v1/out/video.mp4',
-    'work/v1/out/video.mp4', '"out/a voice.wav"', 'cd out; .\\video.mp4', 'cd out && ./a.MP3', 'cmd /c work\\v1\\out\\video.mp4', 'powershell -Command "& \'.\\a.mov\'"',
+    'work/v1/out/video.mp4', '& "out/a voice.wav"', 'cd out; .\\video.mp4', 'cd out && ./a.MP3', 'cmd /c work\\v1\\out\\video.mp4', 'powershell -Command "& \'.\\a.mov\'"',
     '. .\\a.webm',
   ]);
   expect('allow', [
@@ -104,6 +104,9 @@ test('an audio or video file is not opened as a command', () => {
     '$video = "work/v1/out/video.mp4"', '$video="a.mp4"; Get-Item $video', 'VIDEO=a.mp4 ffprobe "$VIDEO"', '$clips = @(\n  "a.mp4",\n  "b.mp4"\n)',
     'for f in a.mp4 b.mp4; do ffprobe "$f"; done', 'echo "(video.mp4)"', 'grep -E "x|y.mp4" notes.txt', 'git commit -m "add\nvideo.mp4"',
     'cat <<EOF > list.txt\nwork/a.mp4\nEOF', 'Test-Path .\\work\\v1\\out\\video.mp4',
+    // A quoted path is a string in PowerShell.
+    '"out/video.mp4" | Split-Path -Leaf', '"a.mp4","b.mp4" | ForEach-Object { ffprobe $_ }', "if (Test-Path a.mp4) { 'a.mp4' }",
+    '$name = \'video\'; "$name.mp4"', 'switch ($ext) { ".mp4" { 1 } }', '$p = if ($x) { "a.mp4" } else { "b.mp4" }',
   ]);
 });
 
@@ -112,6 +115,13 @@ test('files in the temporary folder can be deleted', () => {
     'Remove-Item $env:TEMP\\x.txt', 'Remove-Item -Recurse -Force "$env:TMP\\made\\deep"', 'Remove-Item ${env:TEMP}\\x.txt', 'Remove-Item $env:Temp\\x.txt', 'del %TEMP%\\x.txt',
     'rm "$TMPDIR/x"', 'rm -rf ${TEMP}/made', 'rm -f $TMP/*.txt', 'rm "$TMPDIR/x.txt" && echo ok',
   ]);
+});
+
+test('a variable without "env:" is not followed in PowerShell, where it is empty', () => {
+  for (const command of ['Remove-Item -Recurse $TEMP/x.txt', 'rm $TMP/x.txt', 'rm "$TMPDIR/x.txt"']) {
+    assert.equal(decide(command, root, 'PowerShell'), 'block', command);
+  }
+  assert.equal(decide('Remove-Item $env:TEMP\\x.txt', root, 'PowerShell'), 'allow');
 });
 
 test('the temporary variables open no way to delete the project', () => {
@@ -125,6 +135,8 @@ test('the temporary variables open no way to delete the project', () => {
     '$TEMP="."; rm -r $TEMP/work', '$env:TEMP, $x = ".", 1; Remove-Item $env:TEMP\\work', 'rm -rf $temp/x', 'set TEMP=. & del %TEMP%\\work', 'for TMP in work; do rm -rf "$TMP"/*; done; rm -rf $TMP/v1', 'read -r TMPDIR <<< . && rm -rf "$TMPDIR/work"',
     'unset TMPDIR; rm -rf "$TMPDIR/work"', 'Set-Item Env:\\TEMP .; Remove-Item -Recurse $env:TEMP\\work', ': ${TMPDIR:=.}; rm -rf $TMPDIR/work',
     '[Environment]::SetEnvironmentVariable("TEMP", "."); Remove-Item $env:TEMP\\work',
+    '. ./env.sh; rm -rf $TMPDIR/work', 'source env.sh && rm -rf $TMPDIR/work', 'Set-Item Env:\\\\TEMP .; Remove-Item $env:TEMP\\work',
+    '$env:TEMP <# c #> = "."; Remove-Item $env:TEMP\\work',
   ]);
 });
 

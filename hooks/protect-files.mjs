@@ -39,17 +39,17 @@ const KEY = /\.shortforge[\\/]/i;
 // A search may name the key's folder with nothing after it.
 const KEY_PATH = /\.shortforge([\\/]|$)/i;
 
-function shellReason(command, cwd) {
+function shellReason(command, cwd, shell) {
   const send = sendReason(command);
   if (send === 'unreadable') return 'This command could send to a platform and cannot be read (an unclosed quote or bracket, or a construct the guard does not know). Rewrite it as one plain command.';
   if (send) return 'Nothing is published or replied to from here. Reply drafts stay in work/<id>/replies.json for the human.';
   if (KEY.test(command)) return 'The stored connections belong to the human.';
-  return pathReason(command, cwd);
+  return pathReason(command, cwd, shell);
 }
 
-export function check({ event, cwd = process.cwd(), command = '', paths = [], deletes = false }) {
+export function check({ event, cwd = process.cwd(), command = '', shell, paths = [], deletes = false }) {
   if (event === 'pre-shell') {
-    const reason = shellReason(command, cwd);
+    const reason = shellReason(command, cwd, shell);
     if (reason) return block(reason);
   }
   if (event === 'pre-read' && paths.some((path) => KEY_PATH.test(resolve(cwd, path)) || isSecret(resolve(cwd, path)) || holdsSecrets(canonical(resolve(cwd, path))))) {
