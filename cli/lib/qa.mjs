@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { probe } from '../../engine/ffmpeg.mjs';
+import { fingerprint } from '../../engine/fingerprint.mjs';
 import { selectProfile } from './platforms.mjs';
 import { workItem } from './render.mjs';
 
@@ -11,6 +12,12 @@ export function prepareQa(projectDir, id) {
   const out = (name) => join(workDir, 'out', name);
   for (const name of ['video.mp4', 'sheet.jpg', 'cover.jpg']) {
     if (!existsSync(out(name))) throw new Error(`work/${id}/out/${name} is missing: run "shortforge render ${id}" first`);
+  }
+  // A blind review of an older script would pass for a review of this one.
+  const read = (file) => (existsSync(join(workDir, file)) ? JSON.parse(readFileSync(join(workDir, file), 'utf8')) : null);
+  const [boxes, plan, script] = ['out/textBoxes.json', 'render-plan.json', 'script.json'].map(read);
+  if (boxes && plan && script && boxes.sourceSha256 !== fingerprint(plan, script, projectDir)) {
+    throw new Error(`work/${id}/out/video.mp4 is out of date: the script, plan or images changed since this render. Run "shortforge render ${id}" first`);
   }
   const target = join(workDir, 'qa-input');
   rmSync(target, { recursive: true, force: true });

@@ -64,8 +64,21 @@ function sliceAudio(file, script, audioDir) {
   });
 }
 
-export async function renderItem(projectDir, id, { tts, voice, audio } = {}) {
+/** A failed render says that the video still there is not the one asked for. */
+export async function renderItem(projectDir, id, options = {}) {
   const workDir = workItem(projectDir, id);
+  try {
+    return await build(projectDir, id, workDir, options);
+  } catch (error) {
+    // "keep": the swap itself failed halfway, so its own message stands.
+    if (!error.keep && existsSync(join(workDir, 'out', 'video.mp4'))) {
+      error.message += `\nThe render failed: work/${id}/out/video.mp4 is still the previous video, not a new one.`;
+    }
+    throw error;
+  }
+}
+
+async function build(projectDir, id, workDir, { tts, voice, audio }) {
   const validators = loadValidators();
   const read = (name, required) => {
     const file = join(workDir, `${name}.json`);
