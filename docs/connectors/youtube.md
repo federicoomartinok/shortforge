@@ -5,8 +5,8 @@
 ShortForge uploads to your channel with **your own** Google Cloud project and
 OAuth client. It ships no client ID or secret.
 
-> **Tested against a local mock of Google's endpoints, not yet against the real
-> API.** The first real upload will be the first time it meets YouTube.
+> **Optional. Tested against a local mock of Google's endpoints, never against
+> the real API.** The first real upload will be the first time it meets YouTube.
 
 An AI agent can walk you through this page one step at a time with the
 `connect-network` skill. It never asks for your secret: you type it in your own

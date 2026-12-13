@@ -28,14 +28,15 @@ npm link        # makes the `shortforge` command available
 
 mkdir ../my-channel
 cd ../my-channel
-shortforge init --tool "claude,codex,gemini"
+shortforge init --tool "claude,codex"
 shortforge doctor
 ```
 
-`init` creates your project, and `doctor` tells you whether it is set up
-correctly. Keep only the tools you use in the `--tool` list. The names are
-`claude`, `codex`, `gemini`, `cursor`, `opencode`, `devin` (also Windsurf) and
-`copilot`, or `all`; for Antigravity, use `gemini`. If you want linked notes for Obsidian, add `--memory obsidian` to
+`init` creates your project, and `doctor` tells you whether the installation
+works and whether the project is ready for a first video (channel profile and
+voice). Keep only the tools you use in the `--tool` list. Recommended: `claude`
+and `codex`. Also available, not tried: `gemini`, `cursor`, `opencode`, `devin`
+(also Windsurf) and `copilot`, or `all`; for Antigravity, use `gemini`. If you want linked notes for Obsidian, add `--memory obsidian` to
 this first `init` ([why](memory.md#using-obsidian-optional)).
 
 Then describe your channel (name, tone, language) in `channel/profile.md`, open
@@ -93,7 +94,7 @@ approval is for the exact video.
 |---|---|
 | `init` | Creates a project. Never overwrites your files. |
 | `sync --tool "claude,cursor"` (or `all`) | Writes each tool's files. With `--check` it only reports what is out of date. |
-| `doctor` | Checks your setup, tries the hooks and finds outdated files. |
+| `doctor` | Checks your setup, tries the hooks, finds outdated files and says what the project still needs. |
 | `render <id>` | Builds the video in `work/<id>/out/`: the mp4, a cover, a sheet of still frames and the position of every text. |
 | `qa-prep <id>` | Copies what the blind reviewer may see into `work/<id>/qa-input/`. |
 | `check` | Checks the artifacts, the facts, the approval and the video. |
@@ -111,8 +112,8 @@ approval is for the exact video.
 | Path | Content |
 |---|---|
 | `AGENTS.md` | Rules for any agent. |
-| `.agents/skills/` | `research`, `script`, `blind-qa`, `produce-video`. |
-| `roles/` | `orchestrator`, `researcher`, `scriptwriter`, `blind-qa`. |
+| `.agents/skills/` | `research`, `script`, `blind-qa`, `produce-video`, `publish-assist`, `measure`, `comments`, `connect-network` (optional API). |
+| `roles/` | `orchestrator`, `researcher`, `scriptwriter`, `blind-qa`, `pre-qa`, `reviewer`, `social-manager`, `analyst`, `community`. |
 | `schemas/` | What each artifact must contain. |
 | `engine/` | The program that draws and builds the video. |
 | `providers/tts/` | Voices (text to speech): `silent` and the hook for your own voice ([voice](voice.md)). |

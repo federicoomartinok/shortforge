@@ -56,10 +56,11 @@ git clone https://github.com/federicoomartinok/shortforge
 cd shortforge
 npm ci
 npm link
-shortforge init --dir ../my-channel --tool "claude,codex,gemini"
+shortforge init --dir ../my-channel --tool "claude,codex"
 ```
 
-Then open `my-channel` in your AI tool and ask for a video.
+Then describe your channel in `my-channel/channel/profile.md`, open the folder in your AI tool and ask for a video.
+`shortforge doctor` says what the project still needs.
 You don't need to provide images. The agent draws each scene or finds a freely licensed image.
 The default silent draft cannot be approved. [Add a recording or text-to-speech](docs/voice.md) first.
 [Full guide and demo](docs/getting-started.md).
@@ -109,16 +110,21 @@ your passwords or codes, never solves a CAPTCHA or accepts terms, and asks you
 before pressing "Schedule" or "Publish". See the
 [`publish-assist` skill](.agents/skills/publish-assist/SKILL.md).
 
-Advanced: for YouTube only, an [API connector](docs/connectors/README.md) can
-upload private videos from your own Google project.
+This is the recommended way. Optional: for YouTube only, an
+[API connector](docs/connectors/README.md) can upload private videos from your
+own Google project. It has never been tried against the real API.
 
 ## Compatibility
+
+Recommended, the two we use:
 
 | Tool | Ready-made setup | Tried inside the real tool |
 |---|---|---|
 | Claude Code | yes | partly: some safety scripts and the reviewer |
-| Codex, Gemini CLI, Cursor, OpenCode, Devin / Windsurf, Copilot | yes | no |
-| Antigravity CLI | partial | no |
+| Codex | yes | no |
+
+Also available, **not tried**: Gemini CLI, Cursor, OpenCode, Devin / Windsurf,
+Copilot (ready-made setup) and Antigravity CLI (partial setup).
 
 [What each tool gets and enforces](docs/support.md).
 
@@ -132,9 +138,9 @@ upload private videos from your own Google project.
 - [Memory](docs/memory.md), with the optional Obsidian note app: what is remembered between sessions.
 - [Publishing from the browser](.agents/skills/publish-assist/SKILL.md): the
   default way to publish.
-- [Connectors](docs/connectors/README.md) (advanced): accounts, permissions and
+- [Connectors](docs/connectors/README.md) (optional): accounts, permissions and
   policy, and [YouTube](docs/connectors/youtube.md) (private uploads and
-  replies; tested against a local mock, not yet against the real API).
+  replies; tested against a local mock, never against the real API).
 - [How mistakes are caught](docs/verification.md): checks and reviews.
 - [Harness rules](docs/harness.md): who writes what, proof of done, loop limits.
 - [Contributing](CONTRIBUTING.md), [license](LICENSE),

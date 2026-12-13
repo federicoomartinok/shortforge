@@ -11,8 +11,10 @@ a short vertical video.
 Two ideas matter here:
 
 - A **role** is a job description for an agent: what it does, what it may read and
-  what it must hand back. There are four: `orchestrator` (moves the work along),
-  `researcher`, `scriptwriter` and `blind-qa`.
+  what it must hand back. There are nine. Four make a video: `orchestrator`
+  (moves the work along), `researcher`, `scriptwriter` and `blind-qa`. The rest
+  help when you want them: `pre-qa`, `reviewer`, `social-manager`, `analyst` and
+  `community`.
 - A **human gate** is a point where the agent is told to stop until you decide.
 
 **Render** means building the video file. **Blind QA** (quality assurance) is a
@@ -32,7 +34,7 @@ flowchart TD
   C -- passes --> Q["Blind QA<br/>blind-qa"]
   Q -- fails --> S
   Q -- passes --> G2{{"Human gate 2<br/>you say OK, shortforge approve records it"}}
-  G2 -.-> N["Schedule and publish: test network only<br/>then measure"]
+  G2 -.-> N["You publish from your browser with the agent<br/>then measure"]
 ```
 
 You can run all of this with a single agent. It then plays each role in turn,
@@ -101,9 +103,10 @@ video. Keep an eye on what the orchestrator reports. See
 **Publishing.** Nothing is published without your approval. The one exception: an
 action you set to `auto` in `channel/policy.yaml`. The default is `approve`.
 `auto` skips only your approval: the checks, a passing blind QA of that exact
-video and the other conditions still apply. YouTube is the only API connector; for
-the other networks the agent helps you publish from their own websites, with your
-approval (the `publish-assist` skill). See [connectors](connectors/README.md).
+video and the other conditions still apply. The recommended way to publish is
+from each network's own website, with the agent helping and your approval (the
+`publish-assist` skill). An API connector for YouTube is optional and has never
+been tried against the real API. See [connectors](connectors/README.md).
 
 An agent working alone saves its progress and asks you after the number of
 steps in a row set by `limits.maxTurns` in `shortforge.config.yaml`, and stops
