@@ -26,20 +26,26 @@ is where the picture changes.
 3. Its year lasts just 2.2 days.
 4. Follow Pocket Orbit for more.
 
-**2. Copy the file to your computer**, into the `shortforge` folder, and name it
-`my-voice.m4a`. Most phone recorders save `.m4a`; if yours saves `.mp3` or
-`.wav`, keep that ending and use it in the command.
-
-**3. From the `shortforge` folder, run:**
+**2. Make your own copy of the demo.** From the `shortforge` folder:
 
 ```sh
 cp -r examples/demo-channel ../voice-try
-shortforge render glass-rain --dir ../voice-try --audio my-voice.m4a
+```
+
+`../voice-try` sits next to `shortforge` and must not exist yet. Copy your
+recording into it and name it `my-voice.m4a`. Most phone recorders save `.m4a`;
+if yours saves `.mp3` or `.wav`, keep that ending and use it in the next command.
+Keeping it there, outside the `shortforge` folder, means your voice cannot end up
+in a commit of the repository.
+
+**3. Make the video:**
+
+```sh
+shortforge render glass-rain --dir ../voice-try --audio ../voice-try/my-voice.m4a
 shortforge check --dir ../voice-try
 ```
 
-The first line makes your own copy of the demo, in a folder that must not exist
-yet. The video is `../voice-try/work/glass-rain/out/video.mp4`. `check` must end
+The video is `../voice-try/work/glass-rain/out/video.mp4`. `check` must end
 without errors. A note that a scene "starts at an estimate" means it found no
 pause there: record again with a clearer one, or keep it if the video looks right.
 
@@ -55,11 +61,13 @@ Nothing is published. If you render again, approve again.
 ### Why the silent draft cannot be approved
 
 Without a voice, `render` makes a silent draft to look at the pictures and the
-timing. It is not a video to publish, so `approve` refuses it:
+timing. It is not a video to publish, so `approve` refuses it. To see that, use a
+second copy, so the video you approved stays as it is:
 
 ```sh
-shortforge render glass-rain --dir ../voice-try --tts silent
-shortforge approve glass-rain --by "Your Name" --dir ../voice-try
+cp -r examples/demo-channel ../silent-try
+shortforge render glass-rain --dir ../silent-try --tts silent
+shortforge approve glass-rain --by "Your Name" --dir ../silent-try
 ```
 
 The last command ends with `a silent draft cannot be approved: render with a real

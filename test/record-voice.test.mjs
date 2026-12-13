@@ -47,10 +47,11 @@ test('the commands as written render an .m4a recording and approve it, not the s
     return spoken.some(([start, end]) => time >= start && time < end) ? 0.3 * Math.sin(2 * Math.PI * 220 * time) : 0;
   });
   writeWav(join(temp, 'take.wav'), samples, rate);
-  ffmpeg(['-y', '-i', join(temp, 'take.wav'), '-c:a', 'aac', join(home, 'my-voice.m4a')]);
-
-  assert.equal(blocks.length, 3, 'render, approve, and the silent draft');
-  const [make, approve, silent] = blocks;
+  assert.equal(blocks.length, 4, 'copy, render, approve, and the silent draft');
+  const [copy, make, approve, silent] = blocks;
+  const copied = run(copy);
+  assert.equal(copied.status, 0, copied.stdout + copied.stderr);
+  ffmpeg(['-y', '-i', join(temp, 'take.wav'), '-c:a', 'aac', join(temp, 'voice-try', 'my-voice.m4a')]);
   const made = run(make);
   assert.equal(made.status, 0, made.stdout + made.stderr);
   const item = join(temp, 'voice-try', 'work', 'glass-rain');
@@ -62,5 +63,7 @@ test('the commands as written render an .m4a recording and approve it, not the s
   const refused = run(silent);
   assert.notEqual(refused.status, 0);
   assert.match(refused.stdout + refused.stderr, /a silent draft cannot be approved: render with a real voice/);
-  assert.ok(existsSync(join(item, 'out', 'video.mp4')), 'the silent draft itself is made');
+  assert.ok(existsSync(join(temp, 'silent-try', 'work', 'glass-rain', 'out', 'video.mp4')), 'the silent draft itself is made');
+  const still = run('shortforge check --dir ../voice-try');
+  assert.equal(still.status, 0, `the approved copy still passes check: ${still.stdout}${still.stderr}`);
 });
