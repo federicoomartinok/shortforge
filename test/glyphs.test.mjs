@@ -37,7 +37,7 @@ test('a character without a drawing fails, naming its scene, in every text shown
     assert.deepEqual(others, []);
   }
   // Marks that only change how a neighbour looks need no drawing of their own.
-  assert.deepEqual(drawing(check({ narration: 'Sí ✔️ claro‍.' })), []);
+  assert.deepEqual(drawing(check({ narration: 'Sí ©️ claro\u200d.' })), []);
 });
 
 test('a text whose layer the plan leaves out is not shown, so it is not judged', () => {
