@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { probe } from '../../engine/ffmpeg.mjs';
 import { fingerprint } from '../../engine/fingerprint.mjs';
 import { selectProfile } from './platforms.mjs';
+import { loadLoudness } from './source.mjs';
 import { workItem } from './render.mjs';
 
 export function prepareQa(projectDir, id) {
@@ -36,6 +37,7 @@ export function prepareQa(projectDir, id) {
     videoSha256: createHash('sha256').update(readFileSync(out('video.mp4'))).digest('hex'),
     ...info,
     lufs: Number.isFinite(info.lufs) ? info.lufs : null,
+    targetLufs: loadLoudness(projectDir),
     platform: name,
     safeArea,
   }, null, 2)}\n`);

@@ -1,0 +1,163 @@
+// What "check" rejects in a rendered video, and the loudness a channel asks for.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { approve } from '../cli/lib/approve.mjs';
+import { checkWork } from '../cli/lib/check.mjs';
+import { loadPlatform } from '../cli/lib/platforms.mjs';
+import { publishPacket } from '../cli/lib/publish-assist.mjs';
+import { prepareQa } from '../cli/lib/qa.mjs';
+import { renderItem } from '../cli/lib/render.mjs';
+import { loadLoudness } from '../cli/lib/source.mjs';
+import { ffmpeg, probe } from '../engine/ffmpeg.mjs';
+import { PROVIDERS } from '../providers/tts/index.mjs';
+
+const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
+const project = mkdtempSync(join(tmpdir(), 'sf-reject-'));
+cpSync(example, project, { recursive: true, filter: (path) => !/[\\/](out|qa-input)$/.test(path) });
+const item = join(project, 'work', 'venus-day');
+const json = (path) => JSON.parse(readFileSync(join(item, path), 'utf8'));
+const save = (path, data) => writeFileSync(join(item, path), JSON.stringify(data));
+const config = (text) => writeFileSync(join(project, 'shortforge.config.yaml'), text);
+const sha256 = (path) => createHash('sha256').update(readFileSync(join(item, path))).digest('hex');
+const check = () => checkWork(project, { id: 'venus-day' });
+after(() => rmSync(project, { recursive: true, force: true }));
+
+PROVIDERS.tone = {
+  async synthesize() {
+    const samples = Float32Array.from({ length: 24000 }, (_, i) => 0.05 * Math.sin((2 * Math.PI * 440 * i) / 24000));
+    return { samples, sampleRate: 24000 };
+  },
+};
+
+let seconds;
+before(async () => {
+  await renderItem(project, 'venus-day', { tts: 'tone' });
+  seconds = json('render-plan.json').scenes.reduce((sum, s) => sum + s.seconds, 0);
+});
+
+// Puts another file in place of the render, with the text boxes tied to it, so
+// that "check" rejects it for what it is and not for being another video.
+function video({ size = '1080x1920', fps = 30, length = seconds, sound = 'aevalsrc=0.282*sin(2*PI*1000*t):s=48000' } = {}) {
+  const audio = sound ? ['-f', 'lavfi', '-i', `${sound}`, '-c:a', 'aac', '-t', String(length)] : [];
+  ffmpeg(['-y', '-f', 'lavfi', '-i', `color=black:s=${size}:r=${fps}`, ...audio,
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-t', String(length), join(item, 'out', 'video.mp4')]);
+  save('out/textBoxes.json', { ...json('out/textBoxes.json'), videoSha256: sha256('out/video.mp4') });
+}
+const only = (pattern) => {
+  const { errors } = check();
+  assert.equal(errors.length, 1, errors.join('\n'));
+  assert.match(errors[0], pattern);
+};
+
+test('the stand-in video passes, so each case below fails for its own reason', () => {
+  video();
+  assert.deepEqual(check().errors, []);
+});
+
+test('a wrong resolution is rejected', () => {
+  video({ size: '720x1280' });
+  only(/out\/video\.mp4: resolution is 720x1280, expected 1080x1920/);
+});
+
+test('a frame rate other than the plan is rejected', () => {
+  video({ fps: 25 });
+  only(/out\/video\.mp4: frame rate is 25 fps, the plan says 30/);
+});
+
+test('a duration outside what the platform takes is rejected', () => {
+  const folder = join(project, 'channel', 'platforms');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'youtube-shorts.json'), JSON.stringify({ ...loadPlatform(project, 'youtube-shorts'), seconds: { min: 3, max: 4 } }));
+  video();
+  only(/out\/video\.mp4: duration [\d.]+s is outside 3-4s/);
+  rmSync(folder, { recursive: true });
+});
+
+test('a duration other than the plan is rejected', () => {
+  video({ length: seconds + 2 });
+  only(/out\/video\.mp4: duration [\d.]+s does not match the plan/);
+});
+
+test('a video with no audio stream is rejected', () => {
+  video({ sound: null });
+  only(/out\/video\.mp4: loudness: there is no audio stream/);
+});
+
+test('a silent audio stream under a real voice is rejected for its loudness', () => {
+  video({ sound: 'anullsrc=r=48000:cl=mono' });
+  only(/out\/video\.mp4: loudness is \S+ LUFS, expected -14 \+\/- 1/);
+});
+
+test('the channel chooses the loudness: the mix, check and the QA metadata follow it', async () => {
+  config('audio:\n  lufs: -20\n');
+  const { mp4 } = await renderItem(project, 'venus-day', { tts: 'tone' });
+  const { lufs } = probe(mp4);
+  assert.ok(Math.abs(lufs + 20) <= 1, `${lufs} LUFS`);
+  assert.deepEqual(check().errors, []);
+  assert.equal(JSON.parse(readFileSync(join(prepareQa(project, 'venus-day'), 'video.json'), 'utf8')).targetLufs, -20);
+  config('audio:\n  lufs: -14\n');
+  assert.match(check().errors.join(), /loudness is \S+ LUFS, expected -14/);
+  for (const bad of ['audio:\n  lufs: loud\n', 'audio:\n  lufs: -2\n', 'audio:\n  volume: -16\n', 'audio: -16\n']) {
+    config(bad);
+    await assert.rejects(renderItem(project, 'venus-day', { tts: 'tone' }), /shortforge\.config\.yaml: audio/, bad);
+    assert.match(check().errors.join(), /shortforge\.config\.yaml: audio/, bad);
+  }
+  rmSync(join(project, 'shortforge.config.yaml'));
+});
+
+test('a number written in words with no fact cited is a warning, in English and Spanish', () => {
+  const original = json('script.json');
+  const said = (language, narration, facts = []) => {
+    save('script.json', { ...original, language, scenes: original.scenes.map((s) => (s.id === 's3' ? { ...s, narration, onScreen: 'Orbit', facts } : s)) });
+    const { errors, notes } = check();
+    assert.ok(!errors.join().includes('script.json'), errors.join('\n'));
+    return notes.filter((note) => note.includes('in words'));
+  };
+  for (const [language, narration, word] of [
+    ['en', 'It goes round in about two hundred days.', 'two'],
+    ['en', 'Thousands of them circle the Sun.', 'Thousands'],
+    ['es', 'Tarda doscientos días en dar la vuelta.', 'doscientos'],
+    ['es-AR', 'Dura dieciséis horas.', 'dieciséis'],
+  ]) {
+    const [note, ...others] = said(language, narration);
+    assert.equal(others.length, 0);
+    assert.match(note, new RegExp(`scene s3 states a number in words \\("${word}"\\) without citing a fact`));
+    assert.deepEqual(said(language, narration, ['f2']), []);
+  }
+  assert.deepEqual(said('en', 'No one knows why, once you look: someone often does.'), []);
+  assert.deepEqual(said('es', 'Uno de los planetas, una vez más, en un milenio.'), []);
+  // Everything shown counts, as it does for figures.
+  for (const field of ['onScreen', 'note', 'label']) {
+    save('script.json', { ...original, language: 'es', scenes: original.scenes.map((s) => (s.id === 's3' ? { ...s, narration: 'La órbita.', onScreen: 'Órbita', facts: [], [field]: 'DOSCIENTOS DÍAS' } : s)) });
+    assert.match(check().notes.join('\n'), /scene s3 states a number in words \("DOSCIENTOS"\)/, field);
+  }
+  save('script.json', original);
+});
+
+test('audio.lufs takes -30 to -8 and nothing quieter or louder', () => {
+  for (const lufs of [-30, -8]) {
+    config(`audio:\n  lufs: ${lufs}\n`);
+    assert.equal(loadLoudness(project), lufs);
+  }
+  for (const lufs of [-60, -30.5, -7.5]) {
+    config(`audio:\n  lufs: ${lufs}\n`);
+    assert.throws(() => loadLoudness(project), /audio\.lufs must be a number from -30 to -8/, String(lufs));
+  }
+  rmSync(join(project, 'shortforge.config.yaml'));
+});
+
+test('the YouTube label is still to be set, without saying the video is realistic', async () => {
+  await renderItem(project, 'venus-day', { tts: 'tone' });
+  save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] });
+  approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
+  prepareQa(project, 'venus-day');
+  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] });
+  const { aiLabel } = publishPacket(project, 'venus-day', 'youtube');
+  assert.match(aiLabel, /"Altered content", answer Yes/);
+  assert.doesNotMatch(aiLabel, /realistic/i);
+});

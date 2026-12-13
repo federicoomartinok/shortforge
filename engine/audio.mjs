@@ -26,7 +26,7 @@ export function writeWav(file, samples, sampleRate) {
 }
 
 /** Places each scene's audio in its time slot and normalizes the whole track. */
-export function mix(scenes, outFile) {
+export function mix(scenes, outFile, { lufs = TARGET_LUFS } = {}) {
   const inputs = [];
   const chains = scenes.map(({ audioFile, seconds }, i) => {
     if (audioFile) inputs.push('-i', audioFile);
@@ -38,7 +38,7 @@ export function mix(scenes, outFile) {
   ffmpeg(['-y', ...inputs, '-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s16le', joined]);
 
   // Two passes: measure, then correct with the measured values.
-  const target = `I=${TARGET_LUFS}:TP=-1.5:LRA=11`;
+  const target = `I=${lufs}:TP=-1.5:LRA=11`;
   const log = ffmpeg(['-i', joined, '-af', `loudnorm=${target}:print_format=json`, '-f', 'null', '-']);
   const m = JSON.parse(log.slice(log.lastIndexOf('{'), log.lastIndexOf('}') + 1));
   const silent = !(Number(m.input_i) > SILENCE_LUFS);
@@ -50,7 +50,7 @@ export function mix(scenes, outFile) {
 
   // Speech with sharp peaks can stop short of the target. Close the gap with
   // plain gain, holding peaks under the same ceiling.
-  const gap = silent ? 0 : TARGET_LUFS - integrated(leveled);
+  const gap = silent ? 0 : lufs - integrated(leveled);
   const trim = Math.abs(gap) > 0.3 ? `volume=${gap.toFixed(2)}dB,alimiter=limit=0.84:level=false` : 'anull';
   ffmpeg(['-y', '-i', leveled, '-af', trim, '-ar', String(RATE), '-c:a', 'pcm_s16le', outFile]);
   return { silent };

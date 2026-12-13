@@ -7,6 +7,7 @@ import { render } from '../../engine/index.mjs';
 import { ffmpeg } from '../../engine/ffmpeg.mjs';
 import { loadProvider } from '../../providers/tts/index.mjs';
 import { selectProfile } from './platforms.mjs';
+import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
 
 const PAUSE = 0.3;
@@ -97,6 +98,7 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
     if (!validators[name](data)) throw new Error(`work/${id}/${name}.json is invalid: run "shortforge check"`);
     return data;
   };
+  const lufs = loadLoudness(projectDir);
   const script = read('script', true);
   const idea = read('idea');
   const previous = read('render-plan');
@@ -145,7 +147,7 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
     };
     writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
     const profile = selectProfile(projectDir, idea);
-    const built = await render(plan, { script, safeArea: profile.safeArea, projectDir, workDir: stage });
+    const built = await render(plan, { script, safeArea: profile.safeArea, projectDir, workDir: stage, lufs });
     swapIn(workDir, stage);
     // With a whole new video in place, what a cut or failed swap left is of no use.
     for (const name of readdirSync(join(workDir, 'out'))) {

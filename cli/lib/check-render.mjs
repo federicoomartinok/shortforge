@@ -2,12 +2,13 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { SILENCE_LUFS, TARGET_LUFS } from '../../engine/audio.mjs';
+import { SILENCE_LUFS } from '../../engine/audio.mjs';
 import { binary, probe } from '../../engine/ffmpeg.mjs';
 import { fingerprint } from '../../engine/fingerprint.mjs';
 import { MIN_TEXT } from '../../engine/draw.mjs';
 import { inside } from '../../engine/index.mjs';
 import { selectProfile } from './platforms.mjs';
+import { loadLoudness } from './source.mjs';
 
 const LUFS_TOLERANCE = 1;
 
@@ -94,12 +95,19 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
     bad('loudness: there is no audio stream');
     return;
   }
+  let target;
+  try {
+    target = loadLoudness(projectDir);
+  } catch (error) {
+    bad(error.message);
+    return;
+  }
   const silentDraft = artifacts['render-plan']?.voice.provider === 'silent' && info.lufs <= SILENCE_LUFS;
   if (silentDraft) {
     note('silent draft: loudness not checked, and it cannot be approved');
     if (artifacts.approval) fail('approval.json', 'a silent draft cannot be approved: render with a real voice');
-  } else if (!(Math.abs(info.lufs - TARGET_LUFS) <= LUFS_TOLERANCE)) {
-    bad(`loudness is ${info.lufs} LUFS, expected ${TARGET_LUFS} +/- ${LUFS_TOLERANCE}`);
+  } else if (!(Math.abs(info.lufs - target) <= LUFS_TOLERANCE)) {
+    bad(`loudness is ${info.lufs} LUFS, expected ${target} +/- ${LUFS_TOLERANCE}`);
   }
 }
 

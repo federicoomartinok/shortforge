@@ -19,7 +19,7 @@ export const STATES = ['submitted', 'scheduled', 'confirmed', 'failed', 'unknown
 const SITE = {
   youtube: {
     site: 'YouTube Studio',
-    aiLabel: 'In "Altered content", answer Yes: the video has realistic synthetic or AI-generated content.',
+    aiLabel: 'In "Altered content", answer Yes: this project always sets the AI label. YouTube\'s own rules say which content must be marked.',
   },
   tiktok: {
     site: 'TikTok Studio',

@@ -73,7 +73,7 @@ export function checkWork(projectDir, { env = process.env, id: only } = {}) {
     if (!existsSync(join(dir, 'state.json'))) fail('state.json', 'missing');
     checkState(dir, artifacts.state, fail);
     checkQa(dir, artifacts, fail, (m) => notes.push(`work/${id}: ${m}`));
-    checkFacts(artifacts, fail);
+    checkFacts(artifacts, fail, (m) => notes.push(`work/${id}: ${m}`));
     checkApproval(dir, artifacts, fail, env, policy);
     checkReplies(artifacts, fail);
     if (artifacts.insights && !artifacts.metrics) fail('insights.json', 'no valid metrics.json to back it');
@@ -138,7 +138,18 @@ function checkQa(dir, { 'qa-report': qa, approval }, fail, note) {
   }
 }
 
-function checkFacts({ research, script }, fail) {
+// Numbers written out. "one" and "once" in English, and "un", "uno" and "una" in
+// Spanish, are left out: most of the time they are not counting anything.
+const NUMBER_WORDS = {
+  en: 'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|dozens?|hundreds?|thousands?|millions?|billions?|trillions?',
+  es: 'dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci\\p{L}+|veinte|veinti\\p{L}+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|cientos|(?:dos|tres|cuatro|seis|sete|ocho|nove)cient[oa]s|quinient[oa]s|mil|miles|mill[oó]n|millones|bill[oó]n|billones',
+};
+function spelledNumber(text, language) {
+  const words = NUMBER_WORDS[language.toLowerCase().split(/[-_]/)[0]];
+  return words && text.match(new RegExp(`(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`, 'iu'))?.[0];
+}
+
+function checkFacts({ research, script }, fail, note) {
   const facts = new Map();
   for (const fact of research?.facts ?? []) {
     if (facts.has(fact.id)) fail('research.json', `duplicate fact id "${fact.id}"`);
@@ -154,9 +165,15 @@ function checkFacts({ research, script }, fail) {
         fail('script.json', `scene ${scene.id} states unverified fact "${ref}" (set "hedged": true and word it as unconfirmed, or drop it)`);
       }
     }
-    // A number is a strong claim: it must point at research.
-    if (/\d/.test(`${scene.narration} ${scene.onScreen ?? ''} ${scene.note ?? ''} ${scene.label ?? ''}`) && !scene.facts?.length) {
-      fail('script.json', `scene ${scene.id} states a number without citing a fact`);
+    // A number is a strong claim: it must point at research. In figures it
+    // blocks; written out it only warns, as words are not always counting.
+    if (!scene.facts?.length) {
+      const said = `${scene.narration} ${scene.onScreen ?? ''} ${scene.note ?? ''} ${scene.label ?? ''}`;
+      if (/\d/.test(said)) fail('script.json', `scene ${scene.id} states a number without citing a fact`);
+      else {
+        const word = spelledNumber(said, script.language);
+        if (word) note(`scene ${scene.id} states a number in words ("${word}") without citing a fact`);
+      }
     }
   }
 }
