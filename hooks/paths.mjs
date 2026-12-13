@@ -166,6 +166,51 @@ export class Unresolved extends Error {}
 const SHORTFORGE_HOME = /^(?:\$\{SHORTFORGE_HOME\}|\$SHORTFORGE_HOME\b|\$env:SHORTFORGE_HOME\b|%SHORTFORGE_HOME%)/i;
 const HOME = /^(?:~(?=$|[\\/])|\$\{HOME\}|\$HOME\b|\$env:(?:HOME|USERPROFILE)\b|%USERPROFILE%)/i;
 const PWD = /^(?:\$\{PWD\}|\$PWD\b|\$env:PWD\b|%CD%)/i;
+// The system's temporary folder, so it can be cleaned. $TEMP, ${TEMP},
+// $env:TEMP and %TEMP% (also TMP and TMPDIR) are followed only when the line
+// names them as a value and the project is neither inside nor above that folder.
+const TEMP_NAMES = 'TMPDIR|TEMP|TMP';
+const TEMPORARY = new RegExp(`^(?:\\$\\{(${TEMP_NAMES})\\}|\\$(${TEMP_NAMES})\\b|\\$\\{?env:(${TEMP_NAMES})\\b\\}?|%(${TEMP_NAMES})%)(?=$|/)`, 'i');
+// PowerShell spellings, whose backslashes the bash reading would otherwise drop.
+const TEMP_PATH = new RegExp(`(\\$env:(?:${TEMP_NAMES})\\b|\\$\\{env:(?:${TEMP_NAMES})\\}|%(?:${TEMP_NAMES})%)((?:\\\\[^\\s"'\`;&|<>()\\\\]*)+)`, 'gi');
+const TEMP_MENTION = new RegExp(`(?<![A-Za-z0-9_])(?:${TEMP_NAMES})(?![A-Za-z0-9_])`, 'gi');
+
+// A mention that only reads the variable, or is part of a path or a file name.
+function onlyRead(line, { index, 0: name }) {
+  const before = line.slice(0, index);
+  const after = line.slice(index + name.length);
+  if (/(?:\$\{?|\$\{?env:)$/i.test(before)) return !/^\}?\s*(?:[-+*/:]?=|,)/.test(after);
+  if (before.endsWith('%')) return after.startsWith('%');
+  return /(?:(?<!:)[\\/]|\.|\w-)$/.test(before);
+}
+
+// PowerShell and cmd ignore case in a variable name; bash does not.
+const spelledName = ([, braced, plain, powershell, cmd]) => braced ?? plain ?? (powershell ?? cmd).toUpperCase();
+
+let temporary = new Map();
+
+const within = (path, folder) => `${same(path)}/`.startsWith(`${same(folder).replace(/\/$/, '')}/`);
+
+/** Reads which temporary variables this line may use; returns the line ready to parse. */
+export function temporaries(line, cwd) {
+  temporary = new Map();
+  if (![...line.matchAll(TEMP_MENTION)].every((mention) => onlyRead(line, mention))) return line;
+  const project = canonical(cwd);
+  const home = canonical(homedir());
+  for (const name of TEMP_NAMES.split('|')) {
+    const value = process.env[name];
+    if (!value || !(WINDOWS ? /^[a-z]:[\\/]/i : /^\//).test(value)) continue;
+    const folder = canonical(value);
+    if (dirname(folder) === folder || within(home, folder) || within(project, folder) || within(folder, project)) continue;
+    temporary.set(name, value.replaceAll('\\', '/'));
+  }
+  return line.replace(TEMP_PATH, (match, variable, rest) => variable + rest.replaceAll('\\', '/'));
+}
+
+export function forgetTemporaries() {
+  temporary = new Map();
+}
+
 const VARIABLE = /\$[A-Za-z_{(@*#?!0-9]|%[A-Za-z_]\w*%/;
 const WILD = /[*?[]/;
 
@@ -245,7 +290,13 @@ export function targets(word, cwds) {
   for (const option of braces(word)) {
     let text = option.replaceAll('\\', '/');
     let bases = cwds;
-    if (process.env.SHORTFORGE_HOME && SHORTFORGE_HOME.test(text)) text = text.replace(SHORTFORGE_HOME, () => process.env.SHORTFORGE_HOME.replaceAll('\\', '/'));
+    let inside = null;
+    const temp = text.match(TEMPORARY);
+    const value = temp && temporary.get(spelledName(temp));
+    if (value) {
+      text = value + text.slice(temp[0].length);
+      inside = canonical(value);
+    } else if (process.env.SHORTFORGE_HOME && SHORTFORGE_HOME.test(text)) text = text.replace(SHORTFORGE_HOME, () => process.env.SHORTFORGE_HOME.replaceAll('\\', '/'));
     else if (HOME.test(text)) text = text.replace(HOME, () => homedir().replaceAll('\\', '/'));
     else if (PWD.test(text)) {
       text = text.replace(PWD, '').replace(/^\//, '') || '.';
@@ -260,7 +311,12 @@ export function targets(word, cwds) {
     for (const base of bases) {
       if (base === null) throw new Unresolved(`"${unquoted(word)}" is relative to a folder set by a "cd" that cannot be followed`);
       const full = resolve(base || '/', text).replaceAll('\\', '/');
-      found.push(...expandGlob(full));
+      const expansion = expandGlob(full);
+      // A temporary variable reaches what is below its folder, and nothing else.
+      if (inside && !expansion.every((path) => forms(path).every((form) => same(form) !== same(inside) && within(form, inside)))) {
+        throw new Unresolved(`"${unquoted(word)}" is not inside the temporary folder`);
+      }
+      found.push(...expansion);
     }
   }
   return found;
