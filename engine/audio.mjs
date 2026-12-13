@@ -30,17 +30,24 @@ export function writePcm(file, data, sampleRate) {
   writeFileSync(file, Buffer.concat([header, data]));
 }
 
-/** Places each scene's audio in its time slot and normalizes the whole track. */
-export function mix(scenes, outFile, fps) {
+/**
+ * Places each scene's audio in its time slot and normalizes the whole track. A
+ * "track" (your own recording) is one take under all the scenes: it is used
+ * whole, and only its end is filled up to "frames".
+ */
+export function mix(scenes, outFile, { track, frames, fps } = {}) {
   const inputs = [];
-  const chains = scenes.map(({ audioFile, seconds }, i) => {
+  const takes = track ? [] : scenes;
+  const chains = takes.map(({ audioFile, seconds }, i) => {
     if (audioFile) inputs.push('-i', audioFile);
     else inputs.push('-f', 'lavfi', '-i', `anullsrc=r=${RATE}:cl=mono`);
-    // Whole frames, counted in samples: the rounded seconds would drop some.
-    const end = (Math.round(seconds * fps) * RATE) / fps;
-    return `[${i}:a]aresample=${RATE},apad,atrim=end_sample=${end},asetpts=N/SR/TB[a${i}]`;
+    return `[${i}:a]aresample=${RATE},apad,atrim=0:${seconds},asetpts=N/SR/TB[a${i}]`;
   });
-  const graph = `${chains.join(';')};${scenes.map((_, i) => `[a${i}]`).join('')}concat=n=${scenes.length}:v=0:a=1[out]`;
+  let graph = `${chains.join(';')};${takes.map((_, i) => `[a${i}]`).join('')}concat=n=${takes.length}:v=0:a=1[out]`;
+  if (track) {
+    inputs.push('-i', track);
+    graph = `[0:a]aresample=${RATE},apad,atrim=end_sample=${(frames * RATE) / fps}[out]`;
+  }
   const joined = `${outFile}.joined.wav`;
   ffmpeg(['-y', ...inputs, '-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s16le', joined]);
 

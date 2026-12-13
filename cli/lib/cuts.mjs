@@ -1,7 +1,5 @@
-// Where a recording pauses, and which pauses the scenes and sentences rest on.
-// Plain arithmetic on the samples: no model and no dependency.
-import { sentences } from '../../engine/draw.mjs';
-
+// Where a recording pauses, and where its scenes change. Plain arithmetic on the
+// samples: no model and no dependency.
 const WINDOW = 0.01; // seconds per level reading
 const SHORTEST = 0.15; // shorter gaps are the closures inside words
 const BELOW = 30; // dB under the voice that counts as quiet
@@ -35,11 +33,11 @@ export function silences(samples, rate) {
 }
 
 /**
- * One { from, to } in frames per scene. A change goes to the nearest pause, or
- * stays where the share of words puts it. "sentenceEnds" (seconds into the
- * scene) is given when the pauses match the sentences, "estimated" when not.
+ * The frames of each scene over one take of "total" seconds. A change goes to
+ * the nearest pause, or stays where the share of words puts it. The changes are
+ * rounded to frames as moments from the start, so no error adds up.
  */
-export function sceneCuts(script, quiet, total, fps) {
+export function sceneFrames(script, quiet, total, fps) {
   const words = script.scenes.map((s) => Math.max(1, s.narration.split(/\s+/).filter(Boolean).length));
   const all = words.reduce((a, b) => a + b, 0);
   let count = 0;
@@ -55,14 +53,7 @@ export function sceneCuts(script, quiet, total, fps) {
     previous = near ?? at;
     cuts.push(Math.max(cuts[i] + 1, Math.round(previous * fps)));
   }
+  // Only the end is stretched, to the next whole frame.
   cuts.push(Math.max(cuts.at(-1) + 1, Math.ceil(total * fps - 1e-6)));
-  return script.scenes.map((scene, i) => {
-    const [from, to] = [cuts[i], cuts[i + 1]];
-    const needed = sentences(scene.narration).length - 1;
-    // Pauses wholly inside the scene: the one a change rests on is not counted.
-    const inside = quiet.filter((q) => q.start > from / fps && q.end < to / fps);
-    if (!needed) return { from, to };
-    if (inside.length !== needed) return { from, to, estimated: true };
-    return { from, to, sentenceEnds: inside.map((q) => Math.round(((q.start + q.end) / 2 - from / fps) * 1000) / 1000) };
-  });
+  return words.map((_, i) => cuts[i + 1] - cuts[i]);
 }

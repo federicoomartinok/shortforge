@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { encoders, shortcomings, version } from '../../engine/ffmpeg.mjs';
 import { loadLimits, loadModels, loadRoles, loadSkills } from './source.mjs';
@@ -11,6 +11,40 @@ const GENERATED = {
   devin: '.devin/hooks.v1.json', copilot: '.github/hooks/shortforge.json',
 };
 const warning = (message) => Object.assign(new Error(message), { warning: true });
+
+// The template's fields with nothing after them, on their line or below it.
+function emptyFields(text) {
+  const lines = text.split(/\r?\n/);
+  return lines.flatMap((line, at) => {
+    const field = line.match(/^- \*\*([^*]+?):\*\*\s*$/);
+    if (!field) return [];
+    // An answer below is indented; another field or a heading is not one.
+    const below = lines.slice(at + 1).find((next) => next.trim());
+    return below && /^\s/.test(below) ? [] : [field[1]];
+  });
+}
+
+/** Whether what was installed works; the project's own checks do not count. */
+export const installed = (results) => !results.some((r) => r.level === 'fail'
+  || (r.level === 'warn' && /^(?:ffmpeg|hooks|hook files|sync.*)$/.test(r.name)));
+
+/** What a project needs, beyond a working installation, before its first video. */
+export const PROJECT_CHECKS = ['channel profile', 'voice'];
+
+// A voice module of your own, or a video already made with a voice or recording.
+function hasVoice(root) {
+  const own = join(root, 'tts');
+  if (existsSync(own) && readdirSync(own).some((name) => name.endsWith('.mjs') && name !== 'silent.mjs')) return true;
+  const work = join(root, 'work');
+  return existsSync(work) && readdirSync(work).some((id) => {
+    try {
+      const { provider } = JSON.parse(readFileSync(join(work, id, 'render-plan.json'), 'utf8')).voice;
+      return Boolean(provider) && provider !== 'silent';
+    } catch {
+      return false;
+    }
+  });
+}
 
 export function doctor(root) {
   const results = [];
@@ -67,6 +101,20 @@ export function doctor(root) {
     if (harmless.status !== 0 || harmless.stdout) throw new Error('the guard blocked a harmless command');
     if (!denies) throw warning('hooks/ is outdated: it blocks by exit code only. Replace it with the one from ShortForge');
     return 'block and allow both work';
+  });
+
+  // Warnings only: the installation works without them.
+  run('channel profile', () => {
+    const file = join(root, 'channel', 'profile.md');
+    const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
+    if (!text.trim()) throw warning('channel/profile.md is missing or empty: describe your channel there');
+    const empty = emptyFields(text);
+    if (empty.length) throw warning(`fill in channel/profile.md: ${empty.join(', ')}`);
+    return 'filled in';
+  });
+  run('voice', () => {
+    if (!hasVoice(root)) throw warning('no voice yet, and a silent draft cannot be approved: add tts/<name>.mjs, or render with --audio <file> (docs/voice.md)');
+    return 'found';
   });
 
   // Whatever the tool: an old guard next to a new runner protects less.

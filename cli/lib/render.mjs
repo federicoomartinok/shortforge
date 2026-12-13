@@ -6,7 +6,7 @@ import { RATE, writePcm, writeWav } from '../../engine/audio.mjs';
 import { render } from '../../engine/index.mjs';
 import { ffmpeg } from '../../engine/ffmpeg.mjs';
 import { loadProvider } from '../../providers/tts/index.mjs';
-import { sceneCuts, silences } from './cuts.mjs';
+import { sceneFrames, silences } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadValidators } from './schemas.mjs';
 
@@ -54,9 +54,9 @@ export function workItem(projectDir, id) {
   return dir;
 }
 
-// Your own recording stays whole: it is only divided, at whole frames, into one
-// file per scene, so that joined again it is the same sound.
-function sliceAudio(file, script, fps, audioDir) {
+// Your own recording stays whole, as one track: nothing is cut out of it or put
+// into it. Only the moments the scenes change are worked out from it.
+function ownTrack(file, script, fps, audioDir) {
   const raw = join(audioDir, 'recording.pcm');
   try {
     ffmpeg(['-y', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', String(RATE), '-c:a', 'pcm_s16le', '-f', 's16le', raw]);
@@ -66,15 +66,9 @@ function sliceAudio(file, script, fps, audioDir) {
   const data = readFileSync(raw);
   rmSync(raw);
   if (!data.length) throw new Error(`the audio file ${file} is empty`);
+  writePcm(join(audioDir, 'recording.wav'), data, RATE);
   const samples = new Int16Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
-  return sceneCuts(script, silences(samples, RATE), samples.length / RATE, fps).map((scene, index) => {
-    const bytes = (frame) => ((frame * RATE) / fps) * 2;
-    // The last frame may run past the recording: silence fills it.
-    const slice = Buffer.alloc(bytes(scene.to) - bytes(scene.from));
-    data.copy(slice, 0, bytes(scene.from), bytes(scene.to));
-    writePcm(join(audioDir, `${index + 1}.wav`), slice, RATE);
-    return scene;
-  });
+  return sceneFrames(script, silences(samples, RATE), samples.length / RATE, fps);
 }
 
 /** A failed render says that the video still there is not the one asked for. */
@@ -123,32 +117,33 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
   mkdirSync(audioDir, { recursive: true });
   try {
     const scenes = [];
-    const own = audio ? sliceAudio(resolve(audio), script, fps, audioDir) : null;
+    const own = audio ? ownTrack(resolve(audio), script, fps, audioDir) : null;
     for (const [index, scene] of script.scenes.entries()) {
-      let frames;
-      if (own) frames = own[index].to - own[index].from;
-      else {
+      let frames = own?.[index];
+      if (!own) {
         const { samples, sampleRate } = await provider.synthesize({
           text: scene.narration, language: script.language, voice: voiceName, projectDir,
         });
         writeWav(join(audioDir, `${index + 1}.wav`), samples, sampleRate);
+        // A separate take per scene, with a short pause after each.
         frames = Math.ceil((samples.length / sampleRate + PAUSE) * fps);
       }
-      const audioPath = `out/audio/${index + 1}.wav`;
       const old = previous?.scenes.find((s) => s.scene === scene.id);
       scenes.push({
         scene: scene.id,
         // Whole frames, so audio and video stay aligned.
         seconds: Math.round((frames / fps) * 10000) / 10000,
-        audio: audioPath,
-        ...(own?.[index].sentenceEnds ? { sentenceEnds: own[index].sentenceEnds } : {}),
-        ...(own?.[index].estimated ? { estimatedCaptions: true } : {}),
+        ...(own ? {} : { audio: `out/audio/${index + 1}.wav` }),
         layers: old?.layers ?? [{ type: 'background' }, { type: 'text' }, { type: 'caption' }],
       });
     }
     const plan = {
       id, width: 1080, height: 1920, fps,
-      voice: { provider: providerName, ...(voiceName ? { name: voiceName } : {}) },
+      voice: {
+        provider: providerName,
+        ...(voiceName ? { name: voiceName } : {}),
+        ...(own ? { track: 'out/audio/recording.wav' } : {}),
+      },
       scenes,
     };
     writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);

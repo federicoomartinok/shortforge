@@ -20,16 +20,16 @@ with anything you like, then:
 shortforge render <id> --audio narration.wav
 ```
 
-The recording stays whole: nothing is inserted or cut out, and it is levelled
-to -14 LUFS. A scene changes at the pause nearest to where the words of each
-`narration` put it (up to 1.5 seconds away), and stays there if there is none.
-Where a scene has as many pauses as breaks between its sentences, each caption
-sentence ends in its pause; otherwise the captions are timed by their length and
-`check` says the timing is estimated. A pause is at least 0.15 seconds of
-quiet, well under the level of the voice, so background noise or music can hide
-it. `render-plan.json` records `voice.provider: "file"`. To render again, pass
-`--audio` again (it is not silently replaced by a silent voice). Use `--audio`
-or `--tts`, not both.
+The recording stays whole, as one track: nothing is inserted or cut out, and it
+is levelled to -14 LUFS. A scene changes at the pause nearest to where the words
+of each `narration` put it (up to 1.5 seconds away), and stays there if there is
+none. That is an estimate: without the time of each word, a picture can still
+change in the middle of one, so look at the changes before approving. A pause is
+at least 0.15 seconds of quiet, well under the level of the voice, so background
+noise or music can hide it. Captions are timed by their length within each
+scene. `render-plan.json` records `voice.provider: "file"`. To render again,
+pass `--audio` again (it is not silently replaced by a silent voice). Use
+`--audio` or `--tts`, not both.
 
 **2. A text-to-speech of your own (the hook).** Create `tts/<name>.mjs` in your
 project, exporting one function:

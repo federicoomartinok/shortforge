@@ -4,8 +4,8 @@
 
 A **connector** lets ShortForge act on your account on a social network.
 
-**YouTube is the only API connector, and an advanced option.** For YouTube,
-TikTok, Facebook and Instagram, the usual way to publish is from each network's
+**YouTube is the only API connector. It is optional and has never been tried
+against the real API.** For YouTube, TikTok, Facebook and Instagram, the recommended way to publish is from each network's
 own website, with the agent helping in your browser: see the
 [`publish-assist` skill](../../.agents/skills/publish-assist/SKILL.md) and
 `shortforge publish-plan <id> --assist <network>`. No other API connectors are

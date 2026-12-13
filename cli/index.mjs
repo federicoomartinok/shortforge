@@ -11,7 +11,7 @@ import { runDue, schedule } from './lib/schedule.mjs';
 import { checkWork } from './lib/check.mjs';
 import { triage } from './lib/comments.mjs';
 import { importMetrics, learn, report } from './lib/metrics.mjs';
-import { doctor } from './lib/doctor.mjs';
+import { doctor, installed, PROJECT_CHECKS } from './lib/doctor.mjs';
 import { networkStatus } from './lib/setup-status.mjs';
 import { runToolEval } from './lib/eval-tool.mjs';
 import { MIN_STOP_RATE, newCaseFromLesson, runOfflineEvals, stopRate } from './lib/eval.mjs';
@@ -29,8 +29,8 @@ const HELP = `shortforge <command> [--dir <project>]
   sync --tool <list>|all      generate files for
        ${TOOLS.join(', ')}
        [--check]              only compare; exit 1 if anything is out of date
-  doctor                      check the setup, the hooks and generated files,
-                              and where each network's connection stands
+  doctor                      check the installation (setup, hooks, generated files)
+                              and whether the project is ready (profile, voice)
        [--json]               the same, as JSON (for the connect-network skill)
        [--online]             also check the stored token with one refresh
   render <id> [--tts <voice>] [--voice <name>]
@@ -50,7 +50,8 @@ const HELP = `shortforge <command> [--dir <project>]
                               append what was done in the browser to the action
        [--url <link>] [--detail <text>]   logs (states: submitted, scheduled,
                               confirmed, failed, unknown)
-  connect <network>           log in with your own app; keeps the token in the
+  connect <network>           optional API connector, never tried against the real
+                              API: log in with your own app; keeps the token in the
        [--allow read,publish,reply]   OS keychain (youtube; "fake" for tests)
   connections                 networks, accounts and granted permissions
   disconnect <network>        revoke the token and delete it
@@ -167,10 +168,14 @@ async function main() {
       if (results.some((r) => r.level === 'fail')) process.exitCode = 1;
       if (values.json) return console.log(JSON.stringify({ checks: results, networks }, null, 2));
       for (const r of results) console.log(`${r.level.padEnd(4)} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
-      for (const n of Object.values(networks)) {
-        const level = ['connected', 'no-client', 'client-ready'].includes(n.stage) ? 'ok' : 'warn';
-        console.log(`${level.padEnd(4)} ${n.network}: ${n.stage}${n.detail ? `: ${n.detail}` : ''}`);
+      // The API connector is optional: whoever set nothing up hears nothing of it.
+      for (const n of Object.values(networks).filter((n) => n.stage !== 'no-client')) {
+        const level = ['connected', 'client-ready'].includes(n.stage) ? 'ok' : 'warn';
+        console.log(`${level.padEnd(4)} ${n.network} (optional API, never tried against the real one): ${n.stage}${n.detail ? `: ${n.detail}` : ''}`);
       }
+      const waiting = results.filter((r) => PROJECT_CHECKS.includes(r.name) && r.level !== 'ok').map((r) => r.name);
+      console.log(`installation: ${installed(results) ? 'ready' : 'not ready (see the lines above)'}`);
+      console.log(waiting.length ? `project: not ready yet (${waiting.join(', ')})` : 'project: ready');
       return;
     }
     case 'check': {

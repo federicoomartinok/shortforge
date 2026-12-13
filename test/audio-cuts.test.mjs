@@ -1,4 +1,4 @@
-// Your own recording stays whole: scene changes and captions follow its pauses.
+// Your own recording stays whole, as one track, and scenes change at its pauses.
 // The signal is bursts of speech-like sound with pauses whose times are known.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,20 +18,12 @@ const item = join(project, 'work', 'venus-day');
 const json = (path) => JSON.parse(readFileSync(join(item, path), 'utf8'));
 after(() => rmSync(project, { recursive: true, force: true }));
 
-// Two sentences in s1 and s4, one in s2 and s3 (as in the example).
-const script = json('script.json');
-script.scenes[0].narration = 'Venus turns very slowly. One spin takes longer than its year.';
-script.scenes[3].narration = 'The year ends first. The planet has not finished a turn.';
-writeFileSync(join(item, 'script.json'), JSON.stringify(script));
-
 // When the voice speaks, in seconds, written by hand. Between them it is quiet.
 const SPEECH = [
-  [0, 2.2], // s1, first sentence
-  [2.6, 3.6], // s1, second sentence
+  [0, 3.6], // s1
   [4.3, 5.9], // s2
   [6.3, 8.1], // s3
-  [8.35, 9.8], // s4, first sentence
-  [10.3, 12], // s4, second sentence
+  [8.35, 12], // s4
 ];
 const PAUSES = SPEECH.slice(1).map(([start], i) => [SPEECH[i][1], start]);
 
@@ -65,47 +57,35 @@ function pcm(file) {
 
 const within = (time, [start, end]) => time >= start && time <= end;
 const starts = (scenes) => scenes.map((_, i) => scenes.slice(0, i).reduce((sum, s) => sum + s.seconds, 0));
-const captions = (scene) => json('out/textBoxes.json').boxes.filter((b) => b.scene === scene && b.kind === 'caption');
 
-test('the recording comes out whole: nothing is inserted or lost', async () => {
+test('the recording comes out whole, as one track: nothing is inserted or lost', async () => {
   const wav = record('own.wav', SPEECH);
   await renderItem(project, 'venus-day', { audio: wav });
   const plan = json('render-plan.json');
-  const slices = plan.scenes.map((s) => join(item, s.audio));
-  assert.ok(Buffer.concat(slices.map(pcm)).equals(pcm(wav)), 'the scene files, one after another, are not the recording');
+  assert.deepEqual(plan.voice, { provider: 'file', name: 'own.wav', track: 'out/audio/recording.wav' });
+  assert.deepEqual(plan.scenes.filter((s) => s.audio), []);
+  const track = join(item, plan.voice.track);
+  assert.ok(pcm(track).equals(pcm(wav)), 'the kept track is not the recording');
   // The track before loudness and encoding.
   const out = join(project, 'mix.wav');
-  mix(plan.scenes.map((s, i) => ({ audioFile: slices[i], seconds: s.seconds })), out, plan.fps);
+  const frames = Math.round(plan.scenes.reduce((sum, s) => sum + s.seconds, 0) * plan.fps);
+  assert.equal(frames, 12 * plan.fps);
+  mix([], out, { track, frames, fps: plan.fps });
   assert.ok(pcm(`${out}.joined.wav`).equals(pcm(wav)), 'the mixed track is not the recording');
 });
 
-test('scene changes and sentence ends land in the pauses of the recording', () => {
+test('scene changes land in the pauses of the recording', () => {
   const at = starts(json('render-plan.json').scenes);
-  assert.ok(within(at[1], PAUSES[1]), `s2 starts at ${at[1]}`);
-  assert.ok(within(at[2], PAUSES[2]), `s3 starts at ${at[2]}`);
-  assert.ok(within(at[3], PAUSES[3]), `s4 starts at ${at[3]}`);
-  assert.ok(within(captions('s1')[0].end, PAUSES[0]), `s1 first sentence ends at ${captions('s1')[0].end}`);
-  assert.ok(within(captions('s4')[0].end, PAUSES[4]), `s4 first sentence ends at ${captions('s4')[0].end}`);
-  const { errors, notes } = checkWork(project);
-  assert.deepEqual(errors, []);
-  assert.doesNotMatch(notes.join('\n'), /estimated/);
+  assert.ok(within(at[1], PAUSES[0]), `s2 starts at ${at[1]}`);
+  assert.ok(within(at[2], PAUSES[1]), `s3 starts at ${at[2]}`);
+  assert.ok(within(at[3], PAUSES[2]), `s4 starts at ${at[3]}`);
+  assert.deepEqual(checkWork(project).errors, []);
 });
 
-test('pauses that do not match the sentences leave that scene estimated, and check says so', async () => {
-  // A third pause inside s4, and none between the two sentences of s1.
-  const speech = [[0, 3.6], ...SPEECH.slice(2, 5), [10.3, 10.9], [11.2, 12]];
-  await renderItem(project, 'venus-day', { audio: record('uneven.wav', speech) });
-  const [first, second] = captions('s1');
-  const scene = json('render-plan.json').scenes[0].seconds;
-  // As before: in proportion to the letters of each caption.
-  assert.ok(Math.abs(first.end - (scene * first.text.length) / (first.text.length + second.text.length)) < 0.01);
-  assert.match(checkWork(project).notes.join('\n'), /caption timing is estimated in scene s1, s4/);
-});
-
-test('with no pause at all, the cuts stay where the words put them', async () => {
+test('with no pause at all, the changes stay where the words put them', async () => {
   await renderItem(project, 'venus-day', { audio: record('nonstop.wav', [[0, 12]]) });
   const at = starts(json('render-plan.json').scenes);
-  const words = script.scenes.map((s) => s.narration.split(/\s+/).length);
+  const words = json('script.json').scenes.map((s) => s.narration.split(/\s+/).length);
   const all = words.reduce((a, b) => a + b, 0);
   for (let i = 1; i < at.length; i += 1) {
     const estimate = (12 * words.slice(0, i).reduce((a, b) => a + b, 0)) / all;

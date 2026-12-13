@@ -1,8 +1,10 @@
 # Publishing queue
 
-The one list the agent publishing from your browser follows (the `publish-assist`
-skill). The human fills in the rules and decides every exception. Nothing here
-is published without the approval of that exact video.
+The channel's own rules for publishing. The `publish-assist` skill reads this
+before each publication: it can hold a video back or add a step, never replace
+the approved packet (`shortforge publish-plan`). Only the approved
+`work/<id>/out/video.mp4` is uploaded: the approval does not cover version files.
+The human fills in the rules and decides every exception.
 
 Folders by state: a video's folder moves `1-to-review/` -> `2-approved/` ->
 `3-uploaded/`. Each holds `variants.json` and the texts
@@ -44,15 +46,16 @@ not publish it past that date; it tells the human instead.
 
 ## Block per video
 
-Copy for each video. The agent copies the text exactly and asks before the
-final "Schedule" or "Publish" button.
+Copy for each video. The texts that get published are the approved publish
+plan's; if these differ, the agent stops and asks. It asks before the final
+"Schedule" or "Publish" button.
 
 ```
 ### example-id
 - Title:
 - Description:
 - Hashtags:
-- File per network: see variants.json
+- Other versions (by hand; not covered by the approval): see variants.json
 - When:
 - Pinned comment (post it right after publishing, then pin it):
 - AI label / altered content: yes / no

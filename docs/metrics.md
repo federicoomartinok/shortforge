@@ -65,6 +65,9 @@ shortforge eval --tool claude --scenario lessons
 
 ## YouTube Analytics
 
+Optional: it has never been run against the real API. An exported file does the
+same job.
+
 You bring your own Google Cloud project, OAuth client and consent. ShortForge
 creates none of them, runs no sign-in flow and stores no token.
 

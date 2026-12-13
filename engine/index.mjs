@@ -11,7 +11,7 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { mix } from './audio.mjs';
-import { chunks, contactSheet, drawFrame, HEIGHT, layout, safeRect, sentences, WIDTH } from './draw.mjs';
+import { chunks, contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from './draw.mjs';
 import { ffmpegPipe } from './ffmpeg.mjs';
 import { fingerprint } from './fingerprint.mjs';
 
@@ -59,27 +59,19 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
     const caption = layer('caption');
     // A plain caption is one line of text with no plate behind it.
     const plain = caption?.plate === false;
-    const spoken = caption ? sentences(scene.narration).map((s) => chunks(s, plain ? 6 : 7)) : [];
-    // Where each sentence ends, when the render found it in the recording.
-    // Without that, the captions share the scene in proportion to their letters.
-    const ends = planned.sentenceEnds?.length === spoken.length - 1 ? planned.sentenceEnds : null;
-    const stretches = ends
-      ? spoken.map((parts, i) => ({ parts, from: ends[i - 1] ?? 0, to: ends[i] ?? planned.seconds }))
-      : [{ parts: spoken.flat(), from: 0, to: planned.seconds }];
-    const captions = stretches.flatMap(({ parts, from, to }) => {
-      const letters = parts.reduce((sum, p) => sum + p.length, 0);
-      let at = start + from;
-      return parts.map((part) => {
-        const block = {
-          ...layout(measure, part, 'caption', above, { max: caption.size, look: plain ? 'line' : 'caption' }),
-          fade: entrance(caption).fade / 2,
-          delay: at === start ? entrance(caption).delay : 0,
-          start: at,
-          end: at + ((to - from) * part.length) / letters,
-        };
-        at = block.end;
-        return block;
-      });
+    const parts = caption ? chunks(scene.narration, plain ? 6 : 7) : [];
+    const letters = parts.reduce((sum, p) => sum + p.length, 0);
+    let at = start;
+    const captions = parts.map((part) => {
+      const block = {
+        ...layout(measure, part, 'caption', above, { max: caption.size, look: plain ? 'line' : 'caption' }),
+        fade: entrance(caption).fade / 2,
+        delay: at === start ? entrance(caption).delay : 0,
+        start: at,
+        end: at + (planned.seconds * part.length) / letters,
+      };
+      at = block.end;
+      return block;
     });
     result.push({
       id: planned.scene,
@@ -104,10 +96,11 @@ export async function render(plan, context) {
   mkdirSync(tmp, { recursive: true });
   const { scenes, total, safe } = await timeline(plan, context);
 
-  const audio = join(tmp, 'mix.wav');
-  mix(scenes, audio, plan.fps);
-
   const frames = Math.round(total * plan.fps);
+  const audio = join(tmp, 'mix.wav');
+  const track = plan.voice.track ? inside(context.workDir, plan.voice.track) : null;
+  mix(scenes, audio, { track, frames, fps: plan.fps });
+
   const sceneAt = (time) => scenes.find((s) => time < s.end) ?? scenes.at(-1);
   const shotAt = (time) => {
     const scene = sceneAt(time);
