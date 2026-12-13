@@ -124,7 +124,7 @@ function gate(root, id, network, { policy, env, check, validators, provider = {}
   const video = readFileSync(file);
   const sha = createHash('sha256').update(video).digest('hex');
 
-  const { errors, notes } = check(root, { env });
+  const { errors, notes } = check(root, { env, id });
   const failed = errors.find((e) => e.startsWith(`work/${id}/`));
   if (failed) return { wait: `"shortforge check" fails: ${failed}` };
   if (notes.some((n) => n.startsWith(`work/${id}: silent draft`))) return { wait: 'a silent draft is never published' };

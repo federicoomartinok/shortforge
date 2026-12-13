@@ -44,7 +44,7 @@ export function approve(projectDir, id, { platforms, by } = {}) {
   const file = join(dir, 'approval.json');
   const previous = existsSync(file) ? readFileSync(file) : null;
   writeFileSync(file, `${JSON.stringify(approval, null, 2)}\n`);
-  const errors = checkWork(projectDir).errors.filter((error) => error.startsWith(`work/${id}/`));
+  const errors = checkWork(projectDir, { id }).errors.filter((error) => error.startsWith(`work/${id}/`));
   if (errors.length) {
     if (previous) writeFileSync(file, previous);
     else rmSync(file);

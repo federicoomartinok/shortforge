@@ -3,7 +3,7 @@
 // It contacts no network. "publish-log" only appends a line to the action logs.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
-import { logAction } from './actions.mjs';
+import { logAction, readActions } from './actions.mjs';
 import { checkWork } from './check.mjs';
 import { sha1, sha256 } from './hash.mjs';
 import { loadPlatform, FOR } from './platforms.mjs';
@@ -53,6 +53,17 @@ export function hashtags(tags = []) {
     if (clean) seen.add(`#${clean}`);
   }
   return [...seen];
+}
+
+// What the logs already say about this video on this network, under any item.
+function earlierOn(projectDir, network, videoSha256) {
+  const lines = readActions(projectDir).filter((line) => line.network === network && line.videoSha256 === videoSha256);
+  const found = lines.filter((line) => ['scheduled', 'confirmed'].includes(line.state));
+  if (!found.length) return null;
+  const { state, at } = found.at(-1);
+  const since = lines.slice(lines.lastIndexOf(found.at(-1)) + 1).findLast((line) => ['failed', 'unknown'].includes(line.state))?.state;
+  const latest = (key) => found.findLast((line) => line[key])?.[key];
+  return { state, at, since: since ?? null, url: latest('url') ?? null, detail: latest('detail') ?? null };
 }
 
 /**
@@ -107,7 +118,7 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
   if (!qa || !validators['qa-report'](qa) || qa.id !== id) throw new Error(`no valid blind QA: work/${id}/qa-report.json is missing or invalid (run "shortforge qa-prep ${id}")`);
   if (qa.videoSha256 !== approval.videoSha256) throw new Error('the blind QA is of another video than the approved one (stale): run "shortforge qa-prep" and blind QA again');
   if (qa.verdict !== 'pass' || qa.checks.some((c) => c.blocking && c.answer === 'no')) throw new Error('blind QA of the approved video did not pass: see its qa-report.json');
-  const problems = check(projectDir, { env }).errors.filter((error) => error.startsWith(`work/${id}/`));
+  const problems = check(projectDir, { env, id }).errors.filter((error) => error.startsWith(`work/${id}/`));
   if (problems.length) throw new Error(`"shortforge check" fails for this item, fix these first:\n${problems.join('\n')}`);
   const post = plan.posts.find((p) => p.platform === network);
   if (!post) throw new Error(`publish-plan.json has no ${network} post`);
@@ -115,6 +126,7 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
   const profile = loadPlatform(projectDir, FOR[network]);
   const when = post.scheduledAt ? new Date(post.scheduledAt) : null;
   return {
+    earlier: earlierOn(projectDir, network, approval.videoSha256),
     id,
     network,
     site: SITE[network].site,
@@ -147,7 +159,11 @@ export function formatPacket(p) {
   const review = p.qa.blind === false ? 'WARNING: review was not blind'
     : p.qa.blind ? 'review reported as blind' : 'blind review not declared';
   const line = (label, value) => `${label}: ${value}`;
+  const warning = p.earlier
+    ? [`WARNING: this video is already ${p.earlier.state} on ${p.network} (${p.earlier.at}${p.earlier.since ? `; a later line says ${p.earlier.since}` : ''}): ${p.earlier.url ?? p.earlier.detail ?? 'no link was logged'}. Look there before uploading it again.`, '']
+    : [];
   return [
+    ...warning,
     `Publish packet: ${p.id} on ${p.network} (${p.site}). Nothing was sent; this only prints what to copy.`,
     '',
     line('Approved video', `${p.video.path}  sha256 ${p.video.sha256}`),

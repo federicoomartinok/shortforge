@@ -25,7 +25,8 @@ function itemLog(dir) {
   });
 }
 
-export function checkWork(projectDir, { env = process.env } = {}) {
+/** With "id", only that work item is read; without it, the whole project. */
+export function checkWork(projectDir, { env = process.env, id: only } = {}) {
   const workDir = join(projectDir, 'work');
   const errors = [];
   const notes = [];
@@ -41,7 +42,7 @@ export function checkWork(projectDir, { env = process.env } = {}) {
   }
 
   for (const entry of readdirSync(workDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory() || (only && entry.name !== only)) continue;
     items += 1;
     const id = entry.name;
     const dir = join(workDir, id);
@@ -79,7 +80,7 @@ export function checkWork(projectDir, { env = process.env } = {}) {
     checkAssets(projectDir, artifacts, fail);
     checkRender({ projectDir, dir, id, artifacts, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
   }
-  for (const folder of ['work', 'memory', 'channel']) {
+  for (const folder of only ? [`work/${only}`] : ['work', 'memory', 'channel']) {
     checkCredentials(projectDir, folder, (file, message) => errors.push(`${file}: ${message}`));
   }
   return { items, errors, notes };
