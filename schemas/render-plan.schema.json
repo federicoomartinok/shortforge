@@ -56,6 +56,18 @@
             "type": "string",
             "minLength": 1
           },
+          "sentenceEnds": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "description": "Seconds from the start of the scene at which each sentence but the last ends, found in the pauses of your own recording."
+          },
+          "estimatedCaptions": {
+            "type": "boolean",
+            "description": "The pauses of your own recording did not match the sentences, so the captions are timed in proportion to their length."
+          },
           "layers": {
             "type": "array",
             "minItems": 1,

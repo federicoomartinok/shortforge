@@ -28,9 +28,14 @@ const STYLE = {
 /** Safe margins as a rectangle. */
 export const safeRect = ({ top, right, bottom, left }) => ({ x: left, y: top, width: WIDTH - left - right, height: HEIGHT - top - bottom });
 
+/** The sentences of a narration, as captions break them. */
+export function sentences(narration) {
+  return narration.split(/(?<=[.;:!?])\s+/).filter((sentence) => sentence.trim());
+}
+
 /** Splits narration into short caption chunks of similar length, breaking at punctuation. */
 export function chunks(narration, size = 7) {
-  return narration.split(/(?<=[.;:!?])\s+/).flatMap((sentence) => {
+  return sentences(narration).flatMap((sentence) => {
     const words = sentence.split(/\s+/).filter(Boolean);
     const parts = Math.ceil(words.length / size);
     return Array.from({ length: parts }, (_, i) =>

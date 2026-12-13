@@ -3,12 +3,17 @@ import { ffmpeg } from './ffmpeg.mjs';
 
 export const TARGET_LUFS = -14;
 export const SILENCE_LUFS = -60;
-const RATE = 48000;
+export const RATE = 48000;
 
 /** Writes mono 16-bit PCM. */
 export function writeWav(file, samples, sampleRate) {
   const data = Buffer.alloc(samples.length * 2);
   samples.forEach((s, i) => data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, s)) * 32767), i * 2));
+  writePcm(file, data, sampleRate);
+}
+
+/** Writes a WAV around mono 16-bit samples, byte for byte. */
+export function writePcm(file, data, sampleRate) {
   const header = Buffer.alloc(44);
   header.write('RIFF', 0);
   header.writeUInt32LE(36 + data.length, 4);
@@ -26,12 +31,14 @@ export function writeWav(file, samples, sampleRate) {
 }
 
 /** Places each scene's audio in its time slot and normalizes the whole track. */
-export function mix(scenes, outFile) {
+export function mix(scenes, outFile, fps) {
   const inputs = [];
   const chains = scenes.map(({ audioFile, seconds }, i) => {
     if (audioFile) inputs.push('-i', audioFile);
     else inputs.push('-f', 'lavfi', '-i', `anullsrc=r=${RATE}:cl=mono`);
-    return `[${i}:a]aresample=${RATE},apad,atrim=0:${seconds},asetpts=N/SR/TB[a${i}]`;
+    // Whole frames, counted in samples: the rounded seconds would drop some.
+    const end = (Math.round(seconds * fps) * RATE) / fps;
+    return `[${i}:a]aresample=${RATE},apad,atrim=end_sample=${end},asetpts=N/SR/TB[a${i}]`;
   });
   const graph = `${chains.join(';')};${scenes.map((_, i) => `[a${i}]`).join('')}concat=n=${scenes.length}:v=0:a=1[out]`;
   const joined = `${outFile}.joined.wav`;

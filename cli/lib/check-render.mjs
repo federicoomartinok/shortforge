@@ -94,6 +94,11 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
     bad('loudness: there is no audio stream');
     return;
   }
+  const guessed = artifacts['render-plan']?.scenes
+    .filter((s) => s.estimatedCaptions && s.layers.some((l) => l.type === 'caption')).map((s) => s.scene) ?? [];
+  if (guessed.length) {
+    note(`caption timing is estimated in scene ${guessed.join(', ')}: the pauses in the recording do not match the sentences`);
+  }
   const silentDraft = artifacts['render-plan']?.voice.provider === 'silent' && info.lufs <= SILENCE_LUFS;
   if (silentDraft) {
     note('silent draft: loudness not checked, and it cannot be approved');
