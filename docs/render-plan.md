@@ -30,6 +30,10 @@ render with smaller text. `render-plan.json` has no setting for it.
 Scenes with space layers center their text on the frame, as far
 as the safe area allows.
 
+Text is drawn with the shipped font (Inter: Latin, Greek and Cyrillic). `check`
+and `render` stop on a character it cannot draw, such as most emoji, and name
+the scene. Writings that join their letters, such as Arabic, also get a note.
+
 A scene without `image` or any space layer gets a simple default
 motif and a progress bar. A scene does not inherit layers: repeat them, and use
 `from` to move the planet between scenes. `shortforge render` keeps the layers

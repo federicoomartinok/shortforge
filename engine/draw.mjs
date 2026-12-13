@@ -2,11 +2,12 @@
 // boxes used are returned so `check` can verify them independently.
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { fileURLToPath } from 'node:url';
+import { FONT_FILE } from './glyphs.mjs';
 import { ease } from './motion.mjs';
 import { drawLogo, drawNebula, drawOrbit, drawPlanet, drawStars } from './space.mjs';
 
 const FONT = 'ShortForge Inter';
-GlobalFonts.registerFromPath(fileURLToPath(new URL('./fonts/Inter-Variable.ttf', import.meta.url)), FONT);
+GlobalFonts.registerFromPath(fileURLToPath(FONT_FILE), FONT);
 
 export const WIDTH = 1080;
 export const HEIGHT = 1920;

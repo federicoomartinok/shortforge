@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { RATE, writePcm, writeWav } from '../../engine/audio.mjs';
 import { render } from '../../engine/index.mjs';
 import { ffmpeg } from '../../engine/ffmpeg.mjs';
+import { undrawable } from '../../engine/glyphs.mjs';
 import { loadProvider } from '../../providers/tts/index.mjs';
 import { sceneFrames, silences } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
@@ -102,6 +103,8 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
   const script = read('script', true);
   const idea = read('idea');
   const previous = read('render-plan');
+  const unreadable = undrawable(script, previous);
+  if (unreadable.length) throw new Error(unreadable.join('\n'));
   const fps = previous?.fps ?? 30;
   if (audio && tts) throw new Error('use --audio <file> or --tts <voice>, not both');
   if (audio && !existsSync(resolve(audio))) throw new Error(`no such audio file: ${audio}`);
@@ -121,7 +124,7 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
     const scenes = [];
     const own = audio ? ownTrack(resolve(audio), script, fps, audioDir) : null;
     for (const [index, scene] of script.scenes.entries()) {
-      let frames = own?.[index];
+      let frames = own?.[index].frames;
       if (!own) {
         const { samples, sampleRate } = await provider.synthesize({
           text: scene.narration, language: script.language, voice: voiceName, projectDir,
@@ -136,6 +139,7 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
         // Whole frames, so audio and video stay aligned.
         seconds: Math.round((frames / fps) * 10000) / 10000,
         ...(own ? {} : { audio: `out/audio/${index + 1}.wav` }),
+        ...(own?.[index].estimated ? { estimatedStart: true } : {}),
         layers: old?.layers ?? [{ type: 'background' }, { type: 'text' }, { type: 'caption' }],
       });
     }

@@ -52,6 +52,10 @@
             "type": "number",
             "exclusiveMinimum": 0
           },
+          "estimatedStart": {
+            "type": "boolean",
+            "description": "This scene starts where the words put it: your own recording has no pause near."
+          },
           "audio": {
             "type": "string",
             "minLength": 1

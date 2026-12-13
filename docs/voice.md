@@ -23,8 +23,8 @@ shortforge render <id> --audio narration.wav
 The recording stays whole, as one track: nothing is inserted or cut out, and it
 is levelled to -14 LUFS, or to your channel's `audio.lufs`. A scene changes at
 the pause nearest to where the words of each `narration` put it (up to 1.5
-seconds away), and stays there if there is none. That is an estimate: without the
-time of each word, a picture can still change in the middle of one, so look at
+seconds away), and stays there if there is none, which `check` points out.
+Either way it is an estimate: without the time of each word, a picture can still change in the middle of one, so look at
 the changes before approving. A pause is at least 0.15 seconds of quiet, well
 under the level of the voice, so background noise or music can hide it. Captions
 are timed by their length within each scene. `render-plan.json` records
