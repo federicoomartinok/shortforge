@@ -1,6 +1,7 @@
 // Finds which work item an exported row belongs to.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readActions } from './actions.mjs';
 
 export function readJson(path) {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
@@ -14,6 +15,30 @@ export function itemIds(root) {
 
 const plain = (text) => text?.trim().toLowerCase();
 
+// Where a link to a post carries its video id, per network.
+const IN_LINK = {
+  youtube: /(?:youtu\.be\/|\/shorts\/|[?&]v=|studio\.youtube\.com\/video\/)([\w-]{11})(?![\w-])/,
+  tiktok: /\/video\/(\d+)/,
+  instagram: /\/(?:reels?|p)\/([\w-]+)/,
+  facebook: /(?:\/reel\/|\/videos\/|[?&]v=)(\d+)/,
+};
+
+// What "publish-log" noted for a video published from the browser: the id in its
+// link, or a detail that is just the id. An id logged for two items names neither.
+function logged(root, ids) {
+  const found = new Map();
+  for (const line of readActions(root)) {
+    if (line.action !== 'browser-publish' || line.state === 'failed' || !ids.includes(line.id)) continue;
+    const bare = /^[\w-]+$/.test(line.detail ?? '') ? line.detail : undefined;
+    for (const video of [line.url?.match(IN_LINK[line.network])?.[1], bare]) {
+      if (!video) continue;
+      const key = `${line.network} ${video}`;
+      found.set(key, found.has(key) && found.get(key) !== line.id ? null : line.id);
+    }
+  }
+  return found;
+}
+
 /**
  * Returns a function record -> item id or null. Order: the forced id, the
  * record's own work id, the uploaded video id, then an exact title.
@@ -21,7 +46,7 @@ const plain = (text) => text?.trim().toLowerCase();
 function matcher(root, forced) {
   const ids = itemIds(root);
   if (forced && !ids.includes(forced)) throw new Error(`no work item "${forced}"`);
-  const byVideo = new Map();
+  const byVideo = logged(root, ids);
   const byTitle = new Map();
   for (const id of ids) {
     const dir = join(root, 'work', id);
