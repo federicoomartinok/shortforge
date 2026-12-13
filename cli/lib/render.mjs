@@ -1,6 +1,6 @@
 // Voice step, then render. Timing is written to render-plan.json from the real
 // audio durations; layers a human or agent chose are kept.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { writeWav } from '../../engine/audio.mjs';
 import { render } from '../../engine/index.mjs';
@@ -30,9 +30,16 @@ export function swapIn(workDir, stage, rename = renameSync) {
       if (existsSync(join(stage, path))) move(join(stage, path), join(workDir, path));
     }
   } catch (error) {
-    try {
-      for (const [from, to] of done.reverse()) rename(to, from);
-    } catch {
+    let stuck = false;
+    // Every file is tried, so one that stays put does not keep the others out.
+    for (const [from, to] of done.reverse()) {
+      try {
+        rename(to, from);
+      } catch {
+        stuck = true;
+      }
+    }
+    if (stuck) {
       throw Object.assign(new Error(`${error.message}. Some previous files could not be put back: they are in ${join(stage, 'old')}`), { keep: true });
     }
     throw error;
@@ -140,6 +147,10 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
     const profile = selectProfile(projectDir, idea);
     const built = await render(plan, { script, safeArea: profile.safeArea, projectDir, workDir: stage });
     swapIn(workDir, stage);
+    // With a whole new video in place, what a cut or failed swap left is of no use.
+    for (const name of readdirSync(join(workDir, 'out'))) {
+      if (name.startsWith('.staging-')) rmSync(join(workDir, 'out', name), { recursive: true, force: true });
+    }
     return Object.fromEntries(Object.entries(built).map(([key, file]) => [key, join(workDir, 'out', basename(file))]));
   } catch (error) {
     keep = Boolean(error.keep);

@@ -110,6 +110,13 @@ test('a file that cannot be replaced brings the previous ones back', () => {
   };
   assert.throws(() => swapIn(work, stage, rename), /EBUSY/);
   for (const file of files) assert.equal(readFileSync(join(work, file), 'utf8'), 'old', file);
+  // One file that cannot go back does not stop the rest from going back.
+  const stuck = (from, to) => {
+    if (from === join(work, 'out/sheet.jpg') || to === join(work, 'out/video.mp4') && from.includes('old')) throw new Error('EBUSY');
+    renameSync(from, to);
+  };
+  assert.throws(() => swapIn(work, stage, stuck), /could not be put back/);
+  assert.equal(readFileSync(join(work, 'qa-input/sheet.jpg'), 'utf8'), 'old');
 });
 
 // An item that makes "check" itself fail: its video is a folder.
@@ -189,6 +196,8 @@ test('publish-plan warns at the top when this video is already scheduled or conf
   assert.match(lines(root)[0], /^WARNING: .*already confirmed on youtube.*https:\/\/example\.org\/watch\?v=abc/);
   assert.equal(publishPacket(root, 'demo', 'youtube', { env: {}, check: clean }).earlier.state, 'confirmed');
   assert.match(lines(root, 'tiktok')[0], /^WARNING: .*already confirmed on tiktok/);
+  logged(root, { state: 'failed' });
+  assert.match(lines(root)[0], /^WARNING: .*already confirmed on youtube.*a later line says failed/);
 });
 
 test('publish-plan counts the same video published under another work item', () => {

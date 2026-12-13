@@ -57,12 +57,13 @@ export function hashtags(tags = []) {
 
 // What the logs already say about this video on this network, under any item.
 function earlierOn(projectDir, network, videoSha256) {
-  const found = readActions(projectDir).filter((line) => line.network === network
-    && line.videoSha256 === videoSha256 && ['scheduled', 'confirmed'].includes(line.state));
+  const lines = readActions(projectDir).filter((line) => line.network === network && line.videoSha256 === videoSha256);
+  const found = lines.filter((line) => ['scheduled', 'confirmed'].includes(line.state));
   if (!found.length) return null;
   const { state, at } = found.at(-1);
+  const since = lines.slice(lines.lastIndexOf(found.at(-1)) + 1).findLast((line) => ['failed', 'unknown'].includes(line.state))?.state;
   const latest = (key) => found.findLast((line) => line[key])?.[key];
-  return { state, at, url: latest('url') ?? null, detail: latest('detail') ?? null };
+  return { state, at, since: since ?? null, url: latest('url') ?? null, detail: latest('detail') ?? null };
 }
 
 /**
@@ -159,7 +160,7 @@ export function formatPacket(p) {
     : p.qa.blind ? 'review reported as blind' : 'blind review not declared';
   const line = (label, value) => `${label}: ${value}`;
   const warning = p.earlier
-    ? [`WARNING: this video is already ${p.earlier.state} on ${p.network} (${p.earlier.at}): ${p.earlier.url ?? p.earlier.detail ?? 'no link was logged'}. Look there before uploading it again.`, '']
+    ? [`WARNING: this video is already ${p.earlier.state} on ${p.network} (${p.earlier.at}${p.earlier.since ? `; a later line says ${p.earlier.since}` : ''}): ${p.earlier.url ?? p.earlier.detail ?? 'no link was logged'}. Look there before uploading it again.`, '']
     : [];
   return [
     ...warning,
