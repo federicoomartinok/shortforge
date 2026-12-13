@@ -157,3 +157,60 @@ test('settings of a tool that was never synced are only yours', () => {
   write(bare, '.claude/settings.json', '{"hooks":{}}');
   assert.equal(installed(generated(bare)), false);
 });
+
+const HOOK_FILES = {
+  claude: '.claude/settings.json', codex: '.codex/hooks.json', gemini: '.gemini/settings.json',
+  cursor: '.cursor/hooks.json', devin: '.devin/hooks.v1.json', copilot: '.github/hooks/shortforge.json',
+};
+
+// Every ShortForge entry, copied with its mark, plus a hook of your own.
+test('your own hook file with the whole guard is kept by sync and is a note, in every tool', () => {
+  for (const [tool, path] of Object.entries(HOOK_FILES)) {
+    const root = synced(tool);
+    const mine = JSON.parse(readFileSync(join(root, path), 'utf8'));
+    Object.values(mine.hooks ?? mine)[0].push({ matcher: 'Bash', command: 'echo mine' });
+    const text = JSON.stringify(mine);
+    write(root, path, text);
+    const [result] = generated(root);
+    assert.equal(result.level, 'ok', `${tool}: ${result.detail}`);
+    assert.ok(result.detail.includes(`your own, left alone: ${path}`), `${tool}: ${result.detail}`);
+    assert.ok(sync(root, [tool]).conflicts.includes(path), tool);
+    assert.equal(readFileSync(join(root, path), 'utf8'), text, tool);
+  }
+});
+
+test('your own settings added to a generated hook file are kept by sync', () => {
+  const root = synced('claude');
+  const text = JSON.stringify({ ...settings(root), permissions: { allow: [] } });
+  write(root, '.claude/settings.json', text);
+  sync(root, ['claude']);
+  assert.equal(readFileSync(join(root, '.claude/settings.json'), 'utf8'), text);
+});
+
+test('a changed guard, a narrower matcher or hooks switched off keep the installation not ready', () => {
+  for (const [tool, path] of [['claude', '.claude/settings.json'], ['codex', '.codex/hooks.json']]) {
+    for (const change of [
+      (json) => { json.hooks.PreToolUse[0].hooks[0].command = 'echo mine'; },
+      (json) => { json.hooks.PreToolUse[0].matcher = 'Bash'; json.hooks.Stop = [{ hooks: [{ type: 'command', command: 'echo mine' }] }]; },
+      (json) => { json.disableAllHooks = true; },
+    ]) {
+      const root = synced(tool);
+      const mine = JSON.parse(readFileSync(join(root, path), 'utf8'));
+      change(mine);
+      write(root, path, JSON.stringify(mine));
+      const [result] = generated(root);
+      assert.equal(result.level, 'warn', `${tool}: ${result.detail}`);
+      assert.match(result.detail, /does not run the ShortForge guard/);
+      assert.equal(installed(generated(root)), false);
+    }
+  }
+});
+
+test('an older generated hook file is still brought up to date', () => {
+  const root = synced('codex');
+  const current = readFileSync(join(root, '.codex/hooks.json'), 'utf8');
+  write(root, '.codex/hooks.json', current.replaceAll('run.mjs', 'run.mjs ').replace('apply_patch', 'patch'));
+  assert.equal(generated(root)[0].level, 'fail');
+  sync(root, ['codex']);
+  assert.equal(readFileSync(join(root, '.codex/hooks.json'), 'utf8'), current);
+});
