@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { mix, writeWav } from '../engine/audio.mjs';
+import { probe } from '../engine/ffmpeg.mjs';
+import { PROVIDERS } from '../providers/tts/index.mjs';
 
 const RATE = 48000;
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
@@ -91,4 +93,15 @@ test('with no pause at all, the changes stay where the words put them', async ()
     const estimate = (12 * words.slice(0, i).reduce((a, b) => a + b, 0)) / all;
     assert.ok(Math.abs(at[i] - estimate) <= 1 / 30, `scene ${i + 1} starts at ${at[i]}, expected ${estimate}`);
   }
+});
+
+test('the video lasts as long as the recording', async () => {
+  const { mp4 } = await renderItem(project, 'venus-day', { audio: record('length.wav', SPEECH) });
+  assert.ok(Math.abs(probe(mp4).seconds - 12) <= 1 / 30, `${probe(mp4).seconds}s`);
+});
+
+test('separate takes, one per scene, keep their pause of 0.3 s', async () => {
+  PROVIDERS.second = { async synthesize() { return { samples: new Float32Array(24000), sampleRate: 24000 }; } };
+  await renderItem(project, 'venus-day', { tts: 'second' });
+  assert.deepEqual(json('render-plan.json').scenes.map((s) => s.seconds), [1.3, 1.3, 1.3, 1.3]);
 });
