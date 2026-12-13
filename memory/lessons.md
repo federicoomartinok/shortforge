@@ -7,3 +7,4 @@
 2026-12-13 — "doctor" said all was well with an empty channel profile and no voice, and docs promised a queue the publishing skill never read. Warn about what a first video needs; a template that claims a reader needs one. Review 2027-03-13.
 2026-12-13 — doctor called an installation not ready over the user's own settings file, and that warning hid out-of-date files. Test a readiness check with a project that also holds files of the user's own. Review 2027-03-13.
 2026-12-13 — Five rejections of a rendered video had no test, and the loudness target could not be changed. Give each rejection a case that fails only for it. Review 2027-03-13.
+2026-12-13 — A character the font lacks was drawn as whatever the rendering computer had, or as an empty box, and nothing said so. Check the text against the font's own character map. Review 2027-03-13.

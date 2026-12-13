@@ -115,3 +115,15 @@ test('your own recording is levelled to the loudness the channel asks for', asyn
   assert.deepEqual(checkWork(project).errors, []);
   rmSync(config);
 });
+
+test('check says which scene changes are estimates, for lack of a pause near them', async () => {
+  const estimates = () => checkWork(project).notes.filter((note) => note.includes('starts at an estimate'));
+  await renderItem(project, 'venus-day', { audio: record('paused.wav', SPEECH) });
+  assert.deepEqual(estimates(), []);
+  // The only pause sits between the first two scenes.
+  await renderItem(project, 'venus-day', { audio: record('one.wav', [[0, 3.6], [4.3, 12]]) });
+  const notes = estimates().join('\n');
+  assert.doesNotMatch(notes, /scene s2 /);
+  assert.match(notes, /scene s3 starts at an estimate: .*inside a word/);
+  assert.match(notes, /scene s4 starts at an estimate/);
+});

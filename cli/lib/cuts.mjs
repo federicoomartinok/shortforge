@@ -34,8 +34,9 @@ export function silences(samples, rate) {
 
 /**
  * The frames of each scene over one take of "total" seconds. A change goes to
- * the nearest pause, or stays where the share of words puts it. The changes are
- * rounded to frames as moments from the start, so no error adds up.
+ * the nearest pause, or stays where the share of words puts it, and then the
+ * scene that starts there is "estimated". The changes are rounded to frames as
+ * moments from the start, so no error adds up.
  */
 export function sceneFrames(script, quiet, total, fps) {
   const words = script.scenes.map((s) => Math.max(1, s.narration.split(/\s+/).filter(Boolean).length));
@@ -44,6 +45,7 @@ export function sceneFrames(script, quiet, total, fps) {
   const estimates = words.map((n) => total * (count += n) / all);
   const middles = quiet.map((q) => (q.start + q.end) / 2);
   const cuts = [0];
+  const estimated = [false];
   let previous = 0;
   for (let i = 0; i < words.length - 1; i += 1) {
     const at = estimates[i];
@@ -51,9 +53,10 @@ export function sceneFrames(script, quiet, total, fps) {
       .filter((m) => Math.abs(m - at) <= REACH && m > previous && m < estimates[i + 1])
       .sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
     previous = near ?? at;
+    estimated.push(near === undefined);
     cuts.push(Math.max(cuts[i] + 1, Math.round(previous * fps)));
   }
   // Only the end is stretched, to the next whole frame.
   cuts.push(Math.max(cuts.at(-1) + 1, Math.ceil(total * fps - 1e-6)));
-  return words.map((_, i) => cuts[i + 1] - cuts[i]);
+  return words.map((_, i) => ({ frames: cuts[i + 1] - cuts[i], estimated: estimated[i] }));
 }

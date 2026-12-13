@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
+import { joined, undrawable } from '../../engine/glyphs.mjs';
 import { INVISIBLE, looksLikeInstruction } from './comments.mjs';
 import { actionKey } from './external.mjs';
 import { loadPolicy } from './policy.mjs';
@@ -74,6 +75,7 @@ export function checkWork(projectDir, { env = process.env, id: only } = {}) {
     checkState(dir, artifacts.state, fail);
     checkQa(dir, artifacts, fail, (m) => notes.push(`work/${id}: ${m}`));
     checkFacts(artifacts, fail, (m) => notes.push(`work/${id}: ${m}`));
+    checkText(artifacts, fail, (m) => notes.push(`work/${id}: ${m}`));
     checkApproval(dir, artifacts, fail, env, policy);
     checkReplies(artifacts, fail);
     if (artifacts.insights && !artifacts.metrics) fail('insights.json', 'no valid metrics.json to back it');
@@ -135,6 +137,19 @@ function checkQa(dir, { 'qa-report': qa, approval }, fail, note) {
   }
   if (qa.videoSha256 && current && qa.videoSha256 !== current) {
     note(`qa-report.json is about an earlier render (stale): ${stale}`);
+  }
+}
+
+// What the video shows, and where its scenes change.
+function checkText({ script, 'render-plan': plan }, fail, note) {
+  if (script) {
+    for (const message of undrawable(script, plan)) fail('script.json', message);
+    for (const scene of joined(script, plan)) {
+      note(`scene ${scene} has a writing that joins its letters: look at the frames, as the layout does not check how they join`);
+    }
+  }
+  for (const { scene, estimatedStart } of plan?.scenes ?? []) {
+    if (estimatedStart) note(`scene ${scene} starts at an estimate: the recording has no pause near it, so the change can fall inside a word`);
   }
 }
 
