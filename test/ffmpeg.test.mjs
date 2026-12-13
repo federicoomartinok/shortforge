@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { binary, shortcomings, version } from '../engine/ffmpeg.mjs';
+import { needsFfmpeg } from '../scripts/needs-ffmpeg.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'sf-ffmpeg-'));
 const name = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
@@ -43,7 +44,7 @@ test('render and doctor report a missing FFmpeg from the command line', () => {
   assert.match(evals.stderr, /brew install ffmpeg/);
 });
 
-test('an installed FFmpeg is reported with its version', () => {
+test('an installed FFmpeg is reported with its version', needsFfmpeg, () => {
   assert.match(version().version, /\d/);
   rmSync(dir, { recursive: true, force: true });
 });

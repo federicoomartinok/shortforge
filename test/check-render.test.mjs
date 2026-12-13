@@ -15,6 +15,7 @@ import { renderItem } from '../cli/lib/render.mjs';
 import { loadLoudness } from '../cli/lib/source.mjs';
 import { ffmpeg, probe } from '../engine/ffmpeg.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
+import { needsFfmpeg } from '../scripts/needs-ffmpeg.mjs';
 
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
 const project = mkdtempSync(join(tmpdir(), 'sf-reject-'));
@@ -36,6 +37,7 @@ PROVIDERS.tone = {
 
 let seconds;
 before(async () => {
+  if (needsFfmpeg.skip) return;
   await renderItem(project, 'venus-day', { tts: 'tone' });
   seconds = json('render-plan.json').scenes.reduce((sum, s) => sum + s.seconds, 0);
 });
@@ -54,22 +56,22 @@ const only = (pattern) => {
   assert.match(errors[0], pattern);
 };
 
-test('the stand-in video passes, so each case below fails for its own reason', () => {
+test('the stand-in video passes, so each case below fails for its own reason', needsFfmpeg, () => {
   video();
   assert.deepEqual(check().errors, []);
 });
 
-test('a wrong resolution is rejected', () => {
+test('a wrong resolution is rejected', needsFfmpeg, () => {
   video({ size: '720x1280' });
   only(/out\/video\.mp4: resolution is 720x1280, expected 1080x1920/);
 });
 
-test('a frame rate other than the plan is rejected', () => {
+test('a frame rate other than the plan is rejected', needsFfmpeg, () => {
   video({ fps: 25 });
   only(/out\/video\.mp4: frame rate is 25 fps, the plan says 30/);
 });
 
-test('a duration outside what the platform takes is rejected', () => {
+test('a duration outside what the platform takes is rejected', needsFfmpeg, () => {
   const folder = join(project, 'channel', 'platforms');
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'youtube-shorts.json'), JSON.stringify({ ...loadPlatform(project, 'youtube-shorts'), seconds: { min: 3, max: 4 } }));
@@ -78,22 +80,22 @@ test('a duration outside what the platform takes is rejected', () => {
   rmSync(folder, { recursive: true });
 });
 
-test('a duration other than the plan is rejected', () => {
+test('a duration other than the plan is rejected', needsFfmpeg, () => {
   video({ length: seconds + 2 });
   only(/out\/video\.mp4: duration [\d.]+s does not match the plan/);
 });
 
-test('a video with no audio stream is rejected', () => {
+test('a video with no audio stream is rejected', needsFfmpeg, () => {
   video({ sound: null });
   only(/out\/video\.mp4: loudness: there is no audio stream/);
 });
 
-test('a silent audio stream under a real voice is rejected for its loudness', () => {
+test('a silent audio stream under a real voice is rejected for its loudness', needsFfmpeg, () => {
   video({ sound: 'anullsrc=r=48000:cl=mono' });
   only(/out\/video\.mp4: loudness is \S+ LUFS, expected -14 \+\/- 1/);
 });
 
-test('the channel chooses the loudness: the mix, check and the QA metadata follow it', async () => {
+test('the channel chooses the loudness: the mix, check and the QA metadata follow it', needsFfmpeg, async () => {
   config('audio:\n  lufs: -20\n');
   const { mp4 } = await renderItem(project, 'venus-day', { tts: 'tone' });
   const { lufs } = probe(mp4);
@@ -151,7 +153,7 @@ test('audio.lufs takes -30 to -8 and nothing quieter or louder', () => {
   rmSync(join(project, 'shortforge.config.yaml'));
 });
 
-test('the YouTube label is still to be set, without saying the video is realistic', async () => {
+test('the YouTube label is still to be set, without saying the video is realistic', needsFfmpeg, async () => {
   await renderItem(project, 'venus-day', { tts: 'tone' });
   save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] });
   approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });

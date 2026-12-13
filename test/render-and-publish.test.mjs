@@ -15,6 +15,7 @@ import { prepareQa } from '../cli/lib/qa.mjs';
 import { renderItem, swapIn } from '../cli/lib/render.mjs';
 import { runDue, schedule } from '../cli/lib/schedule.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
+import { needsFfmpeg } from '../scripts/needs-ffmpeg.mjs';
 
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
 const temps = [];
@@ -52,7 +53,7 @@ PROVIDERS.breaks = {
   },
 };
 
-test('a render that fails at any step leaves the previous files as they were', async () => {
+test('a render that fails at any step leaves the previous files as they were', needsFfmpeg, async () => {
   await renderItem(project, 'venus-day', { tts: 'low' });
   prepareQa(project, 'venus-day');
   const before = snapshot();
@@ -80,7 +81,7 @@ test('a render that fails at any step leaves the previous files as they were', a
   save('render-plan.json', plan);
 });
 
-test('a render that works replaces everything, and the old approval no longer holds', async () => {
+test('a render that works replaces everything, and the old approval no longer holds', needsFfmpeg, async () => {
   approve(project, 'venus-day', { by: 'owner', platforms: ['youtube'] });
   const before = snapshot();
   const result = await renderItem(project, 'venus-day', { tts: 'high' });
@@ -143,7 +144,7 @@ test('check for one video looks at that one; without an id, at all of them', () 
   assert.ok(all.errors.some((error) => error.startsWith('work/b/')));
 });
 
-test('approve checks only the video asked for', async () => {
+test('approve checks only the video asked for', needsFfmpeg, async () => {
   await renderItem(project, 'venus-day', { tts: 'low' });
   rmSync(join(item, 'approval.json'), { force: true });
   breakNeighbour(project);

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { frontmatter } from '../cli/lib/source.mjs';
 import { check as protect } from '../hooks/protect-files.mjs';
+import { needsFfmpeg } from '../scripts/needs-ffmpeg.mjs';
 
 const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -143,7 +144,7 @@ test('repository source is valid: portable skills, roles, short AGENTS.md', () =
   assert.ok(parse(read(root, 'shortforge.config.example.yaml')).models.claude);
 });
 
-test('check, status, estado and eval run from the command line', () => {
+test('check, status, estado and eval run from the command line', needsFfmpeg, () => {
   ok(run(root, 'check', '--dir', 'examples/demo-channel'));
   for (const name of ['status', 'estado']) {
     assert.match(run(root, name, '--dir', 'examples/demo-channel').stdout, /venus-day\s+scripted/);
