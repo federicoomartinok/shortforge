@@ -62,14 +62,22 @@ async function approvedRender(options) {
 }
 
 const refused = /did not finish, so this is still the previous video/;
+// The video, its approval and the publish log stay exactly as they were.
+const records = () => ['out/video.mp4', 'approval.json', 'actions.log']
+  .map((path) => join(item, path)).map((file) => (existsSync(file) ? sha256(file) : null));
 function assertRefused() {
+  const before = records();
   assert.match(checkWork(project).errors.join('\n'), refused);
   assert.throws(() => publishPacket(project, 'venus-day', 'youtube'), refused);
   assert.throws(() => approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] }), refused);
+  // It says why and how to go on.
+  assert.match(checkWork(project).errors.join('\n'), /run that render again, or render with the previous voice/);
+  assert.deepEqual(records(), before);
 }
 
 test('a failed render with another --tts or --voice leaves nothing to approve or publish', async () => {
   await approvedRender({ tts: 'say' });
+  logAction(project, { who: 'assist:browser', action: 'browser-publish', network: 'youtube', id: 'venus-day', videoSha256: sha256(join(item, 'out', 'video.mp4')), state: 'submitted' });
   await assert.rejects(renderItem(project, 'venus-day', { tts: 'down' }), /service down/);
   assertRefused();
   // A render that works ends it.
@@ -81,7 +89,8 @@ test('a failed render with another --tts or --voice leaves nothing to approve or
 
 test('a failed render of another --audio does too, also a new take under the same name', async () => {
   const take = join(temp(), 'take.wav');
-  const samples = Float32Array.from({ length: 24000 * 8 }, (_, i) => tone(440).samples[i % 24000]);
+  const second = tone(440).samples;
+  const samples = Float32Array.from({ length: 24000 * 8 }, (_, i) => second[i % 24000]);
   writeWav(take, samples, 24000);
   await approvedRender({ audio: take });
   writeFileSync(take, 'a new take, cut short');
