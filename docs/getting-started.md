@@ -41,7 +41,8 @@ this first `init` ([why](memory.md#using-obsidian-optional)).
 
 Then describe your channel (name, tone, language) in `channel/profile.md`, open
 the folder in your AI tool and ask it to produce a video about a topic.
-The default silent draft cannot be approved. [Add a voice](voice.md) first.
+The default silent draft cannot be approved. [Add a voice](voice.md) first: the
+shortest way is to [record yourself with your phone](voice.md#record-yourself-with-your-phone).
 Tell the agent which networks you want. It prepares the posts in
 `work/<id>/publish-plan.json` and shows them with the video before asking for
 approval. After approval, ask for the packet or run

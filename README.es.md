@@ -63,7 +63,7 @@ shortforge init --dir ../mi-canal --tool "claude,codex"
 Después describe tu canal en `mi-canal/channel/profile.md`, abre la carpeta en tu herramienta de IA y pide un video.
 `shortforge doctor` dice qué le falta al proyecto.
 No hace falta que pases imágenes. El agente dibuja cada escena o busca una imagen con licencia libre.
-El borrador silencioso inicial no se puede aprobar. Primero [añade una grabación o voz sintética](docs/voice.md).
+El borrador silencioso inicial no se puede aprobar. Primero [grábate con el móvil](docs/voice.md#record-yourself-with-your-phone) o [conecta una voz sintética](docs/voice.md#two-ways-to-bring-your-own-voice).
 [Guía completa y ejemplo](docs/getting-started.md) (en inglés).
 
 ## Quién hace qué
