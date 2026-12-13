@@ -23,9 +23,9 @@ test('the lines to read are the demo script', () => {
   assert.deepEqual(lines, script.scenes.map((scene) => scene.narration));
 });
 
-test('the commands as written render an .m4a recording and approve it, not the silent draft', {
-  skip: process.platform === 'win32' && 'runs the written commands in a POSIX shell, with FFmpeg',
-}, () => {
+// The lines are typed as written: in PowerShell on Windows, in a POSIX shell elsewhere.
+const windows = process.platform === 'win32';
+test(`the commands as written render an .m4a recording and approve it, not the silent draft (${windows ? 'PowerShell' : 'sh'})`, () => {
   // The "shortforge folder" of the guide, with "shortforge" on the PATH as "npm link" leaves it.
   const home = join(temp, 'shortforge');
   cpSync(join(repo, 'examples', 'demo-channel'), join(home, 'examples', 'demo-channel'), {
@@ -33,11 +33,23 @@ test('the commands as written render an .m4a recording and approve it, not the s
   });
   const bin = join(temp, 'bin');
   mkdirSync(bin);
-  writeFileSync(join(bin, 'shortforge'), `#!/bin/sh\nexec "${process.execPath}" "${join(repo, 'cli', 'index.mjs')}" "$@"\n`);
-  chmodSync(join(bin, 'shortforge'), 0o755);
-  const run = (commands) => spawnSync('sh', ['-e', '-c', commands], {
-    cwd: home, encoding: 'utf8', env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` },
-  });
+  const cli = join(repo, 'cli', 'index.mjs');
+  if (windows) writeFileSync(join(bin, 'shortforge.cmd'), `@"${process.execPath}" "${cli}" %*\r\n`);
+  else {
+    writeFileSync(join(bin, 'shortforge'), `#!/bin/sh\nexec "${process.execPath}" "${cli}" "$@"\n`);
+    chmodSync(join(bin, 'shortforge'), 0o755);
+  }
+  // Windows names the variable "Path": a second "PATH" would not replace it.
+  const env = { ...process.env };
+  const path = Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH';
+  env[path] = `${bin}${delimiter}${env[path]}`;
+  const run = (commands) => {
+    if (!windows) return spawnSync('sh', ['-e', '-c', commands], { cwd: home, encoding: 'utf8', env });
+    // Windows PowerShell, as Windows ships it, stopping at the first line that fails.
+    const script = join(temp, 'lines.ps1');
+    writeFileSync(script, commands.trim().split('\n').map((line) => `${line}\nif (-not $?) { exit 1 }`).join('\n'));
+    return spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { cwd: home, encoding: 'utf8', env });
+  };
 
   // Four bursts of voice-like sound with a second of quiet between them, as a phone saves it.
   const rate = 48000;
