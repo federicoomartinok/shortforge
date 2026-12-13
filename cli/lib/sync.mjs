@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { stringify } from 'yaml';
 import { MARKER } from '../../hooks/protect-files.mjs';
 import { loadModels, loadRoles, loadSkills } from './source.mjs';
@@ -280,6 +281,51 @@ function checkRunners(root, tools) {
 
 const sameText = (a, b) => a.toString().replace(/\r\n/g, '\n') === b.toString().replace(/\r\n/g, '\n');
 
+// The files that wire the guard into a tool.
+const HOOK_FILE = /(?:^|\/)(?:settings\.json|hooks(?:\.v1)?\.json|shortforge\.json|plugins\/shortforge\.js)$/;
+
+// Our entries carry the mark, so a file of your own that has them carries it
+// too. A hook file is yours when it holds something we did not write: another
+// command, another setting or one entry more. sync leaves such a file alone.
+function holdsYours(path, ours, theirs) {
+  if (path.endsWith('.js')) {
+    const code = (text) => text.split(/\r?\n/).filter((line) => line.trim() && !line.startsWith('//'));
+    return code(theirs).some((line) => !code(ours).includes(line));
+  }
+  const added = (mine, yours, key) => {
+    if (Array.isArray(yours)) return !Array.isArray(mine) || yours.length > mine.length || yours.some((v, i) => added(mine[i], v));
+    if (yours && typeof yours === 'object') {
+      return !mine || Object.entries(yours).some(([k, v]) => !Object.hasOwn(mine, k) || added(mine[k], v, k));
+    }
+    return key === 'command' && !/run\.mjs|memory-export\.mjs/.test(yours);
+  };
+  try {
+    return added(JSON.parse(ours), JSON.parse(theirs));
+  } catch {
+    return true;
+  }
+}
+
+// Whether a hook file of your own still has every entry of ours that runs the
+// guard, at the same place, with hooks left on. Labels do not matter.
+function keepsGuard(path, ours, theirs) {
+  if (path.endsWith('.js')) return /^\s*(?:import|export)\b.*hooks\/opencode\.mjs/m.test(theirs);
+  const parse = (text) => JSON.parse(text, (key, value) => (key === 'statusMessage' || key === 'description' ? undefined : value));
+  const kept = (mine, yours) => {
+    if (Array.isArray(mine)) {
+      return mine.every((entry) => !JSON.stringify(entry).includes('run.mjs')
+        || (Array.isArray(yours) && yours.some((other) => isDeepStrictEqual(other, entry))));
+    }
+    return !mine || typeof mine !== 'object' || Object.entries(mine).every(([key, value]) => kept(value, yours?.[key]));
+  };
+  try {
+    const yours = parse(theirs);
+    return yours.disableAllHooks !== true && kept(parse(ours), yours);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Writes (or with check: true, only compares) the files for the given tools.
  * Files without the marker belong to the user and are never overwritten.
@@ -291,7 +337,9 @@ export function sync(root, tools, { check = false } = {}) {
   if (!roles.length) throw new Error('no roles/ found: run "shortforge init" first');
   checkRunners(root, tools);
   const models = loadModels(root);
-  const result = { written: [], unchanged: [], removed: [], conflicts: [], drift: [] };
+  // "managed" are the existing files that are ours; "unguarded", the hook files
+  // of your own that do not run the guard.
+  const result = { written: [], unchanged: [], removed: [], conflicts: [], drift: [], managed: [], unguarded: [] };
 
   for (const tool of tools) {
     const files = generators[tool](root, roles, models[tool] ?? {});
@@ -300,13 +348,17 @@ export function sync(root, tools, { check = false } = {}) {
       const next = Buffer.from(content);
       if (existsSync(target)) {
         const current = readFileSync(target);
-        if (sameText(current, next)) {
+        const same = sameText(current, next);
+        const yours = !same && HOOK_FILE.test(path) && holdsYours(path, String(content), current.toString());
+        if (current.includes(MARKER) && !yours) result.managed.push(path);
+        if (same) {
           result.unchanged.push(path);
           continue;
         }
         const isSkillResource = path.startsWith('.claude/skills/') && !path.endsWith('/SKILL.md');
-        if (!current.includes(MARKER) && !isSkillResource) {
+        if (yours || (!current.includes(MARKER) && !isSkillResource)) {
           result.conflicts.push(path);
+          if (HOOK_FILE.test(path) && !keepsGuard(path, content, current.toString())) result.unguarded.push(path);
           continue;
         }
       }
@@ -326,6 +378,7 @@ export function sync(root, tools, { check = false } = {}) {
         const path = relative(root, full).replaceAll('\\', '/');
         if (files.has(path) || !readFileSync(full).includes(MARKER)) continue;
         if (check) {
+          result.managed.push(path);
           result.drift.push(path);
         } else {
           rmSync(full);

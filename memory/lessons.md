@@ -4,3 +4,4 @@
 2026-12-12 — First project setup stalled before the publish packet. Exercise tool lists, approval scope, plan preparation and QA disclosures together. Review 2027-03-12.
 2026-12-13 — A hook blocked `publish-plan` and `publish-log` (`\b` also ends a word before "-"), media files opened as commands, and temporary files could not be deleted. Run every command the skills and the help name through the hooks, with its expected result. Review 2027-03-13.
 2026-12-13 — "doctor" said all was well with an empty channel profile and no voice, and docs promised a queue the publishing skill never read. Warn about what a first video needs; a template that claims a reader needs one. Review 2027-03-13.
+2026-12-13 — doctor called an installation not ready over the user's own settings file, and that warning hid out-of-date files. Test a readiness check with a project that also holds files of the user's own. Review 2027-03-13.

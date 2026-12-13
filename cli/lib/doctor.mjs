@@ -124,17 +124,25 @@ export function doctor(root) {
     return 'same as this version';
   });
 
-  const present = TOOLS.filter((tool) => existsSync(join(root, GENERATED[tool])));
-  if (!present.length) {
-    results.push({ level: 'warn', name: 'sync', detail: 'nothing generated yet: run "shortforge sync --tool ..."' });
-  }
-  for (const tool of present) {
+  // Files of your own are normal. Only what is missing or old among ours counts,
+  // and a hook file of your own that leaves the guard out.
+  let generated = false;
+  for (const tool of TOOLS.filter((name) => existsSync(join(root, GENERATED[name])))) {
     run(`sync ${tool}`, () => {
-      const { drift, conflicts } = sync(root, [tool], { check: true });
-      if (conflicts.length) throw warning(`not managed by shortforge: ${conflicts.join(', ')}`);
+      const { drift, conflicts, managed, unguarded } = sync(root, [tool], { check: true });
+      const own = conflicts.length ? `your own, left alone: ${conflicts.join(', ')}` : '';
+      // Nothing of ours here: settings of a tool that was never synced.
+      if (!managed.length && conflicts.length) return own;
+      generated = true;
       if (drift.length) throw new Error(`out of date: ${drift.join(', ')}`);
-      return 'up to date';
+      if (unguarded.length) {
+        throw warning(`${unguarded.join(', ')} is yours and does not run the ShortForge guard, so ${tool} is not protected: add its hook entries to your file, or move the file and run "shortforge sync --tool ${tool}"`);
+      }
+      return own ? `up to date; ${own}` : 'up to date';
     });
+  }
+  if (!generated) {
+    results.push({ level: 'warn', name: 'sync', detail: 'nothing generated yet: run "shortforge sync --tool ..."' });
   }
   return results;
 }
