@@ -12,6 +12,7 @@ import { loadPlatform } from '../cli/lib/platforms.mjs';
 import { publishPacket } from '../cli/lib/publish-assist.mjs';
 import { prepareQa } from '../cli/lib/qa.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
+import { loadLoudness } from '../cli/lib/source.mjs';
 import { ffmpeg, probe } from '../engine/ffmpeg.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
 
@@ -130,7 +131,24 @@ test('a number written in words with no fact cited is a warning, in English and 
   }
   assert.deepEqual(said('en', 'No one knows why, once you look: someone often does.'), []);
   assert.deepEqual(said('es', 'Uno de los planetas, una vez más, en un milenio.'), []);
+  // Everything shown counts, as it does for figures.
+  for (const field of ['onScreen', 'note', 'label']) {
+    save('script.json', { ...original, language: 'es', scenes: original.scenes.map((s) => (s.id === 's3' ? { ...s, narration: 'La órbita.', onScreen: 'Órbita', facts: [], [field]: 'DOSCIENTOS DÍAS' } : s)) });
+    assert.match(check().notes.join('\n'), /scene s3 states a number in words \("DOSCIENTOS"\)/, field);
+  }
   save('script.json', original);
+});
+
+test('audio.lufs takes -30 to -8 and nothing quieter or louder', () => {
+  for (const lufs of [-30, -8]) {
+    config(`audio:\n  lufs: ${lufs}\n`);
+    assert.equal(loadLoudness(project), lufs);
+  }
+  for (const lufs of [-60, -30.5, -7.5]) {
+    config(`audio:\n  lufs: ${lufs}\n`);
+    assert.throws(() => loadLoudness(project), /audio\.lufs must be a number from -30 to -8/, String(lufs));
+  }
+  rmSync(join(project, 'shortforge.config.yaml'));
 });
 
 test('the YouTube label is still to be set, without saying the video is realistic', async () => {

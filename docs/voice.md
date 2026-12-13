@@ -21,7 +21,7 @@ shortforge render <id> --audio narration.wav
 ```
 
 The file is cut into the scenes in proportion to the words of each scene's
-`narration`, mixed, and levelled to -14 LUFS. `render-plan.json` records
+`narration`, mixed, and levelled to -14 LUFS, or to your channel's `audio.lufs`. `render-plan.json` records
 `voice.provider: "file"`. To render again, pass `--audio` again (it is not
 silently replaced by a silent voice). Use `--audio` or `--tts`, not both.
 
