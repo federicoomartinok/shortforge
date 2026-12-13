@@ -62,7 +62,7 @@ shortforge init --dir ../my-channel --tool "claude,codex"
 Then describe your channel in `my-channel/channel/profile.md`, open the folder in your AI tool and ask for a video.
 `shortforge doctor` says what the project still needs.
 You don't need to provide images. The agent draws each scene or finds a freely licensed image.
-The default silent draft cannot be approved. [Add a recording or text-to-speech](docs/voice.md) first.
+The default silent draft cannot be approved. [Record yourself with your phone](docs/voice.md#record-yourself-with-your-phone) or [plug in a text-to-speech](docs/voice.md#two-ways-to-bring-your-own-voice) first.
 [Full guide and demo](docs/getting-started.md).
 
 ## Who does what

@@ -11,6 +11,60 @@ time: the model needs the machine's GPU and memory, so scenes are voiced in
 sequence, not in parallel. That is our setup, not a requirement. The voice is
 interchangeable: ShortForge only needs audio.
 
+## Record yourself with your phone
+
+The shortest way to a first video you can approve: your own voice, no model and
+nothing to write. You need [ShortForge installed](getting-started.md#install).
+This uses the demo video, so the text is ready.
+
+**1. Record these four lines in one take**, with the voice recorder of your
+phone, in a quiet room. Stay silent for about a second between lines: that pause
+is where the picture changes.
+
+1. It may rain glass here, sideways. Winds reach about 5,400 mph.
+2. It is 63 light-years from Earth.
+3. Its year lasts just 2.2 days.
+4. Follow Pocket Orbit for more.
+
+**2. Copy the file to your computer**, into the `shortforge` folder, and name it
+`my-voice.m4a`. Most phone recorders save `.m4a`; if yours saves `.mp3` or
+`.wav`, keep that ending and use it in the command.
+
+**3. From the `shortforge` folder, run:**
+
+```sh
+cp -r examples/demo-channel ../voice-try
+shortforge render glass-rain --dir ../voice-try --audio my-voice.m4a
+shortforge check --dir ../voice-try
+```
+
+The first line makes your own copy of the demo, in a folder that must not exist
+yet. The video is `../voice-try/work/glass-rain/out/video.mp4`. `check` must end
+without errors. A note that a scene "starts at an estimate" means it found no
+pause there: record again with a clearer one, or keep it if the video looks right.
+
+**4. Watch the video. If it is what you want, approve it:**
+
+```sh
+shortforge approve glass-rain --by "Your Name" --dir ../voice-try
+```
+
+This records your OK for that exact file, in `work/glass-rain/approval.json`.
+Nothing is published. If you render again, approve again.
+
+### Why the silent draft cannot be approved
+
+Without a voice, `render` makes a silent draft to look at the pictures and the
+timing. It is not a video to publish, so `approve` refuses it:
+
+```sh
+shortforge render glass-rain --dir ../voice-try --tts silent
+shortforge approve glass-rain --by "Your Name" --dir ../voice-try
+```
+
+The last command ends with `a silent draft cannot be approved: render with a real
+voice`. That is the point where you record, as above.
+
 ## Two ways to bring your own voice
 
 **1. A finished recording.** Record or generate the narration for the whole video
