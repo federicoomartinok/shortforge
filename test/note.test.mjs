@@ -7,9 +7,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
-import { needsFfmpeg } from '../scripts/needs-ffmpeg.mjs';
 
-test('note: rendered below the captions, verified, and numbers in it need a fact', needsFfmpeg, async (t) => {
+test('note: rendered below the captions, verified, and numbers in it need a fact', async (t) => {
   const project = mkdtempSync(join(tmpdir(), 'sf-note-'));
   t.after(() => rmSync(project, { recursive: true, force: true }));
   cpSync(fileURLToPath(new URL('../examples/demo-channel', import.meta.url)), project, { recursive: true, filter: (path) => !/[\\/](out|qa-input)$/.test(path) });

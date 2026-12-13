@@ -13,7 +13,6 @@ import { actionKey } from '../cli/lib/external.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { check as protect } from '../hooks/protect-files.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
-import { needsFfmpeg } from '../scripts/needs-ffmpeg.mjs';
 
 const temporary = [];
 const folder = (prefix) => {
@@ -31,7 +30,7 @@ PROVIDERS.tone = {
   },
 };
 
-test('approve prints explicit and inferred networks', needsFfmpeg, async () => {
+test('approve prints explicit and inferred networks', async () => {
   const project = folder('sf-minor-');
   cpSync(fileURLToPath(new URL('../examples/demo-channel', import.meta.url)), project, { recursive: true, filter: (path) => !/[\/](out|qa-input)$/.test(path) });
   await renderItem(project, 'venus-day', { tts: 'tone' });
