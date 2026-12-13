@@ -28,8 +28,7 @@ jobs:
       - name: README diagrams match their specs
         run: npm run diagrams -- --check
 
-  # The tool is used on Windows. No FFmpeg is installed here: that would be a new
-  # binary to approve, so the tests that need it are skipped and say why.
+  # The tool is used on Windows.
   tests-windows:
     name: tests-windows
     runs-on: windows-latest
@@ -41,10 +40,26 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      # FFmpeg is not bundled. This is the one Windows build the owner approved,
+      # checked by size and SHA-256 before it is unpacked. A different file, size
+      # or hash needs a new approval: do not edit these to make the job pass.
+      - name: FFmpeg
+        shell: bash
+        env:
+          URL: https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.7z
+          BYTES: '75452955'
+          SHA256: 1a86f2c8b51b4990ae9a0b0f8bd4f345f5c79389d293ac3fda128a58ec507b16
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 3 --output ffmpeg.7z "$URL"
+          test "$(stat -c %s ffmpeg.7z)" = "$BYTES"
+          echo "$SHA256 *ffmpeg.7z" | sha256sum --check --strict -
+          7z x -y -bd ffmpeg.7z > /dev/null
+          bin="$RUNNER_TEMP/ffmpeg-9.1-full_build/bin"
+          "$bin/ffmpeg.exe" -hide_banner -version
+          cygpath -w "$bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
       - run: npm test
-        env:
-          SHORTFORGE_SKIP_FFMPEG: '1'
 
   privacy-scan:
     name: privacy-scan

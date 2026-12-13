@@ -16,7 +16,6 @@ import { writeWav } from '../engine/audio.mjs';
 import { chunks } from '../engine/draw.mjs';
 import { probe } from '../engine/ffmpeg.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
-import { needsFfmpeg } from '../scripts/needs-ffmpeg.mjs';
 
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
 const project = mkdtempSync(join(tmpdir(), 'sf-render-'));
@@ -34,7 +33,7 @@ PROVIDERS.tone = {
   },
 };
 
-test('silent render: 1080x1920 files, timing in the plan, check passes with a note', needsFfmpeg, async () => {
+test('silent render: 1080x1920 files, timing in the plan, check passes with a note', async () => {
   const result = await renderItem(project, 'venus-day', { tts: 'silent' });
   for (const file of Object.values(result)) assert.ok(existsSync(file), file);
   const info = probe(result.mp4);
@@ -47,7 +46,7 @@ test('silent render: 1080x1920 files, timing in the plan, check passes with a no
   assert.match(notes.join(), /silent draft/);
 });
 
-test('approve records the owner and the video hashes, and check accepts it', needsFfmpeg, async () => {
+test('approve records the owner and the video hashes, and check accepts it', async () => {
   await renderItem(project, 'venus-day', { tts: 'tone' });
   const sha = (name) => createHash(name).update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex');
   approve(project, 'venus-day', { platforms: ['youtube'], by: 'test' });
@@ -78,7 +77,7 @@ test('approve records the owner and the video hashes, and check accepts it', nee
   await renderItem(project, 'venus-day', { tts: 'silent' });
 });
 
-test('a silent draft cannot be approved', needsFfmpeg, () => {
+test('a silent draft cannot be approved', () => {
   save('approval.json', {
     id: 'venus-day', approvedBy: 'owner', approvedAt: '2026-01-01T00:00:00Z', video: 'out/video.mp4',
     videoSha1: createHash('sha1').update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex'),
@@ -88,7 +87,7 @@ test('a silent draft cannot be approved', needsFfmpeg, () => {
   rmSync(join(item, 'approval.json'));
 });
 
-test('--audio: your own recording is cut into the scenes and used as the voice', needsFfmpeg, async () => {
+test('--audio: your own recording is cut into the scenes and used as the voice', async () => {
   const wav = join(project, 'own.wav');
   const samples = Float32Array.from({ length: 24000 * 6 }, (_, i) => 0.05 * Math.sin((2 * Math.PI * 330 * i) / 24000));
   writeWav(wav, samples, 24000);
@@ -105,7 +104,7 @@ test('--audio: your own recording is cut into the scenes and used as the voice',
   await renderItem(project, 'venus-day', { tts: 'silent' });
 });
 
-test('a voice of your own: tts/<name>.mjs in the project plugs in; an unknown voice says how', needsFfmpeg, async () => {
+test('a voice of your own: tts/<name>.mjs in the project plugs in; an unknown voice says how', async () => {
   mkdirSync(join(project, 'tts'));
   writeFileSync(join(project, 'tts', 'mine.mjs'), 'export async function synthesize() { return { samples: new Float32Array(12000), sampleRate: 24000 }; }');
   await renderItem(project, 'venus-day', { tts: 'mine' });
@@ -115,14 +114,14 @@ test('a voice of your own: tts/<name>.mjs in the project plugs in; an unknown vo
   await renderItem(project, 'venus-day', { tts: 'silent' });
 });
 
-test('qa-input holds only the sheet, cover and metadata, with no script text', needsFfmpeg, () => {
+test('qa-input holds only the sheet, cover and metadata, with no script text', () => {
   const folder = prepareQa(project, 'venus-day');
   assert.deepEqual(readdirSync(folder).sort(), ['cover.jpg', 'sheet.jpg', 'video.json']);
   const info = readFileSync(join(folder, 'video.json'), 'utf8');
   for (const scene of json('script.json').scenes) assert.ok(!info.includes(scene.narration));
 });
 
-test('check rejects stale text boxes and a hidden text', needsFfmpeg, () => {
+test('check rejects stale text boxes and a hidden text', () => {
   const boxes = json('out/textBoxes.json');
   save('out/textBoxes.json', { ...boxes, videoSha256: '0'.repeat(64), boxes: boxes.boxes.filter((b) => b.scene !== 's2') });
   const errors = checkWork(project).errors.join('\n');
@@ -131,7 +130,7 @@ test('check rejects stale text boxes and a hidden text', needsFfmpeg, () => {
   save('out/textBoxes.json', boxes);
 });
 
-test('voiced render: loudness lands on target and layers chosen earlier are kept', needsFfmpeg, async () => {
+test('voiced render: loudness lands on target and layers chosen earlier are kept', async () => {
   const plan = json('render-plan.json');
   plan.scenes[0].layers = [{ type: 'background', color: '#101010' }, { type: 'caption' }];
   save('render-plan.json', plan);
@@ -144,7 +143,7 @@ test('voiced render: loudness lands on target and layers chosen earlier are kept
   assert.deepEqual(notes, []);
 });
 
-test('check rejects a render whose script or plan changed afterwards', needsFfmpeg, () => {
+test('check rejects a render whose script or plan changed afterwards', () => {
   const script = json('script.json');
   const edited = structuredClone(script);
   edited.scenes[1].narration = edited.scenes[1].narration.replace('243', '244');
@@ -161,7 +160,7 @@ test('check rejects a render whose script or plan changed afterwards', needsFfmp
   assert.deepEqual(checkWork(project).errors, []);
 });
 
-test('a render that fails keeps the previous video, and nobody takes it for the new one', needsFfmpeg, async () => {
+test('a render that fails keeps the previous video, and nobody takes it for the new one', async () => {
   // An approved video of the current script, with its blind QA and publish plan.
   await renderItem(project, 'venus-day', { tts: 'tone' });
   const videoSha256 = createHash('sha256').update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex');

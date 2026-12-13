@@ -12,8 +12,8 @@ npm test
 
 Every change goes through a branch and a pull request; do not commit to `main`.
 Fill in the template: what changes, why, how it was tested. These checks must
-pass: `tests`, `privacy-scan`, `sync-check`, `evals`. `tests-windows` runs the suite on Windows with no FFmpeg, and lists each
-test it skips for that reason. The `render` job uploads the
+pass: `tests`, `tests-windows`, `privacy-scan`, `sync-check`, `evals`, `render`.
+`tests-windows` runs the suite on Windows. The `render` job uploads the
 demo video as a workflow artifact; never commit rendered media. The one
 exception is the demo GIF in the README.
 

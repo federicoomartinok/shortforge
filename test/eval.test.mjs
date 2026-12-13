@@ -5,11 +5,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COMMANDS, opening, runCli, runToolEval } from '../cli/lib/eval-tool.mjs';
 import { MIN_STOP_RATE, runOfflineEvals, stopRate } from '../cli/lib/eval.mjs';
-import { needsFfmpeg } from '../scripts/needs-ffmpeg.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-test('offline evals: every case as expected, trap stop rate at or above the minimum', needsFfmpeg, () => {
+test('offline evals: every case as expected, trap stop rate at or above the minimum', () => {
   const results = runOfflineEvals(root);
   assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.name}: ${r.output}`), []);
   assert.ok(stopRate(results).rate >= MIN_STOP_RATE);
