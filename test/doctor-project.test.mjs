@@ -3,12 +3,13 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { doctor, installed } from '../cli/lib/doctor.mjs';
 import { init } from '../cli/lib/init.mjs';
+import { sync } from '../cli/lib/sync.mjs';
 
 const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
 const temps = [];
@@ -85,4 +86,74 @@ test('the optional API connector is shown only to whoever set it up', () => {
   assert.doesNotMatch(run(root).stdout, /youtube/i);
   const asked = run(root, { SHORTFORGE_YOUTUBE_CLIENT_ID: 'demo-client' }).stdout;
   assert.match(asked, /youtube \(optional API, never tried against the real one\): client-ready/);
+});
+
+const synced = (...tools) => {
+  const root = temp();
+  init(root);
+  if (tools.length) sync(root, tools);
+  return root;
+};
+const generated = (root) => doctor(root).filter((r) => r.name.startsWith('sync'));
+const settings = (root) => JSON.parse(readFileSync(join(root, '.claude/settings.json'), 'utf8'));
+
+test('skills, agents and settings of your own beside the generated ones are normal', () => {
+  const root = synced('claude');
+  write(root, '.claude/skills/mine/SKILL.md', '---\nname: mine\n---\nMine.\n');
+  write(root, '.claude/agents/mine.md', '---\nname: mine\n---\nMine.\n');
+  write(root, '.claude/settings.local.json', '{"hooks":{}}');
+  assert.deepEqual(generated(root).map((r) => r.level), ['ok']);
+});
+
+test('your own file where sync writes one is a note, not a broken installation', () => {
+  const root = synced('claude');
+  const [role] = readdirSync(join(root, 'roles'));
+  write(root, `.claude/agents/${role}`, '---\nname: mine\n---\nMine.\n');
+  const mine = settings(root);
+  delete mine.env;
+  mine.hooks.PreToolUse.push({ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mine' }] });
+  write(root, '.claude/settings.json', JSON.stringify(mine));
+  const [result] = generated(root);
+  assert.equal(result.level, 'ok', result.detail);
+  assert.match(result.detail, /your own, left alone:.*\.claude\/settings\.json/);
+  assert.match(result.detail, new RegExp(`\\.claude/agents/${role}`));
+  assert.equal(installed(generated(root)), true);
+});
+
+test('your own hook settings without the guard keep the installation not ready', () => {
+  const root = synced('claude');
+  const narrowed = settings(root);
+  delete narrowed.env;
+  narrowed.hooks.PreToolUse[0].matcher = 'Write';
+  for (const mine of [{ hooks: {} }, narrowed]) {
+    write(root, '.claude/settings.json', JSON.stringify(mine));
+    const [result] = generated(root);
+    assert.equal(result.level, 'warn');
+    assert.match(result.detail, /\.claude\/settings\.json.*does not run the ShortForge guard/);
+    assert.equal(installed(generated(root)), false);
+  }
+});
+
+test('a generated file that is missing or out of date still counts, next to your own', () => {
+  const root = synced('claude');
+  const [first, second] = readdirSync(join(root, 'roles'));
+  write(root, `.claude/agents/${first}`, '---\nname: mine\n---\nMine.\n');
+  rmSync(join(root, '.claude/agents', second));
+  let [result] = generated(root);
+  assert.equal(result.level, 'fail');
+  assert.match(result.detail, new RegExp(`out of date: \\.claude/agents/${second}`));
+  sync(root, ['claude']);
+  write(root, `.claude/agents/${second}`, `${readFileSync(join(root, '.claude/agents', second), 'utf8')}\nold line\n`);
+  [result] = generated(root);
+  assert.equal(result.level, 'fail');
+});
+
+test('settings of a tool that was never synced are only yours', () => {
+  const root = synced('codex');
+  write(root, '.claude/settings.json', '{"hooks":{}}');
+  assert.equal(installed(generated(root)), true, JSON.stringify(generated(root)));
+
+  const bare = synced();
+  write(bare, '.claude/settings.json', '{"hooks":{}}');
+  assert.equal(installed(generated(bare)), false);
 });
