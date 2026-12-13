@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { HEIGHT, MIN_TEXT } from '../engine/draw.mjs';
+import { needsFfmpeg } from '../scripts/needs-ffmpeg.mjs';
 
-test('credits and captions are drawn at 2% of the frame height or more, and check refuses less', async (t) => {
+test('credits and captions are drawn at 2% of the frame height or more, and check refuses less', needsFfmpeg, async (t) => {
   assert.equal(MIN_TEXT, Math.round(HEIGHT * 0.02));
   const project = mkdtempSync(join(tmpdir(), 'sf-mintext-'));
   t.after(() => rmSync(project, { recursive: true, force: true }));
