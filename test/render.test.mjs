@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { approve } from '../cli/lib/approve.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
 import { loadPlatform, selectProfile } from '../cli/lib/platforms.mjs';
+import { publishPacket } from '../cli/lib/publish-assist.mjs';
 import { prepareQa } from '../cli/lib/qa.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { writeWav } from '../engine/audio.mjs';
@@ -159,15 +160,42 @@ test('check rejects a render whose script or plan changed afterwards', () => {
   assert.deepEqual(checkWork(project).errors, []);
 });
 
-test('a render that fails leaves no old video behind', async () => {
-  const script = json('script.json');
-  const broken = structuredClone(script);
+test('a render that fails keeps the previous video, and nobody takes it for the new one', async () => {
+  // An approved video of the current script, with its blind QA and publish plan.
+  await renderItem(project, 'venus-day', { tts: 'tone' });
+  const videoSha256 = createHash('sha256').update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex');
+  save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] });
+  approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
+  prepareQa(project, 'venus-day');
+  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256, verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] });
+  assert.deepEqual(checkWork(project).errors, []);
+  publishPacket(project, 'venus-day', 'youtube');
+
+  const original = readFileSync(join(item, 'script.json'));
+  const broken = json('script.json');
   broken.scenes[0].narration = 'x'.repeat(400);
   save('script.json', broken);
-  await assert.rejects(renderItem(project, 'venus-day', { tts: 'silent' }), /does not fit/);
-  for (const file of ['video.mp4', 'textBoxes.json', 'sheet.jpg']) assert.ok(!existsSync(join(item, 'out', file)), file);
-  assert.ok(!existsSync(join(item, 'qa-input')));
-  save('script.json', script);
+  const snapshot = () => readdirSync(item, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .sort()
+    .map((file) => `${file} ${createHash('sha256').update(readFileSync(file)).digest('hex')}`);
+  const before = snapshot();
+  await assert.rejects(renderItem(project, 'venus-day', { tts: 'tone' }), /does not fit[\s\S]*video\.mp4 is still the previous video/);
+  assert.deepEqual(snapshot(), before);
+
+  const stale = /the script, plan or images changed since this render/;
+  assert.match(checkWork(project).errors.join('\n'), stale);
+  assert.throws(() => approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] }), stale);
+  assert.throws(() => prepareQa(project, 'venus-day'), /video\.mp4 is out of date/);
+  assert.throws(() => publishPacket(project, 'venus-day', 'youtube'), stale);
+  assert.deepEqual(snapshot(), before);
+
+  // With the script back as it was, the video and its approval hold again.
+  writeFileSync(join(item, 'script.json'), original);
+  assert.deepEqual(checkWork(project).errors, []);
+  assert.equal(publishPacket(project, 'venus-day', 'youtube').video.sha256, videoSha256);
+  for (const file of ['publish-plan.json', 'qa-report.json', 'approval.json']) rmSync(join(item, file));
 });
 
 test('render refuses an image without a license file', async () => {
