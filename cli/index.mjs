@@ -11,7 +11,7 @@ import { runDue, schedule } from './lib/schedule.mjs';
 import { checkWork } from './lib/check.mjs';
 import { triage } from './lib/comments.mjs';
 import { importMetrics, learn, report } from './lib/metrics.mjs';
-import { doctor, PROJECT_CHECKS } from './lib/doctor.mjs';
+import { doctor, installed, PROJECT_CHECKS } from './lib/doctor.mjs';
 import { networkStatus } from './lib/setup-status.mjs';
 import { runToolEval } from './lib/eval-tool.mjs';
 import { MIN_STOP_RATE, newCaseFromLesson, runOfflineEvals, stopRate } from './lib/eval.mjs';
@@ -173,9 +173,8 @@ async function main() {
         const level = ['connected', 'client-ready'].includes(n.stage) ? 'ok' : 'warn';
         console.log(`${level.padEnd(4)} ${n.network} (optional API, never tried against the real one): ${n.stage}${n.detail ? `: ${n.detail}` : ''}`);
       }
-      const broken = results.some((r) => r.level === 'fail' || (r.name === 'ffmpeg' && r.level !== 'ok'));
       const waiting = results.filter((r) => PROJECT_CHECKS.includes(r.name) && r.level !== 'ok').map((r) => r.name);
-      console.log(`installation: ${broken ? 'not ready (see the lines above)' : 'ready'}`);
+      console.log(`installation: ${installed(results) ? 'ready' : 'not ready (see the lines above)'}`);
       console.log(waiting.length ? `project: not ready yet (${waiting.join(', ')})` : 'project: ready');
       return;
     }

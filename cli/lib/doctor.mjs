@@ -12,6 +12,22 @@ const GENERATED = {
 };
 const warning = (message) => Object.assign(new Error(message), { warning: true });
 
+// The template's fields with nothing after them, on their line or below it.
+function emptyFields(text) {
+  const lines = text.split(/\r?\n/);
+  return lines.flatMap((line, at) => {
+    const field = line.match(/^- \*\*([^*]+?):\*\*\s*$/);
+    if (!field) return [];
+    // An answer below is indented; another field or a heading is not one.
+    const below = lines.slice(at + 1).find((next) => next.trim());
+    return below && /^\s/.test(below) ? [] : [field[1]];
+  });
+}
+
+/** Whether what was installed works; the project's own checks do not count. */
+export const installed = (results) => !results.some((r) => r.level === 'fail'
+  || (r.level === 'warn' && /^(?:ffmpeg|hooks|hook files|sync.*)$/.test(r.name)));
+
 /** What a project needs, beyond a working installation, before its first video. */
 export const PROJECT_CHECKS = ['channel profile', 'voice'];
 
@@ -92,8 +108,7 @@ export function doctor(root) {
     const file = join(root, 'channel', 'profile.md');
     const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
     if (!text.trim()) throw warning('channel/profile.md is missing or empty: describe your channel there');
-    // The template's fields that still have nothing after them.
-    const empty = [...text.matchAll(/^- \*\*([^*\n]+?):\*\*[ \t\r]*$/gm)].map((found) => found[1]);
+    const empty = emptyFields(text);
     if (empty.length) throw warning(`fill in channel/profile.md: ${empty.join(', ')}`);
     return 'filled in';
   });

@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { doctor } from '../cli/lib/doctor.mjs';
+import { doctor, installed } from '../cli/lib/doctor.mjs';
 import { init } from '../cli/lib/init.mjs';
 
 const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
@@ -47,6 +47,27 @@ test('a filled profile and a voice of your own make the project ready', () => {
   assert.equal(found(root, 'channel profile').level, 'ok');
   assert.equal(found(root, 'voice').level, 'ok');
   assert.match(run(root).stdout, /^project: ready$/m);
+});
+
+test('an answer written below its field counts', () => {
+  const root = temp();
+  init(root);
+  write(root, 'channel/profile.md', '# Channel profile\n\n- **What it is:** space facts\n- **Never:**\n  - politics\n  - gossip\n- **Look:**\n\n## Notes\n');
+  const profile = found(root, 'channel profile');
+  assert.equal(profile.level, 'warn');
+  assert.match(profile.detail, /: Look$/);
+});
+
+test('the installation is not ready with nothing generated or old hooks', () => {
+  const ok = [{ level: 'ok', name: 'hooks' }, { level: 'warn', name: 'voice' }, { level: 'warn', name: 'AGENTS.md' }];
+  assert.equal(installed(ok), true);
+  for (const name of ['ffmpeg', 'hooks', 'hook files', 'sync', 'sync claude']) {
+    assert.equal(installed([...ok, { level: 'warn', name }]), false, name);
+  }
+  assert.equal(installed([...ok, { level: 'fail', name: 'skills' }]), false);
+  const root = temp();
+  init(root);
+  assert.match(run(root).stdout, /^installation: not ready/m);
 });
 
 test('a video made with your own recording counts as a voice; a silent one does not', () => {
