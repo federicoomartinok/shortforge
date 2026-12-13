@@ -2,8 +2,7 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { probe } from '../../engine/ffmpeg.mjs';
-import { fingerprint } from '../../engine/fingerprint.mjs';
+import { fingerprint, probe } from './engine.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadLoudness } from './source.mjs';
 import { workItem } from './render.mjs';

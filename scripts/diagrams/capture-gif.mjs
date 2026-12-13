@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { ffmpegPipe } from '../../engine/ffmpeg.mjs';
+import { ffmpegPipe } from '../../cli/lib/engine.mjs';
 import { fileName, LANGUAGES, specs } from './build.mjs';
 
 const WIDTH = 800;
