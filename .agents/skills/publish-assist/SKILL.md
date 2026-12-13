@@ -87,8 +87,10 @@ decision. A public mistake cannot be undone.
    link or video id.
 7. **Log it.** Run `shortforge publish-log <id> --network <network> --state
    <submitted|scheduled|confirmed|failed|unknown> --url <link>` (use `--detail`
-   for an id when there is no link). `confirmed` only when you saw the video in
-   the content list. Never edit `actions.log` yourself; this command appends.
+   for an id when there is no link). On Instagram and Facebook add `--detail`
+   with the post's numeric id too, when the site shows it: exports use that
+   number, which the link may not carry. `confirmed` only when you saw the video
+   in the content list. Never edit `actions.log` yourself; this command appends.
 8. **Close** the tabs you opened and tell the human what is done and what is
    still theirs (for example, making a private upload public).
 
