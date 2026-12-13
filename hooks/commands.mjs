@@ -5,7 +5,7 @@ import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname } from 'node:path';
 import { LITERAL_DOLLAR, parse, Unreadable } from './parse.mjs';
-import { budget, canonical, globRegExp, holdsSecrets, isSecret, PROTECTED_NAME, REASONS, removalReason, SECRET_NAME, targets, unquoted, Unresolved, walk, writeReason } from './paths.mjs';
+import { budget, canonical, forgetTemporaries, globRegExp, holdsSecrets, isSecret, PROTECTED_NAME, REASONS, removalReason, SECRET_NAME, targets, temporaries, unquoted, Unresolved, walk, writeReason } from './paths.mjs';
 
 const REMOVE = /^(?:rm|del|erase|rmdir|rd|remove-item|ri|unlink|shred|rimraf)$/;
 const WINDOWS_STYLE = /^(?:del|erase|rmdir|rd|move|ren|rename|copy)$/;
@@ -1038,12 +1038,13 @@ function inspect(line, cwds, depth) {
 export function pathReason(line, cwd) {
   try {
     budget(8000);
-    inspect(line.replaceAll(LITERAL_DOLLAR, ''), [cwd], 0);
+    inspect(temporaries(line.replaceAll(LITERAL_DOLLAR, ''), cwd), [cwd], 0);
     return null;
   } catch (error) {
     if (error instanceof Blocked || error instanceof RangeError) return error.message;
     throw error;
   } finally {
     budget(Infinity);
+    forgetTemporaries();
   }
 }

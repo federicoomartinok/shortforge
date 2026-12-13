@@ -114,7 +114,7 @@ function shortforgeSends(program, args) {
 
 // The floor: plain patterns over the whole line. It does not depend on reading
 // the command right, so no parser change can loosen what it blocks.
-const SHELL_SEND = new RegExp(`${COMMAND}(?:node\\s+["']?[^\\s"';&|]*index\\.mjs["']?|["']?[^\\s"';&|]*shortforge(?:\\.cmd)?["']?)\\s+(?:publish|reply|send|(?:comments|replies)\\s+(?:send|reply|post|publish|delete|hide|approve))\\b`, 'i');
+const SHELL_SEND = new RegExp(`${COMMAND}(?:node\\s+["']?[^\\s"';&|]*index\\.mjs["']?|["']?[^\\s"';&|]*shortforge(?:\\.cmd)?["']?)\\s+(?:publish|reply|send|(?:comments|replies)\\s+(?:send|reply|post|publish|delete|hide|approve))(?![\\w-])`, 'i');
 const HTTP_CLIENT = new RegExp(`${COMMAND}(?:curl|wget|http|https|Invoke-RestMethod|Invoke-WebRequest|irm|iwr)(?:\\.exe)?\\s`, 'i');
 const SENDS = [
   // "-Method" ends in a d without being curl's data flag; its value is judged below.

@@ -1,5 +1,6 @@
 // Blocks commands that would play audio or video on the computer.
 import { ALLOW, block, runIfMain } from './lib.mjs';
+import { parse, Unreadable } from './parse.mjs';
 
 const PLAYERS = 'ffplay|vlc|cvlc|mpv|mplayer|afplay|aplay|paplay|mpg123|wmplayer';
 // A player only counts in command position, so searching for its name is fine.
@@ -16,6 +17,36 @@ const RULES = [
   /\bffmpeg(?:\.exe)?["']?\s[^;&|\n]*-f\s+(?:sdl2?|opengl|xv|caca|audiotoolbox|alsa|pulse|oss)\b/i,
 ];
 
+// Naming a media file as the command opens it in the default player.
+const MEDIA_FILE = new RegExp(`${MEDIA}$`, 'i');
+// Words that run whatever follows them.
+const PREFIX = /^(?:sudo|nohup|exec|call|env|time|then|do|else|if|while|!|\.|-exec)$/;
+// A line ending in " \" or " `" goes on in bash or PowerShell.
+const CONTINUED = /[ \t][`\\]\r?\n/g;
+// The items of a PowerShell array are data, one per line or not.
+const QUOTED_LIST = /@\(\s*(?:(["'])[^"'\n]*\1[\s,]*)+\)/g;
+
+function program(words) {
+  let i = 0;
+  while (PREFIX.test(words[i] ?? '') || /^[A-Za-z_]\w*=/.test(words[i] ?? '')) i += 1;
+  const word = words[i] ?? '';
+  // "$video = 'a.mp4'" assigns; it opens nothing.
+  return /^\$[\w:]+\+?=/.test(word) || /^\+?=$/.test(words[i + 1] ?? '') ? '' : word;
+}
+
+// Read as bash, or as PowerShell when bash cannot read it.
+function opensFile(line) {
+  const text = line.replace(CONTINUED, ' ').replace(QUOTED_LIST, '@()');
+  for (const powershell of [false, true]) {
+    try {
+      return parse(text, powershell).segments.some((words) => MEDIA_FILE.test(program(words)));
+    } catch (error) {
+      if (!(error instanceof Unreadable)) throw error;
+    }
+  }
+  return false;
+}
+
 // What a shell is handed with -c, /c or -Command is a command line of its own.
 const INNER = /(?:^|\s)(?:-[A-Za-z]*c|-command|\/[ck])\s+(?:(["'])([\s\S]*?)\1|([^\n]*))/gi;
 // Only these direct invocations use -c for data. Keep unknown launchers conservative.
@@ -30,7 +61,7 @@ function lines(command) {
 }
 
 export function check({ event, command = '' }) {
-  if (event === 'pre-shell' && lines(command).some((line) => RULES.some((re) => re.test(line)))) {
+  if (event === 'pre-shell' && lines(command).some((line) => RULES.some((re) => re.test(line)) || opensFile(line))) {
     return block('Playing audio or video on this computer is not allowed. Inspect the file with ffprobe or a contact sheet.');
   }
   return ALLOW;
