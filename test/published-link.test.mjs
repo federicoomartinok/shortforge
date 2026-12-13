@@ -62,6 +62,10 @@ test('every link form of each network, or the id given as detail', async () => {
     ['tiktok', { url: 'https://www.tiktok.com/@channel/video/7300000000000000001' }, '7300000000000000001'],
     ['instagram', { url: 'https://www.instagram.com/reel/CxY_12-ab/' }, 'CxY_12-ab'],
     ['facebook', { url: 'https://www.facebook.com/reel/1234567890123' }, '1234567890123'],
+    // A video scheduled from the browser may never get a "confirmed" line.
+    ['youtube', { state: 'scheduled', url: 'https://youtu.be/AbC123_xy-9' }, 'AbC123_xy-9'],
+    // Where the export's number is not in the link, both are logged.
+    ['instagram', { url: 'https://www.instagram.com/reel/CxY_12-ab/', detail: '17900000000000001' }, '17900000000000001'],
   ]) {
     const root = project('rain');
     log(root, 'rain', network, fields);

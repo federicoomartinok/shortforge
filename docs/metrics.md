@@ -37,8 +37,9 @@ interface language need their headers renamed. Rename what does not match.
 - A row finds its video by `work id`, then the uploaded video id, then an exact
   title. The video id comes from `publication.json` (API publishing) or from what
   `publish-log` noted after publishing from the browser: the id in the `--url`
-  link, or a `--detail` that is just the id. Instagram links carry a short code,
-  not the number its exports use, so give that number with `--detail`. For an
+  link, or a `--detail` that is just the id. Instagram and Facebook exports may
+  use a number their links do not carry (Instagram links carry a short code; no
+  real Meta export was checked), so give that number with `--detail`. For an
   export of one video, `--id <id>` says which. Rows that match nothing are listed
   and left out.
 - A figure that is missing stays missing; it is never written as zero. A row
