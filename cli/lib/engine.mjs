@@ -1,0 +1,8 @@
+// The one way into engine/: the CLI and the scripts import from here, so what
+// ShortForge asks of the engine is listed in one place.
+export { MIN_TEXT } from '../../engine/draw.mjs';
+export { RATE, SILENCE_LUFS, TARGET_LUFS, writePcm, writeWav } from '../../engine/audio.mjs';
+export { binary, encoders, ffmpeg, ffmpegPipe, probe, shortcomings, version } from '../../engine/ffmpeg.mjs';
+export { fingerprint } from '../../engine/fingerprint.mjs';
+export { DEFAULT_LAYERS, joined, undrawable } from '../../engine/glyphs.mjs';
+export { inside, render } from '../../engine/index.mjs';

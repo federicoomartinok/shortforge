@@ -2,11 +2,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { SILENCE_LUFS } from '../../engine/audio.mjs';
-import { binary, probe } from '../../engine/ffmpeg.mjs';
-import { fingerprint } from '../../engine/fingerprint.mjs';
-import { MIN_TEXT } from '../../engine/draw.mjs';
-import { inside } from '../../engine/index.mjs';
+import { binary, fingerprint, inside, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadLoudness } from './source.mjs';
 
