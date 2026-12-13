@@ -26,7 +26,7 @@ export function swapIn(workDir, stage, rename = renameSync) {
     done.push([from, to]);
   };
   try {
-    for (const path of ['qa-input', ...OUTPUTS.filter((p) => p !== 'out/audio')]) {
+    for (const path of ['qa-input', ...OUTPUTS]) {
       if (existsSync(join(workDir, path))) move(join(workDir, path), join(stage, 'old', path));
       if (existsSync(join(stage, path))) move(join(stage, path), join(workDir, path));
     }
