@@ -31,6 +31,10 @@ test('accents, ñ and opening marks are drawn', () => {
 });
 
 test('a character without a drawing fails, naming its scene, in every text shown', () => {
+  // The example draws no footnote or heading: give s2 the layers for them.
+  const all = JSON.parse(plan);
+  all.scenes[1].layers.push({ type: 'note' }, { type: 'label' });
+  writeFileSync(join(item, 'render-plan.json'), JSON.stringify(all));
   for (const field of ['narration', 'onScreen', 'note', 'label']) {
     const [error, ...others] = drawing(check({ [field]: 'Despegue 🚀 ya' }));
     assert.match(error ?? '', new RegExp(`scene s2: the font has no drawing for "🚀" \\(U\\+1F680\\) in ${field}`), field);
@@ -38,6 +42,7 @@ test('a character without a drawing fails, naming its scene, in every text shown
   }
   // Marks that only change how a neighbour looks need no drawing of their own.
   assert.deepEqual(drawing(check({ narration: 'Sí ©️ claro\u200d.' })), []);
+  writeFileSync(join(item, 'render-plan.json'), plan);
 });
 
 test('a text whose layer the plan leaves out is not shown, so it is not judged', () => {
