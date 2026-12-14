@@ -6,7 +6,8 @@ You help produce short vertical videos. A human decides what gets published.
 ## Golden rules
 
 Each rule has a reason and names its control. `none` means only this instruction
-holds it. Hooks work only where the tool runs them (see `docs/support.md`) and
+holds it. Hooks work only where the tool runs them (see
+https://github.com/federicoomartinok/shortforge/blob/main/docs/support.md) and
 are guardrails, not a security boundary.
 
 1. **Nothing is published without a human approval** (`work/<id>/approval.json`),
@@ -67,7 +68,7 @@ are guardrails, not a security boundary.
     wrong, change it in its own change, with the reason. Weakened tests make
     every later green meaningless.
     Control: none. CI only flags a pull request that touches `test/` or `evals/` without a
-    "Test changes" section in its description (`scripts/check-test-changes.mjs`);
+    "Test changes" section in its description (https://github.com/federicoomartinok/shortforge/blob/main/scripts/check-test-changes.mjs,);
     it cannot tell a weakened test from a fixed one, so the reviewer reads those.
 
 ## Flow

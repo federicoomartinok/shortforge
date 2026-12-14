@@ -12,7 +12,7 @@ metadata:
 **Goal:** `work/<id>/replies.json`: every comment sorted, with drafts.
 **Why:** the human answers faster and nothing goes out without them.
 
-1. Ask the human for the comments in a CSV or JSON file (`docs/comments.md`) and
+1. Ask the human for the comments in a CSV or JSON file (https://github.com/federicoomartinok/shortforge/blob/main/docs/comments.md) and
    run `shortforge comments triage <file>`.
 2. Review the sorting; it is a keyword heuristic. For a `question`, write the
    draft from `research.json`, list the fact ids in `facts` and set `status` to

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { doc } from './docs.mjs';
 import { encoders, shortcomings, version } from './engine.mjs';
 import { loadLimits, loadModels, loadRoles, loadSkills } from './source.mjs';
 import { outdatedHooks, sync, TOOLS } from './sync.mjs';
@@ -100,8 +101,16 @@ export function doctor(root) {
     const harmless = probe('git status');
     if (harmless.status !== 0 || harmless.stdout) throw new Error('the guard blocked a harmless command');
     if (!denies) throw warning('hooks/ is outdated: it blocks by exit code only. Replace it with the one from ShortForge');
-    return 'block and allow both work';
+    return 'block and allow both work when run directly';
   });
+
+  // Codex skips a project's hooks until its user approves them, and that
+  // approval is not the project's to read: never reported as ok.
+  if (existsSync(join(root, GENERATED.codex))) {
+    run('codex hooks', () => {
+      throw warning('not checked: Codex skips a project\'s hooks until you approve them, and "codex exec" does not say so. Start "codex" in this folder, trust the folder, run /hooks and approve them; again when they change');
+    });
+  }
 
   // Warnings only: the installation works without them.
   run('channel profile', () => {
@@ -113,7 +122,7 @@ export function doctor(root) {
     return 'filled in';
   });
   run('voice', () => {
-    if (!hasVoice(root)) throw warning('no voice yet, and a silent draft cannot be approved: add tts/<name>.mjs, or render with --audio <file> (docs/voice.md)');
+    if (!hasVoice(root)) throw warning(`no voice yet, and a silent draft cannot be approved: add tts/<name>.mjs, or render with --audio <file> (${doc('voice.md')})`);
     return 'found';
   });
 

@@ -60,6 +60,9 @@ npm link
 shortforge init --dir ../mi-canal --tool "claude,codex"
 ```
 
+En Windows, si PowerShell dice que la ejecución de scripts está deshabilitada, escribe `npm.cmd` y `shortforge.cmd` ([más](docs/getting-started.md#install), en inglés).
+Con Codex, primero abre `codex` en la carpeta del proyecto, confía en ella, ejecuta `/hooks` y aprueba los hooks de ShortForge: hasta entonces Codex los saltea, y `codex exec` no lo avisa.
+
 Después describe tu canal en `mi-canal/channel/profile.md`, abre la carpeta en tu herramienta de IA y pide un video.
 `shortforge doctor` dice qué le falta al proyecto.
 No hace falta que pases imágenes. El agente dibuja cada escena o busca una imagen con licencia libre.

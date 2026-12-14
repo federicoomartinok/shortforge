@@ -7,6 +7,7 @@ import { LEVELS, PROVIDERS, socialProvider } from '../../providers/social/index.
 import { authorize } from '../../providers/social/oauth.mjs';
 import { tokenStore } from '../../providers/social/store.mjs';
 import { logAction } from './actions.mjs';
+import { doc } from './docs.mjs';
 import { withLock } from './lock.mjs';
 
 async function askAtTerminal(question, { hidden = false } = {}) {
@@ -63,7 +64,7 @@ export async function connect(root, network, {
 
   const prefix = `SHORTFORGE_${network.toUpperCase()}_CLIENT`;
   const clientId = env[`${prefix}_ID`]?.trim() || await ask(`Client ID of your ${network} app: `);
-  if (!clientId) throw new Error('a client ID is needed: create your own app on the network (see docs/connectors/README.md)');
+  if (!clientId) throw new Error(`a client ID is needed: create your own app on the network (see ${doc('connectors/README.md')})`);
   let clientSecret;
   if (provider.clientSecret === 'required') {
     clientSecret = env[`${prefix}_SECRET`]?.trim() || await ask(`Client secret of your ${network} app (hidden): `, { hidden: true });

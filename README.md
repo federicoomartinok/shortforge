@@ -59,6 +59,9 @@ npm link
 shortforge init --dir ../my-channel --tool "claude,codex"
 ```
 
+On Windows, if PowerShell says running scripts is disabled, type `npm.cmd` and `shortforge.cmd` ([more](docs/getting-started.md#install)).
+With Codex, first start `codex` in the project folder, trust it, run `/hooks` and trust the ShortForge hooks: until then Codex skips them, and `codex exec` does not say so.
+
 Then describe your channel in `my-channel/channel/profile.md`, open the folder in your AI tool and ask for a video.
 `shortforge doctor` says what the project still needs.
 You don't need to provide images. The agent draws each scene or finds a freely licensed image.
