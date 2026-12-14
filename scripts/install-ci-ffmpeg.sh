@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 set -eu
 
-# Retry transient transfers in apt, then allow one fresh index update if
-# the transaction fails. Keep signature checks and the final exit status.
+# Run timeout as root so it can signal apt and its children. Bound the
+# entire update + install attempt, even if a mirror never returns an error.
 install_ffmpeg() {
-  sudo apt-get -o Acquire::Retries=3 update &&
-    sudo apt-get -o Acquire::Retries=3 install -y ffmpeg
+  sudo timeout --kill-after=10s 120s bash -c '
+    apt-get -o Acquire::Retries=3 update &&
+      apt-get -o Acquire::Retries=3 install -y ffmpeg
+  '
 }
 
-install_ffmpeg || install_ffmpeg
+install_ffmpeg || {
+  echo "FFmpeg installation failed (status $?), retrying once" >&2
+  install_ffmpeg
+}
