@@ -10,11 +10,11 @@ permissions:
 # updating the branch rule too.
 jobs:
   tests-parts:
-    name: tests (${{ matrix.part }}/3)
+    name: tests (${{ matrix.part }}/2)
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -27,7 +27,12 @@ jobs:
       # FFmpeg is not bundled.
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci --ignore-scripts
-      - run: npm test -- --test-shard=${{ matrix.part }}/3
+      - name: Run a nonempty test shard
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test -- --test-reporter=tap --test-shard=${{ matrix.part }}/2 | tee "$RUNNER_TEMP/results.tap"
+          grep -Eq '^# pass [1-9][0-9]*[[:space:]]*$' "$RUNNER_TEMP/results.tap"
       - run: npm run check
         if: matrix.part == 1
       - name: README diagrams match their specs
@@ -36,11 +41,11 @@ jobs:
 
   # The tool is used on Windows.
   tests-windows-parts:
-    name: tests-windows (${{ matrix.part }}/3)
+    name: tests-windows (${{ matrix.part }}/2)
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -69,7 +74,12 @@ jobs:
           "$bin/ffmpeg.exe" -hide_banner -version
           cygpath -w "$bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
-      - run: npm test -- --test-shard=${{ matrix.part }}/3
+      - name: Run a nonempty test shard
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test -- --test-reporter=tap --test-shard=${{ matrix.part }}/2 | tee "$RUNNER_TEMP/results.tap"
+          grep -Eq '^# pass [1-9][0-9]*[[:space:]]*$' "$RUNNER_TEMP/results.tap"
 
   tests:
     name: tests
