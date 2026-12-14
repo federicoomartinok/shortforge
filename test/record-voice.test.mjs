@@ -51,10 +51,10 @@ test(`the commands as written render an .m4a recording and approve it, not the s
     return spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { cwd: home, encoding: 'utf8', env });
   };
 
-  // Four bursts of voice-like sound with a second of quiet between them, as a phone saves it.
+  // Four bursts of voice-like sound with half a second of quiet between them, as a phone saves it.
   const rate = 48000;
-  const spoken = [[0, 4], [5, 7], [8, 10], [11, 13]];
-  const samples = Float32Array.from({ length: rate * 13 }, (_, i) => {
+  const spoken = [[0, 2], [2.5, 3.5], [4, 5], [5.5, 6.5]];
+  const samples = Float32Array.from({ length: rate * spoken.at(-1)[1] }, (_, i) => {
     const time = i / rate;
     return spoken.some(([start, end]) => time >= start && time < end) ? 0.3 * Math.sin(2 * Math.PI * 220 * time) : 0;
   });
