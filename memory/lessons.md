@@ -13,3 +13,4 @@
 2026-12-13 — A render with another voice that failed left the old video ready to approve, and clearing up could delete a running render. Test what is left after each step that can fail. Review 2027-03-13.
 2026-12-13 — The guard allowed two deletes as temporary that reach further: an empty $TEMP in a PowerShell started from bash, and a link into the project inside a temporary folder. Judge a delete by where the shell that runs it can reach. Review 2027-03-13.
 2026-12-14 — The guard took the folder a command ran in for the project, so from a clone in the temporary folder the real one did not count. Do not let where a command stands decide what it may reach. Review 2027-03-14.
+2026-12-14 — Videos were converted to YUV with BT.601 and left unmarked, so HD players showed other colors than the ones drawn, and no test looked at a pixel of the MP4. Test the file as its reader reads it. Review 2027-03-14.

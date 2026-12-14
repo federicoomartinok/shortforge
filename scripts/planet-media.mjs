@@ -30,7 +30,7 @@ copyFileSync(mp4, join(assets, 'planet-short.mp4'));
 // Eight seconds: the first fact and the arrival of the second.
 ffmpeg([
   '-y', '-t', '8', '-i', mp4,
-  '-vf', 'fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
+  '-vf', 'fps=12,scale=480:-1:flags=lanczos:in_color_matrix=bt709:in_range=tv,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
   '-loop', '0', join(assets, 'planet-short.gif'),
 ]);
 for (const name of ['planet-short.mp4', 'planet-short.gif']) {
