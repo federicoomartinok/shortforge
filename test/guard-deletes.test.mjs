@@ -55,7 +55,7 @@ test('from Bash, a variable without "env:" is empty to the PowerShell it starts'
     "echo 'Remove-Item -Recurse $TEMP/made' | powershell -c -", "timeout 5 powershell.exe -c 'Remove-Item ${TEMP}/x.txt'",
   ]);
   expect('allow', [
-    "powershell -c 'Remove-Item $env:TEMP\\x.txt'", 'rm "$TMPDIR/x.txt"', "bash -c 'rm -rf $TMPDIR/made'", 'powershell -c "Remove-Item made-here.txt"; rm "$TEMP/x.txt"',
+    "powershell -c 'Remove-Item $env:TEMP\\x.txt'", 'powershell -c "Remove-Item -Recurse $TEMP/made"', 'pwsh -c "rm -r $TEMP/made"', 'rm "$TMPDIR/x.txt"', "bash -c 'rm -rf $TMPDIR/made'", 'powershell -c "Remove-Item made-here.txt"; rm "$TEMP/x.txt"',
   ]);
 });
 
@@ -67,6 +67,25 @@ test('a temporary folder with a link into the project is not deleted', () => {
   // From a folder inside the project, and for a folder outside the temporary one.
   expect('block', ['rm -rf "$TMPDIR/part"'], 'Bash', join(root, 'channel'));
   expect('block', [`rm -rf "${slashed(base, 'outside')}"`]);
+});
+
+test('naming the link, what is in it, or a folder that holds it is refused too', () => {
+  for (const [path, tool] of [['part/*', 'PowerShell'], ['part/src', 'PowerShell'], ['part/src', 'Bash'], ['part/src/keep.js', 'Bash'], ['part/s*', 'Bash'], ['whole/deep/project/src', 'Bash']]) {
+    const command = tool === 'Bash' ? `rm -rf "${slashed(temp)}/${path}"` : `Remove-Item -Recurse -Force "${slashed(temp)}/${path}"`;
+    assert.equal(decide(command, tool), 'block', command);
+  }
+});
+
+test('a link to a folder that in turn links into the project is refused', () => {
+  link(root, base, 'second', 'project');
+  link(join(base, 'second'), temp, 'chain', 'second');
+  expect('block', ['rm -rf "$TMPDIR/chain"', `rm -rf "${slashed(temp, 'chain')}"`]);
+});
+
+test('a project reached through a link is still an ordinary project', () => {
+  folder(root, 'build');
+  symlinkSync(root, join(base, 'alias'), 'junction');
+  expect('allow', ['rm -rf build', `rm -rf "${slashed(base, 'alias', 'build')}"`], 'Bash', join(base, 'alias'));
 });
 
 test('a "work" folder at home does not make everything under home the project', () => {
