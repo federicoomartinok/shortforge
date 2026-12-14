@@ -39,6 +39,7 @@ export const REASONS = {
   item: 'This is, holds or sits inside a work item with output, an approval, the publishing policy or an action log. Leave it to the human, or name only files outside it.',
   link: 'This goes through a link whose target cannot be resolved.',
   large: 'This folder is too big to check for protected files. Name the files or a smaller folder.',
+  reaches: 'This folder holds a link into the project, and deleting it may follow the link. Leave it to the human.',
 };
 
 /** The real, comparable form of an absolute path: links followed, "/" only. */
@@ -142,6 +143,65 @@ export function* walk(folder, seen = { count: 0 }) {
 
 const guards = (path) => APPROVAL.test(path) || POLICY.test(path) || LOG.test(path) || LOCK.test(path) || GENERATED.test(path);
 
+// The project the command runs in: the nearest folder up that looks like one.
+// Never the home folder or above, which would take the temporary folder in.
+let project = null;
+// The command's folder as it was written, links and all.
+let written = '';
+const projectOf = (cwd) => {
+  const start = canonical(cwd);
+  const home = canonical(homedir());
+  for (let dir = start; dir !== dirname(dir) && !within(home, dir); dir = dirname(dir).replaceAll('\\', '/')) {
+    if (['.git', 'channel', 'work'].some((name) => existsSync(`${dir}/${name}`))) return dir;
+  }
+  return start;
+};
+
+// In the project, or holding it.
+const reaches = (target) => within(target, project) || within(project, target);
+
+// The named path, or a folder on the way to it, is a link from outside the
+// project, and what it names ends up in it. A link the command's own folder is
+// spelled through is how the project is reached, not a way into it.
+function throughLink(path) {
+  if (!reaches(canonical(path))) return false;
+  for (let head = resolve(path); head !== dirname(head); head = dirname(head)) {
+    let link = false;
+    try {
+      link = lstatSync(head).isSymbolicLink();
+    } catch {
+      // Not there (a part of the name, or a wildcard): look further up.
+    }
+    if (!link || !isFolder(head) || within(written, spelled(head))) continue;
+    if (!within(`${canonical(dirname(head))}/${basename(head)}`, project)) return true;
+  }
+  return false;
+}
+
+// Windows PowerShell may delete through a link. Only for a folder outside the
+// project: inside it, links into it are ordinary. Every folder is looked into,
+// node_modules too, and so is what a link leads to.
+function reachesProject(folder, seen = { count: 0, followed: new Set() }) {
+  let entries;
+  try {
+    entries = readdirSync(folder, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  return entries.some((entry) => {
+    if ((seen.count += 1) > LIMIT) throw new RangeError(REASONS.large);
+    onTime();
+    const path = `${folder.replace(/\/$/, '')}/${entry.name}`;
+    if (entry.isDirectory()) return reachesProject(path, seen);
+    if (!entry.isSymbolicLink() || !isFolder(path)) return false;
+    const target = canonical(path);
+    if (reaches(target)) return true;
+    if (seen.followed.has(target)) return false;
+    seen.followed.add(target);
+    return reachesProject(target, seen);
+  });
+}
+
 /** Why this path may not be deleted, moved or renamed: it is, holds or is inside a protected one. */
 export function removalReason(path) {
   const all = forms(path);
@@ -154,6 +214,7 @@ export function removalReason(path) {
   const folders = all.filter((full) => isFolder(full) && !/\/node_modules$/i.test(full));
   try {
     for (const folder of folders) for (const [child] of walk(folder)) if (guards(child)) return REASONS.item;
+    if (project && (throughLink(path) || all.some((full) => isFolder(full) && !within(full, project) && reachesProject(full)))) return REASONS.reaches;
   } catch (error) {
     if (error instanceof RangeError) return error.message;
     throw error;
@@ -201,14 +262,16 @@ export function temporaries(line, cwd, shell) {
   temporary = new Map();
   // On Windows a shell that does not say it is bash may be PowerShell.
   bashNames = shell === 'bash' || (!WINDOWS && shell !== 'powershell');
+  project = projectOf(cwd);
+  written = spelled(cwd);
   if (SOURCES.test(line) || ![...line.matchAll(TEMP_MENTION)].every((mention) => onlyRead(line, mention))) return line;
-  const project = canonical(cwd);
+  const here = canonical(cwd);
   const home = canonical(homedir());
   for (const name of TEMP_NAMES.split('|')) {
     const value = process.env[name];
     if (!value || !(WINDOWS ? /^[a-z]:[\\/]/i : /^\//).test(value)) continue;
     const folder = canonical(value);
-    if (dirname(folder) === folder || within(home, folder) || within(project, folder) || within(folder, project)) continue;
+    if (dirname(folder) === folder || within(home, folder) || within(here, folder) || within(folder, here)) continue;
     temporary.set(name, value.replaceAll('\\', '/'));
   }
   return line.replace(TEMP_PATH, (match, variable, rest) => variable + rest.replaceAll('\\', '/'));
@@ -216,6 +279,21 @@ export function temporaries(line, cwd, shell) {
 
 export function forgetTemporaries() {
   temporary = new Map();
+  project = null;
+}
+
+/**
+ * Reads what a PowerShell will run. There "$TEMP" without "env:" is empty, unless
+ * the shell that starts it filled it in first.
+ */
+export function inPowerShell(read) {
+  const bash = bashNames;
+  bashNames = false;
+  try {
+    return read();
+  } finally {
+    bashNames = bash;
+  }
 }
 
 const VARIABLE = /\$[A-Za-z_{(@*#?!0-9]|%[A-Za-z_]\w*%/;
