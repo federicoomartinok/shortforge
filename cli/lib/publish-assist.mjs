@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { logAction, readActions } from './actions.mjs';
 import { checkWork } from './check.mjs';
+import { UNFINISHED } from './check-render.mjs';
 import { sha1, sha256 } from './hash.mjs';
 import { loadPlatform, FOR } from './platforms.mjs';
 import { workItem } from './render.mjs';
@@ -57,7 +58,9 @@ export function hashtags(tags = []) {
 
 // What the logs already say about this video on this network, under any item.
 function earlierOn(projectDir, network, videoSha256) {
-  const lines = readActions(projectDir).filter((line) => line.network === network && line.videoSha256 === videoSha256);
+  // Uploads only: a reply to a comment says nothing about where the video is.
+  const lines = readActions(projectDir).filter((line) => ['publish', 'browser-publish'].includes(line.action)
+    && line.network === network && line.videoSha256 === videoSha256);
   let found = lines.filter((line) => ['scheduled', 'confirmed'].includes(line.state));
   // With neither, an upload whose end is not known may still be there. A failed
   // one is not.
@@ -73,7 +76,7 @@ function earlierOn(projectDir, network, videoSha256) {
  * Verifies the approval, then returns what to copy for one network. Throws,
  * saying why, when anything does not match.
  */
-export function publishPacket(projectDir, id, network, { env = process.env, check = checkWork } = {}) {
+export function publishPacket(projectDir, id, network, { env = process.env, check = checkWork, done = false } = {}) {
   if (!NETWORKS.includes(network)) throw new Error(`--assist needs one of: ${NETWORKS.join(', ')}`);
   const dir = workItem(projectDir, id);
   const validators = loadValidators();
@@ -121,7 +124,8 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
   if (!qa || !validators['qa-report'](qa) || qa.id !== id) throw new Error(`no valid blind QA: work/${id}/qa-report.json is missing or invalid (run "shortforge qa-prep ${id}")`);
   if (qa.videoSha256 !== approval.videoSha256) throw new Error('the blind QA is of another video than the approved one (stale): run "shortforge qa-prep" and blind QA again');
   if (qa.verdict !== 'pass' || qa.checks.some((c) => c.blocking && c.answer === 'no')) throw new Error('blind QA of the approved video did not pass: see its qa-report.json');
-  const problems = check(projectDir, { env, id }).errors.filter((error) => error.startsWith(`work/${id}/`));
+  // "done" logs what was already uploaded, which a later render does not change.
+  const problems = check(projectDir, { env, id }).errors.filter((error) => error.startsWith(`work/${id}/`) && !(done && error.includes(UNFINISHED)));
   if (problems.length) throw new Error(`"shortforge check" fails for this item, fix these first:\n${problems.join('\n')}`);
   const post = plan.posts.find((p) => p.platform === network);
   if (!post) throw new Error(`publish-plan.json has no ${network} post`);
@@ -198,7 +202,7 @@ export function formatPacket(p) {
 export function logAssist(projectDir, id, network, { state, url, detail, env = process.env, check, now = new Date() } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state needs one of: ${STATES.join(', ')}`);
   if (['scheduled', 'confirmed'].includes(state) && !url && !detail) throw new Error(`--state ${state} needs --url <link> or --detail <the video id shown on the network>`);
-  const packet = publishPacket(projectDir, id, network, { env, check });
+  const packet = publishPacket(projectDir, id, network, { env, check, done: true });
   logAction(projectDir, {
     who: 'assist:browser', action: 'browser-publish', network, id, state, result: state,
     url, detail, videoSha256: packet.video.sha256,

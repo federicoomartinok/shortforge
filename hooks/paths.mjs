@@ -2,6 +2,7 @@
 import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { LITERAL_DOLLAR } from './parse.mjs';
 
 const WINDOWS = process.platform === 'win32';
@@ -143,11 +144,8 @@ export function* walk(folder, seen = { count: 0 }) {
 
 const guards = (path) => APPROVAL.test(path) || POLICY.test(path) || LOG.test(path) || LOCK.test(path) || GENERATED.test(path);
 
-// The project the command runs in: the nearest folder up that looks like one.
-// Never the home folder or above, which would take the temporary folder in.
-let project = null;
-// The command's folder as it was written, links and all.
-let written = '';
+// The nearest folder up that looks like a project. Never the home folder or
+// above, which would take the temporary folder in.
 const projectOf = (cwd) => {
   const start = canonical(cwd);
   const home = canonical(homedir());
@@ -157,14 +155,31 @@ const projectOf = (cwd) => {
   return start;
 };
 
-// In the project, or holding it.
-const reaches = (target) => within(target, project) || within(project, target);
+// The projects a delete must not reach through a link: the one the command runs
+// in, the one CLAUDE_PROJECT_DIR names, and the one these hooks are installed in.
+// The last two keep counting after a "cd" into a clone; Codex may set no such
+// variable, and there the hooks' own project is what is left.
+const INSTALLED = fileURLToPath(new URL('..', import.meta.url));
+let projects = [];
+// The same folders as they were written, links and all.
+let written = [];
+function findProjects(cwd) {
+  const home = canonical(homedir());
+  const named = [process.env.CLAUDE_PROJECT_DIR, INSTALLED].filter(Boolean);
+  written = [cwd, ...named].map(spelled);
+  projects = [...new Set([projectOf(cwd), ...named.map(canonical).filter((dir) => !within(home, dir))])];
+}
 
-// The named path, or a folder on the way to it, is a link from outside the
-// project, and what it names ends up in it. A link the command's own folder is
-// spelled through is how the project is reached, not a way into it.
+// In one of these projects, or holding it.
+const reaches = (target, among) => among.some((project) => within(target, project) || within(project, target));
+
+// The named path, or a folder on the way to it, is a link from outside a
+// project, and what it names ends up in it. A link that the command's folder or
+// a project is spelled through is how it is reached, not a way into it.
 function throughLink(path) {
-  if (!reaches(canonical(path))) return false;
+  const end = canonical(path);
+  const reached = projects.filter((project) => reaches(end, [project]));
+  if (!reached.length) return false;
   for (let head = resolve(path); head !== dirname(head); head = dirname(head)) {
     let link = false;
     try {
@@ -172,16 +187,17 @@ function throughLink(path) {
     } catch {
       // Not there (a part of the name, or a wildcard): look further up.
     }
-    if (!link || !isFolder(head) || within(written, spelled(head))) continue;
-    if (!within(`${canonical(dirname(head))}/${basename(head)}`, project)) return true;
+    if (!link || !isFolder(head) || written.some((folder) => within(folder, spelled(head)))) continue;
+    const at = `${canonical(dirname(head))}/${basename(head)}`;
+    if (reached.some((project) => !within(at, project))) return true;
   }
   return false;
 }
 
-// Windows PowerShell may delete through a link. Only for a folder outside the
-// project: inside it, links into it are ordinary. Every folder is looked into,
+// Windows PowerShell may delete through a link. Only for the projects a folder is
+// outside of: inside one, links into it are ordinary. Every folder is looked into,
 // node_modules too, and so is what a link leads to.
-function reachesProject(folder, seen = { count: 0, followed: new Set() }) {
+function reachesProject(folder, among, seen = { count: 0, followed: new Set() }) {
   let entries;
   try {
     entries = readdirSync(folder, { withFileTypes: true });
@@ -192,13 +208,13 @@ function reachesProject(folder, seen = { count: 0, followed: new Set() }) {
     if ((seen.count += 1) > LIMIT) throw new RangeError(REASONS.large);
     onTime();
     const path = `${folder.replace(/\/$/, '')}/${entry.name}`;
-    if (entry.isDirectory()) return reachesProject(path, seen);
+    if (entry.isDirectory()) return reachesProject(path, among, seen);
     if (!entry.isSymbolicLink() || !isFolder(path)) return false;
     const target = canonical(path);
-    if (reaches(target)) return true;
+    if (reaches(target, among)) return true;
     if (seen.followed.has(target)) return false;
     seen.followed.add(target);
-    return reachesProject(target, seen);
+    return reachesProject(target, among, seen);
   });
 }
 
@@ -214,7 +230,11 @@ export function removalReason(path) {
   const folders = all.filter((full) => isFolder(full) && !/\/node_modules$/i.test(full));
   try {
     for (const folder of folders) for (const [child] of walk(folder)) if (guards(child)) return REASONS.item;
-    if (project && (throughLink(path) || all.some((full) => isFolder(full) && !within(full, project) && reachesProject(full)))) return REASONS.reaches;
+    const linked = (full) => {
+      const outside = projects.filter((project) => !within(full, project));
+      return outside.length > 0 && isFolder(full) && reachesProject(full, outside);
+    };
+    if (throughLink(path) || all.some(linked)) return REASONS.reaches;
   } catch (error) {
     if (error instanceof RangeError) return error.message;
     throw error;
@@ -262,8 +282,7 @@ export function temporaries(line, cwd, shell) {
   temporary = new Map();
   // On Windows a shell that does not say it is bash may be PowerShell.
   bashNames = shell === 'bash' || (!WINDOWS && shell !== 'powershell');
-  project = projectOf(cwd);
-  written = spelled(cwd);
+  findProjects(cwd);
   if (SOURCES.test(line) || ![...line.matchAll(TEMP_MENTION)].every((mention) => onlyRead(line, mention))) return line;
   const here = canonical(cwd);
   const home = canonical(homedir());
@@ -271,7 +290,7 @@ export function temporaries(line, cwd, shell) {
     const value = process.env[name];
     if (!value || !(WINDOWS ? /^[a-z]:[\\/]/i : /^\//).test(value)) continue;
     const folder = canonical(value);
-    if (dirname(folder) === folder || within(home, folder) || within(here, folder) || within(folder, here)) continue;
+    if (dirname(folder) === folder || within(home, folder) || [here, ...projects].some((dir) => within(dir, folder) || within(folder, dir))) continue;
     temporary.set(name, value.replaceAll('\\', '/'));
   }
   return line.replace(TEMP_PATH, (match, variable, rest) => variable + rest.replaceAll('\\', '/'));
@@ -279,7 +298,8 @@ export function temporaries(line, cwd, shell) {
 
 export function forgetTemporaries() {
   temporary = new Map();
-  project = null;
+  projects = [];
+  written = [];
 }
 
 /**

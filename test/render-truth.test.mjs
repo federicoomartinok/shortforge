@@ -12,8 +12,9 @@ import { logAction } from '../cli/lib/actions.mjs';
 import { approve } from '../cli/lib/approve.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
 import { writeWav } from '../cli/lib/engine.mjs';
-import { formatPacket, publishPacket } from '../cli/lib/publish-assist.mjs';
+import { formatPacket, logAssist, publishPacket } from '../cli/lib/publish-assist.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
+import { sendReplies } from '../cli/lib/reply.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
 
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
@@ -84,6 +85,18 @@ test('a failed render with another --tts or --voice leaves nothing to approve or
   await approvedRender({ tts: 'say' });
   await assert.rejects(renderItem(project, 'venus-day', { voice: 'lost' }), /no such voice/);
   assertRefused();
+  await approvedRender({ tts: 'say' });
+});
+
+test('what was already uploaded can still be logged and answered after a failed render', async () => {
+  await approvedRender({ tts: 'say' });
+  await assert.rejects(renderItem(project, 'venus-day', { tts: 'down' }), /service down/);
+  assertRefused();
+  logAssist(project, 'venus-day', 'youtube', { state: 'confirmed', detail: 'video id abc', env: {} });
+  // Replies stop at the next thing they need, not at the unfinished render.
+  await assert.rejects(sendReplies(project, 'venus-day', { network: 'youtube', env: { SHORTFORGE_HOME: temp() } }), /replies\.json is missing or not valid/);
+  rmSync(join(item, 'actions.log'));
+  rmSync(join(project, 'memory', 'actions.log'));
   await approvedRender({ tts: 'say' });
 });
 
@@ -172,5 +185,13 @@ for (const state of ['submitted', 'unknown']) {
     const first = () => formatPacket(publishPacket(root, 'demo', 'youtube', { env: {}, check: () => ({ errors: [] }) })).split('\n')[0];
     logAction(root, { who: 'assist:browser', action: 'browser-publish', network: 'youtube', id: 'demo', videoSha256: hash('sha256', video), state });
     assert.match(first(), new RegExp(`^WARNING: an upload of this video to youtube was logged as ${state}`));
+    // A comment reply is not an upload: it neither raises this warning nor hides it.
+    const reply = (ending) => logAction(root, { who: 'cli', action: 'reply', network: 'youtube', id: 'demo', videoSha256: hash('sha256', video), state: ending });
+    reply('failed');
+    assert.match(first(), /^WARNING: an upload of this video/);
+    rmSync(join(work, 'actions.log'));
+    rmSync(join(root, 'memory', 'actions.log'));
+    reply('unknown');
+    assert.doesNotMatch(first(), /^WARNING/);
   });
 }
