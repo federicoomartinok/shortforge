@@ -206,8 +206,9 @@ A delete from outside a project that reaches into it through a directory link (a
 junction on Windows) is refused, whether it names the link, what is in it or a
 folder that holds it. The projects counted are the one the command runs in, the
 one `CLAUDE_PROJECT_DIR` names and the one the running hooks are installed in, so
-a `cd` into a clone does not hide the real one, also where a tool sets no such
-variable (Codex may not).
+after a `cd` into a clone the real one still counts when the variable names it or
+the running hooks are its own. Where a tool starts the hooks inside a clone and
+names no project (Codex may not), only the clone is protected this way.
 
 A folder that holds any of these is protected as a whole. **When a target cannot
 be worked out** (a variable, a substitution, a list from a pipe), the command is
