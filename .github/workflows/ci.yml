@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 22
       # FFmpeg is not bundled.
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: bash scripts/install-ci-ffmpeg.sh
       - run: npm ci --ignore-scripts
       - name: Run a nonempty test shard
         shell: bash
@@ -183,7 +183,7 @@ jobs:
         with:
           node-version: 22
       # FFmpeg is not bundled.
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: bash scripts/install-ci-ffmpeg.sh
       - run: npm ci --ignore-scripts
       - run: node cli/index.mjs eval --offline
 
@@ -199,7 +199,7 @@ jobs:
         with:
           node-version: 22
       # FFmpeg is not bundled.
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: bash scripts/install-ci-ffmpeg.sh
       - run: npm ci --ignore-scripts
       # Silent voice: no model, no keys. The committed demo in assets/demo is voiced
       # and made locally, so it is not compared here.
