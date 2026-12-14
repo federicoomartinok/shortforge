@@ -52,36 +52,63 @@ test('on a locked-down PowerShell the guide offers the .cmd files first', () => 
   assert.match(guide, /shortforge\.cmd/);
 });
 
-// Folders of the ShortForge repository that "init" does not copy.
-const ELSEWHERE = /(?<![\w/.-])(?:docs|templates|assets|examples|evals|test|cli|providers|engine|scripts)\/[\w./-]*\w/g;
-const ONLINE = /https:\/\/github\.com\/federicoomartinok\/shortforge\/blob\/main\/([\w./-]*\w)/g;
+// Folders of the ShortForge repository that "init" does not copy, written from
+// here (docs/x) or from a neighbour (./docs/x, ../docs/x).
+const ELSEWHERE = /(?<![\w/.-])(?:\.{1,2}\/)*(?:docs|templates|assets|examples|evals|test|cli|providers|engine|scripts)\/[\w./-]*\w/g;
+// How a project's files name what is in the folder ShortForge is installed in.
+const INSTALLED = /<shortforge>\/([\w./-]*\w)/g;
+const SHIPPED = JSON.parse(read('package.json')).files;
 
-test('every file a new project names is in it, or has a link that opens', () => {
+test('a path written with ./ or ../ counts too', () => {
+  assert.deepEqual('see docs/a.md, ./docs/b.md and `../../docs/c.md`'.match(ELSEWHERE), ['docs/a.md', './docs/b.md', '../../docs/c.md']);
+  assert.equal('<shortforge>/docs/a.md and https://example.com/docs/a.md'.match(ELSEWHERE), null);
+});
+
+test('every file a new project names is in it, or in the ShortForge folder', () => {
   const project = temp();
   init(project);
   sync(project, TOOLS);
   const missing = [];
+  let installed = 0;
   for (const entry of readdirSync(project, { recursive: true, withFileTypes: true })) {
     // The hooks are code, full of patterns that only look like paths.
     const file = join(entry.parentPath, entry.name);
     const name = relative(project, file).replaceAll('\\', '/');
     if (!entry.isFile() || name.startsWith('hooks/') || !/\.(?:md|yaml|json|toml|mjs|js)$/.test(name)) continue;
     const text = readFileSync(file, 'utf8');
-    for (const [, path] of text.matchAll(ONLINE)) if (!existsSync(join(repo, path))) missing.push(`${name}: ${path} is not in the repository`);
-    for (const [path] of text.matchAll(ELSEWHERE)) if (!existsSync(join(project, path))) missing.push(`${name}: ${path}`);
+    for (const [, path] of text.matchAll(INSTALLED)) {
+      installed += 1;
+      if (!existsSync(join(repo, path)) || !SHIPPED.some((shipped) => path.startsWith(shipped))) missing.push(`${name}: ${path} is not installed`);
+    }
+    for (const [path] of text.matchAll(ELSEWHERE)) {
+      if (!existsSync(join(project, path)) && !existsSync(resolve(dirname(file), path))) missing.push(`${name}: ${path}`);
+    }
     for (const [, link] of text.matchAll(/\]\((?!https?:|#)([^)#\s]+)/g)) {
       if (!existsSync(resolve(dirname(file), link))) missing.push(`${name}: link to ${link}`);
     }
   }
   assert.deepEqual(missing, []);
+  assert.ok(installed > 0, 'no document was named');
 });
 
-test('what a new project prints names no file it does not have', async () => {
+test('a new project can find the ShortForge folder and its documents', async () => {
   const project = temp();
   init(project);
-  const help = spawnSync(process.execPath, [join(repo, 'cli', 'index.mjs'), '--help'], { encoding: 'utf8' }).stdout;
-  const voice = await loadProvider('mien', project).then(() => '', (error) => error.message);
-  for (const text of [help, voice, ...doctor(project).map((r) => r.detail)]) assert.deepEqual(text.match(ELSEWHERE) ?? [], [], text);
+  assert.match(readFileSync(join(project, 'AGENTS.md'), 'utf8'), /`<shortforge>`[\s\S]{0,80}`shortforge doctor`/);
+  const folder = doctor(project).find((r) => r.name === 'shortforge');
+  assert.equal(folder?.level, 'ok');
+  assert.ok(folder.detail.startsWith(join(repo, '.')), folder.detail);
+
+  const help = spawnSync(process.execPath, [join(repo, 'cli', 'index.mjs'), '--help'], { encoding: 'utf8' });
+  assert.equal(help.status, 0, help.stderr);
+  assert.ok(help.stdout.includes(join(repo, 'docs', 'voice.md')), help.stdout);
+  let voice;
+  await assert.rejects(loadProvider('mien', project), (error) => {
+    voice = error.message;
+    return true;
+  });
+  assert.ok(voice.includes(join(repo, 'docs', 'voice.md')), voice);
+  for (const text of [help.stdout, voice, ...doctor(project).map((r) => r.detail)]) assert.deepEqual(text.match(ELSEWHERE) ?? [], [], text);
 });
 
 test('a voice or recording that is not there leaves the approved video as it was', async () => {
