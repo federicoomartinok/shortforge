@@ -1,9 +1,10 @@
 // Voice step, then render. Timing is written to render-plan.json from the real
 // audio durations; layers a human or agent chose are kept.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
 import { loadProvider } from '../../providers/tts/index.mjs';
+import { sha256 } from './hash.mjs';
 import { sceneFrames, silences } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadLoudness } from './source.mjs';
@@ -70,17 +71,84 @@ function ownTrack(file, script, fps, audioDir) {
   return sceneFrames(script, silences(samples, RATE), samples.length / RATE, fps);
 }
 
+// Where a render that asks for another voice leaves word that it has not
+// finished. Outside the work folder, so the item's files stay as they were.
+export const unfinished = (projectDir, id) => join(projectDir, '.render-pending', `${id}.json`);
+
+/** Whether these options ask for a voice or recording the video there was not made with. */
+function asksForAnother(workDir, { tts, voice, audio }) {
+  if (!existsSync(join(workDir, 'out', 'video.mp4'))) return false;
+  let plan;
+  try {
+    plan = JSON.parse(readFileSync(join(workDir, 'render-plan.json'), 'utf8'));
+  } catch {
+    return Boolean(tts || voice || audio);
+  }
+  if (audio) {
+    const file = resolve(audio);
+    return !(existsSync(file) && statSync(file).isFile() && sha256(readFileSync(file)) === plan.recordingSha256);
+  }
+  return Boolean((tts && tts !== plan.voice?.provider) || (voice && voice !== plan.voice?.name));
+}
+
 /** A failed render says that the video still there is not the one asked for. */
 export async function renderItem(projectDir, id, options = {}) {
   const workDir = workItem(projectDir, id);
+  const another = asksForAnother(workDir, options);
+  const pending = unfinished(projectDir, id);
+  // Written before anything else, so a render that is cut short counts too.
+  const leaveWord = () => {
+    mkdirSync(dirname(pending), { recursive: true });
+    writeFileSync(pending, `${JSON.stringify({ id })}\n`);
+  };
+  if (another) leaveWord();
   try {
-    return await build(projectDir, id, workDir, options);
+    const built = await build(projectDir, id, workDir, options);
+    rmSync(pending, { force: true });
+    return built;
   } catch (error) {
+    // Again: another render may have finished in between and taken it away.
+    if (another) leaveWord();
     // "keep": the swap itself failed halfway, so its own message stands.
     if (!error.keep && existsSync(join(workDir, 'out', 'video.mp4'))) {
       error.message += `\nThe render failed: work/${id}/out/video.mp4 is still the previous video, not a new one.`;
     }
     throw error;
+  }
+}
+
+/** Removing a leftover never fails a render: it says so and goes on. */
+function discard(path) {
+  try {
+    rmSync(path, { recursive: true, force: true });
+  } catch (error) {
+    console.warn(`warning: could not remove ${path} (${error.code ?? error.message}); delete it by hand`);
+  }
+}
+
+function alive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+// What a cut or failed render left. Not the folder of one still running, nor one
+// holding previous files that a swap moved aside and may be their only copy.
+function clearLeftovers(outDir, own) {
+  for (const name of readdirSync(outDir)) {
+    const stage = join(outDir, name);
+    if (!name.startsWith('.staging-') || stage === own) continue;
+    const owner = join(stage, 'pid');
+    if (existsSync(owner) && alive(Number(readFileSync(owner, 'utf8')))) continue;
+    if (existsSync(join(stage, 'old'))) {
+      console.warn(`warning: ${stage} holds files of an earlier render that did not finish: check them, then delete it`);
+      continue;
+    }
+    discard(stage);
   }
 }
 
@@ -114,6 +182,7 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
   // leaves the previous video, its files and its QA folder as they were.
   mkdirSync(join(workDir, 'out'), { recursive: true });
   const stage = mkdtempSync(join(workDir, 'out', '.staging-'));
+  writeFileSync(join(stage, 'pid'), String(process.pid));
   let keep = false;
   const audioDir = join(stage, 'out', 'audio');
   mkdirSync(audioDir, { recursive: true });
@@ -143,22 +212,20 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
     const plan = {
       id, width: 1080, height: 1920, fps,
       voice: { provider: providerName, ...(voiceName ? { name: voiceName } : {}) },
-      ...(own ? { track: 'out/audio/recording.wav' } : {}),
+      ...(own ? { track: 'out/audio/recording.wav', recordingSha256: sha256(readFileSync(resolve(audio))) } : {}),
       scenes,
     };
     writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
     const profile = selectProfile(projectDir, idea);
     const built = await render(plan, { script, safeArea: profile.safeArea, projectDir, workDir: stage, lufs });
     swapIn(workDir, stage);
-    // With a whole new video in place, what a cut or failed swap left is of no use.
-    for (const name of readdirSync(join(workDir, 'out'))) {
-      if (name.startsWith('.staging-')) rmSync(join(workDir, 'out', name), { recursive: true, force: true });
-    }
+    // The new video is in place: nothing from here on may say the render failed.
+    clearLeftovers(join(workDir, 'out'), stage);
     return Object.fromEntries(Object.entries(built).map(([key, file]) => [key, join(workDir, 'out', basename(file))]));
   } catch (error) {
     keep = Boolean(error.keep);
     throw error;
   } finally {
-    if (!keep) rmSync(stage, { recursive: true, force: true });
+    if (!keep) discard(stage);
   }
 }

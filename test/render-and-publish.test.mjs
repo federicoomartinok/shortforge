@@ -81,6 +81,9 @@ test('a render that fails at any step leaves the previous files as they were', a
 });
 
 test('a render that works replaces everything, and the old approval no longer holds', async () => {
+  // The last test ended on a failed render with another voice, so the old video
+  // cannot be approved until a render works again.
+  await renderItem(project, 'venus-day', { tts: 'low' });
   approve(project, 'venus-day', { by: 'owner', platforms: ['youtube'] });
   const before = snapshot();
   const result = await renderItem(project, 'venus-day', { tts: 'high' });

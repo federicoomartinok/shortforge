@@ -35,3 +35,6 @@ examples/demo-channel/memory/
 examples/demo-channel/work/*/metrics.json
 examples/demo-channel/work/*/replies.json
 examples/demo-channel/work/*/insights.json
+
+# Word that a render with another voice has not finished
+.render-pending/
