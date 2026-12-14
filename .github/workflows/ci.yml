@@ -27,6 +27,13 @@ jobs:
       # FFmpeg is not bundled.
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci --ignore-scripts
+      - name: Negative control in the disposable runner checkout
+        if: matrix.part == 1
+        shell: bash
+        run: |
+          sed -i '/^export function check(/a\  if (command.startsWith("rm ")) return { decision: "allow" };' hooks/protect-files.mjs
+          sed -i 's/--tts silent/--tts invalid/g' docs/voice.md
+          node --test --test-name-pattern='regression table: nothing main|the commands as written' test/path-guard.test.mjs test/record-voice.test.mjs
       - run: npm test -- --test-shard=${{ matrix.part }}/3
       - run: npm run check
         if: matrix.part == 1
@@ -69,6 +76,13 @@ jobs:
           "$bin/ffmpeg.exe" -hide_banner -version
           cygpath -w "$bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
+      - name: Negative control in the disposable runner checkout
+        if: matrix.part == 1
+        shell: bash
+        run: |
+          sed -i '/^export function check(/a\  if (command.startsWith("rm ")) return { decision: "allow" };' hooks/protect-files.mjs
+          sed -i 's/--tts silent/--tts invalid/g' docs/voice.md
+          node --test --test-name-pattern='regression table: nothing main|the commands as written' test/path-guard.test.mjs test/record-voice.test.mjs
       - run: npm test -- --test-shard=${{ matrix.part }}/3
 
   tests:
