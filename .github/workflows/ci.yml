@@ -10,11 +10,11 @@ permissions:
 # updating the branch rule too.
 jobs:
   tests-parts:
-    name: tests (${{ matrix.part }}/5)
+    name: tests (${{ matrix.part }}/3)
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -27,7 +27,7 @@ jobs:
       # FFmpeg is not bundled.
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci --ignore-scripts
-      - run: npm test -- --test-shard=${{ matrix.part }}/5
+      - run: npm test -- --test-shard=${{ matrix.part }}/3
       - run: npm run check
         if: matrix.part == 1
       - name: README diagrams match their specs
@@ -36,11 +36,11 @@ jobs:
 
   # The tool is used on Windows.
   tests-windows-parts:
-    name: tests-windows (${{ matrix.part }}/5)
+    name: tests-windows (${{ matrix.part }}/3)
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -69,7 +69,7 @@ jobs:
           "$bin/ffmpeg.exe" -hide_banner -version
           cygpath -w "$bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
-      - run: npm test -- --test-shard=${{ matrix.part }}/5
+      - run: npm test -- --test-shard=${{ matrix.part }}/3
 
   tests:
     name: tests
@@ -78,6 +78,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Require every part to succeed
         env:
           RESULT: ${{ needs.tests-parts.result }}
@@ -90,6 +93,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Require every part to succeed
         env:
           RESULT: ${{ needs.tests-windows-parts.result }}
