@@ -10,7 +10,7 @@ permissions:
 # updating the branch rule too.
 jobs:
   tests-parts:
-    name: tests (${{ matrix.part }}/2)
+    name: tests (${{ matrix.part }}/${{ strategy.job-total }})
     strategy:
       fail-fast: false
       matrix:
@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npm test -- --test-reporter=tap --test-shard=${{ matrix.part }}/2 | tee "$RUNNER_TEMP/results.tap"
+          npm test -- --test-reporter=tap --test-shard=${{ matrix.part }}/${{ strategy.job-total }} | tee "$RUNNER_TEMP/results.tap"
           grep -Eq '^# pass [1-9][0-9]*[[:space:]]*$' "$RUNNER_TEMP/results.tap"
       - run: npm run check
         if: matrix.part == 1
@@ -41,7 +41,7 @@ jobs:
 
   # The tool is used on Windows.
   tests-windows-parts:
-    name: tests-windows (${{ matrix.part }}/3)
+    name: tests-windows (${{ matrix.part }}/${{ strategy.job-total }})
     strategy:
       fail-fast: false
       matrix:
@@ -78,7 +78,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npm test -- --test-reporter=tap --test-shard=${{ matrix.part }}/3 | tee "$RUNNER_TEMP/results.tap"
+          npm test -- --test-reporter=tap --test-shard=${{ matrix.part }}/${{ strategy.job-total }} | tee "$RUNNER_TEMP/results.tap"
           grep -Eq '^# pass [1-9][0-9]*[[:space:]]*$' "$RUNNER_TEMP/results.tap"
 
   tests:

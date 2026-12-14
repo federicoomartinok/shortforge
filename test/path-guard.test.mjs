@@ -3,18 +3,37 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { Worker } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkWork } from '../cli/lib/check.mjs';
-import { doctor } from '../cli/lib/doctor.mjs';
-import { init } from '../cli/lib/init.mjs';
-import { sync, TOOLS } from '../cli/lib/sync.mjs';
 import { check as protect } from '../hooks/protect-files.mjs';
 import { evaluate, toNeutral } from '../hooks/run.mjs';
 import { sendReason } from '../hooks/send-guard.mjs';
 import { redact } from '../providers/redact.mjs';
+import { check as original } from './fixtures/main-guards/protect-files.mjs';
 import { check as merged } from './fixtures/merged-guards/protect-files.mjs';
+
+// Run the worker in this file so Node's default test discovery does not
+// register an extra test for a standalone worker under test/.
+if (!isMainThread) {
+  const { baseline, commands, cwd } = workerData;
+  const previous = baseline === 'original' ? original : merged;
+  parentPort.postMessage(commands.map((command) => {
+    const blocked = (guard) => guard({ event: 'pre-shell', cwd, command }).decision === 'block';
+    const old = blocked(previous);
+    // The original table also counts newly blocked commands.
+    const current = (old || baseline === 'original') && blocked(protect);
+    return { command, old, current };
+  }));
+  // Exit this worker before creating fixtures or registering the tests again.
+  process.exit(0);
+}
+
+// Keep CLI modules and their native dependencies on the main thread.
+const { checkWork } = await import('../cli/lib/check.mjs');
+const { doctor } = await import('../cli/lib/doctor.mjs');
+const { init } = await import('../cli/lib/init.mjs');
+const { sync, TOOLS } = await import('../cli/lib/sync.mjs');
 
 const temporary = [];
 const folder = (prefix) => {
@@ -605,7 +624,7 @@ async function compareRoot(commands, baseline) {
   for (let start = 0; start < commands.length; start += width) {
     const slice = commands.slice(start, start + width);
     chunks.push(new Promise((resolve, reject) => {
-      const worker = new Worker(new URL('../scripts/guard-table-worker.mjs', import.meta.url), {
+      const worker = new Worker(new URL(import.meta.url), {
         workerData: { commands: slice, cwd: root, baseline },
       });
       let rows;
