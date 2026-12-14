@@ -19,14 +19,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
         with:
           node-version: 22
       # FFmpeg is not bundled.
       - run: bash scripts/install-ci-ffmpeg.sh
+        timeout-minutes: 5
       - run: npm ci --ignore-scripts
+        timeout-minutes: 2
       - name: Run a nonempty test shard
         shell: bash
         run: |
@@ -50,15 +54,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
         with:
           node-version: 22
       # FFmpeg is not bundled. This is the one Windows build the owner approved,
       # checked by size and SHA-256 before it is unpacked. A different file, size
       # or hash needs a new approval: do not edit these to make the job pass.
       - name: FFmpeg
+        timeout-minutes: 3
         shell: bash
         env:
           URL: https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.7z
@@ -66,7 +73,7 @@ jobs:
           SHA256: 1a86f2c8b51b4990ae9a0b0f8bd4f345f5c79389d293ac3fda128a58ec507b16
         run: |
           cd "$RUNNER_TEMP"
-          curl --fail --location --silent --show-error --retry 3 --output ffmpeg.7z "$URL"
+          curl --fail --location --silent --show-error --connect-timeout 10 --max-time 40 --retry 3 --retry-max-time 130 --output ffmpeg.7z "$URL"
           test "$(stat -c %s ffmpeg.7z)" = "$BYTES"
           echo "$SHA256 *ffmpeg.7z" | sha256sum --check --strict -
           7z x -y -bd ffmpeg.7z > /dev/null
@@ -74,6 +81,7 @@ jobs:
           "$bin/ffmpeg.exe" -hide_banner -version
           cygpath -w "$bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
+        timeout-minutes: 2
       - name: Run a nonempty test shard
         shell: bash
         run: |
@@ -89,6 +97,7 @@ jobs:
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - name: Require every part to succeed
@@ -104,6 +113,7 @@ jobs:
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - name: Require every part to succeed
@@ -117,10 +127,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           fetch-depth: 0 # the trailer check needs the whole base..head range
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
         with:
           node-version: 22
       # CI has no private deny list: generic patterns only.
@@ -157,12 +169,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
+        timeout-minutes: 2
       - name: init and sync for every tool in an empty folder
         run: |
           node cli/index.mjs init --dir "$RUNNER_TEMP/project" --tool all
@@ -177,14 +192,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
         with:
           node-version: 22
       # FFmpeg is not bundled.
       - run: bash scripts/install-ci-ffmpeg.sh
+        timeout-minutes: 5
       - run: npm ci --ignore-scripts
+        timeout-minutes: 2
       - run: node cli/index.mjs eval --offline
 
   render:
@@ -193,14 +212,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
         with:
           node-version: 22
       # FFmpeg is not bundled.
       - run: bash scripts/install-ci-ffmpeg.sh
+        timeout-minutes: 5
       - run: npm ci --ignore-scripts
+        timeout-minutes: 2
       # Silent voice: no model, no keys. The committed demo in assets/demo is voiced
       # and made locally, so it is not compared here.
       - run: npm run demo
@@ -232,13 +255,16 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
         with:
           node-version: 22
       - name: risk tier (advisory)
+        timeout-minutes: 2
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
