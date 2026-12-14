@@ -5,7 +5,7 @@ import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname } from 'node:path';
 import { LITERAL_DOLLAR, parse, Unreadable } from './parse.mjs';
-import { budget, canonical, forgetTemporaries, globRegExp, holdsSecrets, isSecret, PROTECTED_NAME, REASONS, removalReason, SECRET_NAME, targets, temporaries, unquoted, Unresolved, walk, writeReason } from './paths.mjs';
+import { budget, canonical, forgetTemporaries, globRegExp, holdsSecrets, inPowerShell, isSecret, PROTECTED_NAME, REASONS, removalReason, SECRET_NAME, targets, temporaries, unquoted, Unresolved, walk, writeReason } from './paths.mjs';
 
 const REMOVE = /^(?:rm|del|erase|rmdir|rd|remove-item|ri|unlink|shred|rimraf)$/;
 const WINDOWS_STYLE = /^(?:del|erase|rmdir|rd|move|ren|rename|copy)$/;
@@ -846,6 +846,7 @@ function command(words, cwds, context) {
   } else if (name === '.' || name === 'source') {
     if (/^(?:-|\/dev\/stdin|\$\(\))?$/.test(args[0] ?? '')) fromInput(name, cwds, context);
   }
+  else if (/^(?:pwsh|powershell)$/.test(name)) inPowerShell(() => shell(name, args, cwds, context));
   else if (SHELLS.test(name)) shell(name, args, cwds, context);
   else if (words[i].startsWith('$') && context.heredoc !== undefined) script(context.heredoc, cwds, context);
   // A program named by a variable could be a remover: judge what it names.
