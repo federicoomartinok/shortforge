@@ -54,7 +54,9 @@ const decide = (command, { guard = installed, tool = 'Bash', cwd = clone, from =
 const expect = (decision, commands, options) => {
   for (const command of commands) assert.equal(decide(command, options), decision, command);
 };
-const INTO_REAL = ['rm -rf "$TMPDIR/part"', `rm -rf "${slashed(temp, 'part', 'src')}"`, `rm -rf "${slashed(temp, 'part', 'src', 'keep.js')}"`, 'rm -rf inner'];
+// Written in full: with the clone inside it, "$TMPDIR" is refused outright.
+const remove = (...path) => `rm -rf "${slashed(...path)}"`;
+const INTO_REAL = [remove(temp, 'part'), remove(temp, 'part', 'src'), `rm -rf "${slashed(temp, 'part', 'src', 'keep.js')}"`, 'rm -rf inner'];
 
 function named(value, run) {
   process.env.CLAUDE_PROJECT_DIR = value;
@@ -74,19 +76,19 @@ test('from a clone, links into the project of CLAUDE_PROJECT_DIR still count', (
 
 test('the folder the command runs in keeps its own protection', () => {
   named(real, () => {
-    expect('block', ['rm -rf "$TMPDIR/mine"']);
-    expect('allow', ['rm -rf "$TMPDIR/harmless"', 'rm -rf build']);
+    expect('block', [remove(temp, 'mine')]);
+    expect('allow', [remove(temp, 'harmless'), 'rm -rf build']);
   });
 });
 
 test('a CLAUDE_PROJECT_DIR reached through a link is still an ordinary project', () => {
   named(join(base, 'alias'), () => {
-    expect('block', ['rm -rf "$TMPDIR/part"']);
+    expect('block', [remove(temp, 'part')]);
     expect('allow', [`rm -rf "${slashed(base, 'alias', 'build')}"`], { cwd: real });
   });
 });
 
 test('where no variable names it, the project the guard is installed in counts (Codex)', () => {
   expect('block', INTO_REAL, { guard: copied, from: 'codex' });
-  expect('allow', ['rm -rf "$TMPDIR/harmless"', 'rm -rf build'], { guard: copied, from: 'codex' });
+  expect('allow', [remove(temp, 'harmless'), 'rm -rf build'], { guard: copied, from: 'codex' });
 });
