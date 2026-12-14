@@ -9,6 +9,7 @@ import { redact } from '../../providers/redact.mjs';
 import { socialProvider } from '../../providers/social/index.mjs';
 import { tokenStore } from '../../providers/social/store.mjs';
 import { checkWork } from './check.mjs';
+import { UNFINISHED } from './check-render.mjs';
 import { INVISIBLE, looksLikeInstruction, visible } from './comments.mjs';
 import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, tooSoon, unresolved } from './external.mjs';
 import { readJson } from './items.mjs';
@@ -42,7 +43,7 @@ export async function sendReplies(root, id, {
   if (!provider.reply) throw new Error(`${network} cannot send replies`);
   const auto = loadPolicy(root)(network, 'reply') === 'auto';
   return withLock(env, async () => {
-    const failed = check(root, { env }).errors.find((e) => e.startsWith(`work/${id}/`));
+    const failed = check(root, { env }).errors.find((e) => e.startsWith(`work/${id}/`) && !e.includes(UNFINISHED));
     if (failed) throw new Error(`"shortforge check" fails: ${failed}`);
     const data = readJson(join(dir, 'replies.json'));
     if (!data || !loadValidators().replies(data) || data.id !== id) throw new Error(`work/${id}/replies.json is missing or not valid`);
