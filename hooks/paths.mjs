@@ -144,10 +144,12 @@ export function* walk(folder, seen = { count: 0 }) {
 const guards = (path) => APPROVAL.test(path) || POLICY.test(path) || LOG.test(path) || LOCK.test(path) || GENERATED.test(path);
 
 // The project the command runs in: the nearest folder up that looks like one.
+// Never the home folder or above, which would take the temporary folder in.
 let project = null;
 const projectOf = (cwd) => {
   const start = canonical(cwd);
-  for (let dir = start; dir !== dirname(dir); dir = dirname(dir).replaceAll('\\', '/')) {
+  const home = canonical(homedir());
+  for (let dir = start; dir !== dirname(dir) && !within(home, dir); dir = dirname(dir).replaceAll('\\', '/')) {
     if (['.git', 'channel', 'work'].some((name) => existsSync(`${dir}/${name}`))) return dir;
   }
   return start;

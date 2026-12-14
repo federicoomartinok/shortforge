@@ -69,6 +69,24 @@ test('a temporary folder with a link into the project is not deleted', () => {
   expect('block', [`rm -rf "${slashed(base, 'outside')}"`]);
 });
 
+test('a "work" folder at home does not make everything under home the project', () => {
+  const names = ['HOME', 'USERPROFILE'];
+  const before = names.map((name) => [name, process.env[name]]);
+  for (const name of names) process.env[name] = base;
+  try {
+    folder(base, 'work');
+    const bare = folder(base, 'bare', 'sub');
+    link(bare, temp, 'to-bare', 'sub');
+    expect('block', ['rm -rf "$TMPDIR/to-bare"'], 'Bash', bare);
+  } finally {
+    for (const [name, value] of before) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    rmSync(join(base, 'work'), { recursive: true, force: true });
+  }
+});
+
 test('a link that leads elsewhere, or a folder with none, can still be deleted', () => {
   expect('allow', ['rm -rf "$TMPDIR/harmless"', 'rm -rf "$TMPDIR/made"', `rm -rf "${slashed(temp, 'made')}"`]);
   expect('allow', ['Remove-Item -Recurse -Force $env:TEMP\\harmless'], 'PowerShell');
