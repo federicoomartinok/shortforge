@@ -2,7 +2,7 @@
 #   approve  you approve first (publishing needs the owner's OK, recorded by "shortforge approve")
 #   auto     ShortForge may do it without asking you, once the checks pass
 # Anything not listed is "approve". See
-# https://github.com/federicoomartinok/shortforge/blob/main/docs/connectors/README.md
+# <shortforge>/docs/connectors/README.md ("shortforge doctor" shows the folder).
 #
 # Example:
 #   networks:

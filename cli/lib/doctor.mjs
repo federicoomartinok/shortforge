@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { doc } from './docs.mjs';
+import { doc, INSTALLATION } from './docs.mjs';
 import { encoders, shortcomings, version } from './engine.mjs';
 import { loadLimits, loadModels, loadRoles, loadSkills } from './source.mjs';
 import { outdatedHooks, sync, TOOLS } from './sync.mjs';
@@ -62,6 +62,7 @@ export function doctor(root) {
     if (Number(process.versions.node.split('.')[0]) < 20) throw new Error('Node 20 or newer is required');
     return process.versions.node;
   });
+  run('shortforge', () => `${INSTALLATION} (<shortforge> in the project's files; documents in docs/)`);
   run('AGENTS.md', () => {
     if (read('AGENTS.md').split('\n').length >= 200) throw warning('keep it under 200 lines');
   });
@@ -108,7 +109,7 @@ export function doctor(root) {
   // approval is not the project's to read: never reported as ok.
   if (existsSync(join(root, GENERATED.codex))) {
     run('codex hooks', () => {
-      throw warning('not checked: Codex skips a project\'s hooks until you approve them, and "codex exec" does not say so. Start "codex" in this folder, trust the folder, run /hooks and approve them; again when they change');
+      throw warning('not checked: Codex skips a project\'s hooks until you approve them. Start "codex" in this folder, trust the folder, run /hooks and approve them; again when they change');
     });
   }
 

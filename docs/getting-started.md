@@ -42,8 +42,8 @@ made on this computer run without a signature, and downloaded ones still need a
 trusted one. `Set-ExecutionPolicy -Scope CurrentUser Undefined` takes it back.
 
 **Codex: approve the hooks first.** Codex skips a project's hooks until you
-approve them, and `codex exec` runs without them and does not say so. In your
-project folder, start `codex`, trust the folder, run `/hooks` and trust the
+approve them. In a test with Codex CLI 0.177.3, `codex exec` ran without them
+and showed no notice. In your project folder, start `codex`, trust the folder, run `/hooks` and trust the
 ShortForge hooks. Do it again when they change, for example after `shortforge
 sync`. `doctor` cannot check this approval.
 

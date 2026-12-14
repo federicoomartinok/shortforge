@@ -12,7 +12,7 @@ metadata:
 **Why:** the next idea should start from what viewers did.
 
 1. Ask the human for an export from the platform. Run
-   `shortforge metrics import <file>`; see https://github.com/federicoomartinok/shortforge/blob/main/docs/metrics.md for the options.
+   `shortforge metrics import <file>`; see `<shortforge>/docs/metrics.md` for the options.
 2. Run `shortforge report`.
 3. Compare each video with the `hypothesis` in its `idea.json`. Write
    `insights.json` (`schemas/insights.schema.json`): `verdict`, `evidence` with

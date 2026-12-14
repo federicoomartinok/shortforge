@@ -4,8 +4,7 @@ One writer per file; anyone may read. A role writes only what its `outputs` in
 `roles/*.md` name. A read-only role returns its artifact as text and the
 orchestrator saves it unchanged, so the role stays the owner. Within one item,
 `state.json` `owner` says who holds it now (AGENTS.md rule 6).
-In ShortForge, a test keeps this table in line with the roles:
-https://github.com/federicoomartinok/shortforge/blob/main/test/harness.test.mjs
+In ShortForge's own repository, a test keeps this table in line with the roles.
 
 | Path | Writer | How |
 |---|---|---|

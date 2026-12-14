@@ -46,7 +46,7 @@ recommended way and needs no connection.
 
 ## YouTube
 
-Reference: https://github.com/federicoomartinok/shortforge/blob/main/docs/connectors/youtube.md. The connector is tested against a local
+Reference: `<shortforge>/docs/connectors/youtube.md`. The connector is tested against a local
 mock, not yet against the real API: say so if asked.
 
 ### Steps
@@ -86,7 +86,7 @@ mock, not yet against the real API: say so if asked.
 | The browser cannot reach `127.0.0.1`, or the terminal says it timed out | A firewall, VPN or browser policy blocks the loopback address: allow `127.0.0.1` and try again in the same computer's browser. |
 | `invalid_grant` days later | In Testing, Google ends the connection after 7 days. `shortforge disconnect youtube --force`, then step 5 again. |
 | `invalid_client` | Wrong client ID or secret. Disconnect and connect again with the right ones. |
-| `youtube quota cap reached` or `quotaExceeded` | Wait until midnight Pacific time; caps are in https://github.com/federicoomartinok/shortforge/blob/main/docs/connectors/youtube.md. |
+| `youtube quota cap reached` or `quotaExceeded` | Wait until midnight Pacific time; caps are in `<shortforge>/docs/connectors/youtube.md`. |
 | `connections` shows the wrong channel | `shortforge disconnect youtube`, then step 5 and pick the right account (a Brand Account channel is chosen on Google's page). |
 
 ### Where to resume (`doctor --json`)
