@@ -94,7 +94,7 @@ test('what was already uploaded can still be logged and answered after a failed 
   assertRefused();
   logAssist(project, 'venus-day', 'youtube', { state: 'confirmed', detail: 'video id abc', env: {} });
   // Replies stop at the next thing they need, not at the unfinished render.
-  await assert.rejects(sendReplies(project, 'venus-day', { network: 'youtube', env: { SHORTFORGE_HOME: temp() } }), /publication\.json does not list/);
+  await assert.rejects(sendReplies(project, 'venus-day', { network: 'youtube', env: { SHORTFORGE_HOME: temp() } }), /replies\.json is missing or not valid/);
   rmSync(join(item, 'actions.log'));
   rmSync(join(project, 'memory', 'actions.log'));
   await approvedRender({ tts: 'say' });
