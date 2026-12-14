@@ -202,6 +202,13 @@ that names it or runs in it, except a short list of plain, shallow reads such as
 `ls` and `cat`. A shell or `node` fed inside a loop, `if`, `case` or group is
 judged like any other; text that holds a variable counts as unreadable.
 
+A delete from outside a project that reaches into it through a directory link (a
+junction on Windows) is refused, whether it names the link, what is in it or a
+folder that holds it. The projects counted are the one the command runs in, the
+one `CLAUDE_PROJECT_DIR` names and the one the running hooks are installed in, so
+a `cd` into a clone does not hide the real one, also where a tool sets no such
+variable (Codex may not).
+
 A folder that holds any of these is protected as a whole. **When a target cannot
 be worked out** (a variable, a substitution, a list from a pipe), the command is
 blocked and the message says why: write the path out.
