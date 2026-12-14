@@ -3,18 +3,37 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkWork } from '../cli/lib/check.mjs';
-import { doctor } from '../cli/lib/doctor.mjs';
-import { init } from '../cli/lib/init.mjs';
-import { sync, TOOLS } from '../cli/lib/sync.mjs';
 import { check as protect } from '../hooks/protect-files.mjs';
 import { evaluate, toNeutral } from '../hooks/run.mjs';
 import { sendReason } from '../hooks/send-guard.mjs';
 import { redact } from '../providers/redact.mjs';
-import { check as before } from './fixtures/main-guards/protect-files.mjs';
+import { check as original } from './fixtures/main-guards/protect-files.mjs';
 import { check as merged } from './fixtures/merged-guards/protect-files.mjs';
+
+// Run the worker in this file so Node's default test discovery does not
+// register an extra test for a standalone worker under test/.
+if (!isMainThread) {
+  const { baseline, commands, cwd } = workerData;
+  const previous = baseline === 'original' ? original : merged;
+  parentPort.postMessage(commands.map((command) => {
+    const blocked = (guard) => guard({ event: 'pre-shell', cwd, command }).decision === 'block';
+    const old = blocked(previous);
+    // The original table also counts newly blocked commands.
+    const current = (old || baseline === 'original') && blocked(protect);
+    return { command, old, current };
+  }));
+  // Exit this worker before creating fixtures or registering the tests again.
+  process.exit(0);
+}
+
+// Keep CLI modules and their native dependencies on the main thread.
+const { checkWork } = await import('../cli/lib/check.mjs');
+const { doctor } = await import('../cli/lib/doctor.mjs');
+const { init } = await import('../cli/lib/init.mjs');
+const { sync, TOOLS } = await import('../cli/lib/sync.mjs');
 
 const temporary = [];
 const folder = (prefix) => {
@@ -597,13 +616,40 @@ function corpus() {
   return [...new Set(out)];
 }
 
-test('regression table: nothing main blocked is allowed now', () => {
+// Only the root comparisons are independent. Keep the temporary home changes
+// in beside() on the main thread, after every reader has exited.
+async function compareRoot(commands, baseline) {
+  const width = Math.ceil(commands.length / Math.min(4, availableParallelism()));
+  const chunks = [];
+  for (let start = 0; start < commands.length; start += width) {
+    const slice = commands.slice(start, start + width);
+    chunks.push(new Promise((resolve, reject) => {
+      const worker = new Worker(new URL(import.meta.url), {
+        workerData: { commands: slice, cwd: root, baseline },
+      });
+      let rows;
+      worker.once('message', (result) => { rows = result; });
+      worker.once('error', reject);
+      worker.once('exit', (code) => {
+        if (code || rows?.length !== slice.length) reject(new Error(`Incomplete guard table (exit ${code})`));
+        else resolve(rows);
+      });
+    }));
+  }
+  const rows = (await Promise.all(chunks)).flat();
+  assert.deepEqual(rows.map((row) => row.command), commands);
+  return rows;
+}
+
+test('regression table: nothing main blocked is allowed now', async () => {
   const commands = corpus();
-  const old = commands.filter((command) => before({ event: 'pre-shell', cwd: root, command }).decision === 'block');
-  const passing = old.filter((command) => !reason(command));
+  const rows = await compareRoot(commands, 'original');
+  const old = rows.filter((row) => row.old);
+  const passing = old.filter((row) => !row.current).map((row) => row.command);
+  const added = rows.filter((row) => !row.old && row.current);
   const loosened = passing.filter((command) => !FIXED.some((fix) => fix.test(command)));
-  console.log(`path guard regression table: ${commands.length} commands, ${old.length} blocked before, ${loosened.length} loosened, ${passing.length - loosened.length} allowed as documented false-positive fixes, ${commands.filter((c) => !old.includes(c) && reason(c)).length} newly blocked`);
-  if (process.env.SHOW) for (const c of commands) if (!old.includes(c) && reason(c)) console.log(`NEW ${c}`);
+  console.log(`path guard regression table: ${commands.length} commands, ${old.length} blocked before, ${loosened.length} loosened, ${passing.length - loosened.length} allowed as documented false-positive fixes, ${added.length} newly blocked`);
+  if (process.env.SHOW) for (const row of added) console.log(`NEW ${row.command}`);
   assert.deepEqual(loosened, []);
   assert.ok(commands.length > 2500 && old.length > 800);
 });
@@ -612,7 +658,7 @@ test('regression table: nothing main blocked is allowed now', () => {
 // Loosening is allowed only for the false positives the review of #14 named.
 const NARROWED = [/^(?:shortforge|node (?:\S+\/)?index\.mjs)(?: --dir \S+)? approve \S+(?: --by \S+)?(?: --platforms \S+)?$/, /^cat <<EOF \| if true; then cat/, /\{ echo ls; \} \| bash/, /^sed 's\/(?:\{e\}|\[\/\])/, /awk 'BEGIN\{system\("date"\)\}'/, /\| (?:python probe\.py|node -e )/, /echo "ls build"/];
 
-test('regression table: nothing main blocks today is allowed', () => {
+test('regression table: nothing main blocks today is allowed', async () => {
   const extra = [...SWEEPS, ...LOOKS, '{ echo ls; } | bash', "sed 's/{e}/x/g' README.md", 'echo work/a/out/video.mp4 | python probe.py'];
   const commands = [...new Set([...corpus(), ...extra])];
   let count = 0;
@@ -622,7 +668,11 @@ test('regression table: nothing main blocks today is allowed', () => {
     count += 1;
     if (protect({ event: 'pre-shell', cwd, command }).decision !== 'block' && !NARROWED.some((fix) => fix.test(command))) loosened.push(command);
   };
-  for (const command of commands) compare(root, command);
+  for (const row of await compareRoot(commands, 'merged')) {
+    if (!row.old) continue;
+    count += 1;
+    if (!row.current && !NARROWED.some((fix) => fix.test(row.command))) loosened.push(row.command);
+  }
   beside((project, base) => {
     for (const command of extra) for (const cwd of [project, base]) compare(cwd, command);
   });
