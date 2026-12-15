@@ -14,7 +14,7 @@ test('high: connectors, hooks, approval, credentials, publishing, CI and licence
     'providers/social/youtube.mjs', 'providers/social/store.mjs', 'cli/lib/connect.mjs', 'hooks/protect-files.mjs',
     'cli/lib/approve.mjs', 'cli/lib/check.mjs', 'cli/lib/schedule.mjs', 'cli/lib/external.mjs',
     'cli/lib/reply.mjs', '.github/workflows/ci.yml', 'LICENSE', 'THIRD_PARTY.md', '.privacy-allowlist.json',
-    '.github/review-policy.yml', 'scripts/risk-tier.mjs', 'package.json', 'package-lock.json', 'providers/redact.mjs',
+    '.github/review-policy.yml', 'scripts/risk-tier.mjs', 'scripts/install-ci-ffmpeg.sh', 'package.json', 'package-lock.json', 'providers/redact.mjs',
     'cli/lib/comments.mjs', 'roles/reviewer.md', 'roles/orchestrator.md',
   ]) assert.equal(tier(path), 'high', path);
   // A new file there is just as high.
