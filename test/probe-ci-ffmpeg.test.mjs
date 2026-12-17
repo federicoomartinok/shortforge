@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-const timeoutCheck = spawnSync('timeout', ['--version'], { encoding: 'utf8' });
-const hasGnuTimeout = timeoutCheck.status === 0 && /GNU coreutils/.test(timeoutCheck.stdout);
+const timeoutCheck = spawnSync('timeout', ['--kill-after=1s', '5s', 'true'], { encoding: 'utf8' });
+const hasGnuTimeout = timeoutCheck.status === 0;
 const skip = process.platform === 'win32'
   ? 'the probe needs bash and GNU timeout'
   : !hasGnuTimeout && 'the probe needs GNU timeout';
