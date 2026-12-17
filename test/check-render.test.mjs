@@ -42,10 +42,10 @@ before(async () => {
 
 // Puts another file in place of the render, with the text boxes tied to it, so
 // that "check" rejects it for what it is and not for being another video.
-function video({ size = '1080x1920', fps = 30, length = seconds, sound = 'aevalsrc=0.282*sin(2*PI*1000*t):s=48000' } = {}) {
+function video({ size = '1080x1920', fps = 30, length = seconds, sound = 'aevalsrc=0.282*sin(2*PI*1000*t):s=48000', marks } = {}) {
   const audio = sound ? ['-f', 'lavfi', '-i', `${sound}`, '-c:a', 'aac', '-t', String(length)] : [];
   ffmpeg(['-y', '-f', 'lavfi', '-i', `color=black:s=${size}:r=${fps}`, ...audio,
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-t', String(length), join(item, 'out', 'video.mp4')]);
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', ...(marks ? ['-vf', `setparams=${marks}`] : []), '-t', String(length), join(item, 'out', 'video.mp4')]);
   save('out/textBoxes.json', { ...json('out/textBoxes.json'), videoSha256: sha256('out/video.mp4') });
 }
 const only = (pattern) => {
@@ -57,6 +57,45 @@ const only = (pattern) => {
 test('the stand-in video passes, so each case below fails for its own reason', () => {
   video();
   assert.deepEqual(check().errors, []);
+});
+
+// The stand-in encodes as the engine does, or with the marks a case asks for.
+const MARKS = 'range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709';
+const colorNotes = () => check().notes.filter((note) => note.includes('color mark'));
+
+test('a video with the four color marks passes with no word about color', () => {
+  video({ marks: MARKS });
+  assert.deepEqual(check().errors, []);
+  assert.deepEqual(colorNotes(), []);
+});
+
+test('a video rendered before the marks only warns, so it is not locked', () => {
+  // Exactly the encoding the engine used until now: RGBA in, nothing marked.
+  ffmpeg(['-y', '-f', 'lavfi', '-i', `color=red:s=1080x1920:r=30,format=rgba`, '-f', 'lavfi', '-i', 'aevalsrc=0.282*sin(2*PI*1000*t):s=48000',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-t', String(seconds), join(item, 'out', 'video.mp4')]);
+  save('out/textBoxes.json', { ...json('out/textBoxes.json'), videoSha256: sha256('out/video.mp4') });
+  assert.deepEqual(check().errors, []);
+  const [note, ...others] = colorNotes();
+  assert.equal(others.length, 0);
+  assert.match(note, /no color mark for .*matrix, primaries, transfer.*render again/);
+});
+
+test('a video marked in part warns about what is missing', () => {
+  video({ marks: 'range=tv:colorspace=bt709' });
+  assert.deepEqual(check().errors, []);
+  assert.match(colorNotes().join(), /no color mark for primaries, transfer,/);
+});
+
+test('a wrong color mark is rejected', () => {
+  for (const [from, to, said] of [
+    ['range=tv', 'range=pc', /color is marked range pc, expected range tv/],
+    ['colorspace=bt709', 'colorspace=smpte170m', /color is marked matrix smpte170m, expected matrix bt709/],
+    ['color_primaries=bt709', 'color_primaries=bt470bg', /color is marked primaries bt470bg, expected primaries bt709/],
+    ['color_trc=bt709', 'color_trc=smpte170m', /color is marked transfer smpte170m, expected transfer bt709/],
+  ]) {
+    video({ marks: MARKS.replace(from, to) });
+    only(said);
+  }
 });
 
 test('a wrong resolution is rejected', () => {

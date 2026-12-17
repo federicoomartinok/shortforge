@@ -82,7 +82,19 @@ export function ffmpegPipe(args) {
   return { stdin: child.stdin, done };
 }
 
-/** Size, frame rate, duration and integrated loudness (EBU R128) of a file. */
+// The stream line lists them after the pixel format, as in "yuv420p(tv, bt709,
+// progressive)": one name when matrix, primaries and transfer agree, otherwise
+// "matrix/primaries/transfer". What the file does not mark is left out.
+function colorMarks(line) {
+  const list = line.match(/, [a-z0-9]+\(([^)]*)\)/)?.[1].split(', ') ?? [];
+  const range = list.find((word) => word === 'tv' || word === 'pc');
+  const names = list.find((word) => word !== range && /^[a-z0-9-]+(\/[a-z0-9-]+){0,2}$/.test(word) && word !== 'progressive');
+  const [matrix, primaries = matrix, transfer = matrix] = names?.split('/') ?? [];
+  const marked = (name) => (name === 'unknown' ? undefined : name);
+  return { range, matrix: marked(matrix), primaries: marked(primaries), transfer: marked(transfer) };
+}
+
+/** Size, frame rate, color marks, duration and integrated loudness (EBU R128) of a file. */
 export function probe(file) {
   const log = ffmpeg(['-i', file, '-map', '0:v:0', '-map', '0:a:0?', '-af', 'ebur128=framelog=quiet', '-f', 'null', '-']);
   const input = log.slice(0, log.indexOf('Output #0'));
@@ -95,6 +107,7 @@ export function probe(file) {
     width: Number(video[1]),
     height: Number(video[2]),
     fps: Number(video[3]),
+    color: colorMarks(video[0]),
     seconds: Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3]),
     hasAudio,
     // Digital silence has no finite loudness.

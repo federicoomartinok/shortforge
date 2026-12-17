@@ -23,7 +23,7 @@ State lives in files, so you can stop and resume at any step: read
 5. **Render.** Run `shortforge render <id>`. The default voice is silent (a
    draft that cannot be approved). For a real voice use `--audio <file>` or
    `--tts <name>` (your own text-to-speech in `tts/<name>.mjs`); see
-   `docs/voice.md`.
+   `<shortforge>/docs/voice.md`.
 6. **Check and blind QA.** Run `shortforge check`, then `shortforge qa-prep <id>`
    and use the `blind-qa` skill in a fresh context that has not seen the script.
    If it fails, redo only the `unit` each failed check names and keep the rest:
@@ -39,7 +39,7 @@ State lives in files, so you can stop and resume at any step: read
    Add the description, tags and `scheduledAt` with time zone when known.
    For each image whose `.license.json` requires attribution, put the full
    attribution in every post's `description`: title, author, source link,
-   license name and link, and edits made (`docs/render-plan.md`).
+   license name and link, and edits made (`<shortforge>/docs/render-plan.md`).
    Run `shortforge check`. Show the posts and networks with the exact video.
 8. **Gate: the human approves.** Ask for their OK to that video and plan. Only
    after they say OK in this conversation, run

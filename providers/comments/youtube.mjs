@@ -3,6 +3,7 @@
 // youtube.force-ssl, also allows writing.
 // https://developers.google.com/youtube/v3/docs/commentThreads/list
 // Tested with synthetic responses in the documented shape; never run live.
+import { doc } from '../../cli/lib/docs.mjs';
 import { getJson, VIDEO_ID } from '../read-only-http.mjs';
 
 const MAX_PAGES = 20;
@@ -11,7 +12,7 @@ export default {
   name: 'youtube',
   async fetch({ videoId, env = process.env, fetchImpl, warn = console.warn }) {
     const key = env.SHORTFORGE_YOUTUBE_API_KEY;
-    if (!key) throw new Error('set SHORTFORGE_YOUTUBE_API_KEY to your own API key (see docs/comments.md)');
+    if (!key) throw new Error(`set SHORTFORGE_YOUTUBE_API_KEY to your own API key (see ${doc('comments.md')})`);
     if (!VIDEO_ID.test(videoId ?? '')) throw new Error('youtube comments need --video <videoId>');
     const records = [];
     let pageToken;

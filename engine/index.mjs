@@ -15,6 +15,12 @@ import { chunks, contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from
 import { ffmpegPipe } from './ffmpeg.mjs';
 import { fingerprint } from './fingerprint.mjs';
 
+// HD players read BT.709, and FFmpeg converts with BT.601 unless told otherwise.
+// The marks go on the frames: the -color_* options alone leave libx264 with the
+// primaries and the transfer unmarked.
+const TO_BT709 = 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,'
+  + 'setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709';
+
 /** Resolves a project-relative path and refuses to leave the project. */
 export function inside(root, path) {
   const full = resolve(root, path);
@@ -119,7 +125,7 @@ export async function render(plan, context) {
   const video = join(tmp, 'video.mp4');
   const encoder = ffmpegPipe([
     '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDTH}x${HEIGHT}`, '-r', String(plan.fps), '-i', 'pipe:0',
-    '-i', audio, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p',
+    '-i', audio, '-vf', TO_BT709, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
     '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', video,
   ]);
   const canvas = createCanvas(WIDTH, HEIGHT);
