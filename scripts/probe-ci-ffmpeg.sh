@@ -23,11 +23,13 @@ case "$scenario:$action" in
   recover:update) if [[ ! -e "$trace.once" ]]; then touch "$trace.once"; exec sleep 15; fi ;;
   hang:install) exec sleep 15 ;;
   fail:update) exit 100 ;;
+  faildpkg:update) if [[ ! -e "$trace.failed" ]]; then touch "$trace.failed"; exit 100; fi ;;
 esac
 STUB
 cat > "$tmp/dpkg" <<'STUB'
 #!/usr/bin/env bash
 echo C >> "$trace"
+if [[ "$scenario" == faildpkg ]]; then exit 1; fi
 STUB
 chmod +x "$tmp/apt-get" "$tmp/dpkg"
 export PATH="$tmp:$PATH"
@@ -44,10 +46,13 @@ probe() {
   export scenario=$1
   : > "$trace"
   local status=0
-  (source scripts/install-ci-ffmpeg.sh) || status=$?
+  (source scripts/install-ci-ffmpeg.sh) 2> "$tmp/stderr" || status=$?
   local calls
   calls=$(tr -d '[:space:]' < "$trace")
   echo "$scenario status=$status calls=$calls"
+  if [[ $# -ge 4 ]]; then
+    grep -Fq -- "$4" "$tmp/stderr" || { cat "$tmp/stderr" >&2; return 1; }
+  fi
   [[ "$status" == "$2" && "$calls" == "$3" ]]
 }
 
@@ -55,3 +60,4 @@ probe normal 0 UI
 probe recover 0 UCUI
 probe hang 124 UICUI
 probe fail 100 UCU
+probe faildpkg 0 UCUI "dpkg --configure -a failed (status 1), retrying anyway"
