@@ -41,7 +41,7 @@ permission, and record its source, author and terms like any other image.
   such as cropping. For required attribution put a short credit, author or
   title and license (`Demo Herbarium, CC BY 4.0`), in the scene's `note` in
   `script.json` and add a `note` layer. It is one line: no links or edit
-  notices there. Those go in the video description (see `docs/render-plan.md`).
+  notices there. Those go in the video description (see `<shortforge>/docs/render-plan.md`).
   If even the short credit cannot fit, the terms require more on screen, the
   file is unavailable or rights are uncertain,
   draw the scene and continue without asking for files.

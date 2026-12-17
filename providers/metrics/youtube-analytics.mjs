@@ -2,6 +2,7 @@
 //   https://www.googleapis.com/auth/yt-analytics.readonly
 // https://developers.google.com/youtube/analytics/reference/reports/query
 // Tested with synthetic responses in the documented shape; never run live.
+import { doc } from '../../cli/lib/docs.mjs';
 import { getJson, VIDEO_ID } from '../read-only-http.mjs';
 
 const FIELDS = {
@@ -14,7 +15,7 @@ export default {
   name: 'youtube-analytics',
   async fetch({ videoId, since, until, takenAt, env = process.env, fetchImpl }) {
     const token = env.SHORTFORGE_YOUTUBE_TOKEN;
-    if (!token) throw new Error('set SHORTFORGE_YOUTUBE_TOKEN to your own access token (see docs/metrics.md)');
+    if (!token) throw new Error(`set SHORTFORGE_YOUTUBE_TOKEN to your own access token (see ${doc('metrics.md')})`);
     if (!VIDEO_ID.test(videoId ?? '')) throw new Error('youtube-analytics needs --video <videoId>');
     if (!DAY.test(since ?? '') || !DAY.test(until ?? '')) throw new Error('youtube-analytics needs --since YYYY-MM-DD');
     const query = new URLSearchParams({

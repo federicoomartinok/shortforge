@@ -31,6 +31,8 @@ high:
   - scripts/risk-tier.mjs
   - scripts/check-trailers.mjs
   - scripts/check-test-changes.mjs
+  # Runs with sudo in CI.
+  - scripts/install-ci-ffmpeg.sh
   - LICENSE
   - THIRD_PARTY.md
   - .privacy-allowlist.json

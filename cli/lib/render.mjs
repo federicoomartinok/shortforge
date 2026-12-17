@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
-import { loadProvider } from '../../providers/tts/index.mjs';
+import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
 import { sceneFrames, silences } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
@@ -91,9 +91,21 @@ function asksForAnother(workDir, { tts, voice, audio }) {
   return Boolean((tts && tts !== plan.voice?.provider) || (voice && voice !== plan.voice?.name));
 }
 
+/** A voice or recording that is not there: a mistake in the command, not a failed render. */
+function mistyped(projectDir, { tts, audio }) {
+  if (audio && tts) return 'use --audio <file> or --tts <voice>, not both';
+  if (audio) return statSync(resolve(audio), { throwIfNoEntry: false })?.isFile() ? null : `no such audio file: ${audio}`;
+  return tts ? unknownVoice(tts, projectDir) : null;
+}
+
 /** A failed render says that the video still there is not the one asked for. */
 export async function renderItem(projectDir, id, options = {}) {
   const workDir = workItem(projectDir, id);
+  const previous = existsSync(join(workDir, 'out', 'video.mp4'));
+  const still = `\nThe render failed: work/${id}/out/video.mp4 is still the previous video, not a new one.`;
+  // Said before anything is written, so an approved video stays approved.
+  const typo = mistyped(projectDir, options);
+  if (typo) throw new Error(previous ? typo + still : typo);
   const another = asksForAnother(workDir, options);
   const pending = unfinished(projectDir, id);
   // Written before anything else, so a render that is cut short counts too.
@@ -111,7 +123,7 @@ export async function renderItem(projectDir, id, options = {}) {
     if (another) leaveWord();
     // "keep": the swap itself failed halfway, so its own message stands.
     if (!error.keep && existsSync(join(workDir, 'out', 'video.mp4'))) {
-      error.message += `\nThe render failed: work/${id}/out/video.mp4 is still the previous video, not a new one.`;
+      error.message += still;
     }
     throw error;
   }
@@ -171,8 +183,6 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
   const unreadable = undrawable(script, previous);
   if (unreadable.length) throw new Error(unreadable.join('\n'));
   const fps = previous?.fps ?? 30;
-  if (audio && tts) throw new Error('use --audio <file> or --tts <voice>, not both');
-  if (audio && !existsSync(resolve(audio))) throw new Error(`no such audio file: ${audio}`);
   const providerName = audio ? 'file' : tts ?? previous?.voice.provider ?? 'silent';
   if (providerName === 'file' && !audio) throw new Error('this video uses your own recording: pass --audio <file> again');
   const provider = audio ? null : await loadProvider(providerName, projectDir);
