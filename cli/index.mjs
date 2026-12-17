@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { redact } from '../providers/redact.mjs';
 import { approve } from './lib/approve.mjs';
+import { doc } from './lib/docs.mjs';
 import { audit } from './lib/audit.mjs';
 import { connect, connections, disconnect } from './lib/connect.mjs';
 import { sendReplies } from './lib/reply.mjs';
@@ -36,7 +37,8 @@ const HELP = `shortforge <command> [--dir <project>]
   render <id> [--tts <voice>] [--voice <name>]
        [--audio <file>]       voice step, then video, sheet, cover, text boxes.
                               --tts: "silent" or your own (tts/<voice>.mjs);
-                              --audio: your own recording (see docs/voice.md)
+                              --audio: your own recording (see
+                              ${doc('voice.md')})
   qa-prep <id>                build work/<id>/qa-input/ for blind review
   check                       validate artifacts and rendered video in work/<id>/
   approve <id> --by <name>    record the owner's OK: writes approval.json with the

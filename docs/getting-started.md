@@ -32,6 +32,21 @@ shortforge init --tool "claude,codex"
 shortforge doctor
 ```
 
+**Windows: "running scripts is disabled on this system".** The default PowerShell
+policy refuses the `npm` and `shortforge` scripts. Use their `.cmd` versions,
+which change nothing in your system: `npm.cmd ci`, `npm.cmd link`,
+`shortforge.cmd init`, and so on. Your AI tool runs these commands too, so tell it
+the same. If you would rather type `npm`, you can allow scripts for your user only,
+with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. From then on, scripts
+made on this computer run without a signature, and downloaded ones still need a
+trusted one. `Set-ExecutionPolicy -Scope CurrentUser Undefined` takes it back.
+
+**Codex: approve the hooks first.** Codex skips a project's hooks until you
+approve them. In a test with Codex CLI 0.177.3, `codex exec` ran without them
+and showed no notice. In your project folder, start `codex`, trust the folder, run `/hooks` and trust the
+ShortForge hooks. Do it again when they change, for example after `shortforge
+sync`. `doctor` cannot check this approval.
+
 `init` creates your project, and `doctor` tells you whether the installation
 works and whether the project is ready for a first video (channel profile and
 voice). Keep only the tools you use in the `--tool` list. Recommended: `claude`

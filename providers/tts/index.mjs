@@ -9,16 +9,25 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { doc } from '../../cli/lib/docs.mjs';
 import * as silent from './silent.mjs';
 
 export const PROVIDERS = { silent };
 
+const ownFile = (name, projectDir) => (/^[a-z0-9][a-z0-9-]*$/.test(name) ? join(projectDir, 'tts', `${name}.mjs`) : null);
+
+/** What is wrong with a voice name, or nothing. Reads no module. */
+export function unknownVoice(name, projectDir) {
+  const file = ownFile(name, projectDir);
+  if (Object.hasOwn(PROVIDERS, name) || (file && existsSync(file))) return null;
+  return `unknown voice "${name}": the built-in one is "silent"; to plug in yours, create tts/${name}.mjs in the project (see ${doc('voice.md')}), or use --audio <file>`;
+}
+
 export async function loadProvider(name, projectDir) {
   if (Object.hasOwn(PROVIDERS, name)) return PROVIDERS[name];
-  const file = /^[a-z0-9][a-z0-9-]*$/.test(name) ? join(projectDir, 'tts', `${name}.mjs`) : null;
-  if (!file || !existsSync(file)) {
-    throw new Error(`unknown voice "${name}": the built-in one is "silent"; to plug in yours, create tts/${name}.mjs in the project (see docs/voice.md), or use --audio <file>`);
-  }
+  const unknown = unknownVoice(name, projectDir);
+  if (unknown) throw new Error(unknown);
+  const file = ownFile(name, projectDir);
   const provider = await import(pathToFileURL(file).href);
   if (typeof provider.synthesize !== 'function') throw new Error(`tts/${name}.mjs must export synthesize({ text, language, voice })`);
   return provider;

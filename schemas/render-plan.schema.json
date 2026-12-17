@@ -199,7 +199,7 @@
                   "asset"
                 ]
               },
-              "description": "One layer of a scene. Space layers draw in the order listed; text, captions and notes are always on top. See docs/render-plan.md."
+              "description": "One layer of a scene. Space layers draw in the order listed; text, captions and notes are always on top. See <shortforge>/docs/render-plan.md"
             }
           }
         }
