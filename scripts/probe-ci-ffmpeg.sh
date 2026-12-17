@@ -13,6 +13,12 @@ URIs: http://archive.ubuntu.com/ubuntu
 Suites: noble
 Components: main
 EOF
+cat > "$tmp/apt/sources.list.d/ubuntu-mirrors.sources" <<'EOF'
+Types: deb
+URIs: mirror+file:/etc/apt/apt-mirrors.txt
+Suites: noble
+Components: main
+EOF
 cat > "$tmp/apt/sources.list.d/microsoft.list" <<'EOF'
 deb [arch=amd64] https://packages.microsoft.com/ubuntu/26.04/prod noble main
 EOF
@@ -31,7 +37,8 @@ done
 case "$action" in
   update)
     if [[ -z "$sourceparts" ]] ||
-      ! grep -Rqs 'archive.ubuntu.com' "$sourceparts" 2>/dev/null; then
+      ! grep -Rqs 'archive.ubuntu.com' "$sourceparts" 2>/dev/null ||
+      ! grep -Rqs 'mirror+file:' "$sourceparts" 2>/dev/null; then
       echo "E: missing Ubuntu sources" >&2
       exit 101
     fi

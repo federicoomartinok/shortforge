@@ -1,17 +1,26 @@
 #!/usr/bin/env bash
 set -eu
 
+is_ubuntu_uri() {
+  case "$1" in
+    *ubuntu.com*|*ubuntu.org*|mirror+file:*|file:*apt-mirrors.txt) return 0 ;;
+  esac
+  return 1
+}
+
+source_uris() {
+  printf '%s\n' "${1%%#*}" |
+    grep -oE '(https?://|mirror[+]file:|file:)[^[:space:]]+' || true
+}
+
 is_ubuntu_sources_file() {
   local file=$1 line url found=
   while IFS= read -r line || [ -n "$line" ]; do
     while IFS= read -r url; do
       [ -n "$url" ] || continue
-      case "$url" in
-        *ubuntu.com*|*ubuntu.org*) ;;
-        *) return 1 ;;
-      esac
+      is_ubuntu_uri "$url" || return 1
       found=1
-    done < <(printf '%s\n' "${line%%#*}" | grep -oE 'https?://[^[:space:]]+' || true)
+    done < <(source_uris "$line")
   done < "$file"
   [ -n "$found" ]
 }
@@ -29,12 +38,9 @@ prepare_apt_sources() {
       ok=1 found=
       while IFS= read -r url; do
         [ -n "$url" ] || continue
-        case "$url" in
-          *ubuntu.com*|*ubuntu.org*) ;;
-          *) ok=; break ;;
-        esac
+        if ! is_ubuntu_uri "$url"; then ok=; break; fi
         found=1
-      done < <(printf '%s\n' "${line%%#*}" | grep -oE 'https?://[^[:space:]]+' || true)
+      done < <(source_uris "$line")
       if [ -n "$found" ] && [ -n "$ok" ]; then
         printf '%s\n' "$line" >> "$dir/sources.list"
       fi
