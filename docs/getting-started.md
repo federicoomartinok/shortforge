@@ -87,6 +87,9 @@ shortforge render glass-rain --dir examples/demo-channel --audio my-voice.wav
 `check` looks at the finished video:
 
 - picture size, frame rate and length;
+- **color marks**: limited range and BT.709, the standard HD players read. A
+  wrong mark is an error. A video rendered before the marks only gets a note:
+  render it again to fix its colors;
 - **loudness**, in LUFS, the unit for how loud audio sounds (target -14, give or
   take 1, or your own `audio.lufs` in `shortforge.config.yaml`; after changing it, render
   your videos again, as `check` measures each one against the current value);

@@ -12,6 +12,9 @@ export const UNFINISHED = 'a render that asked for another voice or recording di
 
 const LUFS_TOLERANCE = 1;
 
+// What the engine writes, so that players show the colors it drew.
+const COLOR = { range: 'tv', matrix: 'bt709', primaries: 'bt709', transfer: 'bt709' };
+
 /** Every image used needs a license file next to it. */
 export function checkAssets(projectDir, artifacts, fail) {
   for (const scene of artifacts['render-plan']?.scenes ?? []) {
@@ -94,6 +97,8 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   const planned = artifacts['render-plan']?.scenes.reduce((sum, s) => sum + s.seconds, 0);
   if (planned && Math.abs(info.seconds - planned) > 0.5) bad(`duration ${info.seconds}s does not match the plan (${planned.toFixed(2)}s): render again`);
 
+  checkColor(info.color, bad, note);
+
   if (!info.hasAudio) {
     bad('loudness: there is no audio stream');
     return;
@@ -112,6 +117,18 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   } else if (!(Math.abs(info.lufs - target) <= LUFS_TOLERANCE)) {
     bad(`loudness is ${info.lufs} LUFS, expected ${target} +/- ${LUFS_TOLERANCE}`);
   }
+}
+
+// A wrong mark is an error. A missing one only warns: every video rendered
+// before the marks has none, and it can still be approved and published.
+function checkColor(color, bad, note) {
+  const wrong = Object.keys(COLOR).filter((mark) => color[mark] && color[mark] !== COLOR[mark]);
+  if (wrong.length) {
+    bad(`color is marked ${wrong.map((mark) => `${mark} ${color[mark]}`).join(', ')}, expected ${wrong.map((mark) => `${mark} ${COLOR[mark]}`).join(', ')}: render again`);
+    return;
+  }
+  const missing = Object.keys(COLOR).filter((mark) => !color[mark]);
+  if (missing.length) note(`the video has no color mark for ${missing.join(', ')}, so players may show other colors than the ones drawn: render again`);
 }
 
 /** The render must come from the script and plan as they are now. */
