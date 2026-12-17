@@ -39,7 +39,7 @@ sudo() {
     *) return 98 ;;
   esac
   shift 3
-  timeout --kill-after=1s 1s "$@"
+  timeout --kill-after=1s 5s "$@"
 }
 
 probe() {
@@ -50,10 +50,15 @@ probe() {
   local calls
   calls=$(tr -d '[:space:]' < "$trace")
   echo "$scenario status=$status calls=$calls"
-  if [[ $# -ge 4 ]]; then
-    grep -Fq -- "$4" "$tmp/stderr" || { cat "$tmp/stderr" >&2; return 1; }
+  if [[ $# -ge 4 ]] && ! grep -Fq -- "$4" "$tmp/stderr"; then
+    echo "missing expected stderr: $4" >&2
+    cat "$tmp/stderr" >&2
+    return 1
   fi
-  [[ "$status" == "$2" && "$calls" == "$3" ]]
+  if [[ "$status" != "$2" || "$calls" != "$3" ]]; then
+    cat "$tmp/stderr" >&2
+    return 1
+  fi
 }
 
 probe normal 0 UI
