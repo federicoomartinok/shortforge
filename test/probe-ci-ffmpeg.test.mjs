@@ -17,4 +17,5 @@ test('the probe covers a failing dpkg --configure -a and records it', { skip }, 
   assert.equal(result.status, 0, output);
   assert.match(result.stdout, /^faildpkg status=0 calls=UCUI$/m, output);
   assert.match(result.stdout, /^fail status=100 calls=UCU$/m, output);
+  assert.match(result.stdout, /^foreign403 status=0 calls=UI$/m, output);
 });
