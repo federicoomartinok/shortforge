@@ -73,7 +73,7 @@ jobs:
           SHA256: 1a86f2c8b51b4990ae9a0b0f8bd4f345f5c79389d293ac3fda128a58ec507b16
         run: |
           cd "$RUNNER_TEMP"
-          curl --fail --location --silent --show-error --connect-timeout 10 --max-time 40 --retry 3 --retry-max-time 130 --output ffmpeg.7z "$URL"
+          curl --fail --location --silent --show-error --connect-timeout 10 --speed-limit 1024 --speed-time 30 --retry 3 --retry-max-time 130 --output ffmpeg.7z "$URL"
           test "$(stat -c %s ffmpeg.7z)" = "$BYTES"
           echo "$SHA256 *ffmpeg.7z" | sha256sum --check --strict -
           7z x -y -bd ffmpeg.7z > /dev/null
