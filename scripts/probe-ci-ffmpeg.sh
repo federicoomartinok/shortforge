@@ -1,21 +1,48 @@
 #!/usr/bin/env bash
-# Manual offline probe. Use the real GNU timeout with a shorter deadline,
-# a shell function instead of sudo, and a fake apt-get on a private PATH.
+# Offline probe run by test/probe-ci-ffmpeg.test.mjs. Use the real GNU timeout
+# with a shorter deadline, a shell function instead of sudo, and a fake apt-get
+# on a private PATH.
 set -eu
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export trace="$tmp/trace"
+mkdir -p "$tmp/apt/sources.list.d"
+cat > "$tmp/apt/sources.list.d/ubuntu.sources" <<'EOF'
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu
+Suites: noble
+Components: main
+EOF
+cat > "$tmp/apt/sources.list.d/ubuntu-mirrors.sources" <<'EOF'
+Types: deb
+URIs: mirror+file:/etc/apt/apt-mirrors.txt
+Suites: noble
+Components: main
+EOF
+cat > "$tmp/apt/sources.list.d/microsoft.list" <<'EOF'
+deb [arch=amd64] https://packages.microsoft.com/ubuntu/26.04/prod noble main
+EOF
+export SHORTFORGE_APT_SOURCES_DIR="$tmp/apt"
 cat > "$tmp/apt-get" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 action=
+sourceparts=
 for word in "$@"; do
   case "$word" in
     update|install) action=$word ;;
+    Dir::Etc::sourceparts=*) sourceparts=${word#*=} ;;
   esac
 done
 case "$action" in
-  update) echo U >> "$trace" ;;
+  update)
+    if [[ -z "$sourceparts" ]] ||
+      ! grep -Rqs 'archive.ubuntu.com' "$sourceparts" 2>/dev/null ||
+      ! grep -Rqs 'mirror+file:' "$sourceparts" 2>/dev/null; then
+      echo "E: missing Ubuntu sources" >&2
+      exit 101
+    fi
+    echo U >> "$trace" ;;
   install) echo I >> "$trace" ;;
   *) exit 99 ;;
 esac
@@ -24,6 +51,11 @@ case "$scenario:$action" in
   hang:install) exec sleep 15 ;;
   fail:update) exit 100 ;;
   faildpkg:update) if [[ ! -e "$trace.failed" ]]; then touch "$trace.failed"; exit 100; fi ;;
+  foreign403:update)
+    if grep -Rqs 'packages.microsoft.com' "$sourceparts" 2>/dev/null; then
+      echo "E: The repository 'https://packages.microsoft.com/ubuntu/26.04/prod' is no longer signed (403)." >&2
+      exit 100
+    fi ;;
 esac
 STUB
 cat > "$tmp/dpkg" <<'STUB'
@@ -46,7 +78,10 @@ probe() {
   export scenario=$1
   : > "$trace"
   local status=0
-  (source scripts/install-ci-ffmpeg.sh) 2> "$tmp/stderr" || status=$?
+  set +e
+  (source scripts/install-ci-ffmpeg.sh) 2> "$tmp/stderr"
+  status=$?
+  set -e
   local calls
   calls=$(tr -d '[:space:]' < "$trace")
   echo "$scenario status=$status calls=$calls"
@@ -66,3 +101,4 @@ probe recover 0 UCUI
 probe hang 124 UICUI
 probe fail 100 UCU
 probe faildpkg 0 UCUI "dpkg --configure -a failed (status 1), retrying anyway"
+probe foreign403 0 UI
