@@ -12,6 +12,10 @@ metadata:
 **Goal:** `work/<id>/insights.json` and a line in `memory/lessons.md`.
 **Why:** the next idea should start from what viewers did.
 
+The `analyst` role cannot ask the human, write files or run commands: it starts
+at step 3 with the `metrics.json` it was given, returns the JSON to the caller,
+and says what is missing. The caller runs the other steps.
+
 1. Ask the human for an export from the platform. Run
    `shortforge metrics import <file>`; see `<shortforge>/docs/metrics.md` for the options.
 2. Run `shortforge report`.

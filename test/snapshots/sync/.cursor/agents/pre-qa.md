@@ -11,7 +11,7 @@ them. Look at the contact sheet only; read nothing else.
 Answer yes or no, naming the frame when it is no:
 
 1. Can you tell what the video is about from the first frame?
-2. Is the text inside the safe area (`channel/platforms/common.json`) and away from the app's buttons?
+2. Is the text inside the dashed rectangle on the sheet (the safe area, clear of the app's buttons)?
 3. Are the captions readable, and do they leave faces and figures uncovered?
 4. Is any text cut off, any accent broken or any image pixelated?
 

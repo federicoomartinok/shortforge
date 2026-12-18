@@ -28,11 +28,18 @@ const toolList = (tool, access) => [
   ...(writes(access) ? WRITE[tool] : []),
 ];
 
+// A role that writes can have no artifact of its own and still edit a file it
+// names, such as the publishing queue.
+const delivers = ({ access, outputs }) => {
+  if (outputs.length) return `${outputs.join(', ')} (see schemas/)`;
+  return writes(access) ? 'no artifact of its own; it edits the files named above' : 'findings as text, no file';
+};
+
 const body = (role) => [
   role.body,
   '',
   ...(role.skills.length ? [`Skills (in .agents/skills/): ${role.skills.join(', ')}.`] : []),
-  `Receives: ${role.inputs.join(', ')}. Delivers: ${role.outputs.length ? `${role.outputs.join(', ')} (see schemas/)` : 'findings as text, no file'}.`,
+  `Receives: ${role.inputs.join(', ')}. Delivers: ${delivers(role)}.`,
   'Follow AGENTS.md.',
 ].join('\n');
 
