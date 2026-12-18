@@ -6,6 +6,7 @@
 npm ci
 npm run setup   # enables the git hooks that run the privacy scanner
 npm test
+node cli/index.mjs sync --tool claude   # Claude Code: the guard hooks and deny rules
 ```
 
 ## Pull requests

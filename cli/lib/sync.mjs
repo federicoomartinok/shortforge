@@ -60,6 +60,47 @@ const claudeCommand = (phase) => locate('claude', phase, { env: 'CLAUDE_PROJECT_
 // It must never stop the agent: a missing script or any error is ignored.
 const memoryCommand = `node -e "const p=require('path'),f=require('fs');let d=process.env.CLAUDE_PROJECT_DIR||process.cwd();while(!f.existsSync(p.join(d,'scripts','memory-export.mjs'))&&d!==p.dirname(d))d=p.dirname(d);import(require('url').pathToFileURL(p.join(d,'scripts','memory-export.mjs'))).catch(()=>{})" hook`;
 
+// Deny rules for Claude Code, which it enforces also with permissions skipped.
+// A rule matches the text of a command, so each is written for both shells, and
+// a script that reads or deletes on its own still gets through. JSON takes no
+// comments: the reason for each is here.
+const SECRET_FILES = ['.env', '.env.local', '.env.*.local', 'secrets/**']; // credentials are the human's
+const DENIED_COMMANDS = [
+  'git reset --hard*', 'git -C * reset --hard*', // throws away uncommitted work
+  'git clean *', 'git -C * clean *', // deletes files git never saved
+  'git checkout .', 'git checkout -- *', 'git restore *', // discards edits
+  'git stash drop*', 'git stash clear*', // loses work set aside, maybe another session's
+  'git push *--force*', 'git push * -f*', 'git push -f*', // rewrites history others hold
+  'gh pr merge *', // merging is the owner's decision
+];
+const DENY = [
+  ...SECRET_FILES.map((file) => `Read(//**/${file})`),
+  ...DENIED_COMMANDS.flatMap((command) => [`Bash(${command})`, `PowerShell(${command})`]),
+];
+
+const isMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// Claude's settings hold the user's permissions beside our hooks. Theirs stay,
+// and each of our deny rules they lack is added once. A file of their own is
+// completed only when it holds nothing but permissions; null leaves it as it is.
+function withUserRules(ours, theirs) {
+  let yours;
+  try {
+    yours = JSON.parse(theirs);
+  } catch {
+    return null;
+  }
+  if (!isMap(yours)) return null;
+  const only = Object.keys(yours).join() === 'permissions';
+  if (!only && !theirs.includes(MARKER)) return null;
+  const permissions = yours.permissions ?? {};
+  const deny = isMap(permissions) ? permissions.deny ?? [] : null;
+  if (!Array.isArray(deny)) return null;
+  const mine = JSON.parse(ours);
+  const merged = { ...mine, permissions: { ...permissions, deny: [...deny, ...mine.permissions.deny.filter((rule) => !deny.includes(rule))] } };
+  return { content: json(merged), same: isDeepStrictEqual(yours, merged), only: only && !theirs.includes(MARKER) };
+}
+
 const group = (matcher, hook) => [{ matcher, hooks: [{ type: 'command', ...hook }] }];
 const STATUS = `shortforge guard (${MARKER})`;
 
@@ -86,6 +127,7 @@ const generators = {
     // Claude Code 2.1.314. Skill "!" commands skip PreToolUse altogether.
     files.set('.claude/settings.json', json({
       env: { SHORTFORGE_GENERATED: MARKER },
+      permissions: { deny: DENY },
       hooks: {
         PreToolUse: group('Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob', { command: claudeCommand('pre') }),
         PreSkillShellCommand: group('Bash|PowerShell', { command: claudeCommand('pre') }),
@@ -346,24 +388,28 @@ export function sync(root, tools, { check = false } = {}) {
   const models = loadModels(root);
   // "managed" are the existing files that are ours; "unguarded", the hook files
   // of your own that do not run the guard.
-  const result = { written: [], unchanged: [], removed: [], conflicts: [], drift: [], managed: [], unguarded: [] };
+  // "extendable", settings holding only your permissions, which sync completes.
+  const result = { written: [], unchanged: [], removed: [], conflicts: [], drift: [], managed: [], unguarded: [], extendable: [] };
 
   for (const tool of tools) {
     const files = generators[tool](root, roles, models[tool] ?? {});
     for (const [path, content] of files) {
       const target = join(root, path);
-      const next = Buffer.from(content);
+      let next = Buffer.from(content);
       if (existsSync(target)) {
         const current = readFileSync(target);
-        const same = sameText(current, next);
-        const yours = !same && HOOK_FILE.test(path) && holdsYours(path, String(content), current.toString());
+        const rules = path === '.claude/settings.json' ? withUserRules(String(content), current.toString()) : null;
+        if (rules) next = Buffer.from(rules.content);
+        if (rules?.only) result.extendable.push(path);
+        const same = rules?.same || sameText(current, next);
+        const yours = !same && HOOK_FILE.test(path) && holdsYours(path, String(next), current.toString());
         if (current.includes(MARKER) && !yours) result.managed.push(path);
         if (same) {
           result.unchanged.push(path);
           continue;
         }
         const isSkillResource = path.startsWith('.claude/skills/') && !path.endsWith('/SKILL.md');
-        if (yours || (!current.includes(MARKER) && !isSkillResource)) {
+        if (yours || (!current.includes(MARKER) && !isSkillResource && !rules?.only)) {
           result.conflicts.push(path);
           if (HOOK_FILE.test(path) && !keepsGuard(path, content, current.toString())) result.unguarded.push(path);
           continue;

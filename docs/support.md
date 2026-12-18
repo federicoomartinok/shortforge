@@ -104,6 +104,23 @@ Not verified, tool by tool:
   (https://docs.devin.ai/desktop/devin-local/customizations). The legacy Cascade
   agent: not supported.
 
+### Deny rules (Claude Code)
+
+The generated `.claude/settings.json` also denies some actions outright, in Bash
+and in PowerShell. Your own `permissions` in that file stay; `sync` adds each
+rule once, and adds one back if you delete it.
+
+| Denied | Why |
+|---|---|
+| reading `.env`, `.env.local`, `.env.*.local`, `secrets/` | credentials are yours |
+| `git reset --hard`, `clean`, `checkout .`, `checkout --`, `restore`, `stash drop` and `clear` | they throw away work that may not be saved anywhere else |
+| `git push --force` and `-f` | rewrites history others hold |
+| `gh pr merge` | merging is your decision |
+
+The agent cannot undo its own edits with those commands, or force-push after a
+rebase: do that yourself. A rule matches the text of a command, so another
+spelling, or a script that reads or deletes by itself, gets through.
+
 Things to know when you sync several tools:
 
 - Cursor, Devin and Copilot also load `.claude/settings.json`, so with `claude`
@@ -277,8 +294,10 @@ tried against the real API. See [connectors](connectors/README.md).
   `work/<id>/qa-input/`. In OpenCode and Copilot it is simulated only. The other
   tools do not report the caller, so there it relies on instructions. The work
   item id in the path can hint at the topic.
-- `sync` never overwrites a file it did not generate. If you already have a
-  `.claude/settings.json`, move your settings to `.claude/settings.local.json`.
+- `sync` never overwrites a file it did not generate. The one exception: a
+  `.claude/settings.json` holding only `permissions` keeps them and gets the
+  hooks and deny rules added. If yours holds anything else, move your settings to
+  `.claude/settings.local.json`; until then you get neither.
 
 ## Hook contract
 
