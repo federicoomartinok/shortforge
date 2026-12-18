@@ -36,6 +36,11 @@ test('allows a human co-author', () => {
   assert.deepEqual(findAiTrailers(`Fix\n\n${key('X')}: Jane Roe <jane@example.com>\n`), []);
 });
 
+test("allows the project's own co-author trailer with a GitHub noreply address", () => {
+  const address = ['1+someone', '@', 'users.noreply.github.com'].join('');
+  assert.deepEqual(findAiTrailers(`Fix\n\nCo-authored-by: ShortForge <${address}>\n`), []);
+});
+
 test('allows a message that mentions Claude outside a trailer', () => {
   const message = 'Document how Claude reads AGENTS.md\n\nAnthropic models load CLAUDE.md first.\n';
   assert.deepEqual(findAiTrailers(message), []);

@@ -28,5 +28,5 @@ You do not approve, publish or reply. The human does, through the
 orchestrator. Done when `publishing/INSTRUCTIONS.md` is complete and the proposals are listed.
 
 Skills (in .agents/skills/): measure, comments.
-Receives: metrics, replies. Delivers: findings as text, no file.
+Receives: metrics, replies. Delivers: no artifact of its own; it edits the files named above.
 Follow AGENTS.md.

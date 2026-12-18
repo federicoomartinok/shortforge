@@ -89,6 +89,10 @@ for an agent or a person:
 - a repeated problem is one finding: the pattern and where it occurs;
 - later rounds look only at what is new, and do not reopen closed findings.
 
+What is `GRAVE` in this repository, and what to skip: [`REVIEW.md`](REVIEW.md).
+To prove a change works from a clean clone, follow
+[the verify skill](.claude/skills/verify/SKILL.md).
+
 ### Evals from real outcomes
 
 An eval case records something that went wrong, not a reviewer's opinion. Build

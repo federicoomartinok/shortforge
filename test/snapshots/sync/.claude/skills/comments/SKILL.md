@@ -12,11 +12,17 @@ metadata:
 **Goal:** `work/<id>/replies.json`: every comment sorted, with drafts.
 **Why:** the human answers faster and nothing goes out without them.
 
+Read `channel/comment-policy.md` first, if the project has one: it is the
+human's rules for replying. If you are a role working as a subagent, you cannot
+ask the human anything: return your questions to the caller.
+
 1. Ask the human for the comments in a CSV or JSON file (`<shortforge>/docs/comments.md`) and
    run `shortforge comments triage <file>`.
 2. Review the sorting; it is a keyword heuristic. For a `question`, write the
    draft from `research.json`, list the fact ids in `facts` and set `status` to
-   `draft`. Without a verified fact, leave it `needs-human`.
+   `draft`. Without a verified fact, leave it `needs-human`: state nothing, and if the
+   policy gives a holding reply (such as "I will check"), put only that in
+   `draft`. A `needs-human` reply is never sent.
 3. Improve the other drafts in the channel's voice (`channel/profile.md`).
 4. Show the human the drafts and every `needs-human` comment.
 
