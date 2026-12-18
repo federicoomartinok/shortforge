@@ -181,7 +181,7 @@ test('your own hook file with the whole guard is kept by sync and is a note, in 
 
 test('your own settings added to a generated hook file are kept by sync', () => {
   const root = synced('claude');
-  const text = JSON.stringify({ ...settings(root), permissions: { allow: [] } });
+  const text = JSON.stringify({ ...settings(root), permissions: { ...settings(root).permissions, allow: [] } });
   write(root, '.claude/settings.json', text);
   sync(root, ['claude']);
   assert.equal(readFileSync(join(root, '.claude/settings.json'), 'utf8'), text);
@@ -213,4 +213,58 @@ test('an older generated hook file is still brought up to date', () => {
   assert.equal(generated(root)[0].level, 'fail');
   sync(root, ['codex']);
   assert.equal(readFileSync(join(root, '.codex/hooks.json'), 'utf8'), current);
+});
+
+const rules = (root) => settings(root).permissions.deny;
+const claudeSettings = '.claude/settings.json';
+
+test('sync writes the deny rules for both shells, and no rule on "gh api"', () => {
+  const deny = rules(synced('claude'));
+  for (const file of ['.env', '.env.local', '.env.*.local', 'secrets/**']) assert.ok(deny.includes(`Read(//**/${file})`), file);
+  for (const command of ['git reset --hard*', 'git -C * reset --hard*', 'git clean *', 'git checkout .', 'git checkout -- *',
+    'git restore *', 'git stash drop*', 'git stash clear*', 'git push *--force*', 'git push -f*', 'gh pr merge *']) {
+    for (const shell of ['Bash', 'PowerShell']) assert.ok(deny.includes(`${shell}(${command})`), `${shell}(${command})`);
+  }
+  assert.ok(!deny.some((rule) => rule.includes('gh api')));
+  assert.equal(new Set(deny).size, deny.length);
+});
+
+test('permissions of your own in the generated settings are kept, and no rule is doubled', () => {
+  const root = synced('claude');
+  const ours = rules(root);
+  const mine = settings(root);
+  mine.permissions = { allow: ['Bash(ls)'], deny: ['Bash(rm *)', ours[0]] };
+  write(root, claudeSettings, JSON.stringify(mine));
+  assert.equal(generated(root)[0].level, 'fail');
+  sync(root, ['claude']);
+  const { permissions } = settings(root);
+  assert.deepEqual(permissions.allow, ['Bash(ls)']);
+  assert.deepEqual([...permissions.deny].sort(), ['Bash(rm *)', ...ours].sort());
+  assert.deepEqual(sync(root, ['claude']).written, []);
+  assert.equal(generated(root)[0].level, 'ok');
+});
+
+test('settings holding only your permissions get the hooks and the rules added', () => {
+  const root = synced();
+  const mine = { permissions: { allow: ['Bash(ls)'], deny: ['Bash(rm *)'] } };
+  write(root, claudeSettings, JSON.stringify(mine));
+  assert.equal(installed(generated(root)), false);
+  assert.ok(!generated(root).some((r) => r.level === 'fail'), JSON.stringify(generated(root)));
+  assert.deepEqual(sync(root, ['claude']).conflicts, []);
+  const merged = settings(root);
+  assert.ok(merged.hooks.PreToolUse);
+  assert.deepEqual(merged.permissions.allow, mine.permissions.allow);
+  assert.equal(merged.permissions.deny[0], 'Bash(rm *)');
+  assert.ok(merged.permissions.deny.includes('Bash(gh pr merge *)'));
+  assert.equal(installed(generated(root)), true);
+});
+
+test('settings of your own with anything else, or a list sync cannot read, are not touched', () => {
+  for (const mine of [{ model: 'mine', permissions: { deny: [] } }, { permissions: { deny: 'Bash(rm *)' } }, { permissions: [] }]) {
+    const root = synced();
+    const text = JSON.stringify(mine);
+    write(root, claudeSettings, text);
+    assert.ok(sync(root, ['claude']).conflicts.includes(claudeSettings), text);
+    assert.equal(readFileSync(join(root, claudeSettings), 'utf8'), text);
+  }
 });

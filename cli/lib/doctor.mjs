@@ -139,10 +139,10 @@ export function doctor(root) {
   let generated = false;
   for (const tool of TOOLS.filter((name) => existsSync(join(root, GENERATED[name])))) {
     run(`sync ${tool}`, () => {
-      const { drift, conflicts, managed, unguarded } = sync(root, [tool], { check: true });
+      const { drift, conflicts, managed, unguarded, extendable } = sync(root, [tool], { check: true });
       const own = conflicts.length ? `your own, left alone: ${conflicts.join(', ')}` : '';
       // Nothing of ours here: settings of a tool that was never synced.
-      if (!managed.length && conflicts.length) return own;
+      if (!managed.length && (conflicts.length || extendable.length)) return own || `your own, not synced: ${extendable.join(', ')}`;
       generated = true;
       if (drift.length) throw new Error(`out of date: ${drift.join(', ')}`);
       if (unguarded.length) {
