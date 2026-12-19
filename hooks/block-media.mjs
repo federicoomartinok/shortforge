@@ -10,7 +10,9 @@ const MEDIA = '\\.(?:mp4|mov|mkv|webm|avi|wav|mp3|m4a|flac|ogg|opus)\\b';
 const RULES = [
   new RegExp(`${COMMAND}(?:["']?(?:[^\\s"';&|]*[\\\\/])?)(?:${PLAYERS})(?:\\.exe)?["']?(?=\\s|$|[;&|)])`, 'i'),
   new RegExp(`${COMMAND}(?:start|open|xdg-open|explorer(?:\\.exe)?|Invoke-Item|ii|Start-Process)\\s[^;&|\\n]*${MEDIA}`, 'i'),
-  /Media\.SoundPlayer|System\.Speech|SpeechSynthesizer|(?:^|[;&|]\s*)say\s+["']/i,
+  /Media\.SoundPlayer|(?:^|[;&|]\s*)say\s+["']/i,
+  // Speaking, also through an object an earlier command of the same shell made.
+  /\.\s*Speak(?:Ssml)?(?:Async)?\s*\(|SetOutputToDefaultAudioDevice/i,
   // Opening a file through the shell's own handler, from a script or rundll32.
   /\bstartfile\s*\(|\brundll32(?:\.exe)?\b[^;&|\n]*(?:FileProtocolHandler|ShellExec_RunDLL)/i,
   // ffmpeg writing to a sound card or a window is playing.
@@ -61,8 +63,54 @@ function lines(command) {
   return found;
 }
 
-export function check({ event, command = '' }) {
-  if (event === 'pre-shell' && lines(command).some((line) => RULES.some((re) => re.test(line)) || opensFile(line))) {
+// Anything from the speech library counts as speaking, except a command that
+// lists the installed voices and is made of these words alone. An allow list: a
+// name built from pieces, another method or another program does not fit it.
+const SPEECH = /System\.Speech|SpeechSynthesizer/i;
+const LISTING = new RegExp(`^(?:${[
+  '\\s+', '\\$\\w+', '\\d+', '[()|;{}.,=%"\'-]',
+  '\\[System\\.Speech\\.Synthesis\\.SpeechSynthesizer\\]::new(?=\\()',
+  `(?:${[
+    'powershell(?:\\.exe)?', '-NoProfile', '-NonInteractive', '-Command', '-c',
+    'Add-Type', '-AssemblyName', 'System\\.Speech(?:\\.Synthesis\\.SpeechSynthesizer)?', 'New-Object',
+    'GetInstalledVoices', 'VoiceInfo', 'Name', 'Culture', 'Gender', 'Age', 'Description', 'Enabled', 'Dispose',
+    'ForEach-Object', 'foreach', 'in', 'Where-Object', 'Select-Object', 'select', '-ExpandProperty', '-Property',
+    'Format-Table', 'Format-List', 'ft', 'fl', '-AutoSize', 'Out-String', '-f',
+  ].join('|')})(?![\\w-])`,
+].join('|')})*$`, 'i');
+const listsVoices = (command) => /GetInstalledVoices/i.test(command) && LISTING.test(command);
+
+// A note written to a text file runs nothing, so what it quotes between
+// backticks is prose. Only a command made of such writes alone counts, with the
+// text quoted so that the shell expands nothing in it.
+const NOTE = '(?:"[^"$\\x60\\r\\n]+\\.(?:md|txt)"|\'[^\'\\r\\n]+\\.(?:md|txt)\'|[\\w./~-]+\\.(?:md|txt))';
+const FOLDER = '(?:"[^"$\\x60\\r\\n]*"|\'[^\'\\r\\n]*\'|[\\w./~-]+)';
+const HEREDOC = new RegExp(`^\\s*(?:(?:cd|mkdir -p) ${FOLDER} *&& *)*cat (?:>>? *${NOTE} *<<'(\\w+)'|<<'(\\w+)' *>>? *${NOTE}) *\\n`);
+const HERE_STRING = new RegExp(`^(\\s*@'\\r?\\n)([\\s\\S]*?)(\\r?\\n['\\u2018\\u2019\\u201a\\u201b]@\\s*\\|\\s*(?:Set-Content|Add-Content|Out-File)\\s+(?:-(?:Path|LiteralPath|FilePath)\\s+)?${NOTE}(?:\\s+-Encoding\\s+[\\w-]+)?\\s*)$`, 'i');
+const prose = (text) => text.replace(/`[^`\r\n]*`/g, '``');
+
+function withoutNoteQuotes(command, shell) {
+  if (shell === 'powershell') return command.replace(HERE_STRING, (_, open, body, close) => open + prose(body) + close);
+  let rest = command;
+  let read = '';
+  while (rest.trim()) {
+    const header = rest.match(HEREDOC);
+    if (!header) return command;
+    const after = rest.slice(header[0].length - 1);
+    // The line the shell ends the text at: the delimiter alone.
+    const end = after.match(new RegExp(`\\n${header[1] ?? header[2]}(?=\\n|$)`));
+    if (!end) return command;
+    read += header[0] + prose(after.slice(1, end.index)) + end[0];
+    rest = after.slice(end.index + end[0].length);
+  }
+  return read;
+}
+
+export function check({ event, command = '', shell }) {
+  if (event !== 'pre-shell') return ALLOW;
+  const text = withoutNoteQuotes(command, shell);
+  const speaks = !listsVoices(command);
+  if (lines(text).some((line) => RULES.some((re) => re.test(line)) || (speaks && SPEECH.test(line)) || opensFile(line))) {
     return block('Playing audio or video on this computer is not allowed. Inspect the file with ffprobe or a contact sheet.');
   }
   return ALLOW;

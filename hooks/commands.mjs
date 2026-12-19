@@ -777,6 +777,10 @@ function saving(name, args, cwds) {
 }
 
 // One command: its words, without redirections.
+// What a script writes cannot be followed, so a protected name anywhere in it
+// refuses it: the message says which, for a name that is only mentioned.
+const protectedScript = (what, name) => `${what} writes or removes files and names "${name}", which is protected. If it only mentions that name, edit the other file with your file tool.`;
+
 function command(words, cwds, context) {
   let i = 0;
   let wrapped = '';
@@ -874,9 +878,8 @@ function command(words, cwds, context) {
     else if (text === null && shellLike) fromInput(name, context.cwds, context);
   }
   if ((CODE.test(name) || /^(?:pwsh|powershell)$/.test(name)) && args.some((arg) => SECRET_NAME.test(arg))) throw new Blocked(REASONS.secret);
-  if ((CODE.test(name) || /^(?:pwsh|powershell)$/.test(name)) && args.some((arg) => FILE_API.test(arg) && SENSITIVE.test(arg))) {
-    throw new Blocked('This script writes or removes a protected file.');
-  }
+  const risky = (CODE.test(name) || /^(?:pwsh|powershell)$/.test(name)) && args.find((arg) => FILE_API.test(arg) && SENSITIVE.test(arg));
+  if (risky) throw new Blocked(protectedScript('This script', risky.match(SENSITIVE)[0]));
 }
 
 // The folders a "cd" leads to; null stands for "cannot be followed".
@@ -991,7 +994,7 @@ function run(segments, start, depth, line) {
       throw new Blocked(REASONS.secret);
     }
     if (words.some((word) => DOTNET.test(word)) && (PROTECTED_NAME.test(line) || /work[\\/]|channel/i.test(line))) {
-      throw new Blocked('This .NET call writes or removes a protected file.');
+      throw new Blocked(protectedScript('This .NET call', line.match(PROTECTED_NAME)?.[0] ?? line.match(/work[\\/][^\\/"'\s]*|channel/i)[0]));
     }
 
     const at = words.findIndex((word) => !WRAPPERS.test(word.toLowerCase()));

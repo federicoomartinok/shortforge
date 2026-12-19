@@ -2,6 +2,9 @@
 
 ## 2026-12-19
 
+- **The sound guard refuses less that makes no sound:** listing the computer's
+  voices, and writing a `.md` or `.txt` note that quotes a command between
+  backticks. A refused script now names the protected file it saw.
 - **Rendering avoids a hang in FFmpeg 9.1**, where encoding the audio could run
   forever when sound started after a silence. The audio now uses the `fast` AAC
   coder.
