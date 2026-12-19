@@ -34,6 +34,10 @@ Answer yes or no, with evidence (frame number and what you see):
 4. Is all text complete, with no broken accents or characters?
 5. Can each text be read in the time it is shown (frame times are labelled)?
 6. After the last frame, can you say in one sentence what you learned?
+7. Does each picture show what its caption says? The things it names, and the
+   relation it explains (which one of several, which is bigger), must be visible,
+   and a large number must carry its unit. Give the frame, the words and what is
+   drawn; a "no" is blocking, with `unit: "render"`.
 
 List every factual claim you saw in `claimsSeen`.
 

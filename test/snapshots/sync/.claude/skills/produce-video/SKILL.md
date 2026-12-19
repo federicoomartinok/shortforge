@@ -18,12 +18,14 @@ State lives in files, so you can stop and resume at any step: read
    it; if their tool asks for a permission, that stays their call.
    Then, if `channel/profile.md` or their request leaves any of these open, ask
    for all of them in one message, never one at a time, each with a suggested
-   value so that "yes, go" answers everything:
+   value so that "yes, go" answers everything but the networks:
    - audience; tone; language and accent;
    - voice: record themselves; the computer's own voice (you write
      `tts/<name>.mjs` to save it to a file; it often sounds flat and may lack
      their accent); or a voice of their own (`<shortforge>/docs/voice.md`);
    - networks; length; number of videos; style of images.
+   Networks have no default: only what they name counts. If their answer leaves
+   them out, ask again; never fill one in.
    Save the answers in `channel/profile.md`.
 1. **Idea.** Pick an id (lowercase, hyphens), create `work/<id>/`, write
    `idea.json` and `state.json`.
@@ -40,7 +42,14 @@ State lives in files, so you can stop and resume at any step: read
    `<shortforge>/docs/voice.md`.
    When they asked for several videos, render the first one, show them one
    representative still of it (`out/cover.jpg` or a frame of `out/sheet.jpg`,
-   with its full path) and wait for their yes before making the rest.
+   with its full path) and wait for their yes before making the rest. That yes
+   is about the style; it approves no video.
+   When they record their voice, ask in one message, with each video's narration
+   as numbered lines, one per scene, and this one instruction: "Record each video
+   in one take, with about a second of silence between lines and no long pause
+   inside one. Save it as `<full path of the project>/work/<id>/voice.m4a` (or
+   `.mp3` or `.wav`, if your phone makes those) and tell me when it is there."
+   Write the real full path of each file, and offer no other way to hand it over.
 6. **Check and blind QA.** Run `shortforge check`. If it notes that a scene
    "starts at an estimate", the picture can change mid-sentence, and the blind
    review cannot hear it: ask them to record again, with about a second of silence
@@ -54,15 +63,19 @@ State lives in files, so you can stop and resume at any step: read
    earlier render is stale and backs nothing.
 7. **Prepare posts.** Write `work/<id>/publish-plan.json` yourself before
    asking for approval. Follow `schemas/publish-plan.schema.json`. Use the item
-   `id` and one entry in `posts` per intended network from the idea or human.
+   `id` and one entry in `posts` per network the human named, never one you
+   picked.
    Include `platform`, `title` and `visibility` (private or draft by default).
    Add the description, tags and `scheduledAt` with time zone when known.
    For each image whose `.license.json` requires attribution, put the full
    attribution in every post's `description`: title, author, source link,
    license name and link, and edits made (`<shortforge>/docs/render-plan.md`).
-   Run `shortforge check`. Show the posts and networks with the exact video.
-8. **Gate: the human approves.** Ask for their OK to that video and plan. Only
-   after they say OK in this conversation, run
+   Run `shortforge check`.
+8. **Gate: the human approves.** Ask once, when blind QA has passed and the posts
+   are written, for every video in the same message: the full path of its
+   `video.mp4`, its networks and post texts, and what the blind review found. Ask
+   for no OK to a video before that message has all three. Only after they say OK
+   in this conversation, run
    `shortforge approve <id> --by <name>` with their name. Never write
    `approval.json` by hand. Changes to the video or plan need fresh approval.
    End by giving, for each video, the full path of its `video.mp4` and its post
