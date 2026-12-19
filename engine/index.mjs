@@ -24,9 +24,10 @@ const TO_BT709 = 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,'
   + 'setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709';
 
 // FFmpeg 9.1's default AAC coder (nmr) can loop forever when sound starts after
-// a short silence; twoloop does not. Drop "-aac_coder twoloop" once the oldest
-// FFmpeg 9 we support has the fix (commits 72844226eb and 1003be3c6d, not in 9.1).
-export const AUDIO_ENCODING = ['-c:a', 'aac', '-aac_coder', 'twoloop', '-b:a', '192k'];
+// a silence, and twoloop can too; "fast" avoids it. Drop "-aac_coder fast" once
+// the oldest FFmpeg 9 we support has the fix:
+// https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580
+export const AUDIO_ENCODING = ['-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k'];
 
 /** Resolves a project-relative path and refuses to leave the project. */
 export function inside(root, path) {
