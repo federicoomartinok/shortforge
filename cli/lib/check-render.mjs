@@ -97,7 +97,7 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   const planned = artifacts['render-plan']?.scenes.reduce((sum, s) => sum + s.seconds, 0);
   if (planned && Math.abs(info.seconds - planned) > 0.5) bad(`duration ${info.seconds}s does not match the plan (${planned.toFixed(2)}s): render again`);
 
-  checkColor(info.color, bad, note);
+  checkColor(info.color, bad, note, artifacts, video);
 
   if (!info.hasAudio) {
     bad('loudness: there is no audio stream');
@@ -121,14 +121,29 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
 
 // A wrong mark is an error. A missing one only warns: every video rendered
 // before the marks has none, and it can still be approved and published.
-function checkColor(color, bad, note) {
+function checkColor(color, bad, note, artifacts, video) {
   const wrong = Object.keys(COLOR).filter((mark) => color[mark] && color[mark] !== COLOR[mark]);
   if (wrong.length) {
     bad(`color is marked ${wrong.map((mark) => `${mark} ${color[mark]}`).join(', ')}, expected ${wrong.map((mark) => `${mark} ${COLOR[mark]}`).join(', ')}: render again`);
     return;
   }
   const missing = Object.keys(COLOR).filter((mark) => !color[mark]);
-  if (missing.length) note(`the video has no color mark for ${missing.join(', ')}, so players may show other colors than the ones drawn: render again`);
+  if (missing.length) {
+    // Another render would leave the approval and the upload behind: a video
+    // that is already out there is told about the marks, not asked to change.
+    const ask = approvedOrPublished(artifacts, video) ? '' : ': render again';
+    note(`the video has no color mark for ${missing.join(', ')}, so players may show other colors than the ones drawn${ask}`);
+  }
+}
+
+// A result a network already has, the statuses check.mjs counts as sent.
+const ON_NETWORK = ['uploaded', 'scheduled', 'published'];
+
+// This exact video is already approved by the human, or already on a network.
+function approvedOrPublished(artifacts, video) {
+  const sha = createHash('sha256').update(readFileSync(video)).digest('hex');
+  if (artifacts.approval?.videoSha256 === sha) return true;
+  return (artifacts.publication?.results ?? []).some((r) => ON_NETWORK.includes(r.status) && r.videoSha256 === sha);
 }
 
 /** The render must come from the script and plan as they are now. */

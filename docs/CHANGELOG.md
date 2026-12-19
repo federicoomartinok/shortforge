@@ -2,8 +2,17 @@
 
 ## 2026-12-19
 
-- **Rendering no longer hangs with FFmpeg 9.1** when sound starts after a short
-  silence. The audio is encoded with the `twoloop` AAC coder.
+- **Rendering avoids a hang in FFmpeg 9.1**, where encoding the audio could run
+  forever when sound started after a silence. The audio now uses the `fast` AAC
+  coder.
+- **What agents ask and draw:** the networks are yours to name, you approve once,
+  with video, post texts and blind review together, and recording has one
+  instruction with the full path. Drawings fill the frame and keep their subject
+  clear of the text, and the blind review asks whether each picture shows what
+  is said.
+- **A session opened in a clone of ShortForge is guarded in Claude Code and
+  Codex.** The repository now carries their hook files; before, nothing stopped a
+  command there. Codex still asks you to approve them.
 - **Captions over your own recording** enter after the pause at each punctuation
   mark, not by their length alone; `check` names the scenes still estimated.
 - A pause left out that competes with a scene change, and is not clearly shorter,

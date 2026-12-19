@@ -6,8 +6,13 @@
 npm ci
 npm run setup   # enables the git hooks that run the privacy scanner
 npm test
-node cli/index.mjs sync --tool claude   # Claude Code: the guard hooks and deny rules
+node cli/index.mjs sync --tool claude   # Claude Code: the skills and subagents
 ```
+
+The guard hooks for Claude Code and Codex come with the clone
+(`.claude/settings.json`, with its deny rules, and `.codex/hooks.json`), so they
+hold while you develop too. After changing what `sync` writes there, run `sync`
+and commit both.
 
 ## Pull requests
 

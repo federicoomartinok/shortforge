@@ -27,6 +27,16 @@ Every scene shows something that relates to what it says: an image, a drawing,
 or text and graphics that add something. The engine's orbit motif does not count,
 unless orbits are the topic.
 
+The picture shows what the sentence says and the relation it explains: every
+thing it names; when it is about one of several, that one highlighted (one heart
+of three); what is compared, side by side. A large number on screen always
+carries its unit.
+
+A drawing of yours is a whole scene, 1080x1920: a background to the edges (sky,
+sea, floor), not one object on a flat color. Text and captions sit over it on
+dark plates, so keep the main subject, large, between y=630 and y=1180, and
+on-screen text to two lines.
+
 For each scene, choose a drawing or one image. Never require the human to
 supply images. Use one they offer only with documented rights or saved
 permission, and record its source, author and terms like any other image.
