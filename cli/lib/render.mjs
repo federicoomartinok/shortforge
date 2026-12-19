@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
 import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
-import { sceneFrames, silences } from './cuts.mjs';
+import { listen, sceneFrames } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -68,7 +68,7 @@ function ownTrack(file, script, fps, audioDir) {
   if (!data.length) throw new Error(`the audio file ${file} is empty`);
   writePcm(join(audioDir, 'recording.wav'), data, RATE);
   const samples = new Int16Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
-  return sceneFrames(script, silences(samples, RATE), samples.length / RATE, fps);
+  return sceneFrames(script, listen(samples, RATE), samples.length / RATE, fps);
 }
 
 // Where a render that asks for another voice leaves word that it has not

@@ -46,8 +46,9 @@ shortforge check --dir ../voice-try
 ```
 
 The video is `../voice-try/work/glass-rain/out/video.mp4`. `check` must end
-without errors. A note that a scene "starts at an estimate" means it found no
-pause there: record again with a clearer one, or keep it if the video looks right.
+without errors. A note that a scene "starts at an estimate" means the pauses did
+not show where scenes change: record again, or keep it only after looking at
+every change.
 
 **4. Have it reviewed.** Nothing can be approved before a blind review: a reader
 who has not seen the script looks at still frames. Open your AI tool in the
@@ -89,11 +90,14 @@ shortforge render <id> --audio narration.wav
 ```
 
 The recording stays whole, as one track: nothing is inserted or cut out, and it
-is levelled to -14 LUFS, or to your channel's `audio.lufs`. A scene changes at
-the pause nearest to where the words of each `narration` put it (up to 1.5
-seconds away), and stays there if there is none, which `check` points out.
-Either way it is an estimate: without the time of each word, a picture can still change in the middle of one, so look at
-the changes before approving. A pause is at least 0.15 seconds of quiet, well
+is levelled to -14 LUFS, or to your channel's `audio.lufs`.
+
+**Leave about a second of silence between scenes, and no long pause inside one.**
+Scenes change at the longest pauses when there is one for each change, each of
+0.8 seconds or more, clearly longer than the rest and about where the amount of
+text before it says. Otherwise ShortForge
+guesses, from the pause nearest to where the words of each `narration` put the
+change, and `check` says so for every one. A pause is at least 0.15 seconds of quiet, well
 under the level of the voice, so background noise or music can hide it. Captions
 are timed by their length within each scene. `render-plan.json` records
 `voice.provider: "file"`. To render again, pass `--audio` again (it is not

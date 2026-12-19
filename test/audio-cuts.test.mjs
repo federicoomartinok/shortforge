@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
+import { listen, sceneFrames } from '../cli/lib/cuts.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { mix, writeWav } from '../engine/audio.mjs';
 import { probe } from '../engine/ffmpeg.mjs';
@@ -22,11 +23,13 @@ after(() => rmSync(project, { recursive: true, force: true }));
 
 // When the voice speaks, in seconds, written by hand. Between them it is quiet.
 const SPEECH = [
-  [0, 3.6], // s1
-  [4.3, 5.9], // s2
-  [6.3, 8.1], // s3
-  [8.35, 12], // s4
+  [0, 2.2], // s1
+  [3.2, 5.3], // s2
+  [6.3, 8.4], // s3
+  [9.4, 12], // s4
 ];
+// Pauses too short to tell a change of scene from one inside a sentence.
+const HURRIED = [[0, 3.6], [4.3, 5.9], [6.3, 8.1], [8.35, 12]];
 const PAUSES = SPEECH.slice(1).map(([start], i) => [SPEECH[i][1], start]);
 
 // Voiced harmonics with a short closure every 350 ms, as inside real words,
@@ -116,14 +119,65 @@ test('your own recording is levelled to the loudness the channel asks for', asyn
   rmSync(config);
 });
 
-test('check says which scene changes are estimates, for lack of a pause near them', async () => {
+test('check says which scene changes are estimates, for lack of clear pauses', async () => {
   const estimates = () => checkWork(project).notes.filter((note) => note.includes('starts at an estimate'));
   await renderItem(project, 'venus-day', { audio: record('paused.wav', SPEECH) });
   assert.deepEqual(estimates(), []);
-  // The only pause sits between the first two scenes.
-  await renderItem(project, 'venus-day', { audio: record('one.wav', [[0, 3.6], [4.3, 12]]) });
+  // One pause for three changes: nothing says which change it is.
+  await renderItem(project, 'venus-day', { audio: record('one.wav', [[0, 2.2], [3.2, 12]]) });
   const notes = estimates().join('\n');
-  assert.doesNotMatch(notes, /scene s2 /);
-  assert.match(notes, /scene s3 starts at an estimate: .*inside a word/);
-  assert.match(notes, /scene s4 starts at an estimate/);
+  for (const id of ['s2', 's3', 's4']) assert.match(notes, new RegExp(`scene ${id} starts at an estimate: .*inside a word.*new recording`));
+  // The pauses are near, but too short to be sure of.
+  await renderItem(project, 'venus-day', { audio: record('hurried.wav', HURRIED) });
+  assert.equal(estimates().length, 3);
+});
+
+// Where the changes of a take land, for four scenes with as much text each. The
+// take is given as seconds of speech and, between them, seconds of silence.
+function changes(...parts) {
+  const rate = 16000;
+  let at = 0;
+  const speech = [];
+  parts.forEach((seconds, i) => {
+    if (i % 2 === 0) speech.push([at, at + seconds]);
+    at += seconds;
+  });
+  const samples = Int16Array.from({ length: Math.round(rate * at) }, (_, i) => {
+    const time = i / rate;
+    return speech.some(([from, to]) => time >= from && time < to) ? 8000 * Math.sin(2 * Math.PI * 220 * time) : 0;
+  });
+  const script = { scenes: Array.from({ length: 4 }, () => ({ narration: 'one two three four five six' })) };
+  const frames = sceneFrames(script, listen(samples, rate), samples.length / rate, 100);
+  const heard = listen(samples, rate).quiet;
+  const seen = starts(frames.map((f) => ({ seconds: f.frames / 100 }))).slice(1);
+  // Which pause, counted from 0, each change falls in. Any moment of it is right.
+  return { at: seen.map((t) => heard.findIndex((q) => t >= q.start - 0.01 && t <= q.end + 0.01)), sure: frames.every((f) => !f.estimated) };
+}
+
+test('clear pauses give the changes, far from where the clock alone would put them', () => {
+  // Three seconds of silence inside the first change: by the clock, off by more than a second.
+  assert.deepEqual(changes(3, 3, 3, 1, 3, 1, 3), { at: [0, 1, 2], sure: true });
+});
+
+test('shorter pauses inside a sentence are passed over, up to just under the line', () => {
+  assert.deepEqual(changes(1.2, 0.79, 1.8, 1.2, 3, 1.1, 1.5, 0.4, 1.5, 1, 3), { at: [1, 2, 4], sure: true });
+});
+
+test('silence before the first word and after the last is no change of scene', () => {
+  // The first "speech" is empty, so the take opens with 1.5 s of silence.
+  const { at, sure } = changes(0, 1.5, 3, 1, 3, 1, 3, 1, 3, 2, 0);
+  assert.equal(sure, true);
+  assert.equal(at.length, 3);
+  assert.deepEqual(at, [0, 1, 2]);
+});
+
+test('pauses that could be read two ways are never taken for sure', () => {
+  for (const [why, ...take] of [
+    // The count comes out right, and three of the changes would be wrong.
+    ['a long pause inside a sentence and a short one between two scenes', 3, 1, 1.5, 1.2, 1.5, 0.3, 3, 1, 3],
+    ['a long pause inside a sentence near a change left half a second', 3, 1, 3, 0.5, 0.8, 1, 2.2, 1, 3],
+    ['one long pause more than there are changes', 3, 1, 1.5, 2, 1.5, 1, 3, 1, 3],
+    ['a short pause between two scenes', 3, 1, 3, 0.4, 3, 1, 3],
+    ['long pauses where the text does not put them', 1, 1, 1, 1, 1, 1, 9],
+  ]) assert.equal(changes(...take).sure, false, why);
 });

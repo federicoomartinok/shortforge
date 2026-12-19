@@ -2,6 +2,9 @@
 
 ## 2026-12-19
 
+- **Scene changes of your own recording** follow its long pauses, one per change.
+  When the pauses do not show them, `check` now says so for every change, not only
+  where no pause was near. Render again to use it.
 - **Pictures are drawn almost full screen**, never cropped, instead of in a small
   box; text over a picture gets a dark plate. A video already made keeps its
   look and its approval until you render it again.
