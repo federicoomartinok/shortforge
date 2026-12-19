@@ -150,18 +150,21 @@ export async function render(plan, context) {
   ], { frames, ...context.encoder });
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
-  for (let frame = 0; frame < frames && encoder.stdin.writable; frame += 1) {
-    drawFrame(ctx, shotAt(frame / plan.fps));
-    // data() is a view of the canvas memory, so copy before the next frame.
-    if (!encoder.write(Buffer.from(canvas.data()))) {
-      await Promise.race([once(encoder.stdin, 'drain'), encoder.done]);
-    }
-  }
-  encoder.stdin.end();
   try {
+    for (let frame = 0; frame < frames && encoder.stdin.writable; frame += 1) {
+      drawFrame(ctx, shotAt(frame / plan.fps));
+      // data() is a view of the canvas memory, so copy before the next frame.
+      if (!encoder.write(Buffer.from(canvas.data()))) {
+        await Promise.race([once(encoder.stdin, 'drain'), encoder.done]);
+      }
+    }
+    encoder.stdin.end();
     await encoder.done;
   } catch (error) {
-    rmSync(tmp, { recursive: true, force: true }); // no half-written mp4 stays
+    // FFmpeg has to be gone before its half-written mp4 is removed.
+    encoder.stdin.destroy();
+    await encoder.done.catch(() => {});
+    rmSync(tmp, { recursive: true, force: true });
     throw error;
   }
 
