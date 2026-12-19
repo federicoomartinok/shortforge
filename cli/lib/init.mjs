@@ -36,8 +36,9 @@ export function init(target, { memory = 'plain' } = {}) {
     }
   };
   for (const [from, to = from] of [...COPIES, ...MEMORY[memory]]) copy(join(pkg, from), to);
-  const keep = join(target, 'work', '.gitkeep');
-  if (!existsSync(keep)) {
+  for (const folder of ['work', 'recordings']) {
+    const keep = join(target, folder, '.gitkeep');
+    if (existsSync(keep)) continue;
     mkdirSync(dirname(keep), { recursive: true });
     writeFileSync(keep, '');
   }

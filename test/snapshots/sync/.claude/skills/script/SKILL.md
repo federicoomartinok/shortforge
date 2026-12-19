@@ -49,7 +49,8 @@ permission, and record its source, author and terms like any other image.
 - **Find an image.** Search Wikimedia Commons, NASA or an open collection
   yourself, or use the researcher's help. Open the file page and license
   terms for that exact image. Verify the author and permission for the
-  planned use and edits. Never infer rights from the host or search results.
+  planned use and edits. Download nothing until they say yes to the list of
+  images, each with its file name, size, source and license (AGENTS.md rule 11). Never infer rights from the host or search results.
   Save the image under `work/<id>/assets/` and append `.license.json` to its
   full filename. In that JSON record `license`, `source` (the file page),
   `author`, `licenseUrl`, the file's `title` and, under `changes`, any edit

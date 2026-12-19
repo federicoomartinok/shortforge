@@ -33,7 +33,8 @@ State lives in files, so you can stop and resume at any step: read
    wait.
 4. **Script and visuals.** Use the `script` skill. For each scene, draw with
    engine layers or find and license an image yourself. Use images the human
-   offers only if cleared. Never ask for images to proceed. If a search or
+   offers only if cleared. Never ask them to supply images. Before downloading,
+   ask once for all of them (AGENTS.md rule 11). If they say no, or a search or
    rights check fails, use the built-in layers and continue to render.
 5. **Render.** Run `shortforge render <id>`. The default voice is silent (a
    draft that cannot be approved). For a real voice use `--audio <file>` or
@@ -46,9 +47,12 @@ State lives in files, so you can stop and resume at any step: read
    When they record their voice, ask in one message, with each video's narration
    as numbered lines, one per scene, and this one instruction: "Record each video
    in one take, with about a second of silence between lines and no long pause
-   inside one. Save it as `<full path of the project>/work/<id>/voice.m4a` (or
-   `.mp3` or `.wav`, if your phone makes those) and tell me when it is there."
-   Write the real full path of each file, and offer no other way to hand it over.
+   inside one. Save it in `<full path of the project>/recordings/` as `<id>.m4a`
+   (or `.mp3` or `.wav`, if your phone makes those) and tell me when it is there.
+   To get it from your phone to this computer without installing anything, send
+   it to yourself with the email or chat you already use and save it in that
+   folder." Write the real full path and file names, and offer no other place.
+   Then render with `--audio recordings/<id>.m4a`.
 6. **Check and blind QA.** Run `shortforge check`. If it notes that a scene
    "starts at an estimate", the picture can change mid-sentence, and the blind
    review cannot hear it: ask them to record again, with about a second of silence

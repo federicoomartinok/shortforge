@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- **Fewer annoyances for a first user:** in Codex the agent now says what
+  turning the hooks on gains and where to do it; a downloaded file needs a yes
+  to its name, size, source and license; recordings go in `recordings/`; the
+  blind review fails a picture whose main thing is covered by text; and `check`
+  names a caption estimate only when it may be visibly off.
 - **A render no longer waits forever on a stuck FFmpeg.** After 60 seconds
   without progress it stops FFmpeg and fails, saying how far the video got. A
   long render that keeps advancing is not cut.
