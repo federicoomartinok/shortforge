@@ -41,6 +41,10 @@ with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. From then on, script
 made on this computer run without a signature, and downloaded ones still need a
 trusted one. `Set-ExecutionPolicy -Scope CurrentUser Undefined` takes it back.
 
+**A session opened in the clone** is guarded too: the repository carries the
+hook files for Claude Code and Codex. Codex skips them, like any project's,
+until you approve them there.
+
 **Codex: approve the hooks first.** Codex skips a project's hooks until you
 approve them. In a test with Codex CLI 0.177.3, `codex exec` ran without them
 and showed no notice. In your project folder, start `codex`, trust the folder, run `/hooks` and trust the
