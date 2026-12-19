@@ -147,18 +147,23 @@ export async function render(plan, context) {
     '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDTH}x${HEIGHT}`, '-r', String(plan.fps), '-i', 'pipe:0',
     '-i', audio, '-vf', TO_BT709, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
     ...AUDIO_ENCODING, '-movflags', '+faststart', video,
-  ]);
+  ], { frames, ...context.encoder });
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
   for (let frame = 0; frame < frames && encoder.stdin.writable; frame += 1) {
     drawFrame(ctx, shotAt(frame / plan.fps));
     // data() is a view of the canvas memory, so copy before the next frame.
-    if (!encoder.stdin.write(Buffer.from(canvas.data()))) {
+    if (!encoder.write(Buffer.from(canvas.data()))) {
       await Promise.race([once(encoder.stdin, 'drain'), encoder.done]);
     }
   }
   encoder.stdin.end();
-  await encoder.done;
+  try {
+    await encoder.done;
+  } catch (error) {
+    rmSync(tmp, { recursive: true, force: true }); // no half-written mp4 stays
+    throw error;
+  }
 
   // One thumbnail for the first frame, then one per caption.
   const moments = [0, ...scenes.flatMap((s) => {

@@ -69,17 +69,83 @@ export function ffmpeg(args) {
   return result.stderr;
 }
 
-/** Starts FFmpeg reading raw frames from stdin. */
-export function ffmpegPipe(args) {
-  const child = spawn(binary(), ['-hide_banner', '-loglevel', 'error', ...args], { stdio: ['pipe', 'ignore', 'pipe'] });
+// How long FFmpeg may go without progress. Its output time can stand still on a
+// healthy encode, because the audio runs ahead: up to 13 frames at 30 fps and 23
+// at 60 fps, measured with FFmpeg 9.1. So this limit must stay well above the
+// time to draw one frame times those frames: 30 s / 23 is 1.3 s per frame.
+const STALL_MS = 30000;
+
+const stalled = (ms, micros) => `FFmpeg stopped making progress while encoding the video: nothing advanced for ${ms / 1000} s, `
+  + `at ${(micros / 1e6).toFixed(2)} s of the output, so it was stopped.
+Run the render again. If it stops again, close other heavy programs or install another FFmpeg version (6 or newer).`;
+
+/**
+ * Starts FFmpeg reading from stdin. With "frames", the number of raw frames that
+ * will be given to write(), an FFmpeg that stops advancing is killed. "stallMs"
+ * and "start" are for tests.
+ */
+export function ffmpegPipe(args, { frames, stallMs = STALL_MS, start = (all, options) => spawn(binary(), all, options) } = {}) {
+  const watched = frames !== undefined;
+  const child = start(
+    ['-hide_banner', '-loglevel', 'error', ...(watched ? ['-nostats', '-progress', 'pipe:1'] : []), ...args],
+    { stdio: ['pipe', watched ? 'pipe' : 'ignore', 'pipe'] },
+  );
   let log = '';
+  let line = '';
+  let encoded = 0;
+  let micros = 0;
+  let timer;
+  let stall;
+  const renew = () => {
+    if (!watched || stall) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      stall = stalled(stallMs, micros);
+      child.kill('SIGKILL');
+      // A launcher between us and FFmpeg can leave its pipes open.
+      for (const pipe of child.stdio) pipe?.destroy();
+    }, stallMs);
+  };
+  // Until the first encoded frame, each write renews the limit (the encoder
+  // takes in several first). After it, only a growing output time does: the
+  // frame count can rise while nothing comes out. The last frame and the end of
+  // the input give one more limit each, to empty the queues.
+  child.stdout?.on('data', (chunk) => {
+    const lines = (line + chunk).split(/\r?\n/);
+    line = lines.pop();
+    for (const entry of lines) {
+      const [, key, text] = /^(frame|out_time_us)=(\d+)$/.exec(entry) ?? [];
+      const value = Number(text);
+      if (key === 'frame' && value > encoded) {
+        if (!encoded || value === frames) renew();
+        encoded = value;
+      } else if (key === 'out_time_us' && value > micros) {
+        micros = value;
+        renew();
+      }
+    }
+  });
   child.stderr.on('data', (chunk) => { log += chunk; });
   child.stdin.on('error', () => {}); // reported through the exit code
+  child.stdin.on('finish', renew);
   const done = new Promise((resolve, reject) => {
-    child.on('error', reject);
-    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg failed:\n${log.slice(-2000)}`))));
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(stall ? `${stall}${log && `\n${log.slice(-2000)}`}` : `ffmpeg failed:\n${log.slice(-2000)}`));
+    });
   });
-  return { stdin: child.stdin, done };
+  renew();
+  /** Like stdin.write(): false means wait for "drain". */
+  const write = (buffer) => {
+    if (!encoded) renew();
+    return child.stdin.write(buffer);
+  };
+  return { stdin: child.stdin, write, done };
 }
 
 // The stream line lists them after the pixel format, as in "yuv420p(tv, bt709,
