@@ -18,6 +18,16 @@ export function blindQaProblem(report, id, videoSha256) {
   return null;
 }
 
+// Older reports can disclose a non-blind review in the checklist alone.
+export function reportedBlind(qa) {
+  const disclosure = /\b(?:non[- ]blind|not (?:a )?blind|no (?:fue |es |era )?(?:a )?cieg[ao]s?|no fue (?:una )?revisi[oó]n ciega)\b/i;
+  for (const { question, answer, evidence } of qa.checks) {
+    if (disclosure.test(evidence) || (answer === 'yes' && disclosure.test(question))) return false;
+    if (answer === 'no' && /\b(?:blind|cieg[ao]s?)\b/i.test(question) && !disclosure.test(question)) return false;
+  }
+  return qa.blind ?? null;
+}
+
 export function prepareQa(projectDir, id) {
   const workDir = workItem(projectDir, id);
   const out = (name) => join(workDir, 'out', name);

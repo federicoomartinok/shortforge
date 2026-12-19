@@ -5,6 +5,8 @@
 - **`shortforge approve` needs a passing blind QA of that video.** It refuses when
   `work/<id>/qa-report.json` is missing, failed, or about another video. Run the
   blind QA, then approve. Videos already approved stay approved.
+  It warns when the report says the review was not blind, and names what is
+  wrong in a report it cannot use.
 
 ## 2026-12-12
 

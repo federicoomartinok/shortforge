@@ -209,9 +209,27 @@ test('approve refuses without a passing blind QA of this video, and writes nothi
   refused(/another video/);
   save('qa-report.json', { ...passed, id: 'glass-rain' });
   refused(/no blind review yet/);
+  // A report that cannot be used is named as such, with what is wrong in it.
+  save('qa-report.json', { ...passed, extra: true });
+  refused(/qa-report\.json is not valid \(.*additional properties "extra"/);
+  writeFileSync(join(item, 'qa-report.json'), '{ broken');
+  refused(/qa-report\.json is not valid \(.*JSON/);
   save('qa-report.json', passed);
   assert.ok(existsSync(run()));
   rmSync(join(item, 'approval.json'));
+});
+
+test('approve warns, without refusing, when the review says it was not blind', async () => {
+  await renderItem(project, 'venus-day', { tts: 'tone' });
+  const report = { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] };
+  for (const [blind, said] of [[false, 1], [true, 0], [undefined, 0]]) {
+    save('qa-report.json', { ...report, blind });
+    const warnings = [];
+    assert.ok(existsSync(approve(project, 'venus-day', { by: 'test', platforms: ['youtube'], warn: (text) => warnings.push(text) })));
+    assert.equal(warnings.length, said, String(blind));
+    if (said) assert.match(warnings[0], /review was not blind/);
+    rmSync(join(item, 'approval.json'));
+  }
 });
 
 test('the YouTube label is still to be set, without saying the video is realistic', async () => {
