@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- **What agents ask and draw:** the networks are yours to name, you approve once,
+  with video, post texts and blind review together, and recording has one
+  instruction with the full path. Drawings fill the frame and keep their subject
+  clear of the text, and the blind review asks whether each picture shows what
+  is said.
 - **Captions over your own recording** enter after the pause at each punctuation
   mark, not by their length alone; `check` names the scenes still estimated.
 - A pause left out that competes with a scene change, and is not clearly shorter,
