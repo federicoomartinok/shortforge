@@ -2,7 +2,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -190,12 +190,36 @@ test('audio.lufs takes -30 to -8 and nothing quieter or louder', () => {
   rmSync(join(project, 'shortforge.config.yaml'));
 });
 
+test('approve refuses without a passing blind QA of this video, and writes nothing', async () => {
+  await renderItem(project, 'venus-day', { tts: 'tone' });
+  for (const file of ['approval.json', 'qa-report.json']) rmSync(join(item, file), { force: true });
+  const passed = { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] };
+  const run = () => approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
+  const refused = (message) => {
+    assert.throws(run, message);
+    assert.equal(existsSync(join(item, 'approval.json')), false);
+  };
+  refused(/no blind review yet[\s\S]*run the blind QA of "venus-day"/);
+  save('qa-report.json', { ...passed, verdict: 'fail', checks: [{ question: 'q', answer: 'no', evidence: 'e', blocking: true, unit: 'render' }] });
+  refused(/did not pass/);
+  // A "pass" that carries a blocking "no" did not pass either.
+  save('qa-report.json', { ...passed, checks: [{ question: 'q', answer: 'no', evidence: 'e', blocking: true, unit: 'render' }] });
+  refused(/did not pass/);
+  save('qa-report.json', { ...passed, videoSha256: '0'.repeat(64) });
+  refused(/another video/);
+  save('qa-report.json', { ...passed, id: 'glass-rain' });
+  refused(/no blind review yet/);
+  save('qa-report.json', passed);
+  assert.ok(existsSync(run()));
+  rmSync(join(item, 'approval.json'));
+});
+
 test('the YouTube label is still to be set, without saying the video is realistic', async () => {
   await renderItem(project, 'venus-day', { tts: 'tone' });
   save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] });
-  approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
   prepareQa(project, 'venus-day');
   save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] });
+  approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
   const { aiLabel } = publishPacket(project, 'venus-day', 'youtube');
   assert.match(aiLabel, /"Altered content", answer Yes/);
   assert.doesNotMatch(aiLabel, /realistic/i);

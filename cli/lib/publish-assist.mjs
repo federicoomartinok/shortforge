@@ -8,6 +8,7 @@ import { checkWork } from './check.mjs';
 import { UNFINISHED } from './check-render.mjs';
 import { sha1, sha256 } from './hash.mjs';
 import { loadPlatform, FOR } from './platforms.mjs';
+import { blindQaProblem } from './qa.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
 
@@ -121,9 +122,10 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
   // The same gate as "schedule run" for a real network: a blind QA that passed for
   // this exact video, and a clean "shortforge check" for this item.
   const qa = readJson('qa-report.json');
-  if (!qa || !validators['qa-report'](qa) || qa.id !== id) throw new Error(`no valid blind QA: work/${id}/qa-report.json is missing or invalid (run "shortforge qa-prep ${id}")`);
-  if (qa.videoSha256 !== approval.videoSha256) throw new Error('the blind QA is of another video than the approved one (stale): run "shortforge qa-prep" and blind QA again');
-  if (qa.verdict !== 'pass' || qa.checks.some((c) => c.blocking && c.answer === 'no')) throw new Error('blind QA of the approved video did not pass: see its qa-report.json');
+  const unbacked = blindQaProblem(qa, id, approval.videoSha256);
+  if (unbacked === 'missing') throw new Error(`no valid blind QA: work/${id}/qa-report.json is missing or invalid (run "shortforge qa-prep ${id}")`);
+  if (unbacked === 'stale') throw new Error('the blind QA is of another video than the approved one (stale): run "shortforge qa-prep" and blind QA again');
+  if (unbacked === 'failed') throw new Error('blind QA of the approved video did not pass: see its qa-report.json');
   // "done" logs what was already uploaded, which a later render does not change.
   const problems = check(projectDir, { env, id }).errors.filter((error) => error.startsWith(`work/${id}/`) && !(done && error.includes(UNFINISHED)));
   if (problems.length) throw new Error(`"shortforge check" fails for this item, fix these first:\n${problems.join('\n')}`);

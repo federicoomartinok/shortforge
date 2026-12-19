@@ -1,10 +1,12 @@
 // The only writer of approval.json. The owner says OK (in the chat or at the
 // terminal) and whoever is working for them runs this: it records who approved
-// and the hashes of the exact video that was approved. Nothing else.
+// and the hashes of the exact video that was approved. Nothing else. A video
+// with no passing blind QA of its own cannot be approved.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkWork } from './check.mjs';
 import { sha1, sha256 } from './hash.mjs';
+import { blindQaProblem } from './qa.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
 
@@ -21,6 +23,20 @@ function intendedPlatforms(dir, planBytes) {
     if (platforms?.length) return [...new Set(platforms)];
   }
   throw new Error('approve needs --platforms <list> when neither the publish plan nor the idea names a network');
+}
+
+const NO_QA = {
+  missing: (id) => `this video has no blind review yet. Ask your agent to run the blind QA of "${id}", then approve again`,
+  stale: (id) => `the blind review is of another video, not this one. Ask your agent to run the blind QA of "${id}" again, then approve again`,
+  failed: (id) => `the blind review of this video did not pass. Ask your agent to fix what work/${id}/qa-report.json names, render and review again, then approve`,
+};
+
+function readReport(dir) {
+  try {
+    return JSON.parse(readFileSync(join(dir, 'qa-report.json'), 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 export function approve(projectDir, id, { platforms, by } = {}) {
@@ -40,6 +56,12 @@ export function approve(projectDir, id, { platforms, by } = {}) {
   // The publish plan (titles, texts, release time) is approved with the video.
   if (planBytes) approval.publishPlanSha256 = sha256(planBytes);
   if (!loadValidators().approval(approval)) throw new Error('invalid platform: use youtube, tiktok, instagram or facebook');
+  // A silent draft needs a voice before a review is worth asking for.
+  if (checkWork(projectDir, { id }).notes.some((note) => note.startsWith(`work/${id}: silent draft`))) {
+    throw new Error('not approved: a silent draft cannot be approved: render with a real voice');
+  }
+  const unbacked = blindQaProblem(readReport(dir), id, approval.videoSha256);
+  if (unbacked) throw new Error(`not approved: ${NO_QA[unbacked](id)}`);
 
   const file = join(dir, 'approval.json');
   const previous = existsSync(file) ? readFileSync(file) : null;

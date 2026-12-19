@@ -60,7 +60,9 @@ The default silent draft cannot be approved. [Add a voice](voice.md) first: the
 shortest way is to [record yourself with your phone](voice.md#record-yourself-with-your-phone).
 Tell the agent which networks you want. It prepares the posts in
 `work/<id>/publish-plan.json` and shows them with the video before asking for
-approval. After approval, ask for the packet or run
+approval. Before that it has the video reviewed by a reader who has not seen the
+script (blind QA); without a passing review of that exact video, `approve`
+refuses it. After approval, ask for the packet or run
 `shortforge publish-plan <id> --assist tiktok` for a TikTok post.
 
 ## Try the demo video
@@ -118,7 +120,7 @@ approval is for the exact video.
 | `render <id>` | Builds the video in `work/<id>/out/`: the mp4, a cover, a sheet of still frames and the position of every text. |
 | `qa-prep <id>` | Copies what the blind reviewer may see into `work/<id>/qa-input/`. |
 | `check` | Checks the artifacts, the facts, the approval and the video. |
-| `approve <id> --by <name>` | Records that the owner said OK to this exact video: writes `approval.json` with its sha1 and sha256 ([details](how-it-works.md#approving-a-video)). |
+| `approve <id> --by <name>` | Records that the owner said OK to this exact video, once its blind QA passed: writes `approval.json` with its sha1 and sha256 ([details](how-it-works.md#approving-a-video)). |
 | `status` (or `estado`) | Lists your videos and where each one is. |
 | `audit` (`--json`) | Reads the action logs and state files for what should not have happened: a send without approval, an unconnected network, an action left unresolved, a stored credential. Writes nothing; fits a daily timer ([details](harness.md#after-the-fact-shortforge-audit)). |
 | `eval new --from-lesson <line>` | Starts an eval case from a line of `memory/lessons.md`. |

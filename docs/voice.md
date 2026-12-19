@@ -49,7 +49,13 @@ The video is `../voice-try/work/glass-rain/out/video.mp4`. `check` must end
 without errors. A note that a scene "starts at an estimate" means it found no
 pause there: record again with a clearer one, or keep it if the video looks right.
 
-**4. Watch the video. If it is what you want, approve it:**
+**4. Have it reviewed.** Nothing can be approved before a blind review: a reader
+who has not seen the script looks at still frames. Open your AI tool in the
+`shortforge` folder and ask:
+
+> Run the blind QA of glass-rain in ../voice-try.
+
+**5. Watch the video. If it is what you want, approve it:**
 
 ```sh
 shortforge approve glass-rain --by "Your Name" --dir ../voice-try

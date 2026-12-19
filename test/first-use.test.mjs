@@ -14,6 +14,7 @@ import { init } from '../cli/lib/init.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { sync, TOOLS } from '../cli/lib/sync.mjs';
 import { loadProvider, PROVIDERS } from '../providers/tts/index.mjs';
+import { passBlindQa } from './fixtures/blind-qa.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const read = (...path) => readFileSync(join(repo, ...path), 'utf8').replace(/\r\n/g, '\n');
@@ -120,6 +121,7 @@ test('a voice or recording that is not there leaves the approved video as it was
     },
   };
   await renderItem(project, 'venus-day', { tts: 'say' });
+  passBlindQa(project, 'venus-day');
   approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
   mkdirSync(join(project, 'a-folder'));
   writeFileSync(join(project, 'take.wav'), 'x');

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18
+
+- **`shortforge approve` needs a passing blind QA of that video.** It refuses when
+  `work/<id>/qa-report.json` is missing, failed, or about another video. Run the
+  blind QA, then approve. Videos already approved stay approved.
+
 ## 2026-12-12
 
 - **Incompatible JSON packet:** `shortforge publish-plan <id> --assist <network>
