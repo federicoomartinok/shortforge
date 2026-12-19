@@ -50,13 +50,26 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
     // (wider on the right) allows, so text lines up with what is behind it.
     const space = ['stars', 'nebula', 'planet', 'orbit', 'logo'].some(layer);
     const center = (b) => (space || image ? { ...b, x: Math.max(safe.x, Math.min(Math.round((WIDTH - b.width) / 2), safe.x + safe.width - b.width)) } : b);
+    // The safe area is wider on one side. A picture is centered on the frame, so
+    // its texts first try the widest width that can be centered with it.
+    const half = WIDTH / 2 - Math.max(safe.x, WIDTH - safe.x - safe.width);
+    const fit = (words, kind, area, options) => {
+      if (image) {
+        try {
+          return layout(measure, words, kind, { ...area, x: WIDTH / 2 - half, width: 2 * half }, options);
+        } catch {
+          // Too long for that width: the whole safe area, a little off center.
+        }
+      }
+      return layout(measure, words, kind, area, options);
+    };
     const text = layer('text');
     // `animate` fades an element in; `delay` staggers the entrances.
     const entrance = (l) => ({ fade: l?.animate === 'fade' ? 0.7 : 0, delay: l?.delay ?? 0 });
     const title = text && scene.onScreen ? [{
-      ...layout(measure, scene.onScreen, 'text', safe, { max: text.size }), color: text.color, rule: text.rule, ...entrance(text), start, end,
+      ...fit(scene.onScreen, 'text', safe, { max: text.size }), color: text.color, rule: text.rule, ...entrance(text), start, end,
     }] : [];
-    const extra = (kind) => (layer(kind) && scene[kind] ? [{ ...layout(measure, scene[kind], kind, safe), ...entrance(layer(kind)), start, end }] : []);
+    const extra = (kind) => (layer(kind) && scene[kind] ? [{ ...fit(scene[kind], kind, safe), ...entrance(layer(kind)), start, end }] : []);
     // A label sits right above the figure.
     const label = extra('label').map((b) => ({ ...b, y: Math.max(safe.y, (title[0]?.y ?? safe.y + 200) - b.height - 4) }));
     const note = extra('note');
@@ -70,7 +83,7 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
     let at = start;
     const captions = parts.map((part) => {
       const block = {
-        ...layout(measure, part, 'caption', above, { max: caption.size, look: plain ? 'line' : 'caption' }),
+        ...fit(part, 'caption', above, { max: caption.size, look: plain ? 'line' : 'caption' }),
         fade: entrance(caption).fade / 2,
         delay: at === start ? entrance(caption).delay : 0,
         start: at,
