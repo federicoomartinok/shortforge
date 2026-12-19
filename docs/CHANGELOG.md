@@ -2,6 +2,11 @@
 
 ## 2026-12-18
 
+- Agents now create the channel for someone who only has an idea, ask what is
+  missing in one message and ask before installing or spending. The channel
+  profile gains **Networks** and **Voice**. Existing projects keep their files:
+  `init` never overwrites them.
+
 - **`shortforge approve` needs a passing blind QA of that video.** It refuses when
   `work/<id>/qa-report.json` is missing, failed, or about another video. Run the
   blind QA, then approve. Videos already approved stay approved.

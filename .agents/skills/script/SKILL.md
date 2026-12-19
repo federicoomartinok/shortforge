@@ -23,13 +23,18 @@ metadata:
 
 ## Prepare visuals before rendering
 
+Every scene shows something that relates to what it says: an image, a drawing,
+or text and graphics that add something. The engine's orbit motif does not count,
+unless orbits are the topic.
+
 For each scene, choose a drawing or one image. Never require the human to
 supply images. Use one they offer only with documented rights or saved
 permission, and record its source, author and terms like any other image.
 
 - **Draw.** Use `background`, `text` and `caption` for any topic. For example,
   show the stages of germination as a sequence of short labels on changing
-  backgrounds. The engine adds a motif and progress bar automatically.
+  backgrounds. A scene with no image or space layer (`stars`, `nebula`,
+  `planet`, `orbit`, `logo`) also gets the orbit motif and a progress bar.
 - **Find an image.** Search Wikimedia Commons, NASA or an open collection
   yourself, or use the researcher's help. Open the file page and license
   terms for that exact image. Verify the author and permission for the

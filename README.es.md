@@ -16,8 +16,8 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
   investigan con fuentes, escriben el guion y arman el video. Tú eliges la idea y
   [apruebas el video](docs/how-it-works.md#approving-a-video) diciendo
   OK; `shortforge approve` lo registra con el hash del video.
-- **Para quién:** quienes usan una herramienta de programación con IA y pueden
-  escribir algunos comandos.
+- **Para quién:** quienes usan una herramienta de programación con IA; el agente
+  puede escribir los comandos.
 - **Cualquier herramienta y modelo:** las instrucciones son archivos de texto. Por
   ahora hay configuración lista para [algunas herramientas](#compatibilidad).
 - **Basta con un agente:** puede hacer todos los pasos. Un programa
@@ -45,6 +45,17 @@ que no tapan los botones de la app, y **loudness** es cuán fuerte suena. En una
 
 [Mira el ejemplo con sonido][demo-video] (15 s, en inglés, hecho por el motor;
 el planeta es una representación artística).
+
+## Decile esto a tu agente
+
+Descarga este repositorio (o pídeselo a tu agente), abre su carpeta en tu
+herramienta de IA y dile:
+
+> Tengo esta idea y quiero hacer estos shorts: …
+
+El agente crea tu canal, te pregunta lo que necesita en un solo mensaje y te
+muestra un primer cuadro antes de hacer el resto. Tiene la instrucción de
+preguntarte antes de instalar algo, y nada se aprueba sin ti.
 
 ## Inicio rápido
 
