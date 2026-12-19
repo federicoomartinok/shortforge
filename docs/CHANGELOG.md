@@ -2,6 +2,8 @@
 
 ## 2026-12-19
 
+- **Rendering no longer hangs with FFmpeg 9.1** when sound starts after a short
+  silence. The audio is encoded with the `twoloop` AAC coder.
 - **Scene changes of your own recording** follow its long pauses, one per change.
   When the pauses do not show them, `check` now says so for every change, not only
   where no pause was near. Render again to use it.
