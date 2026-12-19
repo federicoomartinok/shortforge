@@ -78,22 +78,25 @@ const LISTING = new RegExp(`^(?:${[
     'Format-Table', 'Format-List', 'ft', 'fl', '-AutoSize', 'Out-String', '-f',
   ].join('|')})(?![\\w-])`,
 ].join('|')})*$`, 'i');
-const listsVoices = (command) => /GetInstalledVoices/i.test(command) && LISTING.test(command);
+// A member or a command chosen by a value could be any: not a listing either.
+const BY_VALUE = /\.\s*[$("']|(?:%|ForEach-Object)(?!\s*\{)/i;
+const listsVoices = (command) => /GetInstalledVoices/i.test(command) && LISTING.test(command) && !BY_VALUE.test(command);
 
 // A note written to a text file runs nothing, so what it quotes between
-// backticks is prose. Only a command made of such writes alone counts, with the
-// text quoted so that the shell expands nothing in it.
-const NOTE = '(?:"[^"$\\x60\\r\\n]+\\.(?:md|txt)"|\'[^\'\\r\\n]+\\.(?:md|txt)\'|[\\w./~-]+\\.(?:md|txt))';
-const FOLDER = '(?:"[^"$\\x60\\r\\n]*"|\'[^\'\\r\\n]*\'|[\\w./~-]+)';
-const HEREDOC = new RegExp(`^\\s*(?:(?:cd|mkdir -p) ${FOLDER} *&& *)*cat (?:>>? *${NOTE} *<<'(\\w+)'|<<'(\\w+)' *>>? *${NOTE}) *\\n`);
-const HERE_STRING = new RegExp(`^(\\s*@'\\r?\\n)([\\s\\S]*?)(\\r?\\n['\\u2018\\u2019\\u201a\\u201b]@\\s*\\|\\s*(?:Set-Content|Add-Content|Out-File)\\s+(?:-(?:Path|LiteralPath|FilePath)\\s+)?${NOTE}(?:\\s+-Encoding\\s+[\\w-]+)?\\s*)$`, 'i');
-const prose = (text) => text.replace(/`[^`\r\n]*`/g, '``');
+// backticks is prose. Only a command made of such writes alone counts, and only
+// in a form the guard and bash cannot read differently: the Bash tool, a quoted
+// delimiter, no backslash inside double quotes, no control characters.
+const NOTE = '(?:"[^"$\\x60\\\\\\n]+\\.(?:md|txt)"|\'[^\'\\n]+\\.(?:md|txt)\'|[\\w./~-]+\\.(?:md|txt))';
+const FOLDER = '(?:"[^"$\\x60\\\\\\n]*"|\'[^\'\\n]*\'|[\\w./~-]+)';
+const HEREDOC = new RegExp(`^[ \\t\\n]*(?:(?:cd|mkdir -p) ${FOLDER} *&& *)*cat (?:>>? *${NOTE} *<<'(\\w+)'|<<'(\\w+)' *>>? *${NOTE}) *\\n`);
+const CONTROL = /[\x00-\x08\x0b-\x1f\x7f]/;
+const prose = (text) => text.replace(/`[^`\n]*`/g, '``');
 
 function withoutNoteQuotes(command, shell) {
-  if (shell === 'powershell') return command.replace(HERE_STRING, (_, open, body, close) => open + prose(body) + close);
+  if (shell !== 'bash' || CONTROL.test(command)) return command;
   let rest = command;
   let read = '';
-  while (rest.trim()) {
+  while (!/^[ \t\n]*$/.test(rest)) {
     const header = rest.match(HEREDOC);
     if (!header) return command;
     const after = rest.slice(header[0].length - 1);

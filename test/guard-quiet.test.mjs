@@ -48,7 +48,9 @@ test('media: a text file may quote a sound command between backticks', () => {
     `cd /c/some/channel && ${note(QUOTING)}\n${note('- never `vlc a.mp4`', 'channel/profile.md')}\n`,
     `mkdir -p notes && cat <<'END' >> "my notes/a.txt"\n\`afplay a.wav\`\nEND`,
   ], 'bash');
-  expect('allow', ["@'\nRefused `ffplay -version`.\n'@ | Set-Content -Path channel/request.md -Encoding utf8"], 'powershell');
+  // Only as the Bash tool reads it: another shell may end the text elsewhere.
+  expect('block', [note(QUOTING), "@'\nRefused `ffplay -version`.\n'@ | Set-Content -Path channel/request.md"], 'powershell');
+  expect('block', [note(QUOTING)]);
 });
 
 test('media: a here-document that runs, or may, is still read whole', () => {
@@ -67,4 +69,23 @@ test('media: a here-document that runs, or may, is still read whole', () => {
 test('the refusal of a script names the protected file it saw', () => {
   const reason = pathReason(`node -e 'require("fs").writeFileSync("work/a/state.json", JSON.stringify({ ref: "approval.json" }))'`, process.cwd(), 'bash');
   assert.match(reason, /names "approval\.json", which is protected/);
+});
+
+// Forms the guard would read as a note while the shell runs what they quote.
+test('media: a note the shell may read differently is refused', () => {
+  expect('block', [
+    'cd "x\\" && cat > n.md <<\'EOF\'\n`ffplay a.mp4`\n"\nEOF',
+    'cat > "n\\" <<\'EOF\'.md\n`ffplay a.mp4`\nEOF',
+    note('`ffplay a.mp4`').replaceAll('\n', '\r\n'),
+    'cat > n.md <<\'EOF\'\n`ffplay a.mp4`\nEOF\r\n`vlc a.mp4`\nEOF',
+    'cat > n.md <<\'EOF\'\nE\0OF\n`ffplay a.mp4`\nEOF',
+  ], 'bash');
+  expect('block', ["@'\nx\n'@; `mplayer a.mp4 #`\n@'\ny\n'@ | Set-Content a.md"], 'powershell');
+});
+
+test('media: a voice listing that picks a method by a value is refused', () => {
+  expect('block', [
+    `${SYNTH}; $s.GetInstalledVoices(); $s.$x("hi")`, `${SYNTH}; $s.GetInstalledVoices(); $s | % $x "hi"`,
+    `${SYNTH}; $s.GetInstalledVoices(); $s | ForEach-Object $x "hi"`, `${SYNTH}; $s.GetInstalledVoices(); . $x`,
+  ], 'powershell');
 });
