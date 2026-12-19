@@ -144,7 +144,11 @@ export function doctor(root) {
       // Nothing of ours here: settings of a tool that was never synced.
       if (!managed.length && (conflicts.length || extendable.length)) return own || `your own, not synced: ${extendable.join(', ')}`;
       generated = true;
-      if (drift.length) throw new Error(`out of date: ${drift.join(', ')}`);
+      // ShortForge's own folder carries the hook files alone: the rest is missing
+      // there until someone syncs it.
+      const carried = existsSync(join(root, 'cli', 'lib', 'sync.mjs')) && managed.join() === GENERATED[tool];
+      const old = carried ? drift.filter((path) => managed.includes(path)) : drift;
+      if (old.length) throw new Error(`out of date: ${old.join(', ')}`);
       if (unguarded.length) {
         throw warning(`${unguarded.join(', ')} is yours and does not run the ShortForge guard, so ${tool} is not protected: add its hook entries to your file, or move the file and run "shortforge sync --tool ${tool}"`);
       }
