@@ -82,6 +82,9 @@ voice`. That is the point where you record, as above.
 
 ## Two ways to bring your own voice
 
+In a channel, keep your recordings in its `recordings/` folder, one per video,
+named by its id (`recordings/glass-rain.m4a`): that is where an agent looks.
+
 **1. A finished recording.** Record or generate the narration for the whole video
 with anything you like, then:
 
@@ -102,7 +105,9 @@ much longer (more than one and a half times) than the one between scenes right
 beside it.
 
 Captions change after the pause at each punctuation mark, so pause there too;
-`check` names the scenes where one changes at an estimate. A pause is at least
+`check` names the scenes where one may change visibly early or late: more than
+2.5 seconds of speech from any pause, or beside a long one no punctuation
+explains. A pause is at least
 0.15 seconds of quiet, well under the level of the voice, so background noise or
 music can hide it. `render-plan.json` records
 `voice.provider: "file"`. To render again, pass `--audio` again (it is not

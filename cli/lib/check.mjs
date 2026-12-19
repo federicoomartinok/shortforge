@@ -11,6 +11,10 @@ import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
 import { sha1 } from './hash.mjs';
 
 const ON_NETWORK = ['uploaded', 'scheduled', 'published'];
+const CAPTION_DOUBTS = [
+  ['far', 'a long stretch has no pause to time them by', 'that pauses at the commas and full stops'],
+  ['pause', 'a long pause where the text has no comma or full stop could fall on either side of them', 'with no long pause inside a sentence'],
+];
 
 // The transitions ShortForge logged for this item.
 function itemLog(dir) {
@@ -151,8 +155,10 @@ function checkText({ script, 'render-plan': plan }, fail, note) {
   for (const { scene, estimatedStart } of plan?.scenes ?? []) {
     if (estimatedStart) note(`scene ${scene} starts at an estimate: the recording's pauses do not show where scenes change, so this one can fall inside a word or a sentence. Ask for a new recording with about a second of silence between scenes and no long pause inside one`);
   }
-  const guessed = script && plan ? estimatedCaptions(script, plan) : [];
-  if (guessed.length) note(`captions of ${guessed.length > 1 ? 'scenes' : 'scene'} ${guessed.join(', ')} change at estimated moments, where no pause says when the words are spoken: look at them before approving`);
+  for (const [why, reason, again] of CAPTION_DOUBTS) {
+    const guessed = script && plan ? estimatedCaptions(script, plan, why) : [];
+    if (guessed.length) note(`captions of ${guessed.length > 1 ? 'scenes' : 'scene'} ${guessed.join(', ')} may enter visibly early or late: ${reason}. Look at them before approving, or ask for a new recording ${again}`);
+  }
 }
 
 // Numbers written out. "one" and "once" in English, and "un", "uno" and "una" in

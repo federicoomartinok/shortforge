@@ -4,6 +4,9 @@ secrets/
 *.local.json
 work/*/out/
 work/*/qa-input/
+# Your own voice stays on this computer.
+recordings/*
+!recordings/.gitkeep
 memory/sessions/
 # Saved conversations can hold private text: they stay on this computer.
 memory/conversations/

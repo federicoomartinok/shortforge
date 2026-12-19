@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- **Fewer annoyances for a first user:** in Codex the agent now says what
+  turning the hooks on gains and where to do it; a downloaded file needs a yes
+  to its name, size, source and license; recordings go in `recordings/`; the
+  blind review fails a picture whose main thing is covered by text; and `check`
+  names a caption estimate only when it may be visibly off.
 - **The sound guard refuses less that makes no sound:** listing the computer's
   voices, and writing a `.md` or `.txt` note that quotes a command between
   backticks. A refused script now names the protected file it saw.

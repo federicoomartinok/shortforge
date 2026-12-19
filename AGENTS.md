@@ -16,8 +16,20 @@ First try the guard, with a command that plays and changes nothing: `ffplay -ver
 (the one exception to rule 5). Refused as playing audio or video, it runs here.
 Anything else, it does not: tell them in one sentence that nothing here stops a sound, a
 hand-written approval or a send, and that only these instructions hold those
-rules. In Codex only they can turn it on (trust this folder, then `/hooks`):
-never approve the hooks for them or skip the question.
+rules.
+
+In Codex the person can turn the hooks on, and only they can. Tell them, in their
+words and with this folder's full path, and wait for their answer:
+
+- What they gain: Codex itself refuses a sound, a hand-written approval or a
+  send, instead of relying on your instructions.
+- How, where Codex runs in a terminal: type `/hooks` in the box where they write
+  to you and trust the ShortForge entries. If none are listed, close Codex, open
+  it again in this folder, answer that they trust the folder, and then `/hooks`.
+- It counts for this folder alone: a channel folder needs it once more.
+
+If they prefer not to, or cannot, go on and say what stays unprotected: only
+these instructions hold those three. Never approve the hooks for them.
 
 1. Run `npm ci` here if `node_modules/` is missing.
 2. Create their channel beside this folder, without `npm link`:
@@ -27,14 +39,14 @@ never approve the hooks for them or skip the question.
    and how to run ShortForge from there: `node` with the full path of
    `<shortforge>/cli/index.mjs`, wherever a file says `shortforge`.
 4. Ask them to open that folder as a project in their tool, and give them the
-   sentence to write there. In Codex they also trust the folder and approve the
-   hooks with `/hooks`.
+   sentence to write there. In Codex, give them the steps above for that folder.
 5. If your tool cannot change folders, or they cannot, go on from here, where
    only what the probe showed protects. Never say a protection is on that you
    have not seen work.
 
 A session opened in the channel folder reads `channel/request.md` and tries the
-guard the same way, once. If it does not run, say so in one sentence and go on.
+guard the same way, once. If it does not run, say so in one sentence (in Codex,
+with the steps above) and go on.
 Then follow the `produce-video` skill.
 
 ## Golden rules
@@ -106,8 +118,10 @@ are guardrails, not a security boundary.
     it cannot tell a weakened test from a fixed one, so the reviewer reads those.
 11. **Ask before you install, download or spend.** No program, package, voice or
     model, and no service that costs money or credits, without the person's yes.
-    Say first what it is, how big it is and its license or price. The
-    repository's own `npm ci` does not count. What they did not agree to costs
+    Say first what it is, how big it is, where it comes from and its license or
+    price. A general yes ("use free photos") allows no download: list every file,
+    all the images of every video, in one message and wait for the yes to that
+    list. The repository's own `npm ci` does not count. What they did not agree to costs
     them space, money or terms they never saw.
     Control: none.
 
@@ -134,6 +148,7 @@ Once the human has published, `shortforge metrics import`, `report`, `audit` and
 |---|---|
 | `channel/profile.md` | Brand, tone, language, limits. Read it before writing anything. |
 | `work/<id>/` | `state.json` plus one JSON artifact per handoff. |
+| `recordings/` | The human's voice, one file per video, named by its id. |
 | `publishing/` | Queue and rules per network (`INSTRUCTIONS.md`), and one folder per video by state. `STATUS.md` is generated. |
 | `channel/platforms/` | Safe area and length limits per platform. |
 | `schemas/` | The contract for each artifact. |

@@ -46,3 +46,22 @@ test('only captions of your own recording are listed as estimates', () => {
   assert.deepEqual(estimatedCaptions(script, { track: 'a.wav', scenes: [scene] }), ['s1']);
   assert.deepEqual(estimatedCaptions(script, { track: 'a.wav', scenes: [{ ...scene, pauses: [[1.8, 2.3]] }] }), []);
 });
+
+test('an estimate is listed only when it may be visibly off', () => {
+  const caption = (seconds, pauses) => captionTimes(['aaaa', 'aaaa', 'aaaa'], seconds, pauses);
+  // Between pauses a few words apart, an estimate is good enough.
+  assert.equal(caption(6, []).estimated, true);
+  assert.ok(!caption(6, []).doubtful);
+  // Far from any pause, or beside a long one no punctuation explains, it is not.
+  assert.deepEqual(caption(9, []).doubtful, ['far']);
+  assert.deepEqual(caption(7, [[2, 3]]).doubtful, ['pause']);
+  assert.ok(!caption(6.5, [[2, 2.5]]).doubtful);
+  // The silence at the end of a take, a few frames short of the scene's, is no such pause.
+  assert.ok(!caption(5.02, [[4, 5]]).doubtful);
+  const script = { scenes: [{ id: 's1', narration: 'One two three. Four five six.' }] };
+  const scene = { scene: 's1', seconds: 4, pauses: [], layers: [{ type: 'caption' }] };
+  assert.deepEqual(estimatedCaptions(script, { track: 'a.wav', scenes: [scene] }), []);
+  // Each reason is listed apart, so that "check" can say the right one.
+  const long = { track: 'a.wav', scenes: [{ ...scene, seconds: 12 }] };
+  assert.deepEqual([estimatedCaptions(script, long, 'far'), estimatedCaptions(script, long, 'pause')], [['s1'], []]);
+});
