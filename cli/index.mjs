@@ -89,8 +89,10 @@ const HELP = `shortforge <command> [--dir <project>]
 // Nothing printed may carry a credential, whatever path it took to get here.
 for (const name of ['log', 'warn', 'error']) {
   const print = console[name].bind(console);
-  // The installation path is the user's own folder, never a credential: kept whole.
-  console[name] = (...parts) => print(...parts.map((part) => redact(part, process.env, { keep: [INSTALLATION] })));
+  // The installation path is the user's own folder, never a credential: kept
+  // whole, also in JSON, where its backslashes are escaped.
+  const installation = [INSTALLATION, JSON.stringify(INSTALLATION).slice(1, -1)];
+  console[name] = (...parts) => print(...parts.map((part) => redact(part, process.env, { keep: installation })));
 }
 
 async function main() {
