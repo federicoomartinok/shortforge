@@ -176,6 +176,9 @@ test('pauses that could be read two ways are never taken for sure', () => {
     // The count comes out right, and three of the changes would be wrong.
     ['a long pause inside a sentence and a short one between two scenes', 3, 1, 1.5, 1.2, 1.5, 0.3, 3, 1, 3],
     ['a long pause inside a sentence near a change left half a second', 3, 1, 3, 0.5, 0.8, 1, 2.2, 1, 3],
+    // Both near the third change: the one of 0.8 s is inside a sentence.
+    ['a pause inside a sentence barely longer than the change beside it', 3, 1, 3, 1, 2.8, 0.8, 0.4, 0.6, 2.8],
+    ['the same with a change of 0.64 s', 3, 1, 3, 1, 2.8, 0.8, 0.4, 0.64, 2.8],
     ['one long pause more than there are changes', 3, 1, 1.5, 2, 1.5, 1, 3, 1, 3],
     ['a short pause between two scenes', 3, 1, 3, 0.4, 3, 1, 3],
     ['long pauses where the text does not put them', 1, 1, 1, 1, 1, 1, 9],

@@ -13,6 +13,7 @@ const APART = 1.25; // ...and the shortest change is this many times longer
 const OFF = 1; // how far, in speech, a change may be from where the letters put it
 const HURRIED = 0.5; // a shorter pause than this is taken for one inside a sentence
 const BETTER = 0.25; // how much closer such a pause must be to doubt the choice
+const CLEARLY = 1.5; // a pause this close to the change must be this many times shorter
 
 /**
  * The pauses between speech, as { start, end } in seconds, and when the voice
@@ -70,9 +71,31 @@ function clearChanges(script, { quiet, start, end }) {
   const fits = chosen.every((pause, i) => {
     const expected = spoken(end) * (before += letters[i]) / all;
     const off = Math.abs(spoken(pause.start) - expected);
-    return off <= OFF && !rest.some((q) => length(q) >= HURRIED && Math.abs(spoken(q.start) - expected) + BETTER < off);
+    // A pause left out competes for this change if it is close to it too, and
+    // either fits better or is not clearly shorter.
+    return off <= OFF && !rest.some((q) => {
+      const other = Math.abs(spoken(q.start) - expected);
+      return length(q) >= HURRIED && other <= OFF && (other + BETTER < off || length(pause) <= length(q) * CLEARLY);
+    });
   });
   return fits ? chosen.map((q) => (q.start + q.end) / 2) : null;
+}
+
+/**
+ * The silences inside each scene, in seconds from its start: what the captions
+ * are timed around. Before the voice starts and after it ends counts too.
+ */
+export function scenePauses(frames, { quiet, start, end }, total, fps) {
+  const silent = [{ start: 0, end: start }, ...quiet, { start: end, end: total }];
+  let first = 0;
+  return frames.map((count) => {
+    const [from, to] = [first / fps, (first + count) / fps];
+    first += count;
+    const round = (t) => Math.round(t * 1000) / 1000;
+    return silent
+      .map((q) => [round(Math.max(q.start, from) - from), round(Math.min(q.end, to) - from)])
+      .filter(([a, b]) => b > a);
+  });
 }
 
 /**

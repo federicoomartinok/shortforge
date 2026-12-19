@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
 import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
-import { listen, sceneFrames } from './cuts.mjs';
+import { listen, sceneFrames, scenePauses } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -68,7 +68,11 @@ function ownTrack(file, script, fps, audioDir) {
   if (!data.length) throw new Error(`the audio file ${file} is empty`);
   writePcm(join(audioDir, 'recording.wav'), data, RATE);
   const samples = new Int16Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
-  return sceneFrames(script, listen(samples, RATE), samples.length / RATE, fps);
+  const heard = listen(samples, RATE);
+  const total = samples.length / RATE;
+  const scenes = sceneFrames(script, heard, total, fps);
+  const pauses = scenePauses(scenes.map((s) => s.frames), heard, total, fps);
+  return scenes.map((s, i) => ({ ...s, pauses: pauses[i] }));
 }
 
 // Where a render that asks for another voice leaves word that it has not
@@ -216,6 +220,7 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
         seconds: Math.round((frames / fps) * 10000) / 10000,
         ...(own ? {} : { audio: `out/audio/${index + 1}.wav` }),
         ...(own?.[index].estimated ? { estimatedStart: true } : {}),
+        ...(own ? { pauses: own[index].pauses } : {}),
         layers: old?.layers ?? DEFAULT_LAYERS,
       });
     }

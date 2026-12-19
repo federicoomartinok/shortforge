@@ -5,6 +5,10 @@
 - **A session opened in a clone of ShortForge is guarded.** The repository now
   carries the Claude Code and Codex hook files; before, nothing stopped a command
   there. Codex still asks you to approve them.
+- **Captions over your own recording** enter after the pause at each punctuation
+  mark, not by their length alone; `check` names the scenes still estimated.
+- A pause left out that competes with a scene change, and is not clearly shorter,
+  now makes every change an estimate.
 - **Scene changes of your own recording** follow its long pauses, one per change.
   When the pauses do not show them, `check` now says so for every change, not only
   where no pause was near. Render again to use it.
