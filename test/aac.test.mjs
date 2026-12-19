@@ -16,7 +16,7 @@ after(() => rmSync(temp, { recursive: true, force: true }));
 const sine = (t) => 0.75 * Math.sin(2 * Math.PI * 220 * t);
 const square = (t) => (Math.sin(2 * Math.PI * 330 * t) < 0 ? -0.5 : 0.5);
 
-for (const [name, silence, wave] of [['a tone after 0.3 s', 14400, sine], ['a square wave after 0.15 s', 7200, square]]) {
+for (const [name, silence, wave] of [['a tone after 0.3 s', 14400, sine], ['a square wave after 0.15 s', 7200, square], ['a tone after 1024 samples', 1024, sine]]) {
   test(`render's audio arguments finish on ${name} of silence`, () => {
     const wav = join(temp, `${silence}.wav`);
     const mp4 = join(temp, `${silence}.mp4`);
