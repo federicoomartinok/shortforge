@@ -7,6 +7,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { evaluate, toNeutral } from '../hooks/run.mjs';
 import { approve } from '../cli/lib/approve.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
 import { doctor, installed } from '../cli/lib/doctor.mjs';
@@ -37,6 +38,21 @@ test('doctor does not vouch for Codex hooks it cannot check', () => {
   init(without);
   sync(without, ['claude']);
   assert.equal(doctor(without).some((r) => r.name === 'codex hooks'), false);
+});
+
+test('the guard probe AGENTS.md gives a new session is refused where the hooks run', () => {
+  const [, probe] = read('AGENTS.md').match(/plays and changes nothing: `([^`]+)`/);
+  const project = temp();
+  init(project);
+  const verdict = evaluate(toNeutral({ cwd: project, tool_name: 'Bash', tool_input: { command: probe } }, 'pre'));
+  assert.equal(verdict.decision, 'block');
+  assert.match(verdict.reason, /Playing audio or video/);
+});
+
+test('a new channel is asked for its networks and voice too', () => {
+  const project = temp();
+  init(project);
+  assert.match(doctor(project).find((r) => r.name === 'channel profile').detail, /Networks, Voice/);
 });
 
 test('the README and the guide say how to approve the hooks in Codex', () => {

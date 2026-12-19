@@ -16,7 +16,8 @@ Make short vertical videos with AI agents, and keep the final say.
   research with sources, write the script and build the video. You pick the idea,
   and [you approve the video](docs/how-it-works.md#approving-a-video) by saying
   OK; `shortforge approve` records it with the video's hash.
-- **Who it is for:** people who use an AI coding tool and can type a few commands.
+- **Who it is for:** people who use an AI coding tool; the agent can type the
+  commands.
 - **Any tool, any model:** the instructions are plain text files. Ready-made setup
   exists for [some tools](#compatibility) so far.
 - **One agent is enough:** it can do every step. A program that coordinates
@@ -44,6 +45,17 @@ the agent is told to wait for you.
 
 [Watch the demo with sound][demo-video] (15 s, made by the engine; the planet
 is an artist's impression).
+
+## Say this to your agent
+
+Get this repository (or ask your agent to), open its folder in your AI tool and
+say:
+
+> I have this idea and want to make these shorts: …
+
+The agent creates your channel, asks what it needs in one message, and shows you
+a first frame before making the rest. It is told to ask before installing
+anything, and nothing is approved without you.
 
 ## Quick start
 

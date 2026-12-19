@@ -6,7 +6,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkWork } from './check.mjs';
 import { sha1, sha256 } from './hash.mjs';
-import { blindQaProblem } from './qa.mjs';
+import { blindQaProblem, reportedBlind } from './qa.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
 
@@ -31,15 +31,26 @@ const NO_QA = {
   failed: (id) => `the blind review of this video did not pass. Ask your agent to fix what work/${id}/qa-report.json names, render and review again, then approve`,
 };
 
-function readReport(dir) {
+// null when there is no report. One that cannot be used says why: asking for
+// another review without the reason can repeat the same mistake.
+function readReport(dir, id) {
+  const file = join(dir, 'qa-report.json');
+  if (!existsSync(file)) return null;
+  const invalid = (why) => new Error(`not approved: work/${id}/qa-report.json is not valid (${why}). Ask your agent to fix the report or run the blind QA again, then approve`);
+  let report;
   try {
-    return JSON.parse(readFileSync(join(dir, 'qa-report.json'), 'utf8'));
-  } catch {
-    return null;
+    report = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw invalid(error.message);
   }
+  const validate = loadValidators()['qa-report'];
+  if (!validate(report)) {
+    throw invalid(validate.errors.map((e) => `${e.instancePath || '/'} ${e.message}${e.params.additionalProperty ? ` "${e.params.additionalProperty}"` : ''}`).join('; '));
+  }
+  return report;
 }
 
-export function approve(projectDir, id, { platforms, by } = {}) {
+export function approve(projectDir, id, { platforms, by, warn = console.warn } = {}) {
   const dir = workItem(projectDir, id);
   const video = join(dir, 'out', 'video.mp4');
   if (!existsSync(video)) throw new Error(`work/${id}/out/video.mp4 is missing: run "shortforge render ${id}" first`);
@@ -60,7 +71,8 @@ export function approve(projectDir, id, { platforms, by } = {}) {
   if (checkWork(projectDir, { id }).notes.some((note) => note.startsWith(`work/${id}: silent draft`))) {
     throw new Error('not approved: a silent draft cannot be approved: render with a real voice');
   }
-  const unbacked = blindQaProblem(readReport(dir), id, approval.videoSha256);
+  const report = readReport(dir, id);
+  const unbacked = blindQaProblem(report, id, approval.videoSha256);
   if (unbacked) throw new Error(`not approved: ${NO_QA[unbacked](id)}`);
 
   const file = join(dir, 'approval.json');
@@ -72,5 +84,7 @@ export function approve(projectDir, id, { platforms, by } = {}) {
     else rmSync(file);
     throw new Error(`not approved, fix these first:\n${errors.join('\n')}`);
   }
+  // Said, not refused: a tool with no separate reviewer has no other way.
+  if (reportedBlind(report) === false) warn('WARNING: review was not blind: the reviewer had already seen more than the video');
   return file;
 }

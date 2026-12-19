@@ -8,7 +8,7 @@ import { checkWork } from './check.mjs';
 import { UNFINISHED } from './check-render.mjs';
 import { sha1, sha256 } from './hash.mjs';
 import { loadPlatform, FOR } from './platforms.mjs';
-import { blindQaProblem } from './qa.mjs';
+import { blindQaProblem, reportedBlind } from './qa.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
 
@@ -152,16 +152,6 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
     notes: NETWORK_NOTES[network],
     beforeUpload: `Open the content list of ${SITE[network].site} and look for this video by its title, or by "${approval.videoSha256.slice(0, 12)}" if you put it in the description. If it is there, do not upload it again.`,
   };
-}
-
-// Older reports can disclose a non-blind review in the checklist alone.
-function reportedBlind(qa) {
-  const disclosure = /\b(?:non[- ]blind|not (?:a )?blind|no (?:fue |es |era )?(?:a )?cieg[ao]s?|no fue (?:una )?revisi[oó]n ciega)\b/i;
-  for (const { question, answer, evidence } of qa.checks) {
-    if (disclosure.test(evidence) || (answer === 'yes' && disclosure.test(question))) return false;
-    if (answer === 'no' && /\b(?:blind|cieg[ao]s?)\b/i.test(question) && !disclosure.test(question)) return false;
-  }
-  return qa.blind ?? null;
 }
 
 export function formatPacket(p) {
