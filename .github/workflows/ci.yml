@@ -1,31 +1,71 @@
 name: ci
 on:
   pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
+
+# Job names are required status checks in branch protection. Renaming one means
+# updating the branch rule too.
 jobs:
-  sweep:
+  tests-parts:
+    name: tests (${{ matrix.part }}/${{ strategy.job-total }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        config: [fast, def, abr]
-        exclude:
-          - {os: ubuntu-latest, config: abr}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+        part: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
         with:
           node-version: 22
+      # FFmpeg is not bundled.
       - run: bash scripts/install-ci-ffmpeg.sh
-        if: runner.os == 'Linux'
-      # The same approved build as the Windows tests job, checked the same way.
+        timeout-minutes: 5
+      - run: npm ci --ignore-scripts
+        timeout-minutes: 2
+      - name: Run a nonempty test shard
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test -- --test-reporter=tap --test-shard=${{ matrix.part }}/${{ strategy.job-total }} | tee "$RUNNER_TEMP/results.tap"
+          grep -Eq '^# pass [1-9][0-9]*[[:space:]]*$' "$RUNNER_TEMP/results.tap"
+      - run: npm run check
+        if: matrix.part == 1
+      - name: README diagrams match their specs
+        if: matrix.part == 1
+        run: npm run diagrams -- --check
+
+  # The tool is used on Windows.
+  tests-windows-parts:
+    name: tests-windows (${{ matrix.part }}/${{ strategy.job-total }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
+        with:
+          node-version: 22
+      # FFmpeg is not bundled. This is the one Windows build the owner approved,
+      # checked by size and SHA-256 before it is unpacked. A different file, size
+      # or hash needs a new approval: do not edit these to make the job pass.
       - name: FFmpeg
-        if: runner.os == 'Windows'
+        timeout-minutes: 3
         shell: bash
         env:
           URL: https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.7z
@@ -38,6 +78,202 @@ jobs:
           echo "$SHA256 *ffmpeg.7z" | sha256sum --check --strict -
           7z x -y -bd ffmpeg.7z > /dev/null
           bin="$RUNNER_TEMP/ffmpeg-9.1-full_build/bin"
+          "$bin/ffmpeg.exe" -hide_banner -version
           cygpath -w "$bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
-      - run: node tmp-sweep.mjs ${{ matrix.config }}
+        timeout-minutes: 2
+      - name: Run a nonempty test shard
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test -- --test-reporter=tap --test-shard=${{ matrix.part }}/${{ strategy.job-total }} | tee "$RUNNER_TEMP/results.tap"
+          grep -Eq '^# pass [1-9][0-9]*[[:space:]]*$' "$RUNNER_TEMP/results.tap"
+
+  tests:
+    name: tests
+    needs: tests-parts
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - name: Require every part to succeed
+        env:
+          RESULT: ${{ needs.tests-parts.result }}
+        run: test "$RESULT" = success
+
+  tests-windows:
+    name: tests-windows
+    needs: tests-windows-parts
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - name: Require every part to succeed
+        env:
+          RESULT: ${{ needs.tests-windows-parts.result }}
+        run: test "$RESULT" = success
+
+  privacy-scan:
+    name: privacy-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          fetch-depth: 0 # the trailer check needs the whole base..head range
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
+        with:
+          node-version: 22
+      # CI has no private deny list: generic patterns only.
+      - run: node scripts/privacy-scan.mjs --all --no-private
+      # A pull request checks all of its commits; a push to main checks only the
+      # pushed range, so history from before this check does not fail CI.
+      - name: no AI co-author trailers
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event.after }}
+        run: node scripts/check-trailers.mjs --range "$BASE" "$HEAD"
+      # A squash merge can copy the PR body into main's commit. Edits made after
+      # the last push are not re-checked here; the push check on main still is.
+      - name: no AI co-author trailers or footer in the PR body
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
+          node scripts/check-trailers.mjs --message "$RUNNER_TEMP/pr-body.txt" --label "PR body"
+
+      # Changing a test needs a "Test changes" section in the description. Like the
+      # check above, it reads the body as of the last push.
+      - name: tests touched are explained in the PR body
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/check-test-changes.mjs --range "$BASE" "$HEAD" --body "$RUNNER_TEMP/pr-body.txt"
+
+  sync-check:
+    name: sync-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        timeout-minutes: 2
+      - name: init and sync for every tool in an empty folder
+        run: |
+          node cli/index.mjs init --dir "$RUNNER_TEMP/project" --tool all
+          node cli/index.mjs sync --dir "$RUNNER_TEMP/project" --tool all --check
+          node cli/index.mjs doctor --dir "$RUNNER_TEMP/project"
+      - name: diff generated files against the committed snapshot
+        run: npm run snapshot
+
+  evals:
+    name: evals
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
+        with:
+          node-version: 22
+      # FFmpeg is not bundled.
+      - run: bash scripts/install-ci-ffmpeg.sh
+        timeout-minutes: 5
+      - run: npm ci --ignore-scripts
+        timeout-minutes: 2
+      - run: node cli/index.mjs eval --offline
+
+  render:
+    name: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
+        with:
+          node-version: 22
+      # FFmpeg is not bundled.
+      - run: bash scripts/install-ci-ffmpeg.sh
+        timeout-minutes: 5
+      - run: npm ci --ignore-scripts
+        timeout-minutes: 2
+      # Silent voice: no model, no keys. The committed demo in assets/demo is voiced
+      # and made locally, so it is not compared here.
+      - run: npm run demo
+      - run: npm run check
+      - run: node cli/index.mjs qa-prep glass-rain --dir examples/demo-channel
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-video
+          path: |
+            examples/demo-channel/work/glass-rain/out/video.mp4
+            examples/demo-channel/work/glass-rain/out/sheet.jpg
+            examples/demo-channel/work/glass-rain/out/cover.jpg
+            examples/demo-channel/work/glass-rain/out/textBoxes.json
+          if-no-files-found: error
+
+  # Advisory risk label: not a required check. The only job with a write
+  # permission, so it runs nothing from the PR: it checks out the BASE commit,
+  # installs nothing, takes the changed files from the API and runs the base
+  # branch's classifier and policy. A fork's PR gets a read-only token whatever
+  # this says; the classifier then writes the summary only.
+  # See .github/review-policy.yml and CONTRIBUTING.md, "Risk tiers".
+  risk-label:
+    name: risk-label
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
+        with:
+          node-version: 22
+      - name: risk tier (advisory)
+        timeout-minutes: 2
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -f scripts/risk-tier.mjs ]; then
+            echo "The base branch has no risk classifier yet: no label." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate             --jq '.[] | [.status, .filename, (.previous_filename // "")] | @tsv' > "$RUNNER_TEMP/files.tsv"
+          node scripts/risk-tier.mjs --files "$RUNNER_TEMP/files.tsv" --label
