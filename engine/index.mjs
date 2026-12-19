@@ -147,18 +147,26 @@ export async function render(plan, context) {
     '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDTH}x${HEIGHT}`, '-r', String(plan.fps), '-i', 'pipe:0',
     '-i', audio, '-vf', TO_BT709, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
     ...AUDIO_ENCODING, '-movflags', '+faststart', video,
-  ]);
+  ], { frames, ...context.encoder });
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
-  for (let frame = 0; frame < frames && encoder.stdin.writable; frame += 1) {
-    drawFrame(ctx, shotAt(frame / plan.fps));
-    // data() is a view of the canvas memory, so copy before the next frame.
-    if (!encoder.stdin.write(Buffer.from(canvas.data()))) {
-      await Promise.race([once(encoder.stdin, 'drain'), encoder.done]);
+  try {
+    for (let frame = 0; frame < frames && encoder.stdin.writable; frame += 1) {
+      drawFrame(ctx, shotAt(frame / plan.fps));
+      // data() is a view of the canvas memory, so copy before the next frame.
+      if (!encoder.write(Buffer.from(canvas.data()))) {
+        await Promise.race([once(encoder.stdin, 'drain'), encoder.done]);
+      }
     }
+    encoder.stdin.end();
+    await encoder.done;
+  } catch (error) {
+    // FFmpeg has to be gone before its half-written mp4 is removed.
+    encoder.stdin.destroy();
+    await encoder.done.catch(() => {});
+    rmSync(tmp, { recursive: true, force: true });
+    throw error;
   }
-  encoder.stdin.end();
-  await encoder.done;
 
   // One thumbnail for the first frame, then one per caption.
   const moments = [0, ...scenes.flatMap((s) => {
