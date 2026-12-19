@@ -23,14 +23,24 @@ export function conceal(...values) {
   for (const value of values) if (typeof value === 'string' && value.length >= 6) seen.add(value);
 }
 
-export function redact(text, env = process.env) {
+// Where trusted text (an installation path) is kept whole while the rest of the
+// message is still masked: a placeholder the shapes cannot match, restored after.
+const HELD = /\u0000keep(\d+)\u0000/g;
+
+export function redact(text, env = process.env, { keep = [] } = {}) {
+  const held = [];
+  const shield = (value) => keep
+    .filter((literal) => typeof literal === 'string' && literal)
+    .sort((a, b) => b.length - a.length)
+    .reduce((out, literal) => out.replaceAll(literal, () => `\u0000keep${held.push(literal) - 1}\u0000`), value);
   // Your own credentials, whatever their shape, also when a wrapped paste split them.
   const own = SECRETS.flatMap((name) => String(env[name] ?? '').split(/\s+/))
     .filter((part) => part.length >= 8)
     .concat([...seen])
     .sort((a, b) => b.length - a.length);
-  const out = own.reduce((value, secret) => value.replaceAll(secret, mask(secret)), String(text));
-  return SHAPES.reduce((value, shape) => value.replace(shape, mask), out);
+  const out = own.reduce((value, secret) => value.replaceAll(secret, mask(secret)), shield(String(text)));
+  return SHAPES.reduce((value, shape) => value.replace(shape, mask), out)
+    .replace(HELD, (_, at) => held[Number(at)]);
 }
 
 /** A provider whose errors carry no credential, and no original cause that might. */
