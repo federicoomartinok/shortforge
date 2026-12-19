@@ -2,6 +2,9 @@
 
 ## 2026-12-19
 
+- **A session opened in a clone of ShortForge is guarded.** The repository now
+  carries the Claude Code and Codex hook files; before, nothing stopped a command
+  there. Codex still asks you to approve them.
 - **Scene changes of your own recording** follow its long pauses, one per change.
   When the pauses do not show them, `check` now says so for every change, not only
   where no pause was near. Render again to use it.

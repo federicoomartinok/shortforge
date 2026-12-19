@@ -12,6 +12,13 @@ Someone asks for videos and this folder has no `channel/profile.md`: you are in
 ShortForge itself, not in a channel. They may not know any commands, so you run
 them; here `<shortforge>` is this folder.
 
+First try the guard: `ffplay -version`, which plays and changes nothing (the one
+exception to rule 5). Refused as playing audio or video, it runs here. Anything
+else, it does not: tell them in one sentence that nothing here stops a sound, a
+hand-written approval or a send, and that only these instructions hold those
+rules. In Codex only they can turn it on (trust this folder, then `/hooks`):
+never approve the hooks for them or skip the question.
+
 1. Run `npm ci` here if `node_modules/` is missing.
 2. Create their channel beside this folder, without `npm link`:
    `node <shortforge>/cli/index.mjs init --dir ../<channel-name> --tool <yours>`
@@ -22,16 +29,13 @@ them; here `<shortforge>` is this folder.
 4. Ask them to open that folder as a project in their tool, and give them the
    sentence to write there. In Codex they also trust the folder and approve the
    hooks with `/hooks`.
-5. If your tool cannot change folders, or they cannot, go on from here and say in
-   one sentence what is missing: the channel's hooks do not run in this session,
-   so only these instructions hold the rules. Never say a protection is on that
-   you have not seen work.
+5. If your tool cannot change folders, or they cannot, go on from here, where
+   only what the probe showed protects. Never say a protection is on that you
+   have not seen work.
 
 A session opened in the channel folder reads `channel/request.md` and tries the
-guard once, with a command that plays and changes nothing: `ffplay -version`.
-Refused as playing audio or video, the hooks run. Anything else, they do not: say
-so in one sentence and go on. (This probe is the one exception to rule 5.) Then
-follow the `produce-video` skill.
+guard the same way, once. If it does not run, say so in one sentence and go on.
+Then follow the `produce-video` skill.
 
 ## Golden rules
 

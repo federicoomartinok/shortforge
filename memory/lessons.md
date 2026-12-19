@@ -1,3 +1,4 @@
+2026-12-19 — In a user test the agent worked from a clone, where no hook file existed: the guard ran in channel folders only. Put the guard where a person really starts, and try it there. Review 2027-03-19.
 2026-12-19 — A recording's scene changes went to the pause nearest a guess, up to 2 s off, and check said nothing, so two videos were approved. When the program cannot know, it says so. Review 2027-03-19.
 2026-12-18 — In a first-user test no agent ran the repository's hooks from the clone root, one produced without asking anything and installed a voice unasked. Write the first run for someone with only an idea, and say which protection is missing. Review 2027-03-18.
 2026-12-18 — In a first-user test an agent approved two videos with no blind QA, and "approve" let it. A gate the flow names has to be enforced by the command that records the OK. Review 2027-03-18.
