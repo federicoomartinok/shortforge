@@ -12,7 +12,8 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { mix } from './audio.mjs';
-import { chunks, contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from './draw.mjs';
+import { captionParts, captionTimes } from './captions.mjs';
+import { contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from './draw.mjs';
 import { ffmpegPipe } from './ffmpeg.mjs';
 import { fingerprint } from './fingerprint.mjs';
 
@@ -84,20 +85,15 @@ export async function timeline(plan, { script, safeArea, projectDir, workDir }) 
     const caption = layer('caption');
     // A plain caption is one line of text with no plate behind it.
     const plain = caption?.plate === false;
-    const parts = caption ? chunks(scene.narration, plain ? 6 : 7) : [];
-    const letters = parts.reduce((sum, p) => sum + p.length, 0);
-    let at = start;
-    const captions = parts.map((part) => {
-      const block = {
-        ...fit(part, 'caption', above, { max: caption.size, look: plain ? 'line' : 'caption' }),
-        fade: entrance(caption).fade / 2,
-        delay: at === start ? entrance(caption).delay : 0,
-        start: at,
-        end: at + (planned.seconds * part.length) / letters,
-      };
-      at = block.end;
-      return block;
-    });
+    const parts = caption ? captionParts(scene.narration, caption) : [];
+    const { starts } = captionTimes(parts, planned.seconds, planned.pauses);
+    const captions = parts.map((part, i) => ({
+      ...fit(part, 'caption', above, { max: caption.size, look: plain ? 'line' : 'caption' }),
+      fade: entrance(caption).fade / 2,
+      delay: i ? 0 : entrance(caption).delay,
+      start: start + starts[i],
+      end: i + 1 < parts.length ? start + starts[i + 1] : end,
+    }));
     result.push({
       id: planned.scene,
       seconds: planned.seconds,
