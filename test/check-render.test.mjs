@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { approve } from '../cli/lib/approve.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
+import { actionKey } from '../cli/lib/external.mjs';
 import { loadPlatform } from '../cli/lib/platforms.mjs';
 import { publishPacket } from '../cli/lib/publish-assist.mjs';
 import { prepareQa } from '../cli/lib/qa.mjs';
@@ -241,4 +242,34 @@ test('the YouTube label is still to be set, without saying the video is realisti
   const { aiLabel } = publishPacket(project, 'venus-day', 'youtube');
   assert.match(aiLabel, /"Altered content", answer Yes/);
   assert.doesNotMatch(aiLabel, /realistic/i);
+});
+
+test('an approved or published video is not asked to render again for its color marks', () => {
+  // Exactly the encoding the engine used until it marked its videos: RGBA in, nothing marked.
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=red:s=1080x1920:r=30,format=rgba', '-f', 'lavfi', '-i', 'aevalsrc=0.282*sin(2*PI*1000*t):s=48000',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-t', String(seconds), join(item, 'out', 'video.mp4')]);
+  save('out/textBoxes.json', { ...json('out/textBoxes.json'), videoSha256: sha256('out/video.mp4') });
+  for (const file of ['approval.json', 'qa-report.json']) rmSync(join(item, file), { force: true });
+  // Nothing has decided this video is good, so the check asks for a new render.
+  assert.deepEqual(check().errors, []);
+  assert.match(colorNotes().join(), /no color mark for .*render again/);
+  // The blind QA passes and the human approves this exact video.
+  const sha = sha256('out/video.mp4');
+  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha, verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] });
+  approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
+  assert.deepEqual(check().errors, []);
+  assert.match(colorNotes().join(), /no color mark for/);
+  assert.doesNotMatch(colorNotes().join(), /render again/);
+  // Published by the policy, with no approval of its own: the network has it.
+  rmSync(join(item, 'approval.json'));
+  writeFileSync(join(project, 'channel', 'policy.yaml'), 'networks:\n  youtube:\n    publish: auto\n');
+  const at = '2026-01-01T10:00:00.000Z';
+  const key = actionKey({ id: 'venus-day', videoSha256: sha, network: 'youtube' });
+  save('publication.json', { id: 'venus-day', results: [{ platform: 'youtube', status: 'published', at, videoSha256: sha, key, state: 'confirmed' }] });
+  writeFileSync(join(item, 'actions.log'), `${JSON.stringify({ at, who: 'policy:auto', action: 'publish', network: 'youtube', id: 'venus-day', key, videoSha256: sha, state: 'confirmed' })}\n`);
+  assert.deepEqual(check().errors, []);
+  assert.match(colorNotes().join(), /no color mark for/);
+  assert.doesNotMatch(colorNotes().join(), /render again/);
+  for (const file of ['publication.json', 'actions.log']) rmSync(join(item, file), { force: true });
+  rmSync(join(project, 'channel', 'policy.yaml'), { force: true });
 });
