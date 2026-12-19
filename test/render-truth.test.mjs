@@ -16,6 +16,7 @@ import { formatPacket, logAssist, publishPacket } from '../cli/lib/publish-assis
 import { renderItem } from '../cli/lib/render.mjs';
 import { sendReplies } from '../cli/lib/reply.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
+import { passBlindQa } from './fixtures/blind-qa.mjs';
 
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
 const temps = [];
@@ -53,11 +54,8 @@ async function approvedRender(options) {
   for (const file of ['approval.json', 'qa-report.json']) rmSync(join(item, file), { force: true });
   await renderItem(project, 'venus-day', options);
   save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] });
+  passBlindQa(project, 'venus-day');
   approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
-  save('qa-report.json', {
-    id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256(join(item, 'out', 'video.mp4')), verdict: 'pass',
-    checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }],
-  });
   assert.deepEqual(checkWork(project).errors, []);
   publishPacket(project, 'venus-day', 'youtube');
 }

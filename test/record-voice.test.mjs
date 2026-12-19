@@ -9,6 +9,7 @@ import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeWav } from '../engine/audio.mjs';
 import { ffmpeg } from '../engine/ffmpeg.mjs';
+import { passBlindQa } from './fixtures/blind-qa.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const read = (...path) => readFileSync(join(repo, ...path), 'utf8').replace(/\r\n/g, '\n');
@@ -68,6 +69,11 @@ test(`the commands as written render an .m4a recording and approve it, not the s
   assert.equal(made.status, 0, made.stdout + made.stderr);
   const item = join(temp, 'voice-try', 'work', 'glass-rain');
   assert.deepEqual(JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8')).voice, { provider: 'file', name: 'my-voice.m4a' });
+  // Step 4 asks the AI tool for the blind QA: its report is what approve needs.
+  const unreviewed = run(approve);
+  assert.notEqual(unreviewed.status, 0);
+  assert.match(unreviewed.stdout + unreviewed.stderr, /no blind review yet/);
+  passBlindQa(join(temp, 'voice-try'), 'glass-rain');
   const approved = run(approve);
   assert.equal(approved.status, 0, approved.stdout + approved.stderr);
   assert.ok(existsSync(join(item, 'approval.json')));

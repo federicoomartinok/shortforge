@@ -4,8 +4,19 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join } from 'node:path';
 import { fingerprint, probe } from './engine.mjs';
 import { selectProfile } from './platforms.mjs';
+import { loadValidators } from './schemas.mjs';
 import { loadLoudness } from './source.mjs';
 import { workItem } from './render.mjs';
+
+// Whether a qa-report backs this exact video: null when it does, otherwise
+// 'missing' (none, invalid or of another item), 'stale' (of another render) or
+// 'failed'. "approve", "publish-plan" and "schedule run" all ask here.
+export function blindQaProblem(report, id, videoSha256) {
+  if (!report || !loadValidators()['qa-report'](report) || report.id !== id) return 'missing';
+  if (report.videoSha256 !== videoSha256) return 'stale';
+  if (report.verdict !== 'pass' || report.checks.some((c) => c.blocking && c.answer === 'no')) return 'failed';
+  return null;
+}
 
 export function prepareQa(projectDir, id) {
   const workDir = workItem(projectDir, id);

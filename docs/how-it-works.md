@@ -88,7 +88,8 @@ or the networks in `idea.json` if there is no plan. An explicit list such as
 `--platforms "youtube,tiktok"` takes priority and is required if neither file
 names a network. A new or changed plan needs fresh approval.
 
-- It refuses a silent draft, and any video that does not pass the checks.
+- It refuses a silent draft, any video that does not pass the checks, and a
+  video without a passing blind QA of its own: render again, review again.
 - `shortforge check` compares the recorded hashes with `out/video.mp4`: if the
   video changes after your OK, the approval stops counting and you approve again.
 - `approval.json` is never written by hand: the hook blocks it in the tools that

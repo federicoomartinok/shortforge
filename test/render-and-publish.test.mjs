@@ -15,6 +15,7 @@ import { prepareQa } from '../cli/lib/qa.mjs';
 import { renderItem, swapIn } from '../cli/lib/render.mjs';
 import { runDue, schedule } from '../cli/lib/schedule.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
+import { passBlindQa } from './fixtures/blind-qa.mjs';
 
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
 const temps = [];
@@ -84,6 +85,7 @@ test('a render that works replaces everything, and the old approval no longer ho
   // The last test ended on a failed render with another voice, so the old video
   // cannot be approved until a render works again.
   await renderItem(project, 'venus-day', { tts: 'low' });
+  passBlindQa(project, 'venus-day');
   approve(project, 'venus-day', { by: 'owner', platforms: ['youtube'] });
   const before = snapshot();
   const result = await renderItem(project, 'venus-day', { tts: 'high' });
@@ -151,6 +153,7 @@ test('approve checks only the video asked for', async () => {
   rmSync(join(item, 'approval.json'), { force: true });
   breakNeighbour(project);
   try {
+    passBlindQa(project, 'venus-day');
     assert.ok(existsSync(approve(project, 'venus-day', { by: 'owner', platforms: ['youtube'] })));
   } finally {
     rmSync(join(project, 'work', 'other'), { recursive: true, force: true });

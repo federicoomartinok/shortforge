@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { approve } from '../cli/lib/approve.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
+import { passBlindQa } from './fixtures/blind-qa.mjs';
 
 const sha1 = (text) => createHash('sha1').update(text).digest('hex');
 
@@ -155,6 +156,7 @@ test('approve records the video hashes and who said OK, with no key and no termi
   const item = join(dir, 'work', 'venus-day');
   mkdirSync(join(item, 'out'));
   writeFileSync(join(item, 'out', 'video.mp4'), 'v');
+  passBlindQa(dir, 'venus-day');
   // The stand-in is not a real video, so check fails and nothing is written.
   assert.throws(() => approve(dir, 'venus-day', { by: 'owner' }), /fix these first/);
   assert.equal(existsSync(join(item, 'approval.json')), false);

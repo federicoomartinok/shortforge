@@ -16,6 +16,7 @@ import { writeWav } from '../engine/audio.mjs';
 import { chunks } from '../engine/draw.mjs';
 import { probe } from '../engine/ffmpeg.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
+import { passBlindQa } from './fixtures/blind-qa.mjs';
 
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
 const project = mkdtempSync(join(tmpdir(), 'sf-render-'));
@@ -49,6 +50,7 @@ test('silent render: 1080x1920 files, timing in the plan, check passes with a no
 test('approve records the owner and the video hashes, and check accepts it', async () => {
   await renderItem(project, 'venus-day', { tts: 'tone' });
   const sha = (name) => createHash(name).update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex');
+  passBlindQa(project, 'venus-day');
   approve(project, 'venus-day', { platforms: ['youtube'], by: 'test' });
   const approval = json('approval.json');
   assert.equal(approval.approvedBy, 'test');
@@ -73,7 +75,7 @@ test('approve records the owner and the video hashes, and check accepts it', asy
   // The video changes after approval: check says so.
   writeFileSync(join(item, 'approval.json'), JSON.stringify({ ...approval, videoSha1: '0'.repeat(40) }));
   assert.match(checkWork(project).errors.join(), /changed after approval/);
-  rmSync(join(item, 'approval.json'));
+  for (const file of ['approval.json', 'qa-report.json']) rmSync(join(item, file));
   await renderItem(project, 'venus-day', { tts: 'silent' });
 });
 
@@ -165,9 +167,9 @@ test('a render that fails keeps the previous video, and nobody takes it for the 
   await renderItem(project, 'venus-day', { tts: 'tone' });
   const videoSha256 = createHash('sha256').update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex');
   save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] });
-  approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
   prepareQa(project, 'venus-day');
   save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256, verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] });
+  approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
   assert.deepEqual(checkWork(project).errors, []);
   publishPacket(project, 'venus-day', 'youtube');
 

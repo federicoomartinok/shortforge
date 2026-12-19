@@ -13,6 +13,7 @@ import { actionKey } from '../cli/lib/external.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { check as protect } from '../hooks/protect-files.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
+import { passBlindQa } from './fixtures/blind-qa.mjs';
 
 const temporary = [];
 const folder = (prefix) => {
@@ -34,6 +35,7 @@ test('approve prints explicit and inferred networks', async () => {
   const project = folder('sf-minor-');
   cpSync(fileURLToPath(new URL('../examples/demo-channel', import.meta.url)), project, { recursive: true, filter: (path) => !/[\/](out|qa-input)$/.test(path) });
   await renderItem(project, 'venus-day', { tts: 'tone' });
+  passBlindQa(project, 'venus-day');
   const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: project, encoding: 'utf8' });
   const some = run('approve', 'venus-day', '--by', 'test', '--platforms', 'youtube');
