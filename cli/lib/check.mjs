@@ -149,7 +149,7 @@ function checkText({ script, 'render-plan': plan }, fail, note) {
     }
   }
   for (const { scene, estimatedStart } of plan?.scenes ?? []) {
-    if (estimatedStart) note(`scene ${scene} starts at an estimate: the recording has no pause near it, so the change can fall inside a word`);
+    if (estimatedStart) note(`scene ${scene} starts at an estimate: the recording's pauses do not show where scenes change, so this one can fall inside a word or a sentence. Ask for a new recording with about a second of silence between scenes and no long pause inside one`);
   }
 }
 

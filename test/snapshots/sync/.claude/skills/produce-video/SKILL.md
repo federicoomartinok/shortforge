@@ -41,7 +41,10 @@ State lives in files, so you can stop and resume at any step: read
    When they asked for several videos, render the first one, show them one
    representative still of it (`out/cover.jpg` or a frame of `out/sheet.jpg`,
    with its full path) and wait for their yes before making the rest.
-6. **Check and blind QA.** Run `shortforge check`, then `shortforge qa-prep <id>`
+6. **Check and blind QA.** Run `shortforge check`. If it notes that a scene
+   "starts at an estimate", the picture can change mid-sentence, and the blind
+   review cannot hear it: ask them to record again, with about a second of silence
+   between scenes. Then run `shortforge qa-prep <id>`
    and use the `blind-qa` skill in a fresh context that has not seen the script.
    If it fails, redo only the `unit` each failed check names and keep the rest:
    `script` with the `script` skill, `voice` with a new `--tts` render, `render`
