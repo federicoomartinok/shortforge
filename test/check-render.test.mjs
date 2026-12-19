@@ -260,16 +260,19 @@ test('an approved or published video is not asked to render again for its color 
   assert.deepEqual(check().errors, []);
   assert.match(colorNotes().join(), /no color mark for/);
   assert.doesNotMatch(colorNotes().join(), /render again/);
-  // Published by the policy, with no approval of its own: the network has it.
+  // Sent by the policy, with no approval of its own: the network has the video,
+  // or may have it — an upload with no answer to settle it is "unknown".
   rmSync(join(item, 'approval.json'));
   writeFileSync(join(project, 'channel', 'policy.yaml'), 'networks:\n  youtube:\n    publish: auto\n');
   const at = '2026-01-01T10:00:00.000Z';
   const key = actionKey({ id: 'venus-day', videoSha256: sha, network: 'youtube' });
-  save('publication.json', { id: 'venus-day', results: [{ platform: 'youtube', status: 'published', at, videoSha256: sha, key, state: 'confirmed' }] });
-  writeFileSync(join(item, 'actions.log'), `${JSON.stringify({ at, who: 'policy:auto', action: 'publish', network: 'youtube', id: 'venus-day', key, videoSha256: sha, state: 'confirmed' })}\n`);
-  assert.deepEqual(check().errors, []);
-  assert.match(colorNotes().join(), /no color mark for/);
-  assert.doesNotMatch(colorNotes().join(), /render again/);
+  for (const [status, state] of [['published', 'confirmed'], ['unknown', 'unknown']]) {
+    save('publication.json', { id: 'venus-day', results: [{ platform: 'youtube', status, at, videoSha256: sha, key, state }] });
+    writeFileSync(join(item, 'actions.log'), `${JSON.stringify({ at, who: 'policy:auto', action: 'publish', network: 'youtube', id: 'venus-day', key, videoSha256: sha, state })}\n`);
+    assert.deepEqual(check().errors, [], status);
+    assert.match(colorNotes().join(), /no color mark for/, status);
+    assert.doesNotMatch(colorNotes().join(), /render again/, status);
+  }
   for (const file of ['publication.json', 'actions.log']) rmSync(join(item, file), { force: true });
   rmSync(join(project, 'channel', 'policy.yaml'), { force: true });
 });

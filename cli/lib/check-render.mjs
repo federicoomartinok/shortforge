@@ -131,19 +131,21 @@ function checkColor(color, bad, note, artifacts, video) {
   if (missing.length) {
     // Another render would leave the approval and the upload behind: a video
     // that is already out there is told about the marks, not asked to change.
-    const ask = approvedOrPublished(artifacts, video) ? '' : ': render again';
+    const ask = approvedOrSent(artifacts, video) ? '' : ': render again';
     note(`the video has no color mark for ${missing.join(', ')}, so players may show other colors than the ones drawn${ask}`);
   }
 }
 
-// A result a network already has, the statuses check.mjs counts as sent.
-const ON_NETWORK = ['uploaded', 'scheduled', 'published'];
+// A result on a network, or possibly on one: check.mjs counts the first three
+// as sent, and "unknown" is an upload that may have arrived with no record left
+// to settle it. "failed" put nothing up, so there the render is still asked for.
+const SENT = ['uploaded', 'scheduled', 'published', 'unknown'];
 
-// This exact video is already approved by the human, or already on a network.
-function approvedOrPublished(artifacts, video) {
+// This exact video is already approved by the human, or already sent.
+function approvedOrSent(artifacts, video) {
   const sha = createHash('sha256').update(readFileSync(video)).digest('hex');
   if (artifacts.approval?.videoSha256 === sha) return true;
-  return (artifacts.publication?.results ?? []).some((r) => ON_NETWORK.includes(r.status) && r.videoSha256 === sha);
+  return (artifacts.publication?.results ?? []).some((r) => SENT.includes(r.status) && r.videoSha256 === sha);
 }
 
 /** The render must come from the script and plan as they are now. */
