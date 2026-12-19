@@ -57,8 +57,9 @@ const locate = (tool, phase, { env, mark } = {}) =>
 const claudeCommand = (phase) => locate('claude', phase, { env: 'CLAUDE_PROJECT_DIR' });
 
 // Saves the conversation as Markdown before it is shortened or closed (scripts/memory-export.mjs).
+// Only the project's own script runs, never one in a folder above it.
 // It must never stop the agent: a missing script or any error is ignored.
-const memoryCommand = `node -e "const p=require('path'),f=require('fs');let d=process.env.CLAUDE_PROJECT_DIR||process.cwd();while(!f.existsSync(p.join(d,'scripts','memory-export.mjs'))&&d!==p.dirname(d))d=p.dirname(d);import(require('url').pathToFileURL(p.join(d,'scripts','memory-export.mjs'))).catch(()=>{})" hook`;
+const memoryCommand = `node -e "const p=require('path'),f=require('fs');let d=process.env.CLAUDE_PROJECT_DIR||process.cwd();while(!f.existsSync(p.join(d,'hooks','run.mjs'))&&d!==p.dirname(d))d=p.dirname(d);import(require('url').pathToFileURL(p.join(d,'scripts','memory-export.mjs'))).catch(()=>{})" hook`;
 
 // Deny rules for Claude Code, which it enforces also with permissions skipped.
 // A rule matches the text of a command, so each is written for both shells, and

@@ -12,9 +12,9 @@ Someone asks for videos and this folder has no `channel/profile.md`: you are in
 ShortForge itself, not in a channel. They may not know any commands, so you run
 them; here `<shortforge>` is this folder.
 
-First try the guard: `ffplay -version`, which plays and changes nothing (the one
-exception to rule 5). Refused as playing audio or video, it runs here. Anything
-else, it does not: tell them in one sentence that nothing here stops a sound, a
+First try the guard, with a command that plays and changes nothing: `ffplay -version`
+(the one exception to rule 5). Refused as playing audio or video, it runs here.
+Anything else, it does not: tell them in one sentence that nothing here stops a sound, a
 hand-written approval or a send, and that only these instructions hold those
 rules. In Codex only they can turn it on (trust this folder, then `/hooks`):
 never approve the hooks for them or skip the question.
