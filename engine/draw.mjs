@@ -87,7 +87,7 @@ export function layout(ctx, text, kind, safe, { max, look = kind } = {}) {
   throw new Error(`text does not fit the safe area, shorten it: "${text}"`);
 }
 
-function drawText(ctx, block, time) {
+function drawText(ctx, block, time, safe) {
   const style = STYLE[block.look];
   ctx.save();
   if (block.fade) {
@@ -102,11 +102,17 @@ function drawText(ctx, block, time) {
     ctx.roundRect(block.x, block.y, block.width, block.height, 24);
     ctx.fill();
   } else if (block.plate) {
-    // Over a picture, a dark plate keeps the text readable. It does not move it.
+    // Over a picture, a dark plate keeps the text readable. It does not move it,
+    // and it never passes the safe area.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(safe.x, safe.y, safe.width, safe.height);
+    ctx.clip();
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.beginPath();
     ctx.roundRect(block.x - 24, block.y - 2, block.width + 48, block.height + 4, 20);
     ctx.fill();
+    ctx.restore();
   }
   ctx.font = `${style.weight} ${block.size}px "${FONT}"`;
   ctx.letterSpacing = `${style.spacing ?? 0}px`;
@@ -183,7 +189,7 @@ export function drawFrame(ctx, { color = '#0b1330', layers = [], image, blocks, 
     ctx.fillStyle = '#ffd166';
     ctx.fillRect(0, 0, WIDTH * Math.min(1, time / total), 10);
   }
-  for (const block of blocks) drawText(ctx, block, time);
+  for (const block of blocks) drawText(ctx, block, time, safe);
 }
 
 /** Contact sheet: labelled thumbnails with the safe area outlined. */
