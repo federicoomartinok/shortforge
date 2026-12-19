@@ -2,6 +2,9 @@
 
 ## 2026-12-19
 
+- **Rendering avoids a hang in FFmpeg 9.1**, where encoding the audio could run
+  forever when sound started after a silence. The audio now uses the `fast` AAC
+  coder.
 - **What agents ask and draw:** the networks are yours to name, you approve once,
   with video, post texts and blind review together, and recording has one
   instruction with the full path. Drawings fill the frame and keep their subject

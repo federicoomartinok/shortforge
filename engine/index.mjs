@@ -23,6 +23,12 @@ import { fingerprint } from './fingerprint.mjs';
 const TO_BT709 = 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,'
   + 'setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709';
 
+// FFmpeg 9.1's default AAC coder (nmr) can loop forever when sound starts after
+// a silence, and twoloop can too; "fast" avoids it. Drop "-aac_coder fast" once
+// the oldest FFmpeg 9 we support has the fix:
+// https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580
+export const AUDIO_ENCODING = ['-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k'];
+
 /** Resolves a project-relative path and refuses to leave the project. */
 export function inside(root, path) {
   const full = resolve(root, path);
@@ -140,7 +146,7 @@ export async function render(plan, context) {
   const encoder = ffmpegPipe([
     '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDTH}x${HEIGHT}`, '-r', String(plan.fps), '-i', 'pipe:0',
     '-i', audio, '-vf', TO_BT709, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
-    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', video,
+    ...AUDIO_ENCODING, '-movflags', '+faststart', video,
   ]);
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
