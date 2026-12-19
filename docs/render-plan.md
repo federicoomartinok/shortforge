@@ -21,7 +21,7 @@ from the plan: the same plan gives the same frames.
 | `label` | The scene's `label`, spaced out above the text | `animate`, `delay` |
 | `caption` | The scene's `narration`, in chunks | `plate` (`false` gives one clean line), `size`, `animate`, `delay` |
 | `note` | The scene's `note`, a footnote at the bottom of the safe area | `animate`, `delay` |
-| `image` | A licensed image | `asset` (required, with `<asset>.license.json`) |
+| `image` | A licensed image, as large as fits the frame, never cropped; text over it gets a dark plate | `asset` (required, with `<asset>.license.json`) |
 
 `note` and `caption` text is never drawn smaller than 2% of the frame height
 (38 px of 1920): text that does not fit at that size makes `render` ask you to shorten it, and `check` refuses a

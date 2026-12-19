@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-19
+
+- **Pictures are drawn almost full screen**, never cropped, instead of in a small
+  box; text over a picture gets a dark plate. A video already made keeps its
+  look and its approval until you render it again.
+
 ## 2026-12-18
 
 - **`shortforge approve` needs a passing blind QA of that video.** It refuses when

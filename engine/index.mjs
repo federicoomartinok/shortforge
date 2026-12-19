@@ -46,10 +46,10 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       image = await loadImage(readFileSync(file));
     }
     const end = start + planned.seconds;
-    // Space scenes center on the frame, as far as the safe area (wider on the
-    // right) allows, so text lines up with the planet.
+    // Space and picture scenes center on the frame, as far as the safe area
+    // (wider on the right) allows, so text lines up with what is behind it.
     const space = ['stars', 'nebula', 'planet', 'orbit', 'logo'].some(layer);
-    const center = (b) => (space ? { ...b, x: Math.max(safe.x, Math.min(Math.round((WIDTH - b.width) / 2), safe.x + safe.width - b.width)) } : b);
+    const center = (b) => (space || image ? { ...b, x: Math.max(safe.x, Math.min(Math.round((WIDTH - b.width) / 2), safe.x + safe.width - b.width)) } : b);
     const text = layer('text');
     // `animate` fades an element in; `delay` staggers the entrances.
     const entrance = (l) => ({ fade: l?.animate === 'fade' ? 0.7 : 0, delay: l?.delay ?? 0 });
@@ -87,7 +87,7 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       color: layer('background')?.color,
       layers: planned.layers,
       image,
-      blocks: [...label, ...title, ...captions, ...note].map(center),
+      blocks: [...label, ...title, ...captions, ...note].map((b) => ({ ...center(b), plate: Boolean(image) })),
       audioFile: planned.audio ? inside(workDir, planned.audio) : null,
     });
     start = end;

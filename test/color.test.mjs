@@ -11,7 +11,9 @@ import { render } from '../engine/index.mjs';
 
 // What an image layer covers with these margins: see drawFrame.
 const SAFE = { top: 0, right: 0, bottom: 0, left: 0 };
-const BOX = { size: 864, x: 540 - 432, y: 1056 - 432 };
+// A square picture: the frame's width but for the margin, centered.
+const BOX = { size: 1032, x: 24, y: 960 - 516 };
+const CARD = 864;
 const PATCHES = [
   [255, 0, 0], [0, 255, 0], [0, 0, 255],
   [0, 255, 255], [255, 0, 255], [255, 255, 0],
@@ -28,7 +30,7 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 async function frameOf(format) {
   const work = join(dir, format);
   mkdirSync(join(work, 'assets'), { recursive: true });
-  const card = createCanvas(BOX.size, BOX.size);
+  const card = createCanvas(CARD, CARD);
   const ctx = card.getContext('2d');
   PATCHES.forEach((color, i) => {
     ctx.fillStyle = `rgb(${color})`;
@@ -65,7 +67,7 @@ for (const [name, frame] of [['PNG', () => png], ['JPEG photo', () => jpeg]]) {
   test(`${name}: every color is within ${TOLERANCE} levels of what was drawn, read as BT.709`, () => {
     const wrong = [];
     const points = [
-      ...PATCHES.map((color, i) => [color, BOX.x + (i % 3) * 288 + 144, BOX.y + Math.floor(i / 3) * 288 + 144]),
+      ...PATCHES.map((color, i) => [color, BOX.x + (i % 3) * 344 + 172, BOX.y + Math.floor(i / 3) * 344 + 172]),
       [BACKGROUND, 540, 300],
     ];
     for (const [drawn, x, y] of points) {
