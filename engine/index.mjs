@@ -27,7 +27,7 @@ const TO_BT709 = 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,'
 // a silence, and twoloop can too; "fast" avoids it. Drop "-aac_coder fast" once
 // the oldest FFmpeg 9 we support has the fix:
 // https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580
-export const AUDIO_ENCODING = ['-c:a', 'aac', '-b:a', '192k'];
+export const AUDIO_ENCODING = ['-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k'];
 
 /** Resolves a project-relative path and refuses to leave the project. */
 export function inside(root, path) {
