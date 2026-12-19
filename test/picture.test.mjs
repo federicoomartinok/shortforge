@@ -2,7 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas } from '@napi-rs/canvas';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { drawFrame, HEIGHT, layout, safeRect, WIDTH } from '../engine/draw.mjs';
+import { render } from '../engine/index.mjs';
 
 const safe = safeRect({ top: 220, right: 180, bottom: 400, left: 60 });
 const WHITE = [255, 255, 255];
@@ -47,4 +51,18 @@ test('text over a picture gets a dark plate, and no plate without one', () => {
   const [plated] = frame({ image, blocks: [{ ...block, plate: true }] })(x, y);
   assert.ok(plated < 130, `${plated}`);
   assert.deepEqual(frame({ image, blocks: [{ ...block, plate: false }] })(x, y), WHITE);
+});
+
+test('long texts over a picture are centered with it, not only short ones', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sf-picture-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'assets'));
+  writeFileSync(join(dir, 'assets', 'a.png'), await picture(400, 400).encode('png'));
+  writeFileSync(join(dir, 'assets', 'a.png.license.json'), JSON.stringify({ license: 'CC0-1.0', source: 'drawn by this test' }));
+  const plan = { id: 'c', width: WIDTH, height: HEIGHT, fps: 30, voice: { provider: 'silent' }, scenes: [{ scene: 's1', seconds: 1, layers: [{ type: 'image', asset: 'assets/a.png' }, { type: 'text' }, { type: 'caption' }] }] };
+  const script = { id: 'c', language: 'en', scenes: [{ id: 's1', onScreen: 'Extraordinary deep water creatures everywhere', narration: 'Extraordinarily uncharacteristic bioluminescent phenomena.' }] };
+  const { textBoxes } = await render(plan, { script, safeArea: { top: 220, right: 180, bottom: 400, left: 60 }, projectDir: dir, workDir: dir });
+  for (const box of JSON.parse(readFileSync(textBoxes, 'utf8')).boxes) {
+    assert.ok(Math.abs(box.x + box.width / 2 - WIDTH / 2) <= 1, `${box.kind} "${box.text}": ${box.width} wide at ${box.x}`);
+  }
 });
