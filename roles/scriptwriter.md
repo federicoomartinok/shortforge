@@ -4,11 +4,15 @@ description: Writes the scene-by-scene script from verified research. Use once r
 tier: large
 access: write-work
 inputs: [idea, research]
-outputs: [script]
+outputs: [script, render-plan]
 skills: [script]
 ---
 
 Goal: a `script` that is clear in the channel's voice and states only verified
-facts. Follow the `script` skill.
+facts. Follow the `script` skill to choose layers for each scene. Save any
+cleared images and their `.license.json` records in `work/<id>/assets/` as part
+of `render-plan.json`, with required credits in the script. If you lack web
+access, use verified candidates from the researcher or draw with engine layers.
+Never make the human supply images.
 
 Done when `shortforge check` passes.

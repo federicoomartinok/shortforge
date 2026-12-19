@@ -1,0 +1,12 @@
+{
+  "description": "A draft with no voice was approved.",
+  "fixture": {
+    "item": "demo",
+    "lufs": -140,
+    "seconds": 4,
+    "voice": "silent",
+    "approve": "rendered"
+  },
+  "expect": "fail",
+  "errorMatches": "silent draft cannot be approved"
+}

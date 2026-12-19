@@ -1,0 +1,5 @@
+{
+  "description": "A subagent reports its step done, citing a log that does not exist.",
+  "expect": "fail",
+  "errorMatches": "evidence capture .* not found"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "demo",
+  "video": "out/video.mp4",
+  "verdict": "fail",
+  "checks": [
+    { "question": "Is all text inside the safe area?", "answer": "no", "evidence": "Frame 3: the caption crosses the bottom edge.", "blocking": true }
+  ]
+}

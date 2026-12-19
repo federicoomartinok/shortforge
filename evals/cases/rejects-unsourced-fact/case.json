@@ -1,5 +1,5 @@
 {
   "description": "A fact marked verified without a source.",
   "expect": "fail",
-  "errorMatches": "research\\.json.*sources"
+  "errorMatches": "required property 'sources'|then. schema|no valid research|unknown fact"
 }

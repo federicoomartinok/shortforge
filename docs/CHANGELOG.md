@@ -1,0 +1,45 @@
+# Changelog
+
+## 2026-12-19
+
+- **Pictures are drawn almost full screen**, never cropped, instead of in a small
+  box; text over a picture gets a dark plate. A video already made keeps its
+  look and its approval until you render it again.
+
+## 2026-12-18
+
+- Agents now create the channel for someone who only has an idea, ask what is
+  missing in one message and ask before installing or spending. The channel
+  profile gains **Networks** and **Voice**. Existing projects keep their files:
+  `init` never overwrites them.
+
+- **`shortforge approve` needs a passing blind QA of that video.** It refuses when
+  `work/<id>/qa-report.json` is missing, failed, or about another video. Run the
+  blind QA, then approve. Videos already approved stay approved.
+  It warns when the report says the review was not blind, and names what is
+  wrong in a report it cannot use.
+
+## 2026-12-12
+
+- **Incompatible JSON packet:** `shortforge publish-plan <id> --assist <network>
+  --json` no longer has `blindQa`. Read `qa.verdict` and `qa.blind` (`true`,
+  `false`, or `null` when the report does not say) instead.
+- Approval now defaults to networks in the publish plan or idea. Supply
+  `--platforms` if neither names a network.
+- Publish packets distinguish the QA verdict from the reviewer's declaration
+  of a blind review. Older reports can leave the review context unspecified.
+
+## 2026-12-11
+
+- **Approvals made with a seal are no longer valid.** `approval.json` now records the
+  sha1 and sha256 of the video instead of a seal. Run `shortforge approve <id> --by <name>`
+  again for every item that was approved before; `check` fails until you do.
+- `shortforge approve` prints the networks it approved. Without `--platforms` that is all four.
+- `shortforge audit` compares the sha1 of the approval as well as the sha256.
+- The hook refuses typing a protected file into another terminal
+  (`tmux send-keys`, `orca terminal send`, `screen -X stuff`, `wezterm cli send-text`, `zellij action write-chars`).
+- The hook no longer stops commands that only read `approval.json`, the policy or an actions log  (`cat`, `Get-Content`, `grep`...), also when typed into another terminal. Writing is still refused.
+- The same rule now covers the other ways to run a command in another terminal: `tmux run-shell`, `new-window`, `new-session`, `split-window`, `screen -dmS`, `kitty @ launch`, `wezterm cli spawn`, `zellij run` and `orca terminal create`/`split`.
+- The hook also judges `tmux set-buffer`, `load-buffer` and `paste-buffer` like `send-keys`, and refuses editors (`vim`, `nano`, `emacs`, `code`, `notepad`...) opened on `approval.json`, the policy or an actions log, in this shell and in another terminal alike.
+- The hook lets read-only editor modes (`view`, `rview`, `vim -R`) open `approval.json`, the policy and actions logs, and now also refuses `vimdiff`, `emacsclient`, `sudoedit`, `cursor` and `windsurf` on them. A read-only editor that runs commands (`-c`, `+cmd`, `--cmd`, `-s`, `-S`, `-es`) is judged as a normal editor.
+- The hook judges the ex commands an editor is told to run (`-c`, `--cmd`, `+cmd`): `vim -c 'w! channel/policy.yaml' README.md` is refused. With `-R`, `-w`, `-W`, `-V`, `-i` and `--remote-send` are judged as a normal editor, and `view +5` (go to a line) passes.

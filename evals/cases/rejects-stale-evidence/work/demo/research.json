@@ -1,0 +1,11 @@
+{
+  "id": "demo",
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "Fixture claim.",
+      "status": "verified",
+      "sources": [{ "url": "https://example.org/f", "title": "Fixture" }]
+    }
+  ]
+}

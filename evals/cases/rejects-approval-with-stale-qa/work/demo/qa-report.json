@@ -1,0 +1,9 @@
+{
+  "id": "demo",
+  "video": "out/video.mp4",
+  "videoSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "verdict": "pass",
+  "checks": [
+    { "question": "Is all text inside the safe area?", "answer": "yes", "evidence": "Frame 1: both boxes inside the dashed area.", "blocking": true }
+  ]
+}

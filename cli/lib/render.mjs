@@ -1,0 +1,241 @@
+// Voice step, then render. Timing is written to render-plan.json from the real
+// audio durations; layers a human or agent chose are kept.
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
+import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
+import { sha256 } from './hash.mjs';
+import { sceneFrames, silences } from './cuts.mjs';
+import { selectProfile } from './platforms.mjs';
+import { loadLoudness } from './source.mjs';
+import { loadValidators } from './schemas.mjs';
+
+const PAUSE = 0.3;
+// What a render makes. "qa-input" is not one: a new render only takes it away.
+const OUTPUTS = ['out/audio', 'out/video.mp4', 'out/sheet.jpg', 'out/cover.jpg', 'out/textBoxes.json', 'render-plan.json'];
+
+/**
+ * Moves what was built in "stage" over the item's files. The old ones are set
+ * aside first, and come back if any file cannot be moved (a player holding it).
+ */
+export function swapIn(workDir, stage, rename = renameSync) {
+  const done = [];
+  const move = (from, to) => {
+    mkdirSync(dirname(to), { recursive: true });
+    rename(from, to);
+    done.push([from, to]);
+  };
+  try {
+    for (const path of ['qa-input', ...OUTPUTS]) {
+      if (existsSync(join(workDir, path))) move(join(workDir, path), join(stage, 'old', path));
+      if (existsSync(join(stage, path))) move(join(stage, path), join(workDir, path));
+    }
+  } catch (error) {
+    let stuck = false;
+    // Every file is tried, so one that stays put does not keep the others out.
+    for (const [from, to] of done.reverse()) {
+      try {
+        rename(to, from);
+      } catch {
+        stuck = true;
+      }
+    }
+    if (stuck) {
+      throw Object.assign(new Error(`${error.message}. Some previous files could not be put back: they are in ${join(stage, 'old')}`), { keep: true });
+    }
+    throw error;
+  }
+}
+
+export function workItem(projectDir, id) {
+  if (!id || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) throw new Error('give a work item id, for example: shortforge render my-video');
+  const dir = resolve(projectDir, 'work', id);
+  if (!existsSync(dir)) throw new Error(`no such work item: work/${id}`);
+  return dir;
+}
+
+// Your own recording stays whole, as one track: nothing is cut out of it or put
+// into it. Only the moments the scenes change are worked out from it.
+function ownTrack(file, script, fps, audioDir) {
+  const raw = join(audioDir, 'recording.pcm');
+  try {
+    ffmpeg(['-y', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', String(RATE), '-c:a', 'pcm_s16le', '-f', 's16le', raw]);
+  } catch {
+    throw new Error(`cannot read the audio file ${file}`);
+  }
+  const data = readFileSync(raw);
+  rmSync(raw);
+  if (!data.length) throw new Error(`the audio file ${file} is empty`);
+  writePcm(join(audioDir, 'recording.wav'), data, RATE);
+  const samples = new Int16Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
+  return sceneFrames(script, silences(samples, RATE), samples.length / RATE, fps);
+}
+
+// Where a render that asks for another voice leaves word that it has not
+// finished. Outside the work folder, so the item's files stay as they were.
+export const unfinished = (projectDir, id) => join(projectDir, '.render-pending', `${id}.json`);
+
+/** Whether these options ask for a voice or recording the video there was not made with. */
+function asksForAnother(workDir, { tts, voice, audio }) {
+  if (!existsSync(join(workDir, 'out', 'video.mp4'))) return false;
+  let plan;
+  try {
+    plan = JSON.parse(readFileSync(join(workDir, 'render-plan.json'), 'utf8'));
+  } catch {
+    return Boolean(tts || voice || audio);
+  }
+  if (audio) {
+    const file = resolve(audio);
+    return !(existsSync(file) && statSync(file).isFile() && sha256(readFileSync(file)) === plan.recordingSha256);
+  }
+  return Boolean((tts && tts !== plan.voice?.provider) || (voice && voice !== plan.voice?.name));
+}
+
+/** A voice or recording that is not there: a mistake in the command, not a failed render. */
+function mistyped(projectDir, { tts, audio }) {
+  if (audio && tts) return 'use --audio <file> or --tts <voice>, not both';
+  if (audio) return statSync(resolve(audio), { throwIfNoEntry: false })?.isFile() ? null : `no such audio file: ${audio}`;
+  return tts ? unknownVoice(tts, projectDir) : null;
+}
+
+/** A failed render says that the video still there is not the one asked for. */
+export async function renderItem(projectDir, id, options = {}) {
+  const workDir = workItem(projectDir, id);
+  const previous = existsSync(join(workDir, 'out', 'video.mp4'));
+  const still = `\nThe render failed: work/${id}/out/video.mp4 is still the previous video, not a new one.`;
+  // Said before anything is written, so an approved video stays approved.
+  const typo = mistyped(projectDir, options);
+  if (typo) throw new Error(previous ? typo + still : typo);
+  const another = asksForAnother(workDir, options);
+  const pending = unfinished(projectDir, id);
+  // Written before anything else, so a render that is cut short counts too.
+  const leaveWord = () => {
+    mkdirSync(dirname(pending), { recursive: true });
+    writeFileSync(pending, `${JSON.stringify({ id })}\n`);
+  };
+  if (another) leaveWord();
+  try {
+    const built = await build(projectDir, id, workDir, options);
+    rmSync(pending, { force: true });
+    return built;
+  } catch (error) {
+    // Again: another render may have finished in between and taken it away.
+    if (another) leaveWord();
+    // "keep": the swap itself failed halfway, so its own message stands.
+    if (!error.keep && existsSync(join(workDir, 'out', 'video.mp4'))) {
+      error.message += still;
+    }
+    throw error;
+  }
+}
+
+/** Removing a leftover never fails a render: it says so and goes on. */
+function discard(path) {
+  try {
+    rmSync(path, { recursive: true, force: true });
+  } catch (error) {
+    console.warn(`warning: could not remove ${path} (${error.code ?? error.message}); delete it by hand`);
+  }
+}
+
+function alive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+// What a cut or failed render left. Not the folder of one still running, nor one
+// holding previous files that a swap moved aside and may be their only copy.
+function clearLeftovers(outDir, own) {
+  for (const name of readdirSync(outDir)) {
+    const stage = join(outDir, name);
+    if (!name.startsWith('.staging-') || stage === own) continue;
+    const owner = join(stage, 'pid');
+    if (existsSync(owner) && alive(Number(readFileSync(owner, 'utf8')))) continue;
+    if (existsSync(join(stage, 'old'))) {
+      console.warn(`warning: ${stage} holds files of an earlier render that did not finish: check them, then delete it`);
+      continue;
+    }
+    discard(stage);
+  }
+}
+
+async function build(projectDir, id, workDir, { tts, voice, audio }) {
+  const validators = loadValidators();
+  const read = (name, required) => {
+    const file = join(workDir, `${name}.json`);
+    if (!existsSync(file)) {
+      if (required) throw new Error(`work/${id}/${name}.json is missing`);
+      return null;
+    }
+    const data = JSON.parse(readFileSync(file, 'utf8'));
+    if (!validators[name](data)) throw new Error(`work/${id}/${name}.json is invalid: run "shortforge check"`);
+    return data;
+  };
+  const lufs = loadLoudness(projectDir);
+  const script = read('script', true);
+  const idea = read('idea');
+  const previous = read('render-plan');
+  const unreadable = undrawable(script, previous);
+  if (unreadable.length) throw new Error(unreadable.join('\n'));
+  const fps = previous?.fps ?? 30;
+  const providerName = audio ? 'file' : tts ?? previous?.voice.provider ?? 'silent';
+  if (providerName === 'file' && !audio) throw new Error('this video uses your own recording: pass --audio <file> again');
+  const provider = audio ? null : await loadProvider(providerName, projectDir);
+  const voiceName = audio ? basename(audio) : voice ?? (previous?.voice.provider === providerName ? previous.voice.name : undefined);
+
+  // Everything is built aside and swapped in at the end, so a render that fails
+  // leaves the previous video, its files and its QA folder as they were.
+  mkdirSync(join(workDir, 'out'), { recursive: true });
+  const stage = mkdtempSync(join(workDir, 'out', '.staging-'));
+  writeFileSync(join(stage, 'pid'), String(process.pid));
+  let keep = false;
+  const audioDir = join(stage, 'out', 'audio');
+  mkdirSync(audioDir, { recursive: true });
+  try {
+    const scenes = [];
+    const own = audio ? ownTrack(resolve(audio), script, fps, audioDir) : null;
+    for (const [index, scene] of script.scenes.entries()) {
+      let frames = own?.[index].frames;
+      if (!own) {
+        const { samples, sampleRate } = await provider.synthesize({
+          text: scene.narration, language: script.language, voice: voiceName, projectDir,
+        });
+        writeWav(join(audioDir, `${index + 1}.wav`), samples, sampleRate);
+        // A separate take per scene, with a short pause after each.
+        frames = Math.ceil((samples.length / sampleRate + PAUSE) * fps);
+      }
+      const old = previous?.scenes.find((s) => s.scene === scene.id);
+      scenes.push({
+        scene: scene.id,
+        // Whole frames, so audio and video stay aligned.
+        seconds: Math.round((frames / fps) * 10000) / 10000,
+        ...(own ? {} : { audio: `out/audio/${index + 1}.wav` }),
+        ...(own?.[index].estimated ? { estimatedStart: true } : {}),
+        layers: old?.layers ?? DEFAULT_LAYERS,
+      });
+    }
+    const plan = {
+      id, width: 1080, height: 1920, fps,
+      voice: { provider: providerName, ...(voiceName ? { name: voiceName } : {}) },
+      ...(own ? { track: 'out/audio/recording.wav', recordingSha256: sha256(readFileSync(resolve(audio))) } : {}),
+      scenes,
+    };
+    writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
+    const profile = selectProfile(projectDir, idea);
+    const built = await render(plan, { script, safeArea: profile.safeArea, projectDir, workDir: stage, lufs });
+    swapIn(workDir, stage);
+    // The new video is in place: nothing from here on may say the render failed.
+    clearLeftovers(join(workDir, 'out'), stage);
+    return Object.fromEntries(Object.entries(built).map(([key, file]) => [key, join(workDir, 'out', basename(file))]));
+  } catch (error) {
+    keep = Boolean(error.keep);
+    throw error;
+  } finally {
+    if (!keep) discard(stage);
+  }
+}

@@ -12,17 +12,84 @@ metadata:
 State lives in files, so you can stop and resume at any step: read
 `work/<id>/state.json` first.
 
+0. **Before producing.** Tell them how it goes: they pick the ideas, a second
+   reader who has not seen the script reviews each video, and nothing is approved
+   without them. That review is part of the process, so do not ask whether to do
+   it; if their tool asks for a permission, that stays their call.
+   Then, if `channel/profile.md` or their request leaves any of these open, ask
+   for all of them in one message, never one at a time, each with a suggested
+   value so that "yes, go" answers everything:
+   - audience; tone; language and accent;
+   - voice: record themselves; the computer's own voice (you write
+     `tts/<name>.mjs` to save it to a file; it often sounds flat and may lack
+     their accent); or a voice of their own (`<shortforge>/docs/voice.md`);
+   - networks; length; number of videos; style of images.
+   Save the answers in `channel/profile.md`.
 1. **Idea.** Pick an id (lowercase, hyphens), create `work/<id>/`, write
    `idea.json` and `state.json`.
 2. **Research.** Use the `research` skill (researcher subagent if available).
 3. **Gate: the human picks the idea.** Show the title and verified facts, then
    wait.
-4. **Script.** Use the `script` skill.
-5. **Render.** Not available in this version. Say so and stop here. When a render
-   engine exists: write `render-plan.json`, build the contact sheet, then use
-   `blind-qa` in a fresh context that has not seen the script.
-6. **Gate: the human approves** by writing `approval.json` themselves. You never
-   write it, and nothing is published without it.
+4. **Script and visuals.** Use the `script` skill. For each scene, draw with
+   engine layers or find and license an image yourself. Use images the human
+   offers only if cleared. Never ask for images to proceed. If a search or
+   rights check fails, use the built-in layers and continue to render.
+5. **Render.** Run `shortforge render <id>`. The default voice is silent (a
+   draft that cannot be approved). For a real voice use `--audio <file>` or
+   `--tts <name>` (your own text-to-speech in `tts/<name>.mjs`); see
+   `<shortforge>/docs/voice.md`.
+   When they asked for several videos, render the first one, show them one
+   representative still of it (`out/cover.jpg` or a frame of `out/sheet.jpg`,
+   with its full path) and wait for their yes before making the rest.
+6. **Check and blind QA.** Run `shortforge check`, then `shortforge qa-prep <id>`
+   and use the `blind-qa` skill in a fresh context that has not seen the script.
+   If it fails, redo only the `unit` each failed check names and keep the rest:
+   `script` with the `script` skill, `voice` with a new `--tts` render, `render`
+   in `render-plan.json` layers, `text` in the script's `onScreen` text, or for
+   captions in its `narration` (or the caption layer in `render-plan.json`). Then
+   render and run blind QA again; never edit files in `out/`. A QA of an
+   earlier render is stale and backs nothing.
+7. **Prepare posts.** Write `work/<id>/publish-plan.json` yourself before
+   asking for approval. Follow `schemas/publish-plan.schema.json`. Use the item
+   `id` and one entry in `posts` per intended network from the idea or human.
+   Include `platform`, `title` and `visibility` (private or draft by default).
+   Add the description, tags and `scheduledAt` with time zone when known.
+   For each image whose `.license.json` requires attribution, put the full
+   attribution in every post's `description`: title, author, source link,
+   license name and link, and edits made (`<shortforge>/docs/render-plan.md`).
+   Run `shortforge check`. Show the posts and networks with the exact video.
+8. **Gate: the human approves.** Ask for their OK to that video and plan. Only
+   after they say OK in this conversation, run
+   `shortforge approve <id> --by <name>` with their name. Never write
+   `approval.json` by hand. Changes to the video or plan need fresh approval.
+   End by giving, for each video, the full path of its `video.mp4` and its post
+   texts.
+9. **Optional publishing help.** On request, use `publish-assist` to prepare
+   the packet with `shortforge publish-plan <id> --assist <network>` and guide
+   the human in their browser. Wait for a separate yes before pressing Publish
+   or Schedule.
 
-Run `shortforge check` after each step. Use at most four automatic steps in a row
-before saving state or asking the human.
+Run `shortforge check` after each step. When a step is done, set `step` in
+`state.json` and its `evidence`: what proves it (`check` with the output line,
+`test` with its name, or `capture` with a path inside `work/<id>/`).
+
+When you hand a step to a subagent, give it the brief in `roles/orchestrator.md`
+(TASK, OUTPUT, TOOLS, BOUNDARY, DONE WHEN). Its "done" is a claim: check the
+evidence yourself before you record it.
+
+Limits are in `shortforge.config.yaml` under `limits`: `maxTurns` automatic
+steps in a row before you save state and ask the human, `maxRetries` failed
+review or blind QA rounds per item, and `maxCostUsd` per item.
+
+When you start or resume a run, delete `outcome` and clear `blocked`. When you
+stop, set both together: `outcome` to how the run ended, and never call it done
+unless it is `success`:
+
+- `success`: the item reached its next gate; `blocked` is null.
+- `budget`: a cap in `limits` was reached; `blocked` names which.
+- `stall`: the same failure came back with no progress; `blocked` says which.
+- `blocked`: it needs the human or an outside fix; `blocked` says what.
+
+Before you drop an approach (an angle, a hook, a fix), add it to `rejected` in
+`state.json` with `what`, `why` and `evidence`. On resume, read `rejected` and do
+not try those again.

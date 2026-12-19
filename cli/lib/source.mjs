@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { TARGET_LUFS } from './engine.mjs';
 
 export const TIERS = ['small', 'medium', 'large'];
 export const ACCESS = ['read-only', 'read-web', 'write-work', 'publish'];
@@ -56,7 +57,37 @@ export function loadRoles(root) {
   });
 }
 
-export function loadModels(root) {
+const readConfig = (root) => {
   const file = join(root, 'shortforge.config.yaml');
-  return existsSync(file) ? parse(readFileSync(file, 'utf8'))?.models ?? {} : {};
+  return existsSync(file) ? parse(readFileSync(file, 'utf8')) ?? {} : {};
+};
+
+export function loadModels(root) {
+  return readConfig(root).models ?? {};
+}
+
+/** The loudness this channel publishes at, in LUFS. */
+export function loadLoudness(root) {
+  const set = readConfig(root).audio ?? {};
+  if (typeof set !== 'object' || Array.isArray(set)) throw new Error('shortforge.config.yaml: audio must be a mapping, such as "audio: { lufs: -16 }"');
+  const unknown = Object.keys(set).find((key) => key !== 'lufs');
+  if (unknown) throw new Error(`shortforge.config.yaml: audio has an unknown setting "${unknown}" (known: lufs)`);
+  const lufs = set.lufs ?? TARGET_LUFS;
+  if (typeof lufs !== 'number' || !(lufs >= -30 && lufs <= -8)) throw new Error('shortforge.config.yaml: audio.lufs must be a number from -30 to -8');
+  return lufs;
+}
+
+// Loop exits for agents. A missing value falls back to the default.
+export const LIMITS = { maxTurns: 4, maxRetries: 2, maxCostUsd: 5 };
+const WHOLE = ['maxTurns', 'maxRetries'];
+export function loadLimits(root) {
+  const set = readConfig(root).limits ?? {};
+  if (typeof set !== 'object' || Array.isArray(set)) throw new Error('shortforge.config.yaml: limits must be a mapping, such as "limits: { maxTurns: 4 }"');
+  const limits = { ...LIMITS, ...set };
+  for (const [key, value] of Object.entries(limits)) {
+    if (!Object.hasOwn(LIMITS, key)) throw new Error(`shortforge.config.yaml: unknown limit "${key}" (known: ${Object.keys(LIMITS).join(', ')})`);
+    if (typeof value !== 'number' || !Number.isFinite(value) || !(value > 0)) throw new Error(`shortforge.config.yaml: limits.${key} must be a number above 0`);
+    if (WHOLE.includes(key) && !Number.isInteger(value)) throw new Error(`shortforge.config.yaml: limits.${key} must be a whole number`);
+  }
+  return limits;
 }

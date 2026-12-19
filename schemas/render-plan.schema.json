@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "render-plan",
-  "description": "What the render engine needs to build the video.",
+  "description": "Timing and layers. The script owns the text; this file owns the timing, taken from the voice step.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -9,6 +9,7 @@
     "width",
     "height",
     "fps",
+    "voice",
     "scenes"
   ],
   "properties": {
@@ -49,14 +50,19 @@
           },
           "seconds": {
             "type": "number",
-            "minimum": 0
+            "exclusiveMinimum": 0
           },
-          "voice": {
+          "estimatedStart": {
+            "type": "boolean",
+            "description": "This scene starts where the words put it: your own recording has no pause near."
+          },
+          "audio": {
             "type": "string",
             "minLength": 1
           },
           "layers": {
             "type": "array",
+            "minItems": 1,
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -68,12 +74,19 @@
                   "enum": [
                     "background",
                     "image",
-                    "clip",
                     "text",
-                    "caption"
+                    "caption",
+                    "stars",
+                    "nebula",
+                    "planet",
+                    "orbit",
+                    "logo",
+                    "camera",
+                    "label",
+                    "note"
                   ]
                 },
-                "text": {
+                "color": {
                   "type": "string",
                   "minLength": 1
                 },
@@ -81,21 +94,144 @@
                   "type": "string",
                   "minLength": 1
                 },
-                "license": {
-                  "type": "string",
-                  "minLength": 1
+                "seed": {
+                  "type": "integer",
+                  "minimum": 0
                 },
-                "source": {
-                  "type": "string",
-                  "minLength": 1
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 200
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "radius": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1500
+                },
+                "from": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "radius": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1500
+                    }
+                  }
+                },
+                "seconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "flatten": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
+                },
+                "period": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "size": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 220
+                },
+                "animate": {
+                  "enum": [
+                    "fade"
+                  ]
+                },
+                "plate": {
+                  "type": "boolean"
+                },
+                "colors": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  }
+                },
+                "storm": {
+                  "type": "boolean"
+                },
+                "strength": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.3
+                },
+                "zoom": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.15
+                },
+                "delay": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rule": {
+                  "type": "boolean"
                 }
-              }
-            },
-            "minItems": 1
+              },
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "image"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "asset"
+                ]
+              },
+              "description": "One layer of a scene. Space layers draw in the order listed; text, captions and notes are always on top. See <shortforge>/docs/render-plan.md"
+            }
           }
         }
       },
       "minItems": 1
+    },
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "recordingSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The file given to --audio, so that another take under the same name is told apart."
+    },
+    "track": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Your own recording, whole: one track under all the scenes, in place of an audio file per scene."
     }
   }
 }

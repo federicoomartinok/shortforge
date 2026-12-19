@@ -1,0 +1,10 @@
+{
+  "id": "demo",
+  "posts": [
+    {
+      "platform": "youtube",
+      "title": "Demo",
+      "visibility": "public"
+    }
+  ]
+}

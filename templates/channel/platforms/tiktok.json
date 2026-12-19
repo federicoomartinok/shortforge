@@ -1,0 +1,16 @@
+{
+  "name": "tiktok",
+  "width": 1080,
+  "height": 1920,
+  "safeArea": {
+    "top": 180,
+    "right": 160,
+    "bottom": 440,
+    "left": 60
+  },
+  "seconds": {
+    "min": 3,
+    "max": 600
+  },
+  "note": "Approximate margins in pixels for a 1080x1920 frame. Apps change their overlays; adjust to what you see."
+}

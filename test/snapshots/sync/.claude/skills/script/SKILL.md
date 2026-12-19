@@ -16,11 +16,63 @@ metadata:
 2. Open with the payoff or the question, in 12 words or fewer. Viewers leave in
    the first seconds.
 3. One idea per scene. About 2.5 spoken words per second; the total should match
-   `targetSeconds`.
+   `targetSeconds`. Do not set timing: it comes from the voice at render time.
 4. Put fact ids in `facts` on every scene that states one. Unverified facts stay
    out; if one is essential, word it as unconfirmed and set `hedged: true`.
 5. `onScreen` is short enough to read at a glance. `visual` describes material
    that is original or freely licensed.
+
+## Prepare visuals before rendering
+
+Every scene shows something that relates to what it says: an image, a drawing,
+or text and graphics that add something. The engine's orbit motif does not count,
+unless orbits are the topic.
+
+For each scene, choose a drawing or one image. Never require the human to
+supply images. Use one they offer only with documented rights or saved
+permission, and record its source, author and terms like any other image.
+
+- **Draw.** Use `background`, `text` and `caption` for any topic. For example,
+  show the stages of germination as a sequence of short labels on changing
+  backgrounds. A scene with no image or space layer (`stars`, `nebula`,
+  `planet`, `orbit`, `logo`) also gets the orbit motif and a progress bar.
+- **Find an image.** Search Wikimedia Commons, NASA or an open collection
+  yourself, or use the researcher's help. Open the file page and license
+  terms for that exact image. Verify the author and permission for the
+  planned use and edits. Never infer rights from the host or search results.
+  Save the image under `work/<id>/assets/` and append `.license.json` to its
+  full filename. In that JSON record `license`, `source` (the file page),
+  `author`, `licenseUrl`, the file's `title` and, under `changes`, any edit
+  such as cropping. For required attribution put a short credit, author or
+  title and license (`Demo Herbarium, CC BY 4.0`), in the scene's `note` in
+  `script.json` and add a `note` layer. It is one line: no links or edit
+  notices there. Those go in the video description (see `<shortforge>/docs/render-plan.md`).
+  If even the short credit cannot fit, the terms require more on screen, the
+  file is unavailable or rights are uncertain,
+  draw the scene and continue without asking for files.
+
+Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
+relative to the project root. Here the first scene uses a photo and the
+second works offline. Replace the sample IDs and file. For a new plan use
+positive placeholder seconds. Render replaces timing from the voice and
+keeps your layers. Preserve existing voice settings when revising a plan.
+
+```json
+{
+  "id": "seedling", "width": 1080, "height": 1920, "fps": 30,
+  "voice": { "provider": "silent" },
+  "scenes": [
+    { "scene": "leaf", "seconds": 1, "layers": [
+      { "type": "image", "asset": "work/seedling/assets/leaf.png" },
+      { "type": "text" }, { "type": "caption" }, { "type": "note" }
+    ] },
+    { "scene": "growth", "seconds": 1, "layers": [
+      { "type": "background", "color": "#163a29" },
+      { "type": "text" }, { "type": "caption" }
+    ] }
+  ]
+}
+```
 
 **Done when:** `shortforge check` passes and reading only the narration still
 makes sense.

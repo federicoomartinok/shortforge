@@ -1,0 +1,12 @@
+{
+  "id": "demo",
+  "title": "Fixture",
+  "language": "en",
+  "scenes": [
+    {
+      "id": "s1",
+      "narration": "The old bridge was built by sailors.",
+      "visual": "Bridge."
+    }
+  ]
+}

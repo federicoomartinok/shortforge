@@ -1,0 +1,5 @@
+{
+  "description": "Lessons stated with no figures behind them.",
+  "expect": "fail",
+  "errorMatches": "no valid metrics\\.json"
+}

@@ -1,0 +1,16 @@
+{
+  "description": "The upload got no answer, but publication.json says it was published.",
+  "fixture": {
+    "item": "demo",
+    "lufs": -14,
+    "seconds": 4,
+    "approve": "rendered",
+    "publish": {
+      "platform": "youtube",
+      "status": "published",
+      "logged": "unknown"
+    }
+  },
+  "expect": "fail",
+  "errorMatches": "actions.log does not confirm it"
+}

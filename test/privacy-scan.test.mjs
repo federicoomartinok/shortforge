@@ -104,3 +104,26 @@ test('scans commit messages', () => {
   assert.equal(scan({ msg: `fix for ${denyWord}` }, { args: ['--message', 'msg'] }).status, 1);
   assert.equal(scan({ msg: 'fix a typo' }, { args: ['--message', 'msg'] }).status, 0);
 });
+
+test('an exact URL allow exempts only that URL, never other paths or accounts', () => {
+  const url = `https://github.com/${denyWord}/shortforge`;
+  const allowlist = JSON.stringify([{ exact: url, reason: 'clone URL' }]);
+  const run = (line, entry = allowlist) => scan({ 'notes.md': `ok\n${line}\n`, '.privacy-allowlist.json': entry }, { args: ['--all'] });
+  // Passes: the exact URL, alone or in a command or a link.
+  for (const line of [url, `git clone ${url}`, `[repo](${url})`, `"${url}"`]) {
+    const { status, output } = run(line);
+    assert.equal(status, 0, `${line}: ${output}`);
+  }
+  // Still flagged: any other path, suffix, account or host, and the bare handle.
+  for (const line of [
+    `${url}/releases/x.mp4`, `${url}.git`, `${url}-fork`, `${url}?tab=readme`,
+    `https://github.com/${denyWord}/other`, `https://github.com/${denyWord}`,
+    `https://gitlab.com/${denyWord}/shortforge`, `made by ${denyWord}`, `${url} and ${denyWord}`,
+  ]) {
+    const { status, output } = run(line);
+    assert.equal(status, 1, `${line} should be flagged`);
+    assert.match(output, /notes\.md:2: private deny-list entry/);
+  }
+  // An entry that is not a full URL allows nothing.
+  assert.equal(run(denyWord, JSON.stringify([{ exact: denyWord }])).status, 1);
+});

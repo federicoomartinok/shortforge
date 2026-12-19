@@ -1,0 +1,47 @@
+{
+  "id": "glass-rain",
+  "title": "It may rain glass here",
+  "language": "en",
+  "scenes": [
+    {
+      "id": "s1",
+      "narration": "It may rain glass here, sideways. Winds reach about 5,400 mph.",
+      "onScreen": "5,400 mph",
+      "visual": "A flat blue disc with a soft night side.",
+      "facts": [
+        "f1",
+        "f2"
+      ],
+      "label": "WIND",
+      "note": "Source: NASA · Artist's impression"
+    },
+    {
+      "id": "s2",
+      "narration": "It is 63 light-years from Earth.",
+      "onScreen": "63 light-years",
+      "visual": "The same disc, small and far.",
+      "facts": [
+        "f3"
+      ],
+      "label": "DISTANCE",
+      "note": "Source: NASA · Artist's impression"
+    },
+    {
+      "id": "s3",
+      "narration": "Its year lasts just 2.2 days.",
+      "onScreen": "2.2 days",
+      "visual": "A thin orbit around a star, with a dot going round it.",
+      "facts": [
+        "f4"
+      ],
+      "label": "ORBIT",
+      "note": "Source: NASA"
+    },
+    {
+      "id": "s4",
+      "narration": "Follow Pocket Orbit for more.",
+      "onScreen": "Pocket Orbit",
+      "visual": "The channel mark draws itself, then the name fades up."
+    }
+  ]
+}

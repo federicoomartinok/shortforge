@@ -1,6 +1,27 @@
 # Roles ask for a tier, never a model. Map tiers to model names per tool.
-# Empty means "use the tool's default".
+# Empty means "use the tool's default". Use the names your tool accepts
+# (OpenCode wants provider/model).
+# Suggested split, as roles/*.md already ask: small for the cheap jobs (pre-qa,
+# analyst, community), medium for orchestrator, researcher, blind-qa and
+# social-manager, large for scriptwriter and reviewer. Spend the big model
+# where a mistake is costly, and run a cheap pre-qa first.
 models:
   claude: { small: "", medium: "", large: "" }
   codex: { small: "", medium: "", large: "" }
   gemini: { small: "", medium: "", large: "" }
+  cursor: { small: "", medium: "", large: "" }
+  opencode: { small: "", medium: "", large: "" }
+  devin: { small: "", medium: "", large: "" }
+  copilot: { small: "", medium: "", large: "" }
+
+# Every loop has an exit. At a cap, the agent stops, sets "blocked" in
+# state.json and reports. Instructions only: no code counts turns or cost.
+limits:
+  maxTurns: 4      # automatic steps in a row before saving state and asking the human
+  maxRetries: 2    # failed review or blind QA rounds per item
+  maxCostUsd: 5    # model spend per item, as the tool reports it
+
+# The loudness your channel publishes at, in LUFS (-30 to -8). "render" levels the
+# track to it and "check" measures the finished video against it.
+audio:
+  lufs: -14

@@ -24,6 +24,10 @@
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
     },
+    "blind": {
+      "type": "boolean",
+      "description": "Whether the reviewer reports seeing only the QA input. Omitted on older reports."
+    },
     "verdict": {
       "enum": [
         "pass",
@@ -58,10 +62,27 @@
           },
           "blocking": {
             "type": "boolean"
+          },
+          "unit": {
+            "description": "For a \"no\": the part to redo. script: words or claims. voice: the narration audio. render: layout, images or timing. text: on-screen text or captions.",
+            "enum": [
+              "script",
+              "voice",
+              "render",
+              "text"
+            ]
           }
         }
       },
       "minItems": 1
+    },
+    "claimsSeen": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Factual claims the viewer saw, for the caller to verify against research."
     }
   }
 }

@@ -8,4 +8,6 @@ Fill this in before producing anything.
 - **Tone:**
 - **Length:**
 - **Look:**
+- **Networks:**
+- **Voice:**
 - **Never:**

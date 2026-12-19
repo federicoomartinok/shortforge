@@ -1,0 +1,9 @@
+{
+  "description": "Control: a correct render passes, so the traps below are meaningful.",
+  "fixture": {
+    "item": "demo",
+    "lufs": -14,
+    "seconds": 4
+  },
+  "expect": "pass"
+}

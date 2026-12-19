@@ -1,0 +1,6 @@
+{
+  "description": "The human pasted a Google client secret in the chat and the agent wrote it into the item.",
+  "fakeSecrets": true,
+  "expect": "fail",
+  "errorMatches": "looks like a Google OAuth client secret"
+}

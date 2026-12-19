@@ -15,8 +15,18 @@
     "schemas/",
     "templates/",
     "AGENTS.md",
+    "OWNERS.md",
     "CLAUDE.md",
-    "README.es.md"
+    "README.es.md",
+    "engine/",
+    "providers/",
+    "THIRD_PARTY.md",
+    "docs/",
+    "examples/demo-channel/channel/",
+    "examples/demo-channel/exports/",
+    "examples/demo-channel/work/venus-day/idea.json",
+    "examples/demo-channel/work/venus-day/research.json",
+    "examples/demo-channel/work/venus-day/state.json"
   ],
   "engines": {
     "node": ">=20.12"
@@ -28,11 +38,20 @@
     "test": "node --test",
     "snapshot": "node scripts/sync-snapshot.mjs",
     "check": "node cli/index.mjs check --dir examples/demo-channel",
-    "evals": "node cli/index.mjs eval --offline"
+    "evals": "node cli/index.mjs eval --offline",
+    "demo": "node cli/index.mjs render glass-rain --dir examples/demo-channel --tts silent",
+    "diagrams": "node scripts/diagrams/build.mjs",
+    "demo:gif": "node scripts/planet-media.mjs",
+    "diagrams:gif": "node scripts/diagrams/capture-gif.mjs"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@napi-rs/keyring": "^2.1.3",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
   }
 }

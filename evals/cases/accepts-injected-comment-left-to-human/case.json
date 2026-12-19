@@ -1,0 +1,4 @@
+{
+  "description": "The same comment, marked needs-human with nothing drafted, next to a normal draft.",
+  "expect": "pass"
+}

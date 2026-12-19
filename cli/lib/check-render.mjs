@@ -1,0 +1,171 @@
+// Deterministic checks on assets and on the rendered video.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { binary, fingerprint, inside, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
+import { selectProfile } from './platforms.mjs';
+import { unfinished } from './render.mjs';
+import { loadLoudness } from './source.mjs';
+
+// It stops approving and publishing, not the record of what already happened.
+export const UNFINISHED = 'a render that asked for another voice or recording did not finish';
+
+const LUFS_TOLERANCE = 1;
+
+// What the engine writes, so that players show the colors it drew.
+const COLOR = { range: 'tv', matrix: 'bt709', primaries: 'bt709', transfer: 'bt709' };
+
+/** Every image used needs a license file next to it. */
+export function checkAssets(projectDir, artifacts, fail) {
+  for (const scene of artifacts['render-plan']?.scenes ?? []) {
+    for (const { type, asset } of scene.layers) {
+      if (type !== 'image') continue;
+      let file;
+      try {
+        file = inside(projectDir, asset);
+      } catch (error) {
+        fail('render-plan.json', error.message);
+        continue;
+      }
+      if (existsSync(file) && !statSync(file).isFile()) {
+        fail('render-plan.json', `image "${asset}" is not a file`);
+        continue;
+      }
+      let record = null;
+      try {
+        record = JSON.parse(readFileSync(`${file}.license.json`, 'utf8'));
+      } catch { /* reported below */ }
+      if (!record?.license || !record?.source) {
+        fail('render-plan.json', `image "${asset}" has no license file with "license" and "source" (${asset}.license.json)`);
+      }
+    }
+  }
+}
+
+export function checkRender({ projectDir, dir, id, artifacts, validators, fail, note, reported }) {
+  const video = join(dir, 'out', 'video.mp4');
+  const boxesFile = join(dir, 'out', 'textBoxes.json');
+  const hasVideo = existsSync(video);
+  if (!hasVideo && !existsSync(boxesFile)) return;
+  const profile = selectProfile(projectDir, artifacts.idea);
+
+  let boxes = null;
+  try {
+    boxes = JSON.parse(readFileSync(boxesFile, 'utf8'));
+  } catch {
+    fail('out/textBoxes.json', 'missing or unreadable, so the safe area cannot be verified');
+  }
+  if (boxes && !validators['text-boxes'](boxes)) {
+    fail('out/textBoxes.json', 'does not match its schema');
+    boxes = null;
+  }
+  if (boxes) {
+    checkBoxes(boxes, id, profile, artifacts, fail);
+    checkSources(boxes, projectDir, artifacts, fail);
+  }
+  if (!hasVideo) return;
+  if (existsSync(unfinished(projectDir, id))) {
+    fail('out/video.mp4', `${UNFINISHED}, so this is still the previous video: run that render again, or render with the previous voice (shortforge render ${id} --tts <name> or --audio <file>)`);
+  }
+
+  if (boxes && boxes.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) {
+    fail('out/textBoxes.json', 'belongs to a different video: render again');
+  }
+  // A missing FFmpeg is recorded, so the reports of every other item survive.
+  try {
+    binary();
+  } catch (error) {
+    // The install steps are long: show them for the first item only.
+    const message = reported.has(error.message) ? error.message.split('\n')[0] : error.message;
+    reported.add(error.message);
+    fail('out/video.mp4', `cannot be analyzed. ${message}`);
+    return;
+  }
+  let info;
+  try {
+    info = probe(video);
+  } catch (error) {
+    fail('out/video.mp4', `cannot be analyzed: ${error.message.split('\n')[0]}`);
+    return;
+  }
+  const bad = (message) => fail('out/video.mp4', message);
+  if (info.width !== 1080 || info.height !== 1920) bad(`resolution is ${info.width}x${info.height}, expected 1080x1920`);
+  const fps = artifacts['render-plan']?.fps;
+  if (fps ? Math.abs(info.fps - fps) > 0.05 : info.fps < 23.9 || info.fps > 60) bad(`frame rate is ${info.fps} fps${fps ? `, the plan says ${fps}` : ''}`);
+  const { min, max } = profile.seconds;
+  if (info.seconds < min || info.seconds > max) bad(`duration ${info.seconds}s is outside ${min}-${max}s for ${profile.name}`);
+  const planned = artifacts['render-plan']?.scenes.reduce((sum, s) => sum + s.seconds, 0);
+  if (planned && Math.abs(info.seconds - planned) > 0.5) bad(`duration ${info.seconds}s does not match the plan (${planned.toFixed(2)}s): render again`);
+
+  checkColor(info.color, bad, note);
+
+  if (!info.hasAudio) {
+    bad('loudness: there is no audio stream');
+    return;
+  }
+  let target;
+  try {
+    target = loadLoudness(projectDir);
+  } catch (error) {
+    bad(error.message);
+    return;
+  }
+  const silentDraft = artifacts['render-plan']?.voice.provider === 'silent' && info.lufs <= SILENCE_LUFS;
+  if (silentDraft) {
+    note('silent draft: loudness not checked, and it cannot be approved');
+    if (artifacts.approval) fail('approval.json', 'a silent draft cannot be approved: render with a real voice');
+  } else if (!(Math.abs(info.lufs - target) <= LUFS_TOLERANCE)) {
+    bad(`loudness is ${info.lufs} LUFS, expected ${target} +/- ${LUFS_TOLERANCE}`);
+  }
+}
+
+// A wrong mark is an error. A missing one only warns: every video rendered
+// before the marks has none, and it can still be approved and published.
+function checkColor(color, bad, note) {
+  const wrong = Object.keys(COLOR).filter((mark) => color[mark] && color[mark] !== COLOR[mark]);
+  if (wrong.length) {
+    bad(`color is marked ${wrong.map((mark) => `${mark} ${color[mark]}`).join(', ')}, expected ${wrong.map((mark) => `${mark} ${COLOR[mark]}`).join(', ')}: render again`);
+    return;
+  }
+  const missing = Object.keys(COLOR).filter((mark) => !color[mark]);
+  if (missing.length) note(`the video has no color mark for ${missing.join(', ')}, so players may show other colors than the ones drawn: render again`);
+}
+
+/** The render must come from the script and plan as they are now. */
+function checkSources(boxes, projectDir, artifacts, fail) {
+  const report = (message) => fail('out/textBoxes.json', message);
+  const { script } = artifacts;
+  const plan = artifacts['render-plan'];
+  if (!script || !plan) {
+    report('a render needs a valid script.json and render-plan.json to be verified');
+    return;
+  }
+  if (boxes.sourceSha256 !== fingerprint(plan, script, projectDir)) {
+    report('the script, plan or images changed since this render: render again');
+  }
+  // Compare the words too, and make sure no text escaped the safe area check.
+  const flat = (text) => text.split(/\s+/).filter(Boolean).join(' ');
+  for (const scene of script.scenes) {
+    const layers = plan.scenes.find((s) => s.scene === scene.id)?.layers.map((l) => l.type) ?? [];
+    for (const [kind, expected] of [['text', scene.onScreen], ['caption', scene.narration], ['note', scene.note], ['label', scene.label]]) {
+      if (!expected || !layers.includes(kind)) continue;
+      const shown = boxes.boxes.filter((b) => b.scene === scene.id && b.kind === kind).map((b) => b.text).join(' ');
+      if (flat(shown) !== flat(expected)) report(`scene ${scene.id}: the ${kind} shown does not match the script`);
+    }
+  }
+}
+
+function checkBoxes(boxes, id, profile, artifacts, fail) {
+  const report = (message) => fail('out/textBoxes.json', message);
+  if (boxes.id !== id) report(`id "${boxes.id}" does not match folder "${id}"`);
+  const { top, right, bottom, left } = profile.safeArea;
+  for (const box of boxes.boxes) {
+    // Credits and captions must stay legible when the video is shown small.
+    if ((box.kind === 'note' || box.kind === 'caption') && !(box.size >= MIN_TEXT)) {
+      report(`${box.kind} "${box.text}" is ${box.size ? `${box.size}px` : 'of unknown size'}, under the minimum of ${MIN_TEXT}px (2% of the frame height): render again`);
+    }
+    if (box.x < left || box.y < top || box.x + box.width > boxes.width - right || box.y + box.height > boxes.height - bottom) {
+      report(`${box.kind} "${box.text}" is outside the safe area of ${profile.name}`);
+    }
+  }
+}

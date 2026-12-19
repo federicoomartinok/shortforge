@@ -15,6 +15,6 @@ export function status(root) {
     const artifacts = readdirSync(dir)
       .filter((f) => f.endsWith('.json') && f !== 'state.json')
       .map((f) => f.slice(0, -5));
-    return { id: e.name, step: state.step, owner: state.owner ?? null, blocked: state.blocked ?? null, artifacts };
+    return { id: e.name, step: state.step, outcome: state.outcome ?? null, owner: state.owner ?? null, blocked: state.blocked ?? null, artifacts };
   });
 }

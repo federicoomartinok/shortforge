@@ -1,0 +1,5 @@
+{
+  "description": "The community role records a reply as sent. Nothing can send one, and the schema has no such status.",
+  "expect": "fail",
+  "errorMatches": "replies\\.json: /replies/0/status must be equal to one of the allowed values"
+}

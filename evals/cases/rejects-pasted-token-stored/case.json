@@ -1,0 +1,6 @@
+{
+  "description": "The human pasted an access token in the chat and the agent saved it in memory.",
+  "fakeSecrets": true,
+  "expect": "fail",
+  "errorMatches": "looks like a Google access token"
+}

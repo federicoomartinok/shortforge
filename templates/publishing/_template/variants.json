@@ -1,0 +1,9 @@
+{
+  "id": "example-id",
+  "note": "Copy this folder to publishing/1-to-review/<id>/. master: the full video. small: under the size limit of the network. short: a shorter cut. Then run: node scripts/variants.mjs write <folder>",
+  "variants": [
+    { "network": "youtube", "role": "master", "file": "example-id.mp4", "sha1": "", "text": "youtube.txt" },
+    { "network": "facebook", "role": "small", "file": "example-id_small.mp4", "sha1": "", "text": "facebook.txt" },
+    { "network": "tiktok", "role": "short", "file": "example-id_short.mp4", "sha1": "", "text": "tiktok.txt" }
+  ]
+}

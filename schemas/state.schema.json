@@ -49,6 +49,89 @@
     "updatedAt": {
       "type": "string",
       "format": "date-time"
+    },
+    "evidence": {
+      "description": "What proves the current step is done. Required for every step after \"idea\" (except \"discarded\").",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "kind",
+        "ref"
+      ],
+      "properties": {
+        "step": {
+          "description": "The step this proves. It must equal \"step\", so evidence goes stale when the step moves on.",
+          "enum": [
+            "idea",
+            "researched",
+            "chosen",
+            "scripted",
+            "contact-sheet",
+            "blind-qa",
+            "rendered",
+            "final-qa",
+            "approved",
+            "scheduled",
+            "published",
+            "measured",
+            "discarded"
+          ]
+        },
+        "kind": {
+          "description": "check: the output of shortforge check. test: a test or eval result. capture: a non-empty file inside work/<id>/, outside the git-ignored out/ and qa-input/, such as a saved log. Only a capture is verified.",
+          "enum": [
+            "check",
+            "test",
+            "capture"
+          ]
+        },
+        "ref": {
+          "description": "The output line, the test name, or for a capture its path relative to work/<id>/.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
+    },
+    "outcome": {
+      "description": "How the last run on this item ended. success: it reached its gate. budget: it hit a cap in limits (maxTurns, maxRetries or maxCostUsd). stall: it stopped making progress. blocked: it needs the human or an outside fix. Anything but success names its reason in \"blocked\".",
+      "enum": [
+        "success",
+        "budget",
+        "stall",
+        "blocked"
+      ]
+    },
+    "rejected": {
+      "description": "What a run tried and dropped, so a resumed run does not try it again.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "what",
+          "why",
+          "evidence"
+        ],
+        "properties": {
+          "what": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      }
     }
   }
 }

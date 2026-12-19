@@ -1,0 +1,4 @@
+{
+  "description": "Figures a platform did not report are left out, not filled with zero.",
+  "expect": "pass"
+}

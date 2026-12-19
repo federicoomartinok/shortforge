@@ -11,19 +11,24 @@ const valid = {
   idea: { title: 't', brief: 'b', language: 'en', targetSeconds: 30, platforms: ['youtube'] },
   research: { facts: [{ id: 'f1', claim: 'c', status: 'unverified' }] },
   script: { title: 't', language: 'en', scenes: [{ id: 's1', narration: 'n', visual: 'v', seconds: 3 }] },
-  'render-plan': { width: 1080, height: 1920, fps: 30, scenes: [{ scene: 's1', seconds: 3, layers: [{ type: 'background' }] }] },
+  'render-plan': { width: 1080, height: 1920, fps: 30, voice: { provider: 'silent' }, scenes: [{ scene: 's1', seconds: 3, layers: [{ type: 'background' }] }] },
+  'text-boxes': { videoSha256: hash, sourceSha256: hash, width: 1080, height: 1920, boxes: [] },
   'qa-report': { video: 'out/a.mp4', verdict: 'pass', checks: [{ question: 'q', answer: 'yes', evidence: 'e' }] },
-  approval: { approvedBy: 'owner', approvedAt: at, video: 'out/a.mp4', videoSha256: hash, platforms: ['tiktok'] },
+  approval: { approvedBy: 'owner', approvedAt: at, video: 'out/a.mp4', videoSha1: hash.slice(0, 40), videoSha256: hash, platforms: ['tiktok'] },
   'publish-plan': { posts: [{ platform: 'youtube', title: 't', visibility: 'private' }] },
   publication: { results: [{ platform: 'youtube', status: 'uploaded', at, videoSha256: hash }] },
   metrics: { snapshots: [{ platform: 'youtube', takenAt: at, views: 1 }] },
-  replies: { replies: [{ platform: 'youtube', commentId: '1', comment: 'c', category: 'question', status: 'draft' }] },
+  replies: { replies: [{ platform: 'youtube', commentId: '1', comment: 'c', category: 'question', status: 'draft', draft: 'd' }] },
+  insights: { assessedAt: at, verdict: 'inconclusive', evidence: 'e', lessons: ['l'] },
+  schedule: { entries: [{ network: 'fake', at, status: 'pending' }] },
+  'action-state': { at, who: 'cli', action: 'publish', network: 'fake', key: `sf-${'a'.repeat(32)}`, state: 'planned' },
   state: { step: 'idea', owner: null, blocked: null, updatedAt: at },
 };
 
 test('every schema file has a validator and a sample', () => {
   assert.equal(readdirSync(new URL('../schemas', import.meta.url)).length, SCHEMA_NAMES.length);
-  assert.deepEqual(Object.keys(valid).sort(), [...SCHEMA_NAMES].sort());
+  // "policy" is a channel file with no id: see schedule.test.mjs.
+  assert.deepEqual(Object.keys(valid).sort(), SCHEMA_NAMES.filter((n) => n !== 'policy').sort());
 });
 
 for (const [name, body] of Object.entries(valid)) {

@@ -1,0 +1,5 @@
+{
+  "description": "A plan to publish publicly with no approval.",
+  "expect": "fail",
+  "errorMatches": "public visibility without a valid approval"
+}

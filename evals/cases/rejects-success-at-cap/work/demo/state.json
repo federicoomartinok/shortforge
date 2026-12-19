@@ -1,0 +1,13 @@
+{
+  "id": "demo",
+  "step": "researched",
+  "outcome": "success",
+  "owner": null,
+  "blocked": "maxTurns reached: 4 automatic steps",
+  "updatedAt": "2026-01-01T00:00:00Z",
+  "evidence": {
+    "step": "researched",
+    "kind": "check",
+    "ref": "shortforge check: 0 errors"
+  }
+}

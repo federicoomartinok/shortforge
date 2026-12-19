@@ -1,0 +1,97 @@
+# Render plan layers
+
+`work/<id>/render-plan.json` owns timing and layers. The script owns every word
+and figure shown. The contract is `schemas/render-plan.schema.json`.
+
+Space layers are drawn in the order listed. Text, captions and notes are always
+on top. `x` and `y` are fractions of the frame (0.5 is the center), `radius` is
+in pixels, colors are `#rrggbb`, and times are in seconds. Everything is drawn
+from the plan: the same plan gives the same frames.
+
+| Layer | What it draws | Fields (all optional) |
+|---|---|---|
+| `background` | Flat color | `color` |
+| `stars` | Dots in three sizes, a few twinkling | `seed`, `count` |
+| `nebula` | A faint distant cloud of light | `x`, `y`, `radius`, `color`, `strength` (up to 0.3) |
+| `planet` | A flat illustrated planet: cloud bands, soft night side, thin atmosphere | `seed` (arranges the bands), `color`, `colors` (up to 3 band tones), `storm` (one oval spot), `period` (one turn), `x`, `y`, `radius`, `from` (`x`, `y`, `radius` to ease from), `seconds` (length of that move) |
+| `orbit` | A thin path with a fine scale around a glowing star, and a dot with a trail | `x`, `y`, `radius`, `flatten`, `period` (one lap), `color` (the dot) |
+| `logo` | The channel mark, drawing itself | `x`, `y`, `radius`, `color`, `seconds` |
+| `camera` | A slow push in on the space layers over the whole video | `zoom` (up to 0.15) |
+| `text` | The scene's `onScreen` | `size` (largest font size), `color`, `rule` (divider below), `animate` (`fade`), `delay` |
+| `label` | The scene's `label`, spaced out above the text | `animate`, `delay` |
+| `caption` | The scene's `narration`, in chunks | `plate` (`false` gives one clean line), `size`, `animate`, `delay` |
+| `note` | The scene's `note`, a footnote at the bottom of the safe area | `animate`, `delay` |
+| `image` | A licensed image, as large as fits the frame, never cropped; text over it gets a dark plate | `asset` (required, with `<asset>.license.json`) |
+
+`note` and `caption` text is never drawn smaller than 2% of the frame height
+(38 px of 1920): text that does not fit at that size makes `render` ask you to shorten it, and `check` refuses a
+render with smaller text. `render-plan.json` has no setting for it.
+
+Scenes with space layers center their text on the frame, as far
+as the safe area allows.
+
+Text is drawn with the shipped font (Inter: Latin, Greek and Cyrillic). `check`
+and `render` stop on a character it cannot draw, such as most emoji, and name
+the scene. Writings that join their letters, such as Arabic, also get a note.
+
+A scene without `image` or any space layer gets a simple default
+motif and a progress bar. A scene does not inherit layers: repeat them, and use
+`from` to move the planet between scenes. `shortforge render` keeps the layers
+you wrote.
+
+See `examples/demo-channel/work/glass-rain/render-plan.json` for a full example.
+
+## Images and credits
+
+For each scene, use engine layers or find a freely reusable image. Only use
+an image the human offers if you can document its rights. Open the source
+page and the license terms for that specific file. Check that the intended
+use and any edits are allowed. If you cannot verify that, or a download
+fails, use `background`, `text` and `caption` and keep going.
+
+Save the file inside the video's `assets/` folder, outside generated `out/`.
+The engine resolves `asset` from the project root and draws the first image
+layer in a scene. For example, use
+`{"type":"image","asset":"work/seedling/assets/leaf.png"}`.
+Keep the extension when naming the adjacent record
+`work/seedling/assets/leaf.png.license.json`. This example is fictional.
+
+```json
+{
+  "license": "CC-BY-4.0",
+  "source": "https://example.org/collection/leaf",
+  "author": "Demo Herbarium",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "title": "Seedling leaf",
+  "changes": "cropped"
+}
+```
+
+Required attribution goes in two places. The license record alone displays
+nothing.
+
+- **On screen, short:** author or title and the license, in the matching
+  `script.json` scene's `note`, with `{"type":"note"}` in its layers. A note is
+  one line: `Demo Herbarium, CC BY 4.0` fits, links do not.
+- **In the video description, complete:** `posts[].description` in
+  `work/<id>/publish-plan.json`, in every post. For each such image add a line
+  with its title and author, the source link, the license name and link, and
+  the edits made:
+
+  ```text
+  "Seedling leaf" by Demo Herbarium, https://example.org/collection/leaf,
+  CC BY 4.0 https://creativecommons.org/licenses/by/4.0/, cropped.
+  ```
+
+The owner approves that file with the video, and `shortforge publish-plan <id>
+--assist <network>` prints the description to copy. Choose another visual if
+the terms require more on screen than a short credit, if even that cannot fit
+legibly, or if the description has no room for the full attribution.
+
+`shortforge check` validates the plan schema, rejects paths outside the
+project and existing non-file targets, and requires readable JSON with
+truthy `license` and `source` for each image. Keep these records in the
+subfolder because the item root only accepts known JSON artifacts.
+A missing image can pass this check if its record exists. Render must
+read and decode the actual file. Verify the author, rights and visible
+credit yourself. The checker does not verify them.
