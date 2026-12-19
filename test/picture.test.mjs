@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { drawFrame, HEIGHT, layout, safeRect, WIDTH } from '../engine/draw.mjs';
-import { render } from '../engine/index.mjs';
+import { render, timeline } from '../engine/index.mjs';
 
 const safe = safeRect({ top: 220, right: 180, bottom: 400, left: 60 });
 const WHITE = [255, 255, 255];
@@ -51,6 +51,48 @@ test('text over a picture gets a dark plate, and no plate without one', () => {
   const [plated] = frame({ image, blocks: [{ ...block, plate: true }] })(x, y);
   assert.ok(plated < 130, `${plated}`);
   assert.deepEqual(frame({ image, blocks: [{ ...block, plate: false }] })(x, y), WHITE);
+});
+
+test('a wide text over a picture keeps its plate inside the safe area', () => {
+  const measure = createCanvas(8, 8).getContext('2d');
+  // Too long for the width that centers with the picture: it uses the whole safe area.
+  const wide = 'Extraordinary deep water creatures everywhere gather beneath the frozen surface and wait for a signal that nobody ever sent from below';
+  const block = { ...layout(measure, wide, 'text', safe), plate: true, fade: 0, delay: 0 };
+  // As timeline centers a picture's text on the frame, a wide one lands on the safe edge.
+  block.x = Math.max(safe.x, Math.min(Math.round((WIDTH - block.width) / 2), safe.x + safe.width - block.width));
+  assert.equal(block.x + block.width, safe.x + safe.width, 'the wide text reaches the right edge of the safe area');
+  const at = frame({ image: picture(1000, 1600), blocks: [block] });
+  const y = block.y + Math.round(block.height / 2);
+  // Inside the plate, just left of the words: still dark.
+  assert.ok(at(block.x - 12, y)[0] < 130, `${at(block.x - 12, y)}`);
+  // Past the safe edge, where the plate used to run: the picture, clean.
+  assert.deepEqual(at(safe.x + safe.width + 12, y), WHITE, 'the plate stops at the safe area');
+});
+
+test('a caption with plate: false over a picture gets no plate, the others keep theirs', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sf-plate-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'assets'));
+  writeFileSync(join(dir, 'assets/a.png'), await picture(400, 400).encode('png'));
+  writeFileSync(join(dir, 'assets/a.png.license.json'), JSON.stringify({ license: 'CC0-1.0', source: 'drawn by this test' }));
+  const plan = {
+    id: 'p', width: WIDTH, height: HEIGHT, fps: 30, voice: { provider: 'silent' },
+    scenes: [
+      { scene: 's1', seconds: 1, layers: [{ type: 'image', asset: 'assets/a.png' }, { type: 'text' }, { type: 'caption' }] },
+      { scene: 's2', seconds: 1, layers: [{ type: 'image', asset: 'assets/a.png' }, { type: 'caption', plate: false }] },
+    ],
+  };
+  const script = {
+    id: 'p', language: 'en',
+    scenes: [
+      { id: 's1', onScreen: 'A title', narration: 'Short words here.' },
+      { id: 's2', narration: 'A clean line now.' },
+    ],
+  };
+  const { scenes } = await timeline(plan, { script, safeArea: { top: 220, right: 180, bottom: 400, left: 60 }, projectDir: dir, workDir: dir });
+  const plates = (scene) => scene.blocks.map((b) => [b.kind, b.plate]);
+  assert.deepEqual(plates(scenes[0]), [['text', true], ['caption', true]], 'the defaults over a picture keep the plate');
+  assert.deepEqual(plates(scenes[1]), [['caption', false]], 'plate: false stays off');
 });
 
 test('long texts over a picture are centered with it, not only short ones', async (t) => {

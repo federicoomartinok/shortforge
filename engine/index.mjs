@@ -5,6 +5,7 @@
 //   context = { script, safeArea, projectDir, workDir, lufs }
 //
 // The plan owns timing and layers; the script owns every word shown.
+// timeline() is exported for the engine's own tests.
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
@@ -28,7 +29,7 @@ export function inside(root, path) {
   return full;
 }
 
-async function timeline(plan, { script, safeArea, projectDir, workDir }) {
+export async function timeline(plan, { script, safeArea, projectDir, workDir }) {
   const safe = safeRect(safeArea);
   const measure = createCanvas(8, 8).getContext('2d');
   const scenes = new Map(script.scenes.map((s) => [s.id, s]));
@@ -100,7 +101,11 @@ async function timeline(plan, { script, safeArea, projectDir, workDir }) {
       color: layer('background')?.color,
       layers: planned.layers,
       image,
-      blocks: [...label, ...title, ...captions, ...note].map((b) => ({ ...center(b), plate: Boolean(image) })),
+      blocks: [...label, ...title, ...captions, ...note].map((b) => ({
+        ...center(b),
+        // A plain caption asked for no plate: it stays a clean line over a picture too.
+        plate: Boolean(image) && !(plain && b.kind === 'caption'),
+      })),
       audioFile: planned.audio ? inside(workDir, planned.audio) : null,
     });
     start = end;
