@@ -14,6 +14,12 @@ const codec = ['-c:a', 'aac', ...CONFIG[id]];
 const run = (args, timeout = 60000) => spawnSync(binary(), ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', ...args],
   { timeout, killSignal: 'SIGKILL', maxBuffer: 1 << 26 });
 mkdirSync('build', { recursive: true });
+// Three outcomes: ok, hang (killed by the time limit) or error (another exit code).
+const outcome = (made) => {
+  if (made.error?.code === 'ETIMEDOUT' || made.signal === 'SIGKILL') return { kind: 'HANG' };
+  if (made.status === 0) return { kind: 'OK' };
+  return { kind: 'ERROR', detail: `code ${made.status}: ${String(made.stderr ?? made.error).split('\n')[0]}` };
+};
 const decode = (file) => {
   const { stdout } = run(['-i', file, '-f', 'f32le', '-']);
   return new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + stdout.length));
@@ -23,7 +29,7 @@ const decode = (file) => {
 // low-band RMS error of a 100 ms window.
 function measure(wav) {
   const made = run(['-i', wav, ...codec, 'build/out.mp4'], 10000);
-  if (made.status !== 0) return null;
+  if (outcome(made).kind !== 'OK') return { failed: outcome(made) };
   const x = decode(wav);
   const y = decode('build/out.mp4');
   let worst = 0, low = 0, blocks = 0;
@@ -56,14 +62,19 @@ function tone(f0, harmonics, peak, n = RATE * 2) {
   for (let i = 0; i < n; i += 1) x[i] *= peak / max;
   return x;
 }
-const f = (r) => (r ? `worst ${r.worst.toFixed(3)} dB, low ${r.low.toFixed(5)}, blocks ${r.blocks}` : 'HANG');
+const f = (r) => (r.failed ? `${r.failed.kind} ${r.failed.detail ?? ''}` : `worst ${r.worst.toFixed(3)} dB, low ${r.low.toFixed(5)}, blocks ${r.blocks}`);
 
 console.log(spawnSync(binary(), ['-version'], { encoding: 'utf8' }).stdout.split('\n')[0]);
 console.log(spawnSync(binary(), ['-hide_banner', '-h', 'encoder=aac'], { encoding: 'utf8' }).stdout);
 
 function summary(name, results) {
-  const done = results.filter(Boolean);
-  console.log('TOTAL', id, name, 'signals', results.length, 'hung', results.length - done.length,
+  const done = results.filter((r) => !r.failed);
+  const failed = (kind) => results.filter((r) => r.failed?.kind === kind).length;
+  if (!done.length) {
+    console.log('TOTAL', id, name, 'signals', results.length, 'ok 0 hung', failed('HANG'), 'errors', failed('ERROR'));
+    return;
+  }
+  console.log('TOTAL', id, name, 'signals', results.length, 'ok', done.length, 'hung', failed('HANG'), 'errors', failed('ERROR'),
     'worst', Math.min(...done.map((r) => r.worst)).toFixed(3), 'low', Math.max(...done.map((r) => r.low)).toFixed(5),
     'under-0.5dB', done.filter((r) => r.blocks).length, 'low>0.01', done.filter((r) => r.low > 0.01).length);
 }
@@ -110,7 +121,7 @@ const kinds = ['tone', 'low1', 'low12', 'noise', 'square', 'clipped'];
 for (const n of silences) for (const a of [0.84, 0.75, 0.5, 0.3]) for (const r of [0, 1]) for (const t of kinds) cases.push([n, a, r, t, 0]);
 for (const a of [0.84, 0.75, 0.5, 0.3]) for (const r of [0, 1]) for (const t of kinds) cases.push([14400, a, r, t, 9600]);
 const base = { low1: tone(180, 1, 1), low12: tone(180, 12, 1) };
-let cut = 0, done = 0, tried = 0;
+let cut = 0, errors = 0, done = 0, tried = 0;
 for (const [n, a, r, t, start] of cases) {
   const x = new Float32Array(Math.max(48000, start + n + 4800));
   let seed = 1;
@@ -125,11 +136,16 @@ for (const [n, a, r, t, start] of cases) {
   writeWav('build/in.wav', x, RATE);
   for (let k = 0; k < 3; k += 1) {
     const made = run(['-i', 'build/in.wav', ...codec, 'build/out.mp4'], 5000);
-    if (made.status === 0) done += 1;
-    else { cut += 1; console.log('HANG', id, n, a, r, t, start, String(made.error?.code ?? made.stderr)); }
+    const { kind, detail = '' } = outcome(made);
+    if (kind === 'OK') done += 1;
+    else {
+      if (kind === 'HANG') cut += 1;
+      else errors += 1;
+      console.log(kind, id, n, a, r, t, start, detail);
+    }
   }
   tried += 1;
-  if (cut >= 20) break;
+  if (cut + errors >= 20) break;
 }
-console.log('HANGS TOTAL', id, 'cases', tried, 'of', cases.length, 'finished', done, 'cut', cut);
+console.log('HANGS TOTAL', id, 'cases', tried, 'of', cases.length, 'ok', done, 'hung', cut, 'errors', errors);
 writeFileSync('build/done', '');
