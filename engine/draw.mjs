@@ -18,6 +18,8 @@ const MARGIN = 24;
  * `check` verifies it on the rendered boxes.
  */
 export const MIN_TEXT = Math.round(HEIGHT * 0.02);
+// A picture takes the whole frame but this margin, never cropped.
+const IMAGE_INSET = 24;
 const STYLE = {
   text: { weight: 800, max: 112, min: 40, lines: 4, color: '#ffd166' },
   label: { weight: 600, max: 36, min: 28, lines: 1, color: '#67e8f9', spacing: 12 },
@@ -99,6 +101,12 @@ function drawText(ctx, block, time) {
     ctx.beginPath();
     ctx.roundRect(block.x, block.y, block.width, block.height, 24);
     ctx.fill();
+  } else if (block.plate) {
+    // Over a picture, a dark plate keeps the text readable. It does not move it.
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.beginPath();
+    ctx.roundRect(block.x - 24, block.y - 2, block.width + 48, block.height + 4, 20);
+    ctx.fill();
   }
   ctx.font = `${style.weight} ${block.size}px "${FONT}"`;
   ctx.letterSpacing = `${style.spacing ?? 0}px`;
@@ -153,9 +161,8 @@ export function drawFrame(ctx, { color = '#0b1330', layers = [], image, blocks, 
   const cy = safe.y + safe.height * 0.55;
   const space = drawSpace(ctx, layers, { local, time, total });
   if (image) {
-    const box = Math.min(safe.width, safe.height * 0.45);
-    const scale = box / Math.max(image.width, image.height);
-    ctx.drawImage(image, cx - (image.width * scale) / 2, cy - (image.height * scale) / 2, image.width * scale, image.height * scale);
+    const scale = Math.min((WIDTH - 2 * IMAGE_INSET) / image.width, (HEIGHT - 2 * IMAGE_INSET) / image.height);
+    ctx.drawImage(image, (WIDTH - image.width * scale) / 2, (HEIGHT - image.height * scale) / 2, image.width * scale, image.height * scale);
   } else if (!space) {
     // A simple original motif so the frame is never static.
     ctx.strokeStyle = 'rgba(255,209,102,0.35)';
