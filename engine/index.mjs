@@ -33,7 +33,7 @@ const TO_BT709 = 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,'
  */
 export function audioEncoding(help = aacHelp()) {
   const rate = /^\s*-aac_rc\s/m.test(help) ? ['-aac_rc', 'abr'] : [];
-  return ['-c:a', 'aac', ...rate, '-b:a', '192k'];
+  return ['-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k']; // TEMPORARY negative control
 }
 
 /** Resolves a project-relative path and refuses to leave the project. */
