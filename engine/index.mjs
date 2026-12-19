@@ -14,7 +14,7 @@ import { join, resolve, sep } from 'node:path';
 import { mix } from './audio.mjs';
 import { captionParts, captionTimes } from './captions.mjs';
 import { contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from './draw.mjs';
-import { ffmpegPipe } from './ffmpeg.mjs';
+import { aacHelp, ffmpegPipe } from './ffmpeg.mjs';
 import { fingerprint } from './fingerprint.mjs';
 
 // HD players read BT.709, and FFmpeg converts with BT.601 unless told otherwise.
@@ -23,11 +23,18 @@ import { fingerprint } from './fingerprint.mjs';
 const TO_BT709 = 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,'
   + 'setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709';
 
-// FFmpeg 9.1's default AAC coder (nmr) can loop forever when sound starts after
-// a silence, and twoloop can too; "fast" avoids it. Drop "-aac_coder fast" once
-// the oldest FFmpeg 9 we support has the fix:
-// https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580
-export const AUDIO_ENCODING = ['-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k'];
+/**
+ * The audio arguments of render, chosen by what the installed FFmpeg knows.
+ * Where it has "-aac_rc" (9.1), the default coder at a constant bitrate can loop
+ * forever when sound starts after a silence, and the average bitrate mode did not
+ * (https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/25580). Older FFmpeg refuses the
+ * option and gets its default coder. "-aac_coder fast" is not used: it clips
+ * loud low voices.
+ */
+export function audioEncoding(help = aacHelp()) {
+  const rate = /^\s*-aac_rc\s/m.test(help) ? ['-aac_rc', 'abr'] : [];
+  return ['-c:a', 'aac', ...rate, '-b:a', '192k'];
+}
 
 /** Resolves a project-relative path and refuses to leave the project. */
 export function inside(root, path) {
@@ -146,7 +153,7 @@ export async function render(plan, context) {
   const encoder = ffmpegPipe([
     '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDTH}x${HEIGHT}`, '-r', String(plan.fps), '-i', 'pipe:0',
     '-i', audio, '-vf', TO_BT709, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
-    ...AUDIO_ENCODING, '-movflags', '+faststart', video,
+    ...audioEncoding(), '-movflags', '+faststart', video,
   ], { frames, ...context.encoder });
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
