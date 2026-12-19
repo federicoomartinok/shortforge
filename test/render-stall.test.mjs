@@ -16,8 +16,12 @@ after(() => rmSync(temp, { recursive: true, force: true }));
 
 const CAP = 30000;
 
-test('a render whose encoder stops leaves no new mp4 and keeps the previous one', { timeout: CAP * 2 }, async () => {
-  const workDir = join(temp, 'item');
+// Stopped after it took every frame, or while the frames were being written.
+for (const [name, read] of [
+  ['a render whose encoder stops leaves no new mp4 and keeps the previous one', 'process.stdin.resume()'],
+  ['an encoder that stops reading mid-render leaves no new mp4 either', ''],
+]) test(name, { timeout: CAP * 2 }, async () => {
+  const workDir = join(temp, read ? 'item' : 'unread');
   mkdirSync(join(workDir, 'out'), { recursive: true });
   const previous = join(workDir, 'out', 'video.mp4');
   writeFileSync(previous, 'the previous render');
@@ -32,7 +36,7 @@ test('a render whose encoder stops leaves no new mp4 and keeps the previous one'
     partial = args.at(-1);
     const code = `
       require('node:fs').writeFileSync(process.argv[1], 'half a video')
-      process.stdin.resume()
+      ${read}
       setInterval(() => console.log('frame=1\\nout_time_us=0'), 50)`;
     child = spawn(process.execPath, ['-e', code, partial], { ...options, timeout: CAP, killSignal: 'SIGKILL' });
     return child;
