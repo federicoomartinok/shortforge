@@ -97,7 +97,7 @@ export function ffmpegPipe(args, { frames, stallMs = STALL_MS, start = (all, opt
   let timer;
   let stall;
   const renew = () => {
-    return; // temporary: negative control
+    if (!watched || stall) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
       stall = stalled(stallMs, micros);
