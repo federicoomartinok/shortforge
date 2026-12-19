@@ -56,6 +56,11 @@
             "type": "boolean",
             "description": "This scene starts where the words put it: your own recording has no pause near."
           },
+          "pauses": {
+            "type": "array",
+            "description": "Your own recording: the silences inside this scene, in seconds from its start. Captions are timed around them.",
+            "items": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 }
+          },
           "audio": {
             "type": "string",
             "minLength": 1

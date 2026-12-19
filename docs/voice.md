@@ -94,12 +94,17 @@ is levelled to -14 LUFS, or to your channel's `audio.lufs`.
 
 **Leave about a second of silence between scenes, and no long pause inside one.**
 Scenes change at the longest pauses when there is one for each change, each of
-0.8 seconds or more, clearly longer than the rest and about where the amount of
-text before it says. Otherwise ShortForge
-guesses, from the pause nearest to where the words of each `narration` put the
-change, and `check` says so for every one. A pause is at least 0.15 seconds of quiet, well
-under the level of the voice, so background noise or music can hide it. Captions
-are timed by their length within each scene. `render-plan.json` records
+0.8 seconds or more, about where the amount of text before it says, and no other
+pause competes for that spot. Otherwise ShortForge guesses, from the pause nearest
+to where the words of each `narration` put the change, and `check` says so for
+every one. A sure answer can still be wrong when a pause inside a sentence is
+much longer (more than one and a half times) than the one between scenes right
+beside it.
+
+Captions change after the pause at each punctuation mark, so pause there too;
+`check` names the scenes where one changes at an estimate. A pause is at least
+0.15 seconds of quiet, well under the level of the voice, so background noise or
+music can hide it. `render-plan.json` records
 `voice.provider: "file"`. To render again, pass `--audio` again (it is not
 silently replaced by a silent voice). Use `--audio` or `--tts`, not both.
 
