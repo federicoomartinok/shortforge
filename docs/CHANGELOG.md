@@ -2,7 +2,7 @@
 
 ## 2026-12-19
 
-- **A render no longer waits forever on a stuck FFmpeg.** After 30 seconds
+- **A render no longer waits forever on a stuck FFmpeg.** After 60 seconds
   without progress it stops FFmpeg and fails, saying how far the video got. A
   long render that keeps advancing is not cut.
 - **Rendering avoids a hang in FFmpeg 9.1**, where encoding the audio could run

@@ -72,8 +72,10 @@ export function ffmpeg(args) {
 // How long FFmpeg may go without progress. Its output time can stand still on a
 // healthy encode, because the audio runs ahead: up to 13 frames at 30 fps and 23
 // at 60 fps, measured with FFmpeg 9.1. So this limit must stay well above the
-// time to draw one frame times those frames: 30 s / 23 is 1.3 s per frame.
-const STALL_MS = 30000;
+// time to draw one frame times those frames: 60 s / 23 is 2.6 s per frame, 2.7
+// times the slowest measured in CI (975 ms on Windows, a made-up frame heavier
+// than a normal one).
+const STALL_MS = 60000;
 
 const stalled = (ms, micros) => `FFmpeg stopped making progress while encoding the video: nothing advanced for ${ms / 1000} s, `
   + `at ${(micros / 1e6).toFixed(2)} s of the output, so it was stopped.
