@@ -37,14 +37,15 @@ function pair(marks, pauses) {
 
 /**
  * "starts" are seconds from the start of the scene, one per part. "estimated" is
- * true when some part enters where no pause says it does, and "doubtful" when
- * one of those may be visibly off.
+ * true when some part enters where no pause says it does. "doubtful" is there
+ * when one of those may be visibly off, and says why: "far" from any pause, or
+ * beside a long "pause" that no punctuation explains.
  */
 export function captionTimes(parts, seconds, pauses) {
   if (!pauses) {
     const letters = parts.reduce((sum, p) => sum + p.length, 0);
     let at = 0;
-    return { starts: parts.map((p) => { const start = at; at += (seconds * p.length) / letters; return start; }), estimated: parts.length > 1, ...(parts.length > 1 && { doubtful: true }) };
+    return { starts: parts.map((p) => { const start = at; at += (seconds * p.length) / letters; return start; }), estimated: parts.length > 1, ...(parts.length > 1 && { doubtful: ['far'] }) };
   }
   const spoken = (time) => pauses.reduce((left, [from, to]) => left - Math.max(0, Math.min(to, time) - from), time);
   // The clock when "said" seconds of speech have passed and the voice goes on.
@@ -61,7 +62,7 @@ export function captionTimes(parts, seconds, pauses) {
   const known = [{ letters: 0, said: 0, at: 0 }, ...pair(marks, inside), { letters: all, said: total, at: seconds }];
   let before = 0;
   let estimated = false;
-  let doubtful = false;
+  const doubts = new Set();
   const starts = parts.map((part, i) => {
     const here = before;
     before += weight(part);
@@ -71,26 +72,29 @@ export function captionTimes(parts, seconds, pauses) {
     estimated = true;
     const [from, to] = [known[next - 1], known[next]];
     const said = from.said + ((to.said - from.said) * (here - from.letters)) / (to.letters - from.letters);
-    doubtful ||= Math.min(said - from.said, to.said - said) > FAR
-      // The silence that closes the take, a few frames short of its end, is not one.
-      || pauses.some(([start, end]) => end - start >= LONG && spoken(start) > from.said + 1e-9 && spoken(start) < Math.min(to.said - 1e-9, total - 0.15));
+    if (Math.min(said - from.said, to.said - said) > FAR) doubts.add('far');
+    // The silence that closes the take, a few frames short of its end, is not one.
+    if (pauses.some(([start, end]) => end - start >= LONG && spoken(start) > from.said + 1e-9 && spoken(start) < Math.min(to.said - 1e-9, total - 0.15))) doubts.add('pause');
     return clock(said);
   });
-  return { starts, estimated, ...(doubtful && { doubtful }) };
+  return { starts, estimated, ...(doubts.size && { doubtful: [...doubts] }) };
 }
+
+const doubtFor = ({ doubtful }, why) => Boolean(doubtful) && (!why || doubtful.includes(why));
 
 /** How "render" splits a scene's narration for its caption layer. */
 export const captionParts = (narration, layer) => chunks(narration, layer.plate === false ? 6 : 7);
 
 /**
  * Scenes of your own recording with a caption whose moment is a doubtful
- * estimate. The other voices time each scene by its take and are not listed.
+ * estimate, only those doubtful for "why" when it is given. The other voices
+ * time each scene by its take and are not listed.
  */
-export function estimatedCaptions(script, plan) {
+export function estimatedCaptions(script, plan, why) {
   if (!plan.track) return [];
   const narrations = new Map(script.scenes.map((s) => [s.id, s.narration]));
   return plan.scenes.filter(({ scene, seconds, layers, pauses }) => {
     const layer = layers.find((l) => l.type === 'caption');
-    return layer && narrations.has(scene) && captionTimes(captionParts(narrations.get(scene), layer), seconds, pauses).doubtful;
+    return layer && narrations.has(scene) && doubtFor(captionTimes(captionParts(narrations.get(scene), layer), seconds, pauses), why);
   }).map((s) => s.scene);
 }
