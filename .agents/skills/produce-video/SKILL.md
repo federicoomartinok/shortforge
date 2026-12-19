@@ -33,7 +33,7 @@ State lives in files, so you can stop and resume at any step: read
    wait.
 4. **Script and visuals.** Use the `script` skill. For each scene, draw with
    engine layers or find and license an image yourself. Use images the human
-   offers only if cleared. Never ask them to supply images. Before downloading,
+   offers only if cleared. Never ask for images to proceed. Before downloading,
    ask once for all of them (AGENTS.md rule 11). If they say no, or a search or
    rights check fails, use the built-in layers and continue to render.
 5. **Render.** Run `shortforge render <id>`. The default voice is silent (a
