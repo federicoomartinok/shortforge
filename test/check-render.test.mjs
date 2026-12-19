@@ -261,7 +261,7 @@ test('an approved or published video is not asked to render again for its color 
   assert.match(colorNotes().join(), /no color mark for/);
   assert.doesNotMatch(colorNotes().join(), /render again/);
   // Sent by the policy, with no approval of its own: the network has the video,
-  // or may have it — an upload with no answer to settle it is "unknown".
+  // or may have it, since an upload with no answer to settle it is "unknown".
   rmSync(join(item, 'approval.json'));
   writeFileSync(join(project, 'channel', 'policy.yaml'), 'networks:\n  youtube:\n    publish: auto\n');
   const at = '2026-01-01T10:00:00.000Z';
