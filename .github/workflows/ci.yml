@@ -10,6 +10,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         config: [fast, def, abr]
+        exclude:
+          - {os: ubuntu-latest, config: abr}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
