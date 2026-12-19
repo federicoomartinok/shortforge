@@ -2,6 +2,9 @@
 
 ## 2026-12-19
 
+- **The sound guard refuses less that makes no sound:** listing the computer's
+  voices, and writing a `.md` or `.txt` note that quotes a command between
+  backticks. A refused script now names the protected file it saw.
 - **A render no longer waits forever on a stuck FFmpeg.** After 60 seconds
   without progress it stops FFmpeg and fails, saying how far the video got. A
   long render that keeps advancing is not cut.
