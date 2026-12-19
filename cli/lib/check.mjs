@@ -152,7 +152,7 @@ function checkText({ script, 'render-plan': plan }, fail, note) {
     if (estimatedStart) note(`scene ${scene} starts at an estimate: the recording's pauses do not show where scenes change, so this one can fall inside a word or a sentence. Ask for a new recording with about a second of silence between scenes and no long pause inside one`);
   }
   const guessed = script && plan ? estimatedCaptions(script, plan) : [];
-  if (guessed.length) note(`captions of ${guessed.length > 1 ? 'scenes' : 'scene'} ${guessed.join(', ')} change at estimated moments, where no pause says when the words are spoken: look at them before approving`);
+  if (guessed.length) note(`captions of ${guessed.length > 1 ? 'scenes' : 'scene'} ${guessed.join(', ')} may enter visibly early or late: a long stretch has no pause to time them by. Look at them before approving, or ask for a new recording that pauses at the commas and full stops`);
 }
 
 // Numbers written out. "one" and "once" in English, and "un", "uno" and "una" in
