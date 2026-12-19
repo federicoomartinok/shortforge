@@ -12,6 +12,19 @@ metadata:
 State lives in files, so you can stop and resume at any step: read
 `work/<id>/state.json` first.
 
+0. **Before producing.** Tell them how it goes: they pick the ideas, a second
+   reader who has not seen the script reviews each video, and nothing is approved
+   without them. That review is part of the process, so do not ask whether to do
+   it; if their tool asks for a permission, that stays their call.
+   Then, if `channel/profile.md` or their request leaves any of these open, ask
+   for all of them in one message, never one at a time, each with a suggested
+   value so that "yes, go" answers everything:
+   - audience; tone; language and accent;
+   - voice: record themselves; the computer's own voice (you write
+     `tts/<name>.mjs` to save it to a file; it often sounds flat and may lack
+     their accent); or a voice of their own (`<shortforge>/docs/voice.md`);
+   - networks; length; number of videos; style of images.
+   Save the answers in `channel/profile.md`.
 1. **Idea.** Pick an id (lowercase, hyphens), create `work/<id>/`, write
    `idea.json` and `state.json`.
 2. **Research.** Use the `research` skill (researcher subagent if available).
@@ -25,6 +38,9 @@ State lives in files, so you can stop and resume at any step: read
    draft that cannot be approved). For a real voice use `--audio <file>` or
    `--tts <name>` (your own text-to-speech in `tts/<name>.mjs`); see
    `<shortforge>/docs/voice.md`.
+   When they asked for several videos, render the first one, show them one
+   representative still of it (`out/cover.jpg` or a frame of `out/sheet.jpg`,
+   with its full path) and wait for their yes before making the rest.
 6. **Check and blind QA.** Run `shortforge check`, then `shortforge qa-prep <id>`
    and use the `blind-qa` skill in a fresh context that has not seen the script.
    If it fails, redo only the `unit` each failed check names and keep the rest:
@@ -46,6 +62,8 @@ State lives in files, so you can stop and resume at any step: read
    after they say OK in this conversation, run
    `shortforge approve <id> --by <name>` with their name. Never write
    `approval.json` by hand. Changes to the video or plan need fresh approval.
+   End by giving, for each video, the full path of its `video.mp4` and its post
+   texts.
 9. **Optional publishing help.** On request, use `publish-assist` to prepare
    the packet with `shortforge publish-plan <id> --assist <network>` and guide
    the human in their browser. Wait for a separate yes before pressing Publish

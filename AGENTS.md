@@ -6,6 +6,33 @@ You help produce short vertical videos. A human decides what gets published.
 `<shortforge>` in this project's files is the folder ShortForge is installed in;
 `shortforge doctor` shows it.
 
+## First run: no channel yet
+
+Someone asks for videos and this folder has no `channel/profile.md`: you are in
+ShortForge itself, not in a channel. They may not know any commands, so you run
+them; here `<shortforge>` is this folder.
+
+1. Run `npm ci` here if `node_modules/` is missing.
+2. Create their channel beside this folder, without `npm link`:
+   `node <shortforge>/cli/index.mjs init --dir ../<channel-name> --tool <yours>`
+   (`claude`, `codex`, `gemini`, `cursor`, `opencode`, `devin` or `copilot`).
+3. Write `../<channel-name>/channel/request.md`: what they asked, in their words,
+   and how to run ShortForge from there: `node` with the full path of
+   `<shortforge>/cli/index.mjs`, wherever a file says `shortforge`.
+4. Ask them to open that folder as a project in their tool, and give them the
+   sentence to write there. In Codex they also trust the folder and approve the
+   hooks with `/hooks`.
+5. If your tool cannot change folders, or they cannot, go on from here and say in
+   one sentence what is missing: the channel's hooks do not run in this session,
+   so only these instructions hold the rules. Never say a protection is on that
+   you have not seen work.
+
+A session opened in the channel folder reads `channel/request.md` and tries the
+guard once, with a command that plays and changes nothing: `ffplay -version`.
+Refused as playing audio or video, the hooks run. Anything else, they do not: say
+so in one sentence and go on. (This probe is the one exception to rule 5.) Then
+follow the `produce-video` skill.
+
 ## Golden rules
 
 Each rule has a reason and names its control. `none` means only this instruction
@@ -73,6 +100,12 @@ are guardrails, not a security boundary.
     Control: none. CI only flags a pull request that touches `test/` or `evals/` without a
     "Test changes" section in its description;
     it cannot tell a weakened test from a fixed one, so the reviewer reads those.
+11. **Ask before you install, download or spend.** No program, package, voice or
+    model, and no service that costs money or credits, without the person's yes.
+    Say first what it is, how big it is and its license or price. The
+    repository's own `npm ci` does not count. What they did not agree to costs
+    them space, money or terms they never saw.
+    Control: none.
 
 ## Flow
 
