@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- **What agents ask and draw:** the networks are yours to name, you approve once,
+  with video, post texts and blind review together, and recording has one
+  instruction with the full path. Drawings fill the frame and keep their subject
+  clear of the text, and the blind review asks whether each picture shows what
+  is said.
 - **A session opened in a clone of ShortForge is guarded in Claude Code and
   Codex.** The repository now carries their hook files; before, nothing stopped a
   command there. Codex still asks you to approve them.
