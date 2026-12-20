@@ -136,8 +136,10 @@ function checkColor(color, bad, note, artifacts, video) {
   }
 }
 
-// A result a network already has, the statuses check.mjs counts as sent.
-const ON_NETWORK = ['uploaded', 'scheduled', 'published'];
+// A result a network already has, the statuses check.mjs counts as sent, plus
+// "unknown": the upload may have arrived, and a new render would change the
+// hash, so the policy could publish it twice.
+const ON_NETWORK = ['uploaded', 'scheduled', 'published', 'unknown'];
 
 // This exact video is already approved by the human, or already on a network.
 function approvedOrPublished(artifacts, video) {

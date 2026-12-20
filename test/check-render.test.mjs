@@ -273,3 +273,23 @@ test('an approved or published video is not asked to render again for its color 
   for (const file of ['publication.json', 'actions.log']) rmSync(join(item, file), { force: true });
   rmSync(join(project, 'channel', 'policy.yaml'), { force: true });
 });
+
+test('an upload that ended unknown is not asked to render again for its color marks', () => {
+  // Exactly the encoding the engine used until it marked its videos: RGBA in, nothing marked.
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=red:s=1080x1920:r=30,format=rgba', '-f', 'lavfi', '-i', 'aevalsrc=0.282*sin(2*PI*1000*t):s=48000',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-t', String(seconds), join(item, 'out', 'video.mp4')]);
+  save('out/textBoxes.json', { ...json('out/textBoxes.json'), videoSha256: sha256('out/video.mp4') });
+  for (const file of ['approval.json', 'qa-report.json']) rmSync(join(item, file), { force: true });
+  writeFileSync(join(project, 'channel', 'policy.yaml'), 'networks:\n  youtube:\n    publish: auto\n');
+  // The policy sent it, but the answer never came: it may be on the network.
+  const sha = sha256('out/video.mp4');
+  const at = '2026-01-01T10:00:00.000Z';
+  const key = actionKey({ id: 'venus-day', videoSha256: sha, network: 'youtube' });
+  save('publication.json', { id: 'venus-day', results: [{ platform: 'youtube', status: 'unknown', at, videoSha256: sha, key, state: 'unknown' }] });
+  writeFileSync(join(item, 'actions.log'), `${JSON.stringify({ at, who: 'policy:auto', action: 'publish', network: 'youtube', id: 'venus-day', key, videoSha256: sha, state: 'unknown' })}\n`);
+  assert.deepEqual(check().errors, []);
+  assert.match(colorNotes().join(), /no color mark for/);
+  assert.doesNotMatch(colorNotes().join(), /render again/);
+  for (const file of ['publication.json', 'actions.log']) rmSync(join(item, file), { force: true });
+  rmSync(join(project, 'channel', 'policy.yaml'), { force: true });
+});
