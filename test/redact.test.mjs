@@ -35,6 +35,12 @@ test('masking keeps at most 4 characters and the length, and leaves hashes and i
   assert.equal(redact(plain, {}), plain);
 });
 
+test('a secret is masked even when it contains the kept path', () => {
+  const dir = 'C:\\x\\ShortForge-fix-first-use-Worktree2026';
+  const secret = `abc${dir}def`;
+  assert.ok(!redact(secret, { SHORTFORGE_YOUTUBE_TOKEN: secret }, { keep: [dir] }).includes(dir));
+});
+
 // A paste that wrapped: fetch quotes such a header value in its own error.
 test('youtube providers: a broken token or key never reaches the message', async () => {
   const wrapped = `${token.slice(0, 30)}\n${token.slice(30)}`;
@@ -87,6 +93,10 @@ test('the installation path is shown whole in doctor and --help, however long a 
 
   const doctor = run('doctor', '--dir', project);
   assert.ok(doctor.stdout.includes(`shortforge: ${installation}`), doctor.stdout);
+
+  // In JSON the backslashes are escaped, so the path must be kept in that form too.
+  const json = run('doctor', '--dir', project, '--json');
+  assert.ok(json.stdout.includes(JSON.stringify(installation).slice(1, -1)), json.stdout);
 });
 
 test('the command line masks a token pasted where something else goes', () => {

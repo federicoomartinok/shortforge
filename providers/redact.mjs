@@ -28,17 +28,18 @@ export function conceal(...values) {
 const HELD = /\u0000keep(\d+)\u0000/g;
 
 export function redact(text, env = process.env, { keep = [] } = {}) {
-  const held = [];
-  const shield = (value) => keep
-    .filter((literal) => typeof literal === 'string' && literal)
-    .sort((a, b) => b.length - a.length)
-    .reduce((out, literal) => out.replaceAll(literal, () => `\u0000keep${held.push(literal) - 1}\u0000`), value);
   // Your own credentials, whatever their shape, also when a wrapped paste split them.
   const own = SECRETS.flatMap((name) => String(env[name] ?? '').split(/\s+/))
     .filter((part) => part.length >= 8)
     .concat([...seen])
     .sort((a, b) => b.length - a.length);
-  const out = own.reduce((value, secret) => value.replaceAll(secret, mask(secret)), shield(String(text)));
+  const masked = own.reduce((value, secret) => value.replaceAll(secret, mask(secret)), String(text));
+  // The kept text is set aside only now, so a secret never hides inside it.
+  const held = [];
+  const out = keep
+    .filter((literal) => typeof literal === 'string' && literal)
+    .sort((a, b) => b.length - a.length)
+    .reduce((value, literal) => value.replaceAll(literal, () => `\u0000keep${held.push(literal) - 1}\u0000`), masked);
   return SHAPES.reduce((value, shape) => value.replace(shape, mask), out)
     .replace(HELD, (_, at) => held[Number(at)]);
 }
