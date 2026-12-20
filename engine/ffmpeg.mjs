@@ -62,6 +62,13 @@ export function encoders() {
   return spawnSync(binary(), ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout ?? '';
 }
 
+/** What this FFmpeg says its AAC encoder accepts. Version numbers do not tell: some builds have none. */
+export function aacHelp() {
+  const result = spawnSync(binary(), ['-hide_banner', '-h', 'encoder=aac'], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`FFmpeg could not describe its AAC encoder:\n${(result.stderr ?? String(result.error)).slice(-2000)}`);
+  return result.stdout;
+}
+
 /** Runs FFmpeg and returns its log. */
 export function ffmpeg(args) {
   const result = spawnSync(binary(), ['-hide_banner', '-nostdin', ...args], { encoding: 'utf8', maxBuffer: 1 << 26 });

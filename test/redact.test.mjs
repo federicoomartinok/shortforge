@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { init } from '../cli/lib/init.mjs';
 import { commentsProvider } from '../providers/comments/index.mjs';
 import { metricsProvider } from '../providers/metrics/index.mjs';
 import { redact } from '../providers/redact.mjs';
@@ -32,6 +33,12 @@ test('masking keeps at most 4 characters and the length, and leaves hashes and i
   assert.equal(redact(`got ${odd}`, { SHORTFORGE_YOUTUBE_TOKEN: odd }), `got plai…(len ${odd.length})`);
   const plain = `${'0f'.repeat(32)} work/the-planet-where-it-may-rain-glass-2/metrics.json`;
   assert.equal(redact(plain, {}), plain);
+});
+
+test('a secret is masked even when it contains the kept path', () => {
+  const dir = 'C:\\x\\ShortForge-fix-first-use-Worktree2026';
+  const secret = `abc${dir}def`;
+  assert.ok(!redact(secret, { SHORTFORGE_YOUTUBE_TOKEN: secret }, { keep: [dir] }).includes(dir));
 });
 
 // A paste that wrapped: fetch quotes such a header value in its own error.
@@ -63,6 +70,33 @@ test('file providers: a token as the whole input line, a cell, a path or the fil
     await rejects(metricsProvider(name).fetch({ env: {} }), /is a stub/);
     await rejects(commentsProvider(name).fetch({ env: {} }), /is a stub/);
   }
+});
+
+// A worktree folder can be long and mix cases and digits: it is a path, not a secret.
+test('the installation path is shown whole in doctor and --help, however long a folder in it', (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'sf-long-'));
+  const installation = join(base, 'ShortForge-fix-first-use-Worktree2026');
+  symlinkSync(fileURLToPath(new URL('..', import.meta.url)), installation, process.platform === 'win32' ? 'junction' : 'dir');
+  t.after(() => {
+    if (process.platform === 'win32') rmdirSync(installation); else unlinkSync(installation);
+    rmSync(base, { recursive: true, force: true });
+  });
+  const project = join(base, 'project');
+  init(project);
+  // The flags make Node keep the long path instead of resolving it to the real folder.
+  const run = (...args) => spawnSync(process.execPath,
+    ['--preserve-symlinks', '--preserve-symlinks-main', join(installation, 'cli', 'index.mjs'), ...args], { encoding: 'utf8' });
+
+  const help = run('--help');
+  assert.equal(help.status, 0, help.stderr);
+  assert.ok(help.stdout.includes(join(installation, 'docs', 'voice.md')), help.stdout);
+
+  const doctor = run('doctor', '--dir', project);
+  assert.ok(doctor.stdout.includes(`shortforge: ${installation}`), doctor.stdout);
+
+  // In JSON the backslashes are escaped, so the path must be kept in that form too.
+  const json = run('doctor', '--dir', project, '--json');
+  assert.ok(json.stdout.includes(JSON.stringify(installation).slice(1, -1)), json.stdout);
 });
 
 test('the command line masks a token pasted where something else goes', () => {

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { redact } from '../providers/redact.mjs';
 import { approve } from './lib/approve.mjs';
-import { doc } from './lib/docs.mjs';
+import { doc, INSTALLATION } from './lib/docs.mjs';
 import { audit } from './lib/audit.mjs';
 import { connect, connections, disconnect } from './lib/connect.mjs';
 import { sendReplies } from './lib/reply.mjs';
@@ -89,7 +89,10 @@ const HELP = `shortforge <command> [--dir <project>]
 // Nothing printed may carry a credential, whatever path it took to get here.
 for (const name of ['log', 'warn', 'error']) {
   const print = console[name].bind(console);
-  console[name] = (...parts) => print(...parts.map((part) => redact(part)));
+  // The installation path is the user's own folder, never a credential: kept
+  // whole, also in JSON, where its backslashes are escaped.
+  const installation = [INSTALLATION, JSON.stringify(INSTALLATION).slice(1, -1)];
+  console[name] = (...parts) => print(...parts.map((part) => redact(part, process.env, { keep: installation })));
 }
 
 async function main() {

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RATE, writeWav } from '../engine/audio.mjs';
 import { binary, ffmpegPipe } from '../engine/ffmpeg.mjs';
-import { AUDIO_ENCODING, render } from '../engine/index.mjs';
+import { audioEncoding, render } from '../engine/index.mjs';
 
 const temp = mkdtempSync(join(tmpdir(), 'sf-stall-'));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -63,7 +63,7 @@ test('the progress of a real FFmpeg keeps a slow encode alive past the limit', {
   writeWav(wav, Float32Array.from({ length: RATE * 5 }, (_, i) => 0.5 * Math.sin(i / 35)), RATE);
   const encoder = ffmpegPipe([
     '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '1080x1920', '-r', '30', '-i', 'pipe:0', '-i', wav,
-    '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', ...AUDIO_ENCODING, mp4,
+    '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', ...audioEncoding(), mp4,
   ], { frames, stallMs, start: (args, options) => spawn(binary(), args, { ...options, timeout: CAP, killSignal: 'SIGKILL' }) });
   const frame = Buffer.alloc(1080 * 1920 * 4);
   const wait = new Int32Array(new SharedArrayBuffer(4));
