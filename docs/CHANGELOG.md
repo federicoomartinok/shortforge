@@ -13,9 +13,13 @@
 - **A render no longer waits forever on a stuck FFmpeg.** After 60 seconds
   without progress it stops FFmpeg and fails, saying how far the video got. A
   long render that keeps advancing is not cut.
+- **Loud parts of the voice are no longer clipped.** Videos made with the
+  previous change may have short drops in volume in loud parts; render them
+  again to fix it.
 - **Rendering avoids a hang in FFmpeg 9.1**, where encoding the audio could run
-  forever when sound started after a silence. The audio now uses the `fast` AAC
-  coder.
+  forever when sound started after a silence. With FFmpeg 9.1 the audio is now
+  encoded at an average bitrate (`-aac_rc abr`); older FFmpeg uses its default
+  AAC coder.
 - **What agents ask and draw:** the networks are yours to name, you approve once,
   with video, post texts and blind review together, and recording has one
   instruction with the full path. Drawings fill the frame and keep their subject
