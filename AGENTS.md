@@ -140,7 +140,8 @@ them publish from their own browser, pressing the final button only on their
 yes.
 
 Once the human has published, `shortforge metrics import`, `report`, `audit` and
-`comments triage` only read. Replies are drafts: nothing here sends them.
+`comments triage` send nothing. Replies stay drafts until the human runs
+`reply`, which does send them; never run it yourself.
 
 ## Where things are
 
@@ -159,8 +160,9 @@ Once the human has published, `shortforge metrics import`, `report`, `audit` and
 
 ## Working
 
-- Solo mode: follow the `produce-video` skill. Delegate to subagents where the
-  tool has them; otherwise play each role yourself, in order.
+- Solo mode: follow the `produce-video` skill and play each role yourself, in
+  order. Blind QA still runs in a fresh context that has not seen the script; use
+  other subagents only where a skill asks for them or for large, independent work.
 - Check names above refer to parts of `shortforge check`.
 - A step is done when `shortforge check` passes and `state.json` `evidence`
   names the proof, not before. Check a subagent's evidence; never take its word.
