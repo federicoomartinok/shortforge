@@ -65,21 +65,21 @@ test('CI path: every listed document exists', () => {
   assert.equal(new Set(DOCS).size, DOCS.length);
 });
 
-// A test that only writes a listed name in a command or a list of paths, and
-// never opens the file. A test that reads one belongs in DOC_TESTS instead.
+// A test reads a document by writing its path as a string of its own:
+// read('README.md'), read('docs', 'harness.md'), new URL('../docs/harness.md', ...),
+// `${root}/README.md`. A name inside a longer string (a command, a message) does
+// not count. The list below is for files that write such a string and never open
+// it; a test that does read a listed document belongs in DOC_TESTS.
 const ONLY_NAMES = {
-  'README.md': [
-    'classify-changes', 'check-test-changes', 'editor-ex-minors', 'editor-ex-writes', 'editor-literals', 'guards', 'hook-events', 'hooks',
-    'minor-review-3', 'path-guard', 'path-guard-table-merged', 'readonly-editors', 'readonly-editors-commands', 'risk-tier',
-  ],
-  'README.es.md': ['classify-changes', 'risk-tier'],
-  'CONTRIBUTING.md': ['classify-changes', 'risk-tier'],
+  'README.md': ['check-test-changes', 'classify-changes', 'editor-ex-minors', 'guards', 'hook-events', 'path-guard', 'risk-tier'],
+  'README.es.md': ['risk-tier'],
+  'CONTRIBUTING.md': ['risk-tier'],
   'SECURITY.md': ['classify-changes'],
-  'docs/harness.md': ['classify-changes', 'harness', 'risk-tier'],
+  'docs/harness.md': ['classify-changes', 'risk-tier'],
 };
-// The list names a document by its file: tests also write it as read('docs', 'x.md').
+// Tests also write a page of docs/ by its file name alone: read('docs', 'x.md').
 const nameOf = (path) => (path.startsWith('docs/') && path.split('/').at(-1) !== 'README.md' ? path.split('/').at(-1) : path);
-const mentions = (text, name) => new RegExp(`(?<![\\w.-])${name.replaceAll('.', '\\.')}(?![\\w-])`).test(text);
+const opens = (text, name) => new RegExp(`(?:['"\`]|\\}/)(?:\\.{1,2}/)*(?:docs/(?:decisions/)?)?${name.replaceAll('.', '\\.')}['"\`]`).test(text);
 
 test('CI path: a test that reads a listed document runs on the short path', () => {
   assert.deepEqual(DOC_TESTS.filter((path) => !existsSync(join(repo, path))), []);
@@ -88,12 +88,13 @@ test('CI path: a test that reads a listed document runs on the short path', () =
   for (const file of files) {
     const text = read(`test/${file}`);
     for (const doc of DOCS) {
-      if (mentions(text, nameOf(doc)) && !ONLY_NAMES[doc]?.includes(file.replace('.test.mjs', ''))) unaccounted.push(`test/${file} names ${doc}`);
+      if (opens(text, nameOf(doc)) && !ONLY_NAMES[doc]?.includes(file.replace('.test.mjs', ''))) unaccounted.push(`test/${file} names ${doc}`);
     }
   }
   assert.deepEqual(unaccounted, [], 'move what reads the document into a DOC_TESTS file, or take the document off the list');
-  // The check sees the ways a test writes a path.
-  for (const text of ["read('docs', 'harness.md')", 'new URL("../docs/harness.md", import.meta.url)', 'see docs/harness.md.']) assert.ok(mentions(text, 'harness.md'), text);
+  // The check sees the ways a test writes a path, and leaves commands alone.
+  for (const text of ["read('docs', 'harness.md')", 'new URL("../docs/harness.md", import.meta.url)', "read('docs/harness.md')", '`${root}/docs/harness.md`']) assert.ok(opens(text, 'harness.md'), text);
+  assert.ok(!opens("'cp harness.md notes'", 'harness.md'));
 });
 
 test('CI path: no part of the program names a listed document', () => {
