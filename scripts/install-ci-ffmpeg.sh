@@ -154,5 +154,5 @@ install_ffmpeg || {
 }
 # What apt leaves besides the packages is not readable by the cache step.
 if [ -n "$deb_cache" ]; then
-  sudo rm -rf "$deb_cache/partial" "$deb_cache/lock"
+  sudo rm -rf "$deb_cache/partial" "$deb_cache/lock" "$apt_sources/none"
 fi
