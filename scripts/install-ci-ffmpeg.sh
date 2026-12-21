@@ -117,19 +117,31 @@ apt_sources=$(mktemp -d)
 trap 'rm -rf "$apt_sources"' EXIT
 prepare_apt_sources "$apt_sources"
 
+# With SHORTFORGE_DEB_CACHE naming a folder, the downloaded packages stay there
+# for the next job, so a slow mirror only has to send the index.
+deb_cache=${SHORTFORGE_DEB_CACHE:-}
+here=$(dirname "${BASH_SOURCE[0]}")
+
 # Run timeout as root so it can signal apt and its children. Bound the
 # entire update + install attempt, even if a mirror never returns an error.
 # Only Ubuntu's sources are used: third-party repositories on the runners
 # (for example Microsoft's) can fail and must not block installing ffmpeg.
 install_ffmpeg() {
   sudo timeout --kill-after=10s 120s bash -c '
-    apt-get -o Dir::Etc::sourcelist="$1/sources.list" \
-      -o Dir::Etc::sourceparts="$1/sources.list.d" \
-      -o Acquire::Retries=3 update &&
-      apt-get -o Dir::Etc::sourcelist="$1/sources.list" \
-        -o Dir::Etc::sourceparts="$1/sources.list.d" \
-        -o Acquire::Retries=3 -o DPkg::Lock::Timeout=30 install -y ffmpeg
-  ' _ "$apt_sources"
+    set -e
+    options=(-o Dir::Etc::sourcelist="$1/sources.list"
+      -o Dir::Etc::sourceparts="$1/sources.list.d"
+      -o Acquire::Retries=3)
+    apt-get "${options[@]}" update
+    if [ -n "$2" ]; then
+      mkdir -p "$2/partial" "$1/none/partial"
+      apt-get "${options[@]}" -o Dir::Cache::archives="$1/none" \
+        -o Acquire::ForceHash=SHA256 -qq --print-uris install ffmpeg > "$1/expected"
+      bash "$3/verify-ci-debs.sh" "$2" "$1/expected"
+      options+=(-o Dir::Cache::archives="$2" -o APT::Keep-Downloaded-Packages=true)
+    fi
+    apt-get "${options[@]}" -o DPkg::Lock::Timeout=30 install -y ffmpeg
+  ' _ "$apt_sources" "$deb_cache" "$here"
 }
 
 install_ffmpeg || {
@@ -140,3 +152,7 @@ install_ffmpeg || {
     echo "dpkg --configure -a failed (status $?), retrying anyway" >&2
   install_ffmpeg
 }
+# What apt leaves besides the packages is not readable by the cache step.
+if [ -n "$deb_cache" ]; then
+  sudo rm -rf "$deb_cache/partial" "$deb_cache/lock" "$apt_sources/none"
+fi

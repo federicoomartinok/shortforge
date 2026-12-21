@@ -3,7 +3,7 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    directories: [/, /.github/actions/*] # the composite action pins one too
     schedule:
       interval: weekly
   - package-ecosystem: npm

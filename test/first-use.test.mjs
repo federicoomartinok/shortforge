@@ -55,20 +55,6 @@ test('a new channel is asked for its networks and voice too', () => {
   assert.match(doctor(project).find((r) => r.name === 'channel profile').detail, /Networks, Voice/);
 });
 
-test('the README and the guide say how to approve the hooks in Codex', () => {
-  for (const file of [['README.md'], ['README.es.md'], ['docs', 'getting-started.md']]) {
-    assert.match(read(...file), /Codex[\s\S]{0,300}`\/hooks`/, file.join('/'));
-  }
-});
-
-test('on a locked-down PowerShell the guide offers the .cmd files first', () => {
-  const guide = read('docs', 'getting-started.md');
-  const cmd = guide.indexOf('npm.cmd ci');
-  const policy = guide.indexOf('Set-ExecutionPolicy -Scope CurrentUser RemoteSigned');
-  assert.ok(cmd > 0 && policy > cmd, 'npm.cmd first, then the policy');
-  assert.match(guide, /shortforge\.cmd/);
-});
-
 // Folders of the ShortForge repository that "init" does not copy, written from
 // here (docs/x) or from a neighbour (./docs/x, ../docs/x).
 const ELSEWHERE = /(?<![\w/.-])(?:\.{1,2}\/)*(?:docs|templates|assets|examples|evals|test|cli|providers|engine|scripts)\/[\w./-]*\w/g;

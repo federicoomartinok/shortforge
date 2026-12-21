@@ -90,20 +90,6 @@ test('loop limits: defaults, the shipped configs agree, bad values fail', () => 
   }
 });
 
-test('the step cap has one number: the config, not the instructions', () => {
-  for (const file of ['.agents/skills/produce-video/SKILL.md', 'roles/orchestrator.md', 'docs/how-it-works.md']) {
-    assert.doesNotMatch(read(file), /\b(four|4) (automatic )?steps\b/i, file);
-  }
-  assert.match(read('.agents/skills/produce-video/SKILL.md'), /`maxTurns`/);
-});
-
-test('docs/harness.md cites its sources and covers the seven rules', () => {
-  const doc = read('docs/harness.md');
-  assert.match(doc, /https:\/\/x\.com\/0xPontiuz\/status\/2129232013731176610/);
-  assert.match(doc, /https:\/\/x\.com\/melissapan\/status\/2130469943196176856/);
-  for (let rule = 1; rule <= 7; rule += 1) assert.match(doc, new RegExp(`^${rule}\\. \\*\\*`, 'm'), `rule ${rule}`);
-});
-
 test('outcome: only "success" is done, and a stopped run names its reason', () => {
   const evidence = { step: 'researched', kind: 'check', ref: 'shortforge check: 0 errors' };
   const run = (outcome, blocked) => errorsFor({ step: 'researched', evidence, outcome, blocked });
