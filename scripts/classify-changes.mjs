@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 // the pages the program and its skills send a reader to (voice.md,
 // render-plan.md, support.md, comments.md, metrics.md, connectors/).
 export const DOCS = [
+  '.github/pull_request_template.md',
   'README.md',
   'README.es.md',
   'CONTRIBUTING.md',
@@ -36,6 +37,33 @@ export const DOCS = [
   'docs/roles-and-tools.md',
   'docs/verification.md',
 ];
+
+// Every other tracked .md, with why a change to it runs everything. A name ending
+// in "/" is a folder. A new .md goes on one of the two lists:
+// test/classify-changes.test.mjs fails while it is on neither.
+export const NOT_DOCS = {
+  'AGENTS.md': 'Ships in the package; init and sync copy it into every project.',
+  'CLAUDE.md': 'Ships in the package; init and doctor read it.',
+  'OWNERS.md': 'Ships in the package; init copies it.',
+  'REVIEW.md': 'Says how a change is reviewed: the high risk tier.',
+  'THIRD_PARTY.md': 'The licence notices, checked against the dependencies.',
+  '.agents/skills/': 'Ships in the package; sync copies the skills into every project.',
+  '.claude/skills/': 'A skill the agents run in this repository.',
+  'roles/': 'Ships in the package; sync builds each agent from its role.',
+  'templates/': 'Ships in the package; init copies them into a new project.',
+  'memory/': 'The evals and the metrics commands read it.',
+  'evals/': 'Input of the offline evals.',
+  'examples/': 'The demo channel that check, render and the tests run on.',
+  'assets/demo/': 'The notice that travels with the committed demo media.',
+  'security/': 'An audit report that a test reads together with the code it names.',
+  'test/snapshots/': 'The expected output of sync.',
+  'docs/comments.md': 'A page the program or a skill sends its reader to.',
+  'docs/metrics.md': 'A page the program or a skill sends its reader to.',
+  'docs/render-plan.md': 'A page the program or a skill sends its reader to.',
+  'docs/support.md': 'A page the program or a skill sends its reader to.',
+  'docs/voice.md': 'A page the program or a skill sends its reader to; a test walks through it.',
+  'docs/connectors/': 'Pages the program or a skill sends its reader to.',
+};
 
 // The tests that read a document above: they also run on the short path, with
 // nothing installed. test/classify-changes.test.mjs fails if one is left out.

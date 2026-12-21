@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
-import { changedPaths, DOC_TESTS, DOCS, modeOf } from '../scripts/classify-changes.mjs';
+import { changedPaths, DOC_TESTS, DOCS, modeOf, NOT_DOCS } from '../scripts/classify-changes.mjs';
 import { SECONDS, split, testFiles } from '../scripts/ci-tests.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
@@ -63,6 +63,22 @@ test('CI path: a moved or deleted file counts under its old name and its new one
 test('CI path: every listed document exists', () => {
   assert.deepEqual(DOCS.filter((path) => !existsSync(join(repo, path))), []);
   assert.equal(new Set(DOCS).size, DOCS.length);
+});
+
+// A document on neither list runs everything and nobody notices: here it shows.
+test('CI path: every tracked .md is a listed document or is left out with a reason', () => {
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', '*.md'], { cwd: repo, encoding: 'utf8' }).split('\0').filter(Boolean);
+  assert.ok(tracked.includes('README.md') && tracked.includes('roles/reviewer.md'));
+  const reasonFor = (path) => Object.keys(NOT_DOCS).find((name) => (name.endsWith('/') ? path.startsWith(name) : path === name));
+  assert.deepEqual(tracked.filter((path) => !DOCS.includes(path) && !reasonFor(path)), [], 'add it to DOCS or, with its reason, to NOT_DOCS in scripts/classify-changes.mjs');
+  for (const [name, reason] of Object.entries(NOT_DOCS)) {
+    assert.ok(tracked.some((path) => (name.endsWith('/') ? path.startsWith(name) : path === name)), `${name} matches nothing`);
+    assert.ok(reason.trim().length > 20, name);
+  }
+  // On one list only, and what is left out runs everything.
+  for (const doc of DOCS) assert.equal(reasonFor(doc), undefined, doc);
+  for (const path of tracked.filter(reasonFor)) assert.equal(modeOf([path]), 'full', path);
+  for (const doc of DOCS) assert.match(doc, /\.md$/, doc);
 });
 
 // A test reads a document by writing its path as a string of its own:
