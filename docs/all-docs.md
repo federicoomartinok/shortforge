@@ -21,3 +21,16 @@
   [roles](../assets/diagrams/gif/roles-cards.gif),
   [architecture](../assets/diagrams/gif/architecture.gif),
   [changes](../assets/diagrams/gif/pr-cycle.gif).
+
+## Spanish versions of the diagrams
+
+The diagrams also exist in Spanish, as images and as GIF:
+
+- Images: [video](../assets/diagrams/video-flow.es.svg),
+  [roles](../assets/diagrams/roles-cards.es.svg),
+  [architecture](../assets/diagrams/architecture.es.svg),
+  [changes](../assets/diagrams/pr-cycle.es.svg).
+- GIF: [video](../assets/diagrams/gif/video-flow.es.gif),
+  [roles](../assets/diagrams/gif/roles-cards.es.gif),
+  [architecture](../assets/diagrams/gif/architecture.es.gif),
+  [changes](../assets/diagrams/gif/pr-cycle.es.gif).
