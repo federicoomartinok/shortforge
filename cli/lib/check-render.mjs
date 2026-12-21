@@ -2,7 +2,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { readActions } from './actions.mjs';
 import { binary, fingerprint, inside, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
+import { attempts } from './external.mjs';
 import { selectProfile } from './platforms.mjs';
 import { unfinished } from './render.mjs';
 import { loadLoudness } from './source.mjs';
@@ -97,7 +99,7 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   const planned = artifacts['render-plan']?.scenes.reduce((sum, s) => sum + s.seconds, 0);
   if (planned && Math.abs(info.seconds - planned) > 0.5) bad(`duration ${info.seconds}s does not match the plan (${planned.toFixed(2)}s): render again`);
 
-  checkColor(info.color, bad, note, artifacts, video);
+  checkColor(info.color, bad, note, artifacts, projectDir, video);
 
   if (!info.hasAudio) {
     bad('loudness: there is no audio stream');
@@ -121,7 +123,7 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
 
 // A wrong mark is an error. A missing one only warns: every video rendered
 // before the marks has none, and it can still be approved and published.
-function checkColor(color, bad, note, artifacts, video) {
+function checkColor(color, bad, note, artifacts, projectDir, video) {
   const wrong = Object.keys(COLOR).filter((mark) => color[mark] && color[mark] !== COLOR[mark]);
   if (wrong.length) {
     bad(`color is marked ${wrong.map((mark) => `${mark} ${color[mark]}`).join(', ')}, expected ${wrong.map((mark) => `${mark} ${COLOR[mark]}`).join(', ')}: render again`);
@@ -131,7 +133,7 @@ function checkColor(color, bad, note, artifacts, video) {
   if (missing.length) {
     // Another render would leave the approval and the upload behind: a video
     // that is already out there is told about the marks, not asked to change.
-    const ask = approvedOrPublished(artifacts, video) ? '' : ': render again';
+    const ask = approvedOrPublished(artifacts, projectDir, video) ? '' : ': render again';
     note(`the video has no color mark for ${missing.join(', ')}, so players may show other colors than the ones drawn${ask}`);
   }
 }
@@ -140,12 +142,18 @@ function checkColor(color, bad, note, artifacts, video) {
 // "unknown": the upload may have arrived, and a new render would change the
 // hash, so the policy could publish it twice.
 const ON_NETWORK = ['uploaded', 'scheduled', 'published', 'unknown'];
+// The same in the action log, where "planned" and "failed" sent nothing.
+const SENT = ['submitted', 'confirmed', 'unknown'];
 
 // This exact video is already approved by the human, or already on a network.
-function approvedOrPublished(artifacts, video) {
+function approvedOrPublished(artifacts, projectDir, video) {
   const sha = createHash('sha256').update(readFileSync(video)).digest('hex');
   if (artifacts.approval?.videoSha256 === sha) return true;
-  return (artifacts.publication?.results ?? []).some((r) => ON_NETWORK.includes(r.status) && r.videoSha256 === sha);
+  if ((artifacts.publication?.results ?? []).some((r) => ON_NETWORK.includes(r.status) && r.videoSha256 === sha)) return true;
+  // An upload cut off before its result was saved is only in the action log.
+  return [...new Set(readActions(projectDir).map((line) => line.network))]
+    .some((network) => [...attempts(projectDir, network).values()]
+      .some((a) => a.videoSha256 === sha && SENT.includes(a.state)));
 }
 
 /** The render must come from the script and plan as they are now. */
