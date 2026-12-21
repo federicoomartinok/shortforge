@@ -1,8 +1,9 @@
 // Voice step, then render. Timing is written to render-plan.json from the real
 // audio durations; layers a human or agent chose are kept.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
-import { DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, extname, join, resolve } from 'node:path';
+import { binary, DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
 import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
 import { listen, sceneFrames, scenePauses } from './cuts.mjs';
@@ -54,30 +55,61 @@ export function workItem(projectDir, id) {
   return dir;
 }
 
+// The sound of a recording as raw samples, as the track of a video keeps them.
+const decode = (file, raw) => ffmpeg(['-y', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', String(RATE), '-c:a', 'pcm_s16le', '-f', 's16le', raw]);
+
+// Names a recording goes by. Another kind of file that holds no sound is a
+// mistake in the command; one of these that cannot be read is a take gone wrong.
+const RECORDING = /\.(?:wav|mp3|m4a|aac|ogg|oga|opus|flac|wma|aif|aiff|amr|3gp|caf|mp4|m4v|mov|mkv|webm)$/i;
+
+const unreadable = (file) => `cannot read the audio file ${file}: it is not a sound recording, or it is damaged. Give --audio the recording of your voice (a .m4a, .mp3 or .wav file, like the ones a phone's voice recorder makes); if this is that file, record it again.`;
+
 // Your own recording stays whole, as one track: nothing is cut out of it or put
 // into it. Only the moments the scenes change are worked out from it.
 function ownTrack(file, script, fps, audioDir) {
   const raw = join(audioDir, 'recording.pcm');
+  // Read once, so the hash is of the bytes the video is made from, even if the
+  // file is saved over while they are being decoded.
+  const bytes = readFileSync(file);
+  const source = join(audioDir, `source${extname(file)}`);
+  writeFileSync(source, bytes);
   try {
-    ffmpeg(['-y', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', String(RATE), '-c:a', 'pcm_s16le', '-f', 's16le', raw]);
+    decode(source, raw);
   } catch {
-    throw new Error(`cannot read the audio file ${file}`);
+    throw new Error(unreadable(file));
+  } finally {
+    rmSync(source);
   }
   const data = readFileSync(raw);
   rmSync(raw);
-  if (!data.length) throw new Error(`the audio file ${file} is empty`);
+  if (!data.length) throw new Error(`the audio file ${file} is empty: it has no sound in it, so record it again`);
   writePcm(join(audioDir, 'recording.wav'), data, RATE);
   const samples = new Int16Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
   const heard = listen(samples, RATE);
   const total = samples.length / RATE;
   const scenes = sceneFrames(script, heard, total, fps);
   const pauses = scenePauses(scenes.map((s) => s.frames), heard, total, fps);
-  return scenes.map((s, i) => ({ ...s, pauses: pauses[i] }));
+  return { sha256: sha256(bytes), scenes: scenes.map((s, i) => ({ ...s, pauses: pauses[i] })) };
 }
 
 // Where a render that asks for another voice leaves word that it has not
 // finished. Outside the work folder, so the item's files stay as they were.
 export const unfinished = (projectDir, id) => join(projectDir, '.render-pending', `${id}.json`);
+
+// A video made before recordings were hashed only keeps the decoded sound.
+function sameSound(file, track) {
+  const folder = mkdtempSync(join(tmpdir(), 'sf-same-'));
+  try {
+    const raw = join(folder, 'recording.pcm');
+    decode(file, raw);
+    // Past the 44 bytes of the header writePcm puts before the samples.
+    return readFileSync(raw).equals(readFileSync(track).subarray(44));
+  } catch {
+    return false;
+  } finally {
+    discard(folder);
+  }
+}
 
 /** Whether these options ask for a voice or recording the video there was not made with. */
 function asksForAnother(workDir, { tts, voice, audio }) {
@@ -90,16 +122,44 @@ function asksForAnother(workDir, { tts, voice, audio }) {
   }
   if (audio) {
     const file = resolve(audio);
-    return !(existsSync(file) && statSync(file).isFile() && sha256(readFileSync(file)) === plan.recordingSha256);
+    if (!(existsSync(file) && statSync(file).isFile())) return true;
+    if (plan.recordingSha256) return sha256(readFileSync(file)) !== plan.recordingSha256;
+    const track = join(workDir, 'out', 'audio', 'recording.wav');
+    return !(plan.voice?.provider === 'file' && existsSync(track) && sameSound(file, track));
   }
   return Boolean((tts && tts !== plan.voice?.provider) || (voice && voice !== plan.voice?.name));
 }
 
-/** A voice or recording that is not there: a mistake in the command, not a failed render. */
-function mistyped(projectDir, { tts, audio }) {
+/** Whether a file has a sound track that can be read. */
+function hasSound(file) {
+  binary(); // A missing FFmpeg says so itself.
+  try {
+    ffmpeg(['-i', file, '-map', '0:a:0', '-t', '1', '-f', 'null', '-']);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function usesRecording(workDir) {
+  try {
+    return JSON.parse(readFileSync(join(workDir, 'render-plan.json'), 'utf8')).voice.provider === 'file';
+  } catch {
+    return false;
+  }
+}
+
+/** A voice or recording that cannot be meant: a mistake in the command, not a failed render. */
+function mistyped(projectDir, workDir, { tts, voice, audio }) {
   if (audio && tts) return 'use --audio <file> or --tts <voice>, not both';
-  if (audio) return statSync(resolve(audio), { throwIfNoEntry: false })?.isFile() ? null : `no such audio file: ${audio}`;
-  return tts ? unknownVoice(tts, projectDir) : null;
+  if (audio) {
+    const file = resolve(audio);
+    if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return `no such audio file: ${audio}`;
+    return RECORDING.test(file) || hasSound(file) ? null : unreadable(file);
+  }
+  if (tts) return unknownVoice(tts, projectDir);
+  return voice && usesRecording(workDir)
+    ? 'this video uses your own recording: pass --audio <file> again (--voice does not apply to it)' : null;
 }
 
 /** A failed render says that the video still there is not the one asked for. */
@@ -108,7 +168,7 @@ export async function renderItem(projectDir, id, options = {}) {
   const previous = existsSync(join(workDir, 'out', 'video.mp4'));
   const still = `\nThe render failed: work/${id}/out/video.mp4 is still the previous video, not a new one.`;
   // Said before anything is written, so an approved video stays approved.
-  const typo = mistyped(projectDir, options);
+  const typo = mistyped(projectDir, workDir, options);
   if (typo) throw new Error(previous ? typo + still : typo);
   const another = asksForAnother(workDir, options);
   const pending = unfinished(projectDir, id);
@@ -204,7 +264,7 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
     const scenes = [];
     const own = audio ? ownTrack(resolve(audio), script, fps, audioDir) : null;
     for (const [index, scene] of script.scenes.entries()) {
-      let frames = own?.[index].frames;
+      let frames = own?.scenes[index].frames;
       if (!own) {
         const { samples, sampleRate } = await provider.synthesize({
           text: scene.narration, language: script.language, voice: voiceName, projectDir,
@@ -219,15 +279,15 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
         // Whole frames, so audio and video stay aligned.
         seconds: Math.round((frames / fps) * 10000) / 10000,
         ...(own ? {} : { audio: `out/audio/${index + 1}.wav` }),
-        ...(own?.[index].estimated ? { estimatedStart: true } : {}),
-        ...(own ? { pauses: own[index].pauses } : {}),
+        ...(own?.scenes[index].estimated ? { estimatedStart: true } : {}),
+        ...(own ? { pauses: own.scenes[index].pauses } : {}),
         layers: old?.layers ?? DEFAULT_LAYERS,
       });
     }
     const plan = {
       id, width: 1080, height: 1920, fps,
       voice: { provider: providerName, ...(voiceName ? { name: voiceName } : {}) },
-      ...(own ? { track: 'out/audio/recording.wav', recordingSha256: sha256(readFileSync(resolve(audio))) } : {}),
+      ...(own ? { track: 'out/audio/recording.wav', recordingSha256: own.sha256 } : {}),
       scenes,
     };
     writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);

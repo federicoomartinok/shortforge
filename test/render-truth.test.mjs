@@ -4,7 +4,8 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -193,3 +194,71 @@ for (const state of ['submitted', 'unknown']) {
     assert.doesNotMatch(first(), /^WARNING/);
   });
 }
+
+test('--audio with a file that is not a recording says what to do, and blocks nothing', async () => {
+  await approvedRender({ tts: 'say' });
+  const folder = temp();
+  for (const name of ['notes.txt', 'photo.png']) {
+    writeFileSync(join(folder, name), 'These are my notes, not a recording.\n');
+    await assert.rejects(renderItem(project, 'venus-day', { audio: join(folder, name) }),
+      /cannot read the audio file[\s\S]*not a sound recording[\s\S]*Give --audio the recording of your voice/);
+    assert.equal(existsSync(join(project, '.render-pending', 'venus-day.json')), false, name);
+    assert.deepEqual(checkWork(project).errors, []);
+  }
+});
+
+test('--voice alone on a video made with your own recording says so, and blocks nothing', async () => {
+  const take = join(temp(), 'take.wav');
+  const second = tone(440).samples;
+  writeWav(take, Float32Array.from({ length: 24000 * 8 }, (_, i) => second[i % 24000]), 24000);
+  await approvedRender({ audio: take });
+  await assert.rejects(renderItem(project, 'venus-day', { voice: 'another' }), /uses your own recording: pass --audio/);
+  assert.equal(existsSync(join(project, '.render-pending', 'venus-day.json')), false);
+  assert.deepEqual(checkWork(project).errors, []);
+});
+
+const beeps = (frequency) => {
+  const file = join(temp(), 'take.wav');
+  const second = tone(frequency).samples;
+  writeWav(file, Float32Array.from({ length: 24000 * 8 }, (_, i) => second[i % 24000]), 24000);
+  return file;
+};
+
+test('the recording hash is of what was read, even if the file is saved over meanwhile', async (t) => {
+  const take = beeps(440);
+  const read = sha256(take);
+  const real = fs.readFileSync;
+  // The first thing read after decoding: by then the person saves a new take.
+  t.mock.method(fs, 'readFileSync', (file, ...rest) => {
+    if (String(file).endsWith('recording.pcm')) writeFileSync(take, 'saved over');
+    return real(file, ...rest);
+  });
+  syncBuiltinESMExports();
+  try {
+    await renderItem(project, 'venus-day', { audio: take });
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.equal(JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8')).recordingSha256, read);
+});
+
+test('a video made before recordings were hashed is not blocked by retrying its own recording', async () => {
+  const take = beeps(440);
+  await approvedRender({ audio: take });
+  const plan = JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8'));
+  delete plan.recordingSha256;
+  save('render-plan.json', plan);
+  const script = readFileSync(join(item, 'script.json'));
+  const broken = JSON.parse(script);
+  broken.scenes[0].narration = 'x'.repeat(400);
+  save('script.json', broken);
+  const pending = join(project, '.render-pending', 'venus-day.json');
+  await assert.rejects(renderItem(project, 'venus-day', { audio: take }), /does not fit/);
+  assert.equal(existsSync(pending), false);
+  // Another recording is still another one.
+  await assert.rejects(renderItem(project, 'venus-day', { audio: beeps(660) }), /does not fit/);
+  assert.equal(existsSync(pending), true);
+  writeFileSync(join(item, 'script.json'), script);
+  rmSync(pending);
+});
