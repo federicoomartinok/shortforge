@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request stops the run it replaces, which frees runners:
+# the account has 20 at once. Pushes to main and manual runs are left alone.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 # Job names are required status checks in branch protection. Renaming one means
 # updating the branch rule too.
 # "changes" picks the path. The short one ("light") is for a pull request that
@@ -76,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -111,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

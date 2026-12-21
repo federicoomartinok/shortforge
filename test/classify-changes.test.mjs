@@ -71,11 +71,10 @@ test('CI path: every listed document exists', () => {
 // not count. The list below is for files that write such a string and never open
 // it; a test that does read a listed document belongs in DOC_TESTS.
 const ONLY_NAMES = {
-  'README.md': ['check-test-changes', 'classify-changes', 'editor-ex-minors', 'guards', 'hook-events', 'path-guard', 'risk-tier'],
+  'README.md': ['check-test-changes', 'editor-ex-minors', 'guard-gaps', 'guards', 'hook-events', 'path-guard', 'risk-tier'],
   'README.es.md': ['risk-tier'],
   'CONTRIBUTING.md': ['risk-tier'],
-  'SECURITY.md': ['classify-changes'],
-  'docs/harness.md': ['classify-changes', 'risk-tier'],
+  'docs/harness.md': ['risk-tier'],
 };
 // Tests also write a page of docs/ by its file name alone: read('docs', 'x.md').
 const nameOf = (path) => (path.startsWith('docs/') && path.split('/').at(-1) !== 'README.md' ? path.split('/').at(-1) : path);
@@ -84,14 +83,14 @@ const opens = (text, name) => new RegExp(`(?:['"\`]|\\}/)(?:\\.{1,2}/)*(?:docs/(
 test('CI path: a test that reads a listed document runs on the short path', () => {
   assert.deepEqual(DOC_TESTS.filter((path) => !existsSync(join(repo, path))), []);
   const unaccounted = [];
-  const files = readdirSync(join(repo, 'test')).filter((name) => name.endsWith('.test.mjs') && !DOC_TESTS.includes(`test/${name}`));
+  const files = readdirSync(join(repo, 'test')).filter((name) => name.endsWith('.test.mjs') && name !== 'classify-changes.test.mjs' && !DOC_TESTS.includes(`test/${name}`));
   for (const file of files) {
     const text = read(`test/${file}`);
     for (const doc of DOCS) {
       if (opens(text, nameOf(doc)) && !ONLY_NAMES[doc]?.includes(file.replace('.test.mjs', ''))) unaccounted.push(`test/${file} names ${doc}`);
     }
   }
-  assert.deepEqual(unaccounted, [], 'move what reads the document into a DOC_TESTS file, or take the document off the list');
+  assert.deepEqual(unaccounted, [], 'if the test opens the document, move that test into a DOC_TESTS file (or take the document off DOCS); if it only writes the name, add the file to ONLY_NAMES above');
   // The check sees the ways a test writes a path, and leaves commands alone.
   for (const text of ["read('docs', 'harness.md')", 'new URL("../docs/harness.md", import.meta.url)', "read('docs/harness.md')", '`${root}/docs/harness.md`']) assert.ok(opens(text, 'harness.md'), text);
   assert.ok(!opens("'cp harness.md notes'", 'harness.md'));
@@ -99,14 +98,19 @@ test('CI path: a test that reads a listed document runs on the short path', () =
 
 test('CI path: no part of the program names a listed document', () => {
   const found = [];
-  for (const folder of ['.agents', '.claude', 'cli', 'engine', 'examples', 'hooks', 'providers', 'roles', 'schemas', 'templates']) {
+  for (const folder of ['.agents', '.claude', 'cli', 'engine', 'evals', 'examples', 'hooks', 'providers', 'roles', 'schemas', 'scripts', 'templates']) {
     for (const entry of readdirSync(join(repo, folder), { recursive: true, withFileTypes: true })) {
-      if (!entry.isFile() || !/\.(?:md|mjs|js|json|yaml|toml)$/.test(entry.name)) continue;
+      if (!entry.isFile() || !/\.(?:md|mjs|js|sh|json|yaml|toml)$/.test(entry.name)) continue;
       const file = join(entry.parentPath, entry.name);
+      // The classifier holds the list.
+      if (file === script) continue;
       // Comments are for whoever reads the code.
       const text = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '');
-      for (const doc of DOCS.filter((path) => path.startsWith('docs/'))) {
-        if (text.includes(doc) || text.includes(`doc('${doc.slice('docs/'.length)}')`)) found.push(`${file}: ${doc}`);
+      for (const doc of DOCS) {
+        const inDocs = doc.startsWith('docs/');
+        // An eval or a script could also open a document at the top of the repository.
+        const opened = (folder === 'evals' || folder === 'scripts') && opens(text, nameOf(doc));
+        if (opened || (inDocs && (text.includes(doc) || text.includes(`doc('${doc.slice('docs/'.length)}')`)))) found.push(`${file}: ${doc}`);
       }
     }
   }
