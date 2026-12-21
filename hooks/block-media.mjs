@@ -79,7 +79,8 @@ const LISTING = new RegExp(`^(?:${[
   ].join('|')})(?![\\w-])`,
 ].join('|')})*$`, 'i');
 // A member or a command chosen by a value could be any: not a listing either.
-const BY_VALUE = /\.\s*[$("']|(?:%|ForEach-Object)(?!\s*\{)/i;
+// "foreach" is also that alias, and a method: only a block or "($v in" follows it.
+const BY_VALUE = /\.\s*[$("']|(?:%|ForEach-Object)(?!\s*\{)|foreach(?!-Object|\s*(?:\(\s*)?\{|\s*\(\s*\$\w+\s+in(?![\w-]))/i;
 const listsVoices = (command) => /GetInstalledVoices/i.test(command) && LISTING.test(command) && !BY_VALUE.test(command);
 
 // A note written to a text file runs nothing, so what it quotes between

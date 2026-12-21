@@ -89,3 +89,24 @@ test('media: a voice listing that picks a method by a value is refused', () => {
     `${SYNTH}; $s.GetInstalledVoices(); $s | ForEach-Object $x "hi"`, `${SYNTH}; $s.GetInstalledVoices(); . $x`,
   ], 'powershell');
 });
+
+// "foreach" is also the alias of ForEach-Object, and a method that takes a name.
+test('media: a voice listing that picks a method through foreach is refused', () => {
+  const after = (rest) => `${SYNTH}; $s.GetInstalledVoices(); ${rest}`;
+  expect('block', [
+    after('$s | foreach $x $y'), after('$s | FOREACH   $x $y'), after('$s |\nforeach\n$x $y'), after('$s | foreach Speak "hi"'),
+    after('$s | foreach ($x) $y'), after('$s | foreach($x) $y'), after('foreach -in $s $x $y'), after('. foreach ($x) -in $s'),
+    after('$s.ForEach($x, $y)'), after('$s.ForEach("Speak", "hi")'),
+  ], 'powershell');
+});
+
+test('media: a voice listing may still loop with foreach', () => {
+  expect('allow', [
+    `${SYNTH}; foreach ($v in $s.GetInstalledVoices()) { $v.VoiceInfo.Name }`,
+    `${SYNTH}; FOREACH($v IN $s.GetInstalledVoices()){ $v.VoiceInfo.Name }`,
+    `${SYNTH}; foreach\n(\n$v in $s.GetInstalledVoices()\n)\n{ $v.VoiceInfo.Name }`,
+    `${SYNTH}; $s.GetInstalledVoices() | foreach { $_.VoiceInfo.Name }`,
+    `${SYNTH}; $s.GetInstalledVoices() | foreach{ $_.VoiceInfo.Name }`,
+    `${SYNTH}; $s.GetInstalledVoices().ForEach({ $_.VoiceInfo.Name })`,
+  ], 'powershell');
+});
