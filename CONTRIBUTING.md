@@ -14,6 +14,17 @@ The guard hooks for Claude Code and Codex come with the clone
 hold while you develop too. After changing what `sync` writes there, run `sync`
 and commit both.
 
+## How much to check
+
+- Try what you changed once, and run the whole suite (`npm test`) once, at the
+  end.
+- Do not measure, or run again what already passed and has not changed since,
+  unless someone asks.
+- Do what was asked. List anything else you noticed separately, without doing it.
+- For a risky change (a `high` path under [Risk tiers](#risk-tiers), or anything
+  that can publish, delete or loosen a guard), check everything it needs: the
+  limits above are no reason to skip a proof.
+
 ## Pull requests
 
 Every change goes through a branch and a pull request; do not commit to `main`.
