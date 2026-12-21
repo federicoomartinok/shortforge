@@ -115,6 +115,8 @@ test('CI path: no part of the program names a listed document', () => {
 test('CI parts: every test file is in exactly one part, on both systems', () => {
   const files = testFiles();
   assert.ok(files.includes('test/classify-changes.test.mjs') && files.includes('test/fixtures/blind-qa.mjs'));
+  // "node --test" leaves hidden folders alone, and the snapshot keeps scripts in them.
+  assert.deepEqual(files.filter((file) => file.includes('/.')), []);
   for (const column of [0, 1]) for (const parts of [1, 2, 3, 4, 7]) {
     const out = split(files, parts, column);
     assert.equal(out.length, parts);

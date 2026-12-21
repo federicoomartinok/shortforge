@@ -19,10 +19,11 @@ const repo = fileURLToPath(new URL('..', import.meta.url));
 export const SECONDS = JSON.parse(readFileSync(new URL('test-seconds.json', import.meta.url), 'utf8'));
 const UNTIMED = [2, 4];
 
-// The files "node --test" finds with no arguments: every script under test/.
+// The files "node --test" finds with no arguments: every script under test/,
+// except in hidden folders and node_modules.
 export const testFiles = (root = repo) => readdirSync(join(root, 'test'), { recursive: true })
   .map((path) => `test/${path.replaceAll('\\', '/')}`)
-  .filter((path) => /\.[cm]?js$/.test(path))
+  .filter((path) => /\.[cm]?js$/.test(path) && !/\/(?:\.|node_modules\/)/.test(path))
   .sort();
 
 // Longest first, each to the part with the least so far.
