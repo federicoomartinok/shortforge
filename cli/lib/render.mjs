@@ -67,6 +67,7 @@ const unreadable = (file) => `cannot read the audio file ${file}: it is not a so
 // Your own recording stays whole, as one track: nothing is cut out of it or put
 // into it. Only the moments the scenes change are worked out from it.
 function ownTrack(file, script, fps, audioDir) {
+  binary(); // A missing FFmpeg says so itself, not that the recording is bad.
   const raw = join(audioDir, 'recording.pcm');
   // Read once, so the hash is of the bytes the video is made from, even if the
   // file is saved over while they are being decoded.
@@ -132,6 +133,7 @@ function asksForAnother(workDir, { tts, voice, audio }) {
 
 /** Whether a file has a sound track that can be read. */
 function hasSound(file) {
+  binary(); // A missing FFmpeg says so itself.
   try {
     ffmpeg(['-i', file, '-map', '0:a:0', '-t', '1', '-f', 'null', '-']);
     return true;
@@ -154,7 +156,6 @@ function mistyped(projectDir, workDir, { tts, voice, audio }) {
   if (audio) {
     const file = resolve(audio);
     if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return `no such audio file: ${audio}`;
-    binary(); // A missing FFmpeg says so itself, not that the recording is bad.
     return !extname(file) || RECORDING.test(file) || hasSound(file) ? null : unreadable(file);
   }
   if (tts) return unknownVoice(tts, projectDir);

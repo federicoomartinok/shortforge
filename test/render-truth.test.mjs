@@ -272,13 +272,16 @@ test('without FFmpeg, --audio says so instead of asking for a new recording', as
     await assert.rejects(renderItem(project, 'venus-day', { audio: take }), (error) => {
       assert.match(error.message, /SHORTFORGE_FFMPEG does not point to a file/);
       assert.doesNotMatch(error.message, /not a sound recording/);
+      assert.match(error.message, /is still the previous video/);
       return true;
     });
   } finally {
     if (installed === undefined) delete process.env.SHORTFORGE_FFMPEG;
     else process.env.SHORTFORGE_FFMPEG = installed;
   }
-  assert.equal(existsSync(join(project, '.render-pending', 'venus-day.json')), false);
+  // A new take was asked for and not made: the old video is not taken for it.
+  assertRefused();
+  rmSync(join(project, '.render-pending', 'venus-day.json'));
 });
 
 test('a damaged take blocks also as .qta, .m4b or with no extension', async () => {
