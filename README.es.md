@@ -19,7 +19,7 @@ La idea se elige a mano. No se publica nada hasta dar el OK.
   <img src="assets/demo/planet-short.gif" alt="El video de ejemplo: un planeta azul sobre fondo oscuro bajo la cifra 5,400 mph, en inglés" width="300">
 </p>
 
-[Ver el ejemplo con sonido][demo-video] (15 s, en inglés, hecho por ShortForge).
+[Ver el ejemplo con sonido][demo-video] (15 s, en inglés, hecho por ShortForge; el planeta es una ilustración).
 
 ## Para empezar
 

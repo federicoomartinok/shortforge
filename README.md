@@ -19,7 +19,7 @@ You pick the idea. Nothing is published until you say OK.
   <img src="assets/demo/planet-short.gif" alt="The demo video: a blue planet on a dark background under the figure 5,400 mph" width="300">
 </p>
 
-[Watch the demo with sound][demo-video] (15 s, made by ShortForge).
+[Watch the demo with sound][demo-video] (15 s, made by ShortForge; the planet is an artist's impression).
 
 ## Get started
 
