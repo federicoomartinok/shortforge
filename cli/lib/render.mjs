@@ -60,7 +60,7 @@ const decode = (file, raw) => ffmpeg(['-y', '-i', file, '-map', '0:a:0', '-ac', 
 
 // Names a recording goes by. Another kind of file that holds no sound is a
 // mistake in the command; one of these that cannot be read is a take gone wrong.
-const RECORDING = /\.(?:wav|mp3|m4a|aac|ogg|oga|opus|flac|wma|aif|aiff|amr|3gp|caf|mp4|m4v|mov|mkv|webm)$/i;
+const RECORDING = /\.(?:wav|mp3|m4a|aac|ogg|oga|opus|flac|wma|aif|aiff|amr|3gp|caf|m4b|qta|mp4|m4v|mov|mkv|webm)$/i;
 
 const unreadable = (file) => `cannot read the audio file ${file}: it is not a sound recording, or it is damaged. Give --audio the recording of your voice (a .m4a, .mp3 or .wav file, like the ones a phone's voice recorder makes); if this is that file, record it again.`;
 
@@ -132,7 +132,6 @@ function asksForAnother(workDir, { tts, voice, audio }) {
 
 /** Whether a file has a sound track that can be read. */
 function hasSound(file) {
-  binary(); // A missing FFmpeg says so itself.
   try {
     ffmpeg(['-i', file, '-map', '0:a:0', '-t', '1', '-f', 'null', '-']);
     return true;
@@ -155,7 +154,8 @@ function mistyped(projectDir, workDir, { tts, voice, audio }) {
   if (audio) {
     const file = resolve(audio);
     if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return `no such audio file: ${audio}`;
-    return RECORDING.test(file) || hasSound(file) ? null : unreadable(file);
+    binary(); // A missing FFmpeg says so itself, not that the recording is bad.
+    return !extname(file) || RECORDING.test(file) || hasSound(file) ? null : unreadable(file);
   }
   if (tts) return unknownVoice(tts, projectDir);
   return voice && usesRecording(workDir)
