@@ -184,3 +184,16 @@ test('pauses that could be read two ways are never taken for sure', () => {
     ['long pauses where the text does not put them', 1, 1, 1, 1, 1, 1, 9],
   ]) assert.equal(changes(...take).sure, false, why);
 });
+
+test('a change far from where the letters put it still competes with a pause inside a sentence', () => {
+  const rate = 16000;
+  // Voice, silence, voice, silence, voice. The second silence is the change.
+  const speech = [[0, 2.45], [3.45, 5.35], [6.15, 8.3]];
+  const samples = Int16Array.from({ length: Math.round(rate * 8.3) }, (_, i) => {
+    const time = i / rate;
+    return speech.some(([from, to]) => time >= from && time < to) ? 8000 * Math.sin(2 * Math.PI * 220 * time) : 0;
+  });
+  const script = { scenes: Array.from({ length: 2 }, () => ({ narration: 'one two three four five six' })) };
+  const frames = sceneFrames(script, listen(samples, rate), samples.length / rate, 100);
+  assert.ok(frames.every((frame, i) => !i || frame.estimated), 'the cut must not pass for sure');
+});

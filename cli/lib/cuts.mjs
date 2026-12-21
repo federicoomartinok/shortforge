@@ -72,10 +72,11 @@ function clearChanges(script, { quiet, start, end }) {
     const expected = spoken(end) * (before += letters[i]) / all;
     const off = Math.abs(spoken(pause.start) - expected);
     // A pause left out competes for this change if it is close to it too, and
-    // either fits better or is not clearly shorter.
+    // either fits better or is not clearly shorter. The further off the chosen
+    // one is, the less the pace can be trusted, so the further one competes.
     return off <= OFF && !rest.some((q) => {
       const other = Math.abs(spoken(q.start) - expected);
-      return length(q) >= HURRIED && other <= OFF && (other + BETTER < off || length(pause) <= length(q) * CLEARLY);
+      return length(q) >= HURRIED && other <= OFF + off && (other + BETTER < off || length(pause) <= length(q) * CLEARLY);
     });
   });
   return fits ? chosen.map((q) => (q.start + q.end) / 2) : null;

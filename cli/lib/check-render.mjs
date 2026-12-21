@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { readActions } from './actions.mjs';
+import { earlierOn, readActions } from './actions.mjs';
 import { binary, fingerprint, inside, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
 import { attempts } from './external.mjs';
 import { selectProfile } from './platforms.mjs';
@@ -150,10 +150,11 @@ function approvedOrPublished(artifacts, projectDir, video) {
   const sha = createHash('sha256').update(readFileSync(video)).digest('hex');
   if (artifacts.approval?.videoSha256 === sha) return true;
   if ((artifacts.publication?.results ?? []).some((r) => ON_NETWORK.includes(r.status) && r.videoSha256 === sha)) return true;
-  // An upload cut off before its result was saved is only in the action log.
+  // An upload cut off before its result was saved, or one noted from the
+  // browser, is only in the action log.
   return [...new Set(readActions(projectDir).map((line) => line.network))]
-    .some((network) => [...attempts(projectDir, network).values()]
-      .some((a) => a.videoSha256 === sha && SENT.includes(a.state)));
+    .some((network) => earlierOn(projectDir, network, sha)
+      || [...attempts(projectDir, network).values()].some((a) => a.videoSha256 === sha && SENT.includes(a.state)));
 }
 
 /** The render must come from the script and plan as they are now. */
