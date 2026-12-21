@@ -42,11 +42,11 @@ export const DOCS = [
 // in "/" is a folder. A new .md goes on one of the two lists:
 // test/classify-changes.test.mjs fails while it is on neither.
 export const NOT_DOCS = {
-  'AGENTS.md': 'Ships in the package; init and sync copy it into every project.',
+  'AGENTS.md': 'Ships in the package; init copies it into every project.',
   'CLAUDE.md': 'Ships in the package; init and doctor read it.',
   'OWNERS.md': 'Ships in the package; init copies it.',
   'REVIEW.md': 'Says how a change is reviewed: the high risk tier.',
-  'THIRD_PARTY.md': 'The licence notices, checked against the dependencies.',
+  'THIRD_PARTY.md': 'The licence notices that ship in the package: the high risk tier.',
   '.agents/skills/': 'Ships in the package; sync copies the skills into every project.',
   '.claude/skills/': 'A skill the agents run in this repository.',
   'roles/': 'Ships in the package; sync builds each agent from its role.',
@@ -55,7 +55,7 @@ export const NOT_DOCS = {
   'evals/': 'Input of the offline evals.',
   'examples/': 'The demo channel that check, render and the tests run on.',
   'assets/demo/': 'The notice that travels with the committed demo media.',
-  'security/': 'An audit report that a test reads together with the code it names.',
+  'security/': 'A security audit report; no test or program code reads it.',
   'test/snapshots/': 'The expected output of sync.',
   'docs/comments.md': 'A page the program or a skill sends its reader to.',
   'docs/metrics.md': 'A page the program or a skill sends its reader to.',
