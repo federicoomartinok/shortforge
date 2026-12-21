@@ -1,10 +1,10 @@
 // Blocks commands that would play audio or video on the computer.
 import { ALLOW, block, runIfMain } from './lib.mjs';
-import { parse, Unreadable } from './parse.mjs';
+import { LITERAL_DOLLAR, parse, Unreadable } from './parse.mjs';
 
 const PLAYERS = 'ffplay|vlc|cvlc|mpv|mplayer|afplay|aplay|paplay|mpg123|wmplayer';
 // A player only counts in command position, so searching for its name is fine.
-const COMMAND = '(?:^|[;&|\\n({`]\\s*|\\b(?:sudo|nohup|exec|xargs|call)\\s+|\\bstart\\s+(?:""\\s+|/\\w+\\s+)*)';
+const COMMAND = '(?:^\\s*|[;&|\\n({`]\\s*|\\b(?:sudo|nohup|exec|xargs|call)\\s+|\\bstart\\s+(?:""\\s+|/\\w+\\s+)*)';
 const MEDIA = '\\.(?:mp4|mov|mkv|webm|avi|wav|mp3|m4a|flac|ogg|opus)\\b';
 
 const RULES = [
@@ -26,12 +26,18 @@ const PREFIX = /^(?:sudo|nohup|exec|call|env|time|then|do|else|if|while|!|\.|-ex
 // A line ending in " \" or " `" goes on in bash or PowerShell.
 const CONTINUED = /[ \t][`\\]\r?\n/g;
 // A quoted media path is a string (PowerShell prints it) unless "&", "." or a
-// wrapper runs it.
-const QUOTED_DATA = new RegExp(`(?<!(?:&|(?:^|[\\s;|({])\\.|\\b(?:sudo|nohup|exec|call|env|time))\\s*)(["'])[^"'\\n]*${MEDIA}\\1`, 'gi');
+// wrapper runs it, also from parentheses, or it is the end of a longer path.
+// The prefix of a Python string ("f'a.wav'") is not a path: in a call, a list or an
+// assignment, or where no "/" follows that would make it a folder's name.
+const RUN = '(?:(?:&|(?:^|[\\s;|({])\\.)\\s*(?:\\(\\s*)*|\\b(?:sudo|nohup|exec|call|env|time)(?:\\s+(?:\\(\\s*)+|\\s*))';
+const START = '(?:(?<![\\w.\\\\/~-])|(?<=(?<![\\w.\\\\/~$-])[rbuf]{1,2})(?!["\'][\\\\/])|(?<=(?:[\\w\\])]\\(|[\\[,=+])\\s*[rbuf]{1,2}))';
+const QUOTED_DATA = new RegExp(`${START}(?<!${RUN}[rbuf]{0,2})(["'])[^"'\\n]*${MEDIA}\\1`, 'gi');
 
 function program(words) {
   let i = 0;
   while (PREFIX.test(words[i] ?? '') || /^[A-Za-z_]\w*=/.test(words[i] ?? '')) i += 1;
+  // "timeout -k 1 5 name": its options and the time.
+  if (/^timeout$/.test(words[i] ?? '')) do i += 1; while (/^(?:-.*|[\d.]+[smhd]?)$/.test(words[i] ?? ''));
   const word = words[i] ?? '';
   // "$video = 'a.mp4'" assigns; it opens nothing.
   return /^\$[\w:]+\+?=/.test(word) || /^\+?=$/.test(words[i + 1] ?? '') ? '' : word;
@@ -61,6 +67,79 @@ function lines(command) {
     found.push(match[2] ?? match[3]);
   }
   return found;
+}
+
+const unquoted = (word) => word.replaceAll(LITERAL_DOLLAR, '$');
+const base = (word) => word.split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+const PLAYER = new RegExp(`^(?:${PLAYERS})$`);
+const OPENER = /^(?:start|open|xdg-open|explorer|invoke-item|ii|start-process|saps)$/;
+const EACH = /^(?:%|foreach|foreach-object)$/i;
+
+// A media file handed to an opener through a pipe: "'a.mp4' | ii", also as "$_"
+// in a ForEach-Object block.
+function pipedToOpener(segments) {
+  const outer = [];
+  let media = false;
+  let each = false;
+  let loops = false;
+  let held = false;
+  for (const { words, before, open, close, brace } of segments) {
+    if (open || brace > 0) {
+      outer.push([media, each]);
+      each ||= media && loops;
+      media = false;
+    } else if (close || brace < 0) {
+      held = media;
+      [media, each] = outer.pop() ?? [false, false];
+    } else {
+      const fed = before === '|' && media;
+      if (OPENER.test(base(program(words))) && (fed || (each && words.some((word) => /^\$(?:_|PSItem)\b/i.test(word))))) return true;
+      media = fed || words.some((word) => MEDIA_FILE.test(word)) || (held && words.some((word) => word.includes('$()')));
+      loops = EACH.test(words[0] ?? '');
+    }
+  }
+  return false;
+}
+
+// The command line a shell is given in these words, or undefined.
+const SHELL = /^(?:bash|sh|zsh|dash|ksh|su|pwsh|powershell|cmd)$/;
+const PRINTS = /^(?:echo|printf|write-output|write-host|grep|rg|git)$/;
+function given(words) {
+  const name = base(program(words));
+  if (PRINTS.test(name)) return undefined;
+  if (/^(?:eval|iex|invoke-expression)$/.test(name)) return words.slice(words.findIndex((word) => base(word) === name) + 1).join(' ');
+  const at = words.findIndex((word) => SHELL.test(base(word)));
+  if (at < 0) return undefined;
+  const shell = base(words[at]);
+  const option = shell === 'cmd' ? /^\/{1,2}[ck]$/i : /^(?:pwsh|powershell)$/.test(shell) ? /^-c(?:o(?:m(?:m(?:a(?:nd?)?)?)?)?)?$/i : /^-[a-z]*c$/i;
+  let i = words.findIndex((word, j) => j > at && option.test(word)) + 1;
+  if (!i) return undefined;
+  if (shell === 'cmd' || /^p/.test(shell)) return words.slice(i).join(' ');
+  while (/^-/.test(words[i] ?? '')) i += 1;
+  return words[i];
+}
+
+// Read word by word, as bash and as PowerShell: every command of the line, and
+// what each shell in it is given, a few levels deep.
+function plays(line, speaks, depth = 0) {
+  for (const powershell of [false, true]) {
+    let segments;
+    try {
+      ({ segments } = parse(line.replace(CONTINUED, ' ').replace(/(%|\bforeach(?:-object)?)\{/gi, '$1 {'), powershell, { marks: true }));
+    } catch (error) {
+      if (error instanceof Unreadable) continue;
+      throw error;
+    }
+    segments = segments.map((segment) => (segment.words ? { ...segment, words: segment.words.map(unquoted) } : segment));
+    if (pipedToOpener(segments)) return true;
+    for (const { words } of segments) {
+      if (!words) continue;
+      if (PLAYER.test(base(program(words)))) return true;
+      const inner = depth < 4 ? given(words) : undefined;
+      if (inner && (judged(inner, speaks) || plays(inner, speaks, depth + 1))) return true;
+    }
+  }
+  return false;
 }
 
 // Anything from the speech library counts as speaking, except a command that
@@ -110,11 +189,13 @@ function withoutNoteQuotes(command, shell) {
   return read;
 }
 
+const judged = (line, speaks) => RULES.some((re) => re.test(line)) || (speaks && SPEECH.test(line)) || opensFile(line);
+
 export function check({ event, command = '', shell }) {
   if (event !== 'pre-shell') return ALLOW;
   const text = withoutNoteQuotes(command, shell);
   const speaks = !listsVoices(command);
-  if (lines(text).some((line) => RULES.some((re) => re.test(line)) || (speaks && SPEECH.test(line)) || opensFile(line))) {
+  if (lines(text).some((line) => judged(line, speaks)) || plays(text, speaks)) {
     return block('Playing audio or video on this computer is not allowed. Inspect the file with ffprobe or a contact sheet.');
   }
   return ALLOW;

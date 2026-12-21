@@ -288,6 +288,12 @@ tried against the real API. See [connectors](connectors/README.md).
   refused.
 - Hooks are a guardrail, not a security boundary: a determined shell command can
   get around a pattern match. `shortforge check` verifies approvals and hashes.
+- In a script written into the line (`python -c`, `node -e`) the guards read only
+  what is spelled out: a path in quotes, or a variable given one in that line. A
+  path built from pieces, a function under another name and a script file are not
+  followed. Nor does the sound guard follow a media file named through a variable
+  or a built path, or commands a shell reads from a pipe. Guessing there would
+  refuse ordinary commands.
 - `access` limits the tools of a subagent. It does not limit the main agent.
 - Blind review isolation is **seen working only in Claude Code**, where the hook
   knows the calling subagent is `blind-qa` and denies reads outside
