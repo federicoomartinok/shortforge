@@ -1,0 +1,22 @@
+name: FFmpeg (Ubuntu)
+description: Installs Ubuntu's FFmpeg, keeping the downloaded packages in the GitHub cache.
+
+# FFmpeg is not bundled. A slow Ubuntu mirror used to run the install out of
+# time, so the packages are cached. scripts/verify-ci-debs.sh compares each one
+# with the signed package index before apt may use it.
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: echo "key=ffmpeg-debs-$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/ffmpeg-debs
+        key: ${{ steps.key.outputs.key }}-${{ hashFiles('scripts/install-ci-ffmpeg.sh') }}
+        # Packages of an older runner image: what still matches is reused.
+        restore-keys: ffmpeg-debs-
+    - shell: bash
+      env:
+        SHORTFORGE_DEB_CACHE: ${{ runner.temp }}/ffmpeg-debs
+      run: bash scripts/install-ci-ffmpeg.sh

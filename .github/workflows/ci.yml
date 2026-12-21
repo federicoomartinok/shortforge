@@ -3,14 +3,82 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # everything, on demand
 permissions:
   contents: read
 
+# A new push to a pull request stops the run it replaces, which frees runners:
+# the account has 20 at once. Pushes to main and manual runs are left alone.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 # Job names are required status checks in branch protection. Renaming one means
 # updating the branch rule too.
+# "changes" picks the path. The short one ("light") is for a pull request that
+# changes only the documents listed in scripts/classify-changes.mjs, and for a
+# push to main: main only takes pull requests that are up to date with it, so what
+# lands there has already run. Everything else, and every doubt, is "full".
+# The heavy jobs skip only when "changes" succeeded AND said "light". A skipped
+# required check counts as passed, so never turn that condition around, and never
+# filter the workflow by "paths:": a required check would stay pending for ever.
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.classify.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          fetch-depth: 0 # the diff against the base branch
+          persist-credentials: false
+      # A pull request is classified by the BASE branch's copy of the script, so it
+      # cannot change how it is classified. The runner's own Node is enough.
+      - id: classify
+        name: classify the changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mode=full
+          if [ "$EVENT" = push ]; then
+            mode=light
+          elif [ "$EVENT" = pull_request ]; then
+            if git cat-file -e "$BASE:scripts/classify-changes.mjs" 2>/dev/null; then
+              git show "$BASE:scripts/classify-changes.mjs" > "$RUNNER_TEMP/classify-changes.mjs"
+              said=$(node "$RUNNER_TEMP/classify-changes.mjs" --range "$BASE" "$HEAD")
+              if [ "$said" = light ]; then mode=light; fi
+            else
+              echo "The base branch has no classifier yet."
+            fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "CI path: $mode" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # A cache saved by a pull request serves that pull request alone, and a push to
+  # main skips the jobs that install FFmpeg: this one saves it where every pull
+  # request can read it.
+  ffmpeg-cache:
+    name: ffmpeg-cache
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ffmpeg
+        timeout-minutes: 5
+
   tests-parts:
     name: tests (${{ matrix.part }}/${{ strategy.job-total }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.mode != 'light') }}
     strategy:
       fail-fast: false
       matrix:
@@ -26,8 +94,7 @@ jobs:
         timeout-minutes: 2
         with:
           node-version: 22
-      # FFmpeg is not bundled.
-      - run: bash scripts/install-ci-ffmpeg.sh
+      - uses: ./.github/actions/ffmpeg
         timeout-minutes: 5
       - run: npm ci --ignore-scripts
         timeout-minutes: 2
@@ -35,21 +102,22 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npm test -- --test-reporter=tap --test-shard=${{ matrix.part }}/${{ strategy.job-total }} | tee "$RUNNER_TEMP/results.tap"
+          node scripts/ci-tests.mjs ${{ matrix.part }} ${{ strategy.job-total }} | tee "$RUNNER_TEMP/results.tap"
           grep -Eq '^# pass [1-9][0-9]*[[:space:]]*$' "$RUNNER_TEMP/results.tap"
+          grep -Eq '^# fail 0[[:space:]]*$' "$RUNNER_TEMP/results.tap"
+          grep -Eq '^# cancelled 0[[:space:]]*$' "$RUNNER_TEMP/results.tap"
       - run: npm run check
         if: matrix.part == 1
-      - name: README diagrams match their specs
-        if: matrix.part == 1
-        run: npm run diagrams -- --check
 
   # The tool is used on Windows.
   tests-windows-parts:
     name: tests-windows (${{ matrix.part }}/${{ strategy.job-total }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.mode != 'light') }}
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -86,40 +154,73 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npm test -- --test-reporter=tap --test-shard=${{ matrix.part }}/${{ strategy.job-total }} | tee "$RUNNER_TEMP/results.tap"
+          node scripts/ci-tests.mjs ${{ matrix.part }} ${{ strategy.job-total }} | tee "$RUNNER_TEMP/results.tap"
           grep -Eq '^# pass [1-9][0-9]*[[:space:]]*$' "$RUNNER_TEMP/results.tap"
+          grep -Eq '^# fail 0[[:space:]]*$' "$RUNNER_TEMP/results.tap"
+          grep -Eq '^# cancelled 0[[:space:]]*$' "$RUNNER_TEMP/results.tap"
 
   tests:
     name: tests
-    needs: tests-parts
+    needs: [changes, tests-parts]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 2
         with:
           persist-credentials: false
+      # "skipped" passes only when the classifier succeeded and said "light".
       - name: Require every part to succeed
         env:
           RESULT: ${{ needs.tests-parts.result }}
-        run: test "$RESULT" = success
+          CHANGES: ${{ needs.changes.result }}
+          MODE: ${{ needs.changes.outputs.mode }}
+        run: |
+          if [ "$RESULT" = success ]; then exit 0; fi
+          test "$RESULT" = skipped
+          test "$CHANGES" = success
+          test "$MODE" = light
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 2
+        with:
+          node-version: 22
+      # The short path: the tests that read a listed document. Nothing installed.
+      - name: document tests
+        if: needs.tests-parts.result == 'skipped'
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          set -o pipefail
+          files=$(node scripts/classify-changes.mjs --doc-tests)
+          node --test --test-reporter=tap $files | tee "$RUNNER_TEMP/results.tap"
+          grep -Eq '^# pass [1-9][0-9]*[[:space:]]*$' "$RUNNER_TEMP/results.tap"
+      # On both paths.
+      - name: README diagrams match their specs
+        run: npm run diagrams -- --check
 
   tests-windows:
     name: tests-windows
-    needs: tests-windows-parts
+    needs: [changes, tests-windows-parts]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 2
         with:
           persist-credentials: false
+      # "skipped" passes only when the classifier succeeded and said "light".
       - name: Require every part to succeed
         env:
           RESULT: ${{ needs.tests-windows-parts.result }}
-        run: test "$RESULT" = success
+          CHANGES: ${{ needs.changes.result }}
+          MODE: ${{ needs.changes.outputs.mode }}
+        run: |
+          if [ "$RESULT" = success ]; then exit 0; fi
+          test "$RESULT" = skipped
+          test "$CHANGES" = success
+          test "$MODE" = light
 
   privacy-scan:
     name: privacy-scan
@@ -142,7 +243,7 @@ jobs:
       - name: no AI co-author trailers
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event.after }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event.after || github.sha }}
         run: node scripts/check-trailers.mjs --range "$BASE" "$HEAD"
       # A squash merge can copy the PR body into main's commit. Edits made after
       # the last push are not re-checked here; the push check on main still is.
@@ -188,6 +289,9 @@ jobs:
 
   evals:
     name: evals
+    needs: changes
+    # always(), not !cancelled(): a required check that skips counts as passed.
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.mode != 'light') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -199,8 +303,7 @@ jobs:
         timeout-minutes: 2
         with:
           node-version: 22
-      # FFmpeg is not bundled.
-      - run: bash scripts/install-ci-ffmpeg.sh
+      - uses: ./.github/actions/ffmpeg
         timeout-minutes: 5
       - run: npm ci --ignore-scripts
         timeout-minutes: 2
@@ -208,6 +311,9 @@ jobs:
 
   render:
     name: render
+    needs: changes
+    # always(), not !cancelled(): a required check that skips counts as passed.
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.mode != 'light') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -219,8 +325,7 @@ jobs:
         timeout-minutes: 2
         with:
           node-version: 22
-      # FFmpeg is not bundled.
-      - run: bash scripts/install-ci-ffmpeg.sh
+      - uses: ./.github/actions/ffmpeg
         timeout-minutes: 5
       - run: npm ci --ignore-scripts
         timeout-minutes: 2
