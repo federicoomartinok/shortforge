@@ -98,7 +98,10 @@ shortforge render glass-rain --dir examples/demo-channel --audio my-voice.wav
   render it again to fix its colors;
 - **loudness**, in LUFS, the unit for how loud audio sounds (target -14, give or
   take 1, or your own `audio.lufs` in `shortforge.config.yaml`; after changing it, render
-  your videos again, as `check` measures each one against the current value);
+  your videos again, as `check` measures each one against the current value.
+  Rendering changes the file: an approved video then needs a new blind QA and
+  your approval, and do not render a published one again, as `check` rejects a
+  file that is not the one uploaded);
 - that all text is inside the **safe area**, the part of the screen that the app's
   own buttons and captions do not cover. The margins are in
   `channel/platforms/*.json`. They are estimates, so adjust them to what the apps

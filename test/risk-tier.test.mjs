@@ -115,3 +115,9 @@ test('CI: only the risk-label job may write, and it runs nothing from the PR', (
   const imports = [...readFileSync(new URL('../scripts/risk-tier.mjs', import.meta.url), 'utf8').matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
   assert.ok(imports.every((m) => m.startsWith('node:')), imports.join(', '));
 });
+
+test('high: what says how a change is reviewed and verified', () => {
+  for (const path of ['REVIEW.md', '.claude/skills/verify/SKILL.md']) assert.equal(tier(path), 'high', path);
+  // Another skill is not part of that.
+  assert.equal(tier('.claude/skills/produce-video/SKILL.md'), 'medium');
+});
