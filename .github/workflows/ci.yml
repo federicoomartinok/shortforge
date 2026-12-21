@@ -53,6 +53,22 @@ jobs:
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "CI path: $mode" | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # A cache saved by a pull request serves that pull request alone, and a push to
+  # main skips the jobs that install FFmpeg: this one saves it where every pull
+  # request can read it.
+  ffmpeg-cache:
+    name: ffmpeg-cache
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ffmpeg
+        timeout-minutes: 5
+
   tests-parts:
     name: tests (${{ matrix.part }}/${{ strategy.job-total }})
     needs: changes
@@ -72,8 +88,7 @@ jobs:
         timeout-minutes: 2
         with:
           node-version: 22
-      # FFmpeg is not bundled.
-      - run: bash scripts/install-ci-ffmpeg.sh
+      - uses: ./.github/actions/ffmpeg
         timeout-minutes: 5
       - run: npm ci --ignore-scripts
         timeout-minutes: 2
@@ -282,8 +297,7 @@ jobs:
         timeout-minutes: 2
         with:
           node-version: 22
-      # FFmpeg is not bundled.
-      - run: bash scripts/install-ci-ffmpeg.sh
+      - uses: ./.github/actions/ffmpeg
         timeout-minutes: 5
       - run: npm ci --ignore-scripts
         timeout-minutes: 2
@@ -305,8 +319,7 @@ jobs:
         timeout-minutes: 2
         with:
           node-version: 22
-      # FFmpeg is not bundled.
-      - run: bash scripts/install-ci-ffmpeg.sh
+      - uses: ./.github/actions/ffmpeg
         timeout-minutes: 5
       - run: npm ci --ignore-scripts
         timeout-minutes: 2

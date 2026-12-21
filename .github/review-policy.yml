@@ -27,6 +27,7 @@ high:
   - schemas/policy.schema.json
   - hooks/**
   - .github/workflows/**
+  - .github/actions/**
   - .github/review-policy.yml
   - scripts/risk-tier.mjs
   # They decide which checks and tests CI runs.
@@ -37,6 +38,7 @@ high:
   - scripts/check-test-changes.mjs
   # Runs with sudo in CI.
   - scripts/install-ci-ffmpeg.sh
+  - scripts/verify-ci-debs.sh
   - LICENSE
   - THIRD_PARTY.md
   - .privacy-allowlist.json
