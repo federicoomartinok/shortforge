@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +37,26 @@ test('the committed hook commands refuse to play from the root of a clone', () =
 test('doctor does not ask a clone for the files it does not carry', () => {
   const results = doctor(repo);
   for (const tool of Object.keys(FILES)) assert.equal(results.find((r) => r.name === `sync ${tool}`).level, 'ok', tool);
+});
+
+test('doctor still reports an outdated hook file of a clone', () => {
+  const clone = mkdtempSync(join(tmpdir(), 'sf-old-'));
+  // What doctor reads to tell a clone, and what sync generates from.
+  for (const path of ['roles', '.agents', 'cli/lib/sync.mjs', ...Object.values(FILES)]) {
+    cpSync(join(repo, path), join(clone, path), { recursive: true });
+  }
+  const found = (tool) => doctor(clone).find((r) => r.name === `sync ${tool}`);
+  for (const [tool, path] of Object.entries(FILES)) {
+    assert.equal(found(tool).level, 'ok', tool);
+    // An older matcher, which guarded fewer tools.
+    const current = readFileSync(join(clone, path), 'utf8');
+    const old = current.replace(/("matcher": "[^"|]*)\|[^"]*"/, '$1"');
+    assert.notEqual(old, current, tool);
+    writeFileSync(join(clone, path), old);
+    assert.equal(found(tool).level, 'fail', tool);
+    assert.equal(found(tool).detail, `out of date: ${path}`, tool);
+  }
+  rmSync(clone, { recursive: true, force: true });
 });
 
 test('the memory hooks of a clone run no script from a folder above it', () => {

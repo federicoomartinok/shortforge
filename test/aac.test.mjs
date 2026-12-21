@@ -16,8 +16,9 @@ after(() => rmSync(temp, { recursive: true, force: true }));
 
 const sine = (t) => 0.75 * Math.sin(2 * Math.PI * 220 * t);
 
-// The first hangs FFmpeg 9.1's default coder, the second its twoloop coder.
-for (const [name, silence] of [['0.3 s', 14400], ['1024 samples', 1024]]) {
+// On FFmpeg 9.1, the first hangs the default coder, the second the twoloop coder
+// and the third both.
+for (const [name, silence] of [['0.3 s', 14400], ['1024 samples', 1024], ['0.4 s', 19200]]) {
   test(`render's audio arguments finish on a tone after ${name} of silence`, () => {
     const wav = join(temp, `${silence}.wav`);
     const mp4 = join(temp, `${silence}.mp4`);

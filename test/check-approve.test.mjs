@@ -135,3 +135,29 @@ test('an upload that ended unknown is not asked to render again for its color ma
   for (const file of ['publication.json', 'actions.log']) rmSync(join(item, file), { force: true });
   rmSync(join(project, 'channel', 'policy.yaml'), { force: true });
 });
+
+test('an upload cut off before its result was saved is not asked to render again for its color marks', () => {
+  // Exactly the encoding the engine used until it marked its videos: RGBA in, nothing marked.
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=red:s=1080x1920:r=30,format=rgba', '-f', 'lavfi', '-i', 'aevalsrc=0.282*sin(2*PI*1000*t):s=48000',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-t', String(seconds), join(item, 'out', 'video.mp4')]);
+  save('out/textBoxes.json', { ...json('out/textBoxes.json'), videoSha256: sha256('out/video.mp4') });
+  for (const file of ['approval.json', 'qa-report.json', 'publication.json']) rmSync(join(item, file), { force: true });
+  const sha = sha256('out/video.mp4');
+  const key = actionKey({ id: 'venus-day', videoSha256: sha, network: 'youtube' });
+  // The log is all there is: the process died before publication.json was written.
+  const logged = (...states) => writeFileSync(join(item, 'actions.log'), states.map((state, i) => `${JSON.stringify({
+    at: `2026-01-01T10:00:0${i}.000Z`, who: 'policy:auto', action: 'publish', network: 'youtube', id: 'venus-day', key, videoSha256: sha, state,
+  })}\n`).join(''));
+  for (const states of [['planned', 'submitted'], ['planned', 'submitted', 'confirmed']]) {
+    logged(...states);
+    assert.deepEqual(check().errors, []);
+    assert.match(colorNotes().join(), /no color mark for/);
+    assert.doesNotMatch(colorNotes().join(), /render again/, states.join());
+  }
+  // Nothing was sent, or the network refused it: a new render changes nothing out there.
+  for (const states of [['planned'], ['planned', 'submitted', 'failed']]) {
+    logged(...states);
+    assert.match(colorNotes().join(), /render again/, states.join());
+  }
+  rmSync(join(item, 'actions.log'));
+});
