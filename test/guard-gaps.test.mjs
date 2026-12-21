@@ -101,3 +101,29 @@ test('a long script is read in time', () => {
   for (const filler of ['a'.repeat(100000), "x.replace('a','b');".repeat(2000), 'l.remove(1);'.repeat(1000)]) for (const hook of [media, protect]) expect('allow', [python(filler)], hook);
   assert.ok(Date.now() - start < 8000, `${Date.now() - start} ms`);
 });
+
+test('media: a Python string with a prefix is data, and a path glued to a quote is not', () => {
+  expect('allow', [
+    python("import wave; w=wave.open(f'out/{i}.wav')"), python("import wave; w=wave.open(r'out/a.wav')"), python("print(f'{n}.wav')"), python("print(r'/tmp/a.wav')"),
+    `python -c 'import wave; print(wave.open(rb"a.wav").getnframes())'`, python("for p in [f'a.wav']: print(p)"), python("p = r'\\out\\a.wav'; print(p)"),
+    python("for p in (r'a.wav'): print(p)"), "python -c \"files=[\n  f'a.wav'\n]\nprint(files)\"", python("log.time('a.wav')"),
+  ], media);
+  expect('block', [
+    'out"/a.mp4"', './"my video.mp4"', 'f"/my video.mp4"', 'r"\\my video.mp4"', '& f"my video.mp4"', '& (r"my video.mp4")', '$(f"/a.mp4")', 'cd out; b"/a.mp4"',
+    'sudo f"a.mp4"', 'sudo ("a.mp4")', '. r"a.mp4"',
+  ], media);
+});
+
+test('a list name that is set in parentheses, or made by a renamed "list", keeps the refusal', () => {
+  expect('block', [
+    python("import os\nl=[1]\nfor (l) in [os]: l.remove('work/c')"), python("import os\nl=[1]\nfor(l) in [os]: l.remove('work/c')"), python("import os; l=[1]; (l), x = os, 1; l.remove('work/c')"),
+    python("l=[1]\nwith open('x') as(l): l.remove('work/c')"), python("from importlib import import_module as list; l=list('os'); l.remove('work/c')"),
+    python("from importlib import import_module as sorted; l=sorted('os'); l.remove('work/c')"), python("from importlib import import_module; list=import_module; l=list('os'); l.remove('work/c')"),
+    python("import os, importlib; os.listdir=importlib.import_module; l=os.listdir('os'); l.remove('work/c')"), python("import fake as os; l=os.listdir('os'); l.remove('work/c')"),
+    python("from names import *; l=list('os'); l.remove('work/c')"),
+  ]);
+  expect('allow', [
+    python("l=['work']; l.remove('work'); print(len(l))"), python("l=list(('work','a')[:1]); print(1)"), python("l=list('ab'); l.remove('a'); print('work')"),
+    python("import sys, os; l=os.listdir('.'); l.remove('work'); print(sorted(l))"), python("l=set(['work']); l.remove('work')"),
+  ]);
+});

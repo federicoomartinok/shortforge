@@ -572,9 +572,18 @@ function movedBy(text) {
 // file. Only a name that can be nothing but a list counts: every place that
 // names it is read, and one that could give it another value leaves it as it was.
 const LIST = '(?:\\[[^\\[\\]]*\\]|\\{[^{}]*\\}|(?:list|set|sorted|os\\.listdir)\\([^()]*\\))';
+// "print(l)" only reads the name; "for (l) in", "as (l)" and "(l), x =" may set it.
+const ARGUMENT = /(?<!(?<![\w.])(?:for|as|in|is|if|elif|while|not|and|or|return|yield|del|else|with|assert|case|match|import))(?<=\w)\(\s*$/;
 function withoutListRemovals(text) {
-  if (/(['"])\1\1|\b(?:def|lambda|class|exec|eval|globals|locals|vars|setattr)\b|__/.test(text)) return text;
+  if (/(['"])\1\1|\b(?:def|lambda|class|exec|eval|globals|locals|vars|setattr|builtins)\b|__|\bimport\s*\*/.test(text)) return text;
   const bare = text.replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1/g, "''");
+  // "list" and the others only make a list while nothing gives them another meaning.
+  const plain = [...bare.matchAll(/(?<![\w.])(list|set|sorted|os)(?!\w)/g)].every(({ index, 1: name }) => {
+    const after = bare.slice(index + name.length);
+    if (name !== 'os') return /^\s*\(/.test(after);
+    return /^\.[\w.]+\s*\(/.test(after) || /(?:^|[;\n])[ \t]*import\s+(?:\w+\s*,\s*)*$/.test(bare.slice(0, index));
+  });
+  if (!plain) return text;
   const onlyList = (name) => {
     let made = false;
     const uses = [...bare.matchAll(new RegExp(`(?<![\\w.])${name}(?!\\w)`, 'g'))];
@@ -586,7 +595,7 @@ function withoutListRemovals(text) {
         made = true;
         return true;
       }
-      return /^\.\w+\s*\(/.test(after) || (/\(\s*$/.test(before) && /^\s*\)(?!\s*=)/.test(after)) || (/\bin\s+$/.test(before) && !/^\s*[=,[.]/.test(after));
+      return /^\.\w+\s*\(/.test(after) || (ARGUMENT.test(before) && /^\s*\)(?!\s*=)/.test(after)) || (/\bin\s+$/.test(before) && !/^\s*[=,[.]/.test(after));
     });
     return known && made;
   };

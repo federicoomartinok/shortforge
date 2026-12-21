@@ -27,7 +27,11 @@ const PREFIX = /^(?:sudo|nohup|exec|call|env|time|then|do|else|if|while|!|\.|-ex
 const CONTINUED = /[ \t][`\\]\r?\n/g;
 // A quoted media path is a string (PowerShell prints it) unless "&", "." or a
 // wrapper runs it, also from parentheses, or it is the end of a longer path.
-const QUOTED_DATA = new RegExp(`(?<![\\w.\\\\/~-])(?<!(?:&|(?:^|[\\s;|({])\\.|\\b(?:sudo|nohup|exec|call|env|time))\\s*(?:\\(\\s*)*)(["'])[^"'\\n]*${MEDIA}\\1`, 'gi');
+// The prefix of a Python string ("f'a.wav'") is not a path: in a call, a list or an
+// assignment, or where no "/" follows that would make it a folder's name.
+const RUN = '(?:(?:&|(?:^|[\\s;|({])\\.)\\s*(?:\\(\\s*)*|\\b(?:sudo|nohup|exec|call|env|time)(?:\\s+(?:\\(\\s*)+|\\s*))';
+const START = '(?:(?<![\\w.\\\\/~-])|(?<=(?<![\\w.\\\\/~$-])[rbuf]{1,2})(?!["\'][\\\\/])|(?<=(?:[\\w\\])]\\(|[\\[,=+])\\s*[rbuf]{1,2}))';
+const QUOTED_DATA = new RegExp(`${START}(?<!${RUN}[rbuf]{0,2})(["'])[^"'\\n]*${MEDIA}\\1`, 'gi');
 
 function program(words) {
   let i = 0;
