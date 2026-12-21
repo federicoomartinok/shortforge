@@ -1,0 +1,155 @@
+// CI's short path and its test parts: the classifier, the closed list of
+// documents, the parts, and the conditions in the workflow.
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
+import { changedPaths, DOC_TESTS, DOCS, modeOf } from '../scripts/classify-changes.mjs';
+import { SECONDS, split, testFiles } from '../scripts/ci-tests.mjs';
+
+const repo = fileURLToPath(new URL('..', import.meta.url));
+const read = (path) => readFileSync(join(repo, path), 'utf8').replaceAll('\r\n', '\n');
+const script = join(repo, 'scripts', 'classify-changes.mjs');
+const temps = [];
+after(() => { for (const dir of temps) rmSync(dir, { recursive: true, force: true }); });
+
+test('CI path: "light" only when every changed path is a listed document', () => {
+  assert.equal(modeOf(['README.md']), 'light');
+  assert.equal(modeOf(DOCS), 'light');
+  assert.equal(modeOf([]), 'full');
+  for (const path of [
+    'cli/index.mjs', 'AGENTS.md', 'CLAUDE.md', 'OWNERS.md', 'REVIEW.md', 'roles/reviewer.md', 'memory/lessons.md', '.agents/skills/script/SKILL.md',
+    '.claude/skills/verify/SKILL.md', 'templates/AGENTS.md', 'examples/demo-channel/channel/profile.md', 'evals/cases/x/case.json', 'docs/voice.md',
+    'docs/support.md', 'docs/render-plan.md', 'docs/connectors/youtube.md', 'docs/new.md', 'readme.md', 'sub/README.md', 'README.md.mjs',
+  ]) {
+    assert.equal(modeOf([path]), 'full', path);
+    assert.equal(modeOf(['README.md', path]), 'full', `mixed with ${path}`);
+  }
+});
+
+test('CI path: a moved or deleted file counts under its old name and its new one', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sf-classify-'));
+  temps.push(dir);
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'core.hooksPath=', ...args], { cwd: dir, encoding: 'utf8' }).trim();
+  const commit = () => {
+    git('add', '-A');
+    git('commit', '-qm', 'x');
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  mkdirSync(join(dir, 'cli'));
+  writeFileSync(join(dir, 'cli', 'a b.mjs'), 'export const a = 1;\n'.repeat(20));
+  writeFileSync(join(dir, 'README.md'), 'one\n');
+  const base = commit();
+  writeFileSync(join(dir, 'README.md'), 'two\n');
+  const documents = commit();
+  assert.deepEqual(changedPaths(base, documents, dir), ['README.md']);
+  renameSync(join(dir, 'cli', 'a b.mjs'), join(dir, 'SECURITY.md'));
+  const moved = commit();
+  assert.deepEqual(changedPaths(documents, moved, dir).sort(), ['SECURITY.md', 'cli/a b.mjs']);
+  const run = (from, to) => spawnSync(process.execPath, [script, '--range', from, to], { cwd: dir, encoding: 'utf8' });
+  assert.equal(run(base, documents).stdout.trim(), 'light');
+  assert.equal(run(documents, moved).stdout.trim(), 'full');
+  // A range git cannot read fails: it never says "light".
+  const bad = run('0'.repeat(40), moved);
+  assert.notEqual(bad.status, 0);
+  assert.equal(bad.stdout, '');
+});
+
+test('CI path: every listed document exists', () => {
+  assert.deepEqual(DOCS.filter((path) => !existsSync(join(repo, path))), []);
+  assert.equal(new Set(DOCS).size, DOCS.length);
+});
+
+// A test that only writes a listed name in a command or a list of paths, and
+// never opens the file. A test that reads one belongs in DOC_TESTS instead.
+const ONLY_NAMES = {
+  'README.md': [
+    'classify-changes', 'check-test-changes', 'editor-ex-minors', 'editor-ex-writes', 'editor-literals', 'guards', 'hook-events', 'hooks',
+    'minor-review-3', 'path-guard', 'path-guard-table-merged', 'readonly-editors', 'readonly-editors-commands', 'risk-tier',
+  ],
+  'README.es.md': ['classify-changes', 'risk-tier'],
+  'CONTRIBUTING.md': ['classify-changes', 'risk-tier'],
+  'SECURITY.md': ['classify-changes'],
+  'docs/harness.md': ['classify-changes', 'harness', 'risk-tier'],
+};
+// The list names a document by its file: tests also write it as read('docs', 'x.md').
+const nameOf = (path) => (path.startsWith('docs/') && path.split('/').at(-1) !== 'README.md' ? path.split('/').at(-1) : path);
+const mentions = (text, name) => new RegExp(`(?<![\\w.-])${name.replaceAll('.', '\\.')}(?![\\w-])`).test(text);
+
+test('CI path: a test that reads a listed document runs on the short path', () => {
+  assert.deepEqual(DOC_TESTS.filter((path) => !existsSync(join(repo, path))), []);
+  const unaccounted = [];
+  const files = readdirSync(join(repo, 'test')).filter((name) => name.endsWith('.test.mjs') && !DOC_TESTS.includes(`test/${name}`));
+  for (const file of files) {
+    const text = read(`test/${file}`);
+    for (const doc of DOCS) {
+      if (mentions(text, nameOf(doc)) && !ONLY_NAMES[doc]?.includes(file.replace('.test.mjs', ''))) unaccounted.push(`test/${file} names ${doc}`);
+    }
+  }
+  assert.deepEqual(unaccounted, [], 'move what reads the document into a DOC_TESTS file, or take the document off the list');
+  // The check sees the ways a test writes a path.
+  for (const text of ["read('docs', 'harness.md')", 'new URL("../docs/harness.md", import.meta.url)', 'see docs/harness.md.']) assert.ok(mentions(text, 'harness.md'), text);
+});
+
+test('CI path: no part of the program names a listed document', () => {
+  const found = [];
+  for (const folder of ['.agents', '.claude', 'cli', 'engine', 'examples', 'hooks', 'providers', 'roles', 'schemas', 'templates']) {
+    for (const entry of readdirSync(join(repo, folder), { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !/\.(?:md|mjs|js|json|yaml|toml)$/.test(entry.name)) continue;
+      const file = join(entry.parentPath, entry.name);
+      // Comments are for whoever reads the code.
+      const text = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+      for (const doc of DOCS.filter((path) => path.startsWith('docs/'))) {
+        if (text.includes(doc) || text.includes(`doc('${doc.slice('docs/'.length)}')`)) found.push(`${file}: ${doc}`);
+      }
+    }
+  }
+  assert.deepEqual(found, []);
+});
+
+test('CI parts: every test file is in exactly one part, on both systems', () => {
+  const files = testFiles();
+  assert.ok(files.includes('test/classify-changes.test.mjs') && files.includes('test/fixtures/blind-qa.mjs'));
+  for (const column of [0, 1]) for (const parts of [1, 2, 3, 4, 7]) {
+    const out = split(files, parts, column);
+    assert.equal(out.length, parts);
+    assert.deepEqual(out.flat().sort(), files);
+    // The longest first.
+    for (const part of out) assert.deepEqual(part.map((file) => SECONDS[file]?.[column] ?? 0).filter(Boolean), part.map((file) => SECONDS[file]?.[column] ?? 0).filter(Boolean).sort((a, b) => b - a));
+  }
+  assert.deepEqual(Object.keys(SECONDS).filter((file) => !files.includes(file)), [], 'test-seconds.json names a file that is gone');
+});
+
+test('CI parts: a failing test fails the run', () => {
+  const ci = read('scripts/ci-tests.mjs');
+  assert.match(ci, /test:fail[\s\S]{0,120}process\.exitCode = 1/);
+  const bad = spawnSync(process.execPath, [join(repo, 'scripts', 'ci-tests.mjs'), '3', '2'], { encoding: 'utf8' });
+  assert.equal(bad.status, 2);
+});
+
+test('CI: the heavy jobs skip only when the classifier succeeded and said "light"', () => {
+  const { on, jobs } = parse(read('.github/workflows/ci.yml'));
+  assert.ok('workflow_dispatch' in on && 'pull_request' in on);
+  // A filtered workflow leaves required checks pending for ever.
+  for (const trigger of Object.values(on)) assert.ok(!trigger?.paths && !trigger?.['paths-ignore']);
+  const skipped = "needs.changes.result != 'success' || needs.changes.outputs.mode != 'light'";
+  for (const name of ['tests-parts', 'tests-windows-parts']) assert.equal(jobs[name].if, `\${{ !cancelled() && (${skipped}) }}`, name);
+  for (const name of ['evals', 'render']) assert.equal(jobs[name].if, `\${{ always() && (${skipped}) }}`, name);
+  for (const name of ['privacy-scan', 'sync-check', 'changes']) assert.equal(jobs[name].if, undefined, name);
+  for (const [name, parts] of [['tests', 'tests-parts'], ['tests-windows', 'tests-windows-parts']]) {
+    const job = jobs[name];
+    assert.equal(job.if, 'always()', name);
+    assert.deepEqual(job.needs, ['changes', parts]);
+    assert.equal(job.steps[1].env.RESULT, `\${{ needs.${parts}.result }}`);
+    assert.equal(job.steps[1].run.trim(), 'if [ "$RESULT" = success ]; then exit 0; fi\ntest "$RESULT" = skipped\ntest "$CHANGES" = success\ntest "$MODE" = light');
+  }
+  // The classifier that decides is the base branch's.
+  const classify = jobs.changes.steps.find((step) => step.id === 'classify').run;
+  assert.match(classify, /git show "\$BASE:scripts\/classify-changes\.mjs"/);
+  assert.doesNotMatch(classify, /node scripts\//);
+});

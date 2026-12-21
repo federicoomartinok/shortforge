@@ -29,6 +29,10 @@ high:
   - .github/workflows/**
   - .github/review-policy.yml
   - scripts/risk-tier.mjs
+  # They decide which checks and tests CI runs.
+  - scripts/classify-changes.mjs
+  - scripts/ci-tests.mjs
+  - scripts/test-seconds.json
   - scripts/check-trailers.mjs
   - scripts/check-test-changes.mjs
   # Runs with sudo in CI.

@@ -47,6 +47,25 @@ must have a "Test changes" section in its description (the template has one);
 CI's `privacy-scan` job fails without it. It cannot tell a weakened test from a
 fixed one, so the reviewer reads every test change.
 
+### What CI runs
+
+A pull request that changes only the documents listed in
+`scripts/classify-changes.mjs` takes the short path: `privacy-scan`,
+`sync-check`, the tests that read those documents and the README diagram check.
+`evals`, `render` and the two test suites are skipped. So is the same work on a
+push to `main`, which only takes pull requests that are up to date with it.
+Anything else runs everything, and so does a manual run of the `ci` workflow or
+a failure of the job that decides (`changes`).
+
+The list is closed: a document that the program or a skill points to, or that is
+not on it, runs everything. To add one, add it to `DOCS`; a test that reads it
+must be in `DOC_TESTS`, needs only Node, and `test/classify-changes.test.mjs`
+checks both. CI runs the base branch's copy of the script.
+
+The suite runs in parts filled by `scripts/ci-tests.mjs` from the times in
+`scripts/test-seconds.json`. A new test file runs without an entry; add or
+update times when one part is much slower than the others.
+
 ### Risk tiers
 
 CI's `risk-label` job classifies each pull request by the paths it changes,
@@ -70,7 +89,7 @@ disk. The workflow file itself still comes from the PR, as GitHub runs
 
 | Tier | Paths | Merges with |
 |---|---|---|
-| high | `providers/social/`, connector, schedule, publish and reply code, `hooks/`, approval (`approve`, `check.mjs`, which holds the approval and credential checks), `providers/redact.mjs`, `cli/lib/comments.mjs`, `roles/`, `package.json`, `package-lock.json`, `.github/workflows/`, `scripts/install-ci-ffmpeg.sh`, the review policy and its classifier, `LICENSE`, `THIRD_PARTY.md`, `.privacy-allowlist.json` | the owner's OK, besides a reviewer pass and green CI |
+| high | `providers/social/`, connector, schedule, publish and reply code, `hooks/`, approval (`approve`, `check.mjs`, which holds the approval and credential checks), `providers/redact.mjs`, `cli/lib/comments.mjs`, `roles/`, `package.json`, `package-lock.json`, `.github/workflows/`, the CI classifier, test runner and its times, `scripts/install-ci-ffmpeg.sh`, the review policy and its classifier, `LICENSE`, `THIRD_PARTY.md`, `.privacy-allowlist.json` | the owner's OK, besides a reviewer pass and green CI |
 | medium | anything else, the default | a reviewer pass with no `GRAVE` findings and green CI |
 | low | `docs/`, the READMEs, `assets/diagrams/`, and new tests or eval cases only | a reviewer pass with no `GRAVE` findings and green CI |
 
