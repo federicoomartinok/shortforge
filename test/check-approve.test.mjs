@@ -161,3 +161,26 @@ test('an upload cut off before its result was saved is not asked to render again
   }
   rmSync(join(item, 'actions.log'));
 });
+
+test('an upload noted from the browser is not asked to render again for its color marks', () => {
+  // Exactly the encoding the engine used until it marked its videos: RGBA in, nothing marked.
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=red:s=1080x1920:r=30,format=rgba', '-f', 'lavfi', '-i', 'aevalsrc=0.282*sin(2*PI*1000*t):s=48000',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-t', String(seconds), join(item, 'out', 'video.mp4')]);
+  save('out/textBoxes.json', { ...json('out/textBoxes.json'), videoSha256: sha256('out/video.mp4') });
+  for (const file of ['approval.json', 'qa-report.json', 'publication.json']) rmSync(join(item, file), { force: true });
+  const sha = sha256('out/video.mp4');
+  // As "publish-log" writes them: no key, and nothing in publication.json.
+  const logged = (...states) => writeFileSync(join(item, 'actions.log'), states.map((state, i) => `${JSON.stringify({
+    at: `2026-01-01T10:00:0${i}.000Z`, who: 'assist:browser', action: 'browser-publish', network: 'youtube', id: 'venus-day', state, result: state, videoSha256: sha,
+  })}\n`).join(''));
+  for (const states of [['submitted'], ['scheduled'], ['confirmed'], ['unknown'], ['confirmed', 'failed']]) {
+    logged(...states);
+    assert.match(colorNotes().join(), /no color mark for/);
+    assert.doesNotMatch(colorNotes().join(), /render again/, states.join());
+  }
+  for (const states of [['failed'], ['submitted', 'failed']]) {
+    logged(...states);
+    assert.match(colorNotes().join(), /render again/, states.join());
+  }
+  rmSync(join(item, 'actions.log'));
+});

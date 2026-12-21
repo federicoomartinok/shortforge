@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
 import { audit } from '../cli/lib/audit.mjs';
 import { formatPacket, logAssist, publishPacket } from '../cli/lib/publish-assist.mjs';
+import { reportedBlind } from '../cli/lib/qa.mjs';
 import { TOOLS } from '../cli/lib/sync.mjs';
 
 const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
@@ -218,4 +219,15 @@ test('the packet distinguishes reported blind reviews from non-blind ones', () =
   s.qa({ blind: true });
   assert.equal(s.packet('tiktok').qa.blind, true);
   assert.match(formatPacket(s.packet('tiktok')), /reported as blind/);
+});
+
+test('a question about color-blind viewers does not say the review was not blind', () => {
+  const report = (question) => ({ blind: true, checks: [{ question, answer: 'no', evidence: 'sheet' }] });
+  for (const question of [
+    'Is the chart readable for color-blind viewers?', 'Would a colour blind viewer tell the lines apart?',
+    'Is it safe for Color-Blind people?', '¿Se distingue para personas ciegas al color?',
+  ]) assert.equal(reportedBlind(report(question)), true, question);
+  for (const question of ['Was the review blind?', '¿La revisión fue ciega?', 'Was this blind, color-blind checks included?']) {
+    assert.equal(reportedBlind(report(question)), false, question);
+  }
 });

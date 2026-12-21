@@ -50,6 +50,9 @@ high:
   - cli/lib/comments.mjs
   # What each agent may read, write and run.
   - roles/**
+  # How a change is reviewed and verified.
+  - REVIEW.md
+  - .claude/skills/verify/**
 
 # Read by people, not run: documentation and diagram sources.
 low:

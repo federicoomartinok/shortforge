@@ -89,7 +89,7 @@ disk. The workflow file itself still comes from the PR, as GitHub runs
 
 | Tier | Paths | Merges with |
 |---|---|---|
-| high | `providers/social/`, connector, schedule, publish and reply code, `hooks/`, approval (`approve`, `check.mjs`, which holds the approval and credential checks), `providers/redact.mjs`, `cli/lib/comments.mjs`, `roles/`, `package.json`, `package-lock.json`, `.github/workflows/`, `.github/actions/`, the CI classifier, test runner and its times, `scripts/verify-ci-debs.sh`, `scripts/install-ci-ffmpeg.sh`, the review policy and its classifier, `LICENSE`, `THIRD_PARTY.md`, `.privacy-allowlist.json` | the owner's OK, besides a reviewer pass and green CI |
+| high | `providers/social/`, connector, schedule, publish and reply code, `hooks/`, approval (`approve`, `check.mjs`, which holds the approval and credential checks), `providers/redact.mjs`, `cli/lib/comments.mjs`, `roles/`, `REVIEW.md`, the verify skill, `package.json`, `package-lock.json`, `.github/workflows/`, `.github/actions/`, the CI classifier, test runner and its times, `scripts/verify-ci-debs.sh`, `scripts/install-ci-ffmpeg.sh`, the review policy and its classifier, `LICENSE`, `THIRD_PARTY.md`, `.privacy-allowlist.json` | the owner's OK, besides a reviewer pass and green CI |
 | medium | anything else, the default | a reviewer pass with no `GRAVE` findings and green CI |
 | low | `docs/`, the READMEs, `assets/diagrams/`, and new tests or eval cases only | a reviewer pass with no `GRAVE` findings and green CI |
 

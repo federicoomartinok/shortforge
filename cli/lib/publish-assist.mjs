@@ -3,7 +3,7 @@
 // It contacts no network. "publish-log" only appends a line to the action logs.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
-import { logAction, readActions } from './actions.mjs';
+import { earlierOn, logAction } from './actions.mjs';
 import { checkWork } from './check.mjs';
 import { UNFINISHED } from './check-render.mjs';
 import { sha1, sha256 } from './hash.mjs';
@@ -55,22 +55,6 @@ export function hashtags(tags = []) {
     if (clean) seen.add(`#${clean}`);
   }
   return [...seen];
-}
-
-// What the logs already say about this video on this network, under any item.
-function earlierOn(projectDir, network, videoSha256) {
-  // Uploads only: a reply to a comment says nothing about where the video is.
-  const lines = readActions(projectDir).filter((line) => ['publish', 'browser-publish'].includes(line.action)
-    && line.network === network && line.videoSha256 === videoSha256);
-  let found = lines.filter((line) => ['scheduled', 'confirmed'].includes(line.state));
-  // With neither, an upload whose end is not known may still be there. A failed
-  // one is not.
-  if (!found.length && ['submitted', 'unknown'].includes(lines.at(-1)?.state)) found = [lines.at(-1)];
-  if (!found.length) return null;
-  const { state, at } = found.at(-1);
-  const since = lines.slice(lines.lastIndexOf(found.at(-1)) + 1).findLast((line) => ['failed', 'unknown'].includes(line.state))?.state;
-  const latest = (key) => found.findLast((line) => line[key])?.[key];
-  return { state, at, since: since ?? null, url: latest('url') ?? null, detail: latest('detail') ?? null };
 }
 
 /**
