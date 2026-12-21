@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-21
+
+- **The guards close three gaps.** A script written into the line can no longer
+  move or rename the whole `work/`, `memory/` or `channel/` folder; the sound
+  guard reads every shell in a line, also one inside another, and the PowerShell
+  forms that open a quoted media file; and taking an element out of a Python list
+  is no longer refused as a delete.
+
 ## 2026-12-19
 
 - **Fewer annoyances for a first user:** in Codex the agent now says what

@@ -71,7 +71,7 @@ const WRAPPER_VALUES = { sudo: /^-[ugpCrtU]$/, doas: /^-[uC]$/, nice: /^-n$/, ti
 const DOTNET = /^(?:\$[\w:]+=)?\[(?:System\.)?IO\.(?:File|Directory)\]::(?:Delete|Move|Replace|Write|Append|Create|Copy|Open)/i;
 // Cmdlets and aliases only PowerShell has: no POSIX reading for them.
 const CMDLET = /-|^(?:ri|mi|cpi|rni|sc|ac|ni|clc)$/;
-const FILE_API = /(?:write|append|unlink|remove|rename|rm|rmdir|truncate)(?:File)?(?:Sync)?\s*\(|rmtree|::(?:Delete|Move|Replace|WriteAll\w*|AppendAll\w*|Create)\s*\(/i;
+const FILE_API = /(?:write|append|unlink|remove|rename|rm|rmdir|truncate)(?:File)?(?:Sync)?\s*\(|rmtree|\bos\.replace\s*\(|\bshutil\.move\s*\(|::(?:Delete|Move|Replace|WriteAll\w*|AppendAll\w*|Create)\s*\(/i;
 const SENSITIVE = /approval\.json|policy\.yaml|actions\.lo(?:g|ck)|work[\\/][^\\/"'\s]+[\\/](?:out|qa-input)/i;
 // PowerShell parameters whose value is not a file to act on.
 const OTHER_VALUE = ['include', 'exclude', 'filter', 'erroraction', 'warningaction', 'credential', 'value', 'encoding', 'itemtype', 'inputobject', 'stream', 'delimiter', 'width'];
@@ -534,11 +534,84 @@ function shell(name, args, cwds, context) {
   else if (powershell && !file) script(rest.join(' '), cwds, context);
 }
 
+// Paths written in a script: a quoted word, alone or in a call that only makes it a path.
+const TEXT = '[rbuf]{0,2}(?:"[^"\\r\\n]+"|\'[^\'\\r\\n]+\'|\\x60[^\\x60\\r\\n]+\\x60)';
+const PATH_TEXT = `(?:[\\w.]*\\b(?:abspath|realpath|normpath|resolve|Path)\\(\\s*${TEXT}\\s*\\)|${TEXT})`;
+const MOVE_CALL = new RegExp(`(?<![\\w$])(?:([\\w$]+|__import__\\(\\s*["'](?:os|shutil)["']\\s*\\)|\\))\\s*\\??\\.\\s*)?(?<![\\w$])([\\w$]+)\\s*\\(\\s*(?:src\\s*=\\s*)?(${PATH_TEXT}|[A-Za-z_$][\\w$]*)\\s*,`, 'g');
+const PATH_MOVE = new RegExp(`\\bPath\\(\\s*(${TEXT})\\s*\\)(?:\\.\\w+\\(\\s*\\))*\\s*\\.\\s*(?:rename|replace)\\s*\\(`, 'g');
+const VARIABLE_MOVE = /(?<![\w$.])([A-Za-z_]\w*)\s*\.\s*(?:rename|replace)\s*\(/g;
+const FOLDERS = /(?:^|[\\/])(?:work|memory|channel)(?:[\\/].*)?$/i;
+
+// What a script moves or renames, as far as the line spells it out: the first
+// argument of the call, or the text a variable was given. "replace" and "move"
+// are also methods of texts and lists, so those two need their module.
+function movedBy(text) {
+  const modules = new Set(['os', 'shutil', 'fs']);
+  for (const [, alias] of text.matchAll(/\b(?:os|shutil)\s+as\s+(\w+)/g)) modules.add(alias);
+  const imported = new Set();
+  for (const [, names] of text.matchAll(/\bfrom\s+(?:os|shutil)\s+import\s+([^;\n]+)/g)) {
+    for (const [, name, alias] of names.matchAll(/(\w+)(?:\s+as\s+(\w+))?/g)) {
+      if (/^(?:renames?|replace|move)$/.test(name)) imported.add(alias ?? name);
+    }
+  }
+  const strings = (part) => [...part.matchAll(/(["'\x60])((?:(?!\1).)+)\1/g)].filter(([, quote, value]) => !(quote === '`' && value.includes('$'))).map((found) => found[2]);
+  // "p = 'work'", "for d in ['work', 'memory']", "for (const d of ['work'])".
+  const given = (name, wrapped = '') => [...text.matchAll(new RegExp(`(?<![\\w$.])${name.replaceAll('$', '\\$')}\\s*(?:=|\\bin\\b|\\bof\\b)\\s*[\\[(]?\\s*(${wrapped || PATH_TEXT}(?:\\s*,\\s*${PATH_TEXT})*)`, 'g'))].flatMap((found) => strings(found[1]));
+  const found = [];
+  for (const [, owner, name, source] of text.matchAll(MOVE_CALL)) {
+    const moves = /^(?:renames?|renameSync|moveSync)$/.test(name)
+      || (owner ? /^(?:replace|move)$/.test(name) && (modules.has(owner) || owner.startsWith('__import__')) : imported.has(name));
+    if (moves) found.push(...(/^[\w$]+$/.test(source) ? given(source) : strings(source)));
+  }
+  for (const [, source] of text.matchAll(PATH_MOVE)) found.push(...strings(source));
+  for (const [, name] of text.matchAll(VARIABLE_MOVE)) found.push(...given(name, `(?:\\w+\\.)?Path\\(\\s*${TEXT}\\s*\\)`));
+  return found.filter((path) => FOLDERS.test(path));
+}
+
+// "names.remove('work')" on a Python list takes out an element and touches no
+// file. Only a name that can be nothing but a list counts: every place that
+// names it is read, and one that could give it another value leaves it as it was.
+const LIST = '(?:\\[[^\\[\\]]*\\]|\\{[^{}]*\\}|(?:list|set|sorted|os\\.listdir)\\([^()]*\\))';
+// "print(l)" only reads the name; "for (l) in", "as (l)" and "(l), x =" may set it.
+const ARGUMENT = /(?<!(?<![\w.])(?:for|as|in|is|if|elif|while|not|and|or|return|yield|del|else|with|assert|case|match|import))(?<=\w)\(\s*$/;
+function withoutListRemovals(text) {
+  if (/(['"])\1\1|\b(?:def|lambda|class|exec|eval|globals|locals|vars|setattr|builtins)\b|__|\bimport\s*\*/.test(text)) return text;
+  const bare = text.replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1/g, "''");
+  // "list" and the others only make a list while nothing gives them another meaning.
+  const plain = [...bare.matchAll(/(?<![\w.])(list|set|sorted|os)(?!\w)/g)].every(({ index, 1: name }) => {
+    const after = bare.slice(index + name.length);
+    if (name !== 'os') return /^\s*\(/.test(after);
+    return /^\.[\w.]+\s*\(/.test(after) || /(?:^|[;\n])[ \t]*import\s+(?:\w+\s*,\s*)*$/.test(bare.slice(0, index));
+  });
+  if (!plain) return text;
+  const onlyList = (name) => {
+    let made = false;
+    const uses = [...bare.matchAll(new RegExp(`(?<![\\w.])${name}(?!\\w)`, 'g'))];
+    const known = uses.every(({ index }) => {
+      // The little that stands before the name; "^" is the start of the script.
+      const before = (index > 80 ? '.' : '') + bare.slice(Math.max(0, index - 80), index);
+      const after = bare.slice(index + name.length);
+      if (/(?:^|[;\n])[ \t]*$/.test(before) && new RegExp(`^\\s*=\\s*${LIST}[ \\t]*(?=[;\\n]|$)`).test(after)) {
+        made = true;
+        return true;
+      }
+      return /^\.\w+\s*\(/.test(after) || (ARGUMENT.test(before) && /^\s*\)(?!\s*=)/.test(after)) || (/\bin\s+$/.test(before) && !/^\s*[=,[.]/.test(after));
+    });
+    return known && made;
+  };
+  const judged = new Map();
+  return text.replace(/(?<![\w.)\]])([A-Za-z_]\w*)\.remove\s*\(/g, (call, name) => {
+    if (!judged.has(name)) judged.set(name, onlyList(name));
+    return judged.get(name) ? `${name}.(` : call;
+  });
+}
+
 // node, python and the like cannot be followed: code they are fed is refused
 // when it cannot be read, or could change files or run programs.
 function code(name, args, context) {
   for (const arg of args) {
-    if (!/\b(?:rm|rmtree|unlink|rmdir|remove)(?:Sync)?\s*\(/i.test(arg)) continue;
+    for (const path of movedBy(arg)) remove(path, context.cwds);
+    if (!/\b(?:rm|rmtree|unlink|rmdir|remove)(?:Sync)?\s*\(/i.test(/^py/.test(name) ? withoutListRemovals(arg) : arg)) continue;
     for (const [, , path] of arg.matchAll(/(["'\x60])([^"'\x60\r\n]+)\1/g)) {
       if (/(?:^|[\\/])(?:work(?:[\\/].*)?|memory|channel)[\\/]*$/i.test(path)) remove(path, context.cwds);
     }
