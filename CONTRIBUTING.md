@@ -24,6 +24,9 @@ and commit both.
 - For a risky change (a `high` path under [Risk tiers](#risk-tiers), or anything
   that can publish, delete or loosen a guard), check everything it needs: the
   limits above are no reason to skip a proof.
+- This section does not replace the
+  [verify skill](.claude/skills/verify/SKILL.md) where it applies, medium-risk
+  changes included.
 
 ## Pull requests
 
