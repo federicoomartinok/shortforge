@@ -32,6 +32,7 @@ from Feather under MIT. Full texts:
 | [`@napi-rs/canvas`](https://github.com/Brooooooklyn/canvas) | MIT | Prebuilt Skia (BSD-3-Clause). Draws the frames. |
 | [`@napi-rs/keyring`](https://github.com/Brooooooklyn/keyring-node) | MIT | Prebuilt. Saves tokens in the OS keychain. |
 | `ajv`, `ajv-formats`, `yaml` | MIT, MIT, ISC | Validation and parsing. |
+| `shorts-engine` | Apache-2.0 | Optional: loaded only by `render --engine shorts-engine`. Installed from its public GitHub repository, at the commit in `package.json`. Includes the Archivo font (OFL 1.1) and uses `@napi-rs/canvas` and `ajv`; its own notices are in its `NOTICE` and `THIRD_PARTY_NOTICES.md`. |
 
 ## Development only
 

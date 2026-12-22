@@ -41,6 +41,34 @@ you wrote.
 
 See `examples/demo-channel/work/glass-rain/render-plan.json` for a full example.
 
+## The other engine: shorts-engine
+
+`shortforge render <id> --engine shorts-engine` draws the video with
+shorts-engine, the new engine, instead of the
+built-in engine. The choice is kept as `engine` in `render-plan.json`, so the next
+`render` and `check` follow it; `--engine built-in` goes back. It makes simple
+shorts for now:
+
+| Scene | Layers | What it draws |
+|---|---|---|
+| Card | `background`, `text`, optional `label`, `caption` | `onScreen` in the middle, the `label` above it (a dash when there is none) |
+| Picture | `image`, optional `text`, `caption` | The whole image, with `onScreen` as its title |
+
+- Captions come in groups of up to three words, and every scene needs its
+  `caption` layer: this engine cannot leave them out.
+- Everything else is refused before rendering, naming the scene and the layer: the
+  space layers, `note`, a `label` over a picture or too long, and any setting of a
+  layer, such as `color`, `size`, `animate` or `plate`.
+- It needs a real voice (`--audio` or `--tts`), and `audio.lufs` from -24 to -12.
+- With `--audio`, leave about a second of silence between scenes. The engine cuts
+  the recording there and leaves 0.3 seconds in the video. It refuses one it cannot
+  cut safely, instead of guessing.
+- It needs FFprobe, which comes with FFmpeg, and is tested with FFmpeg 9.1.
+- There is no `out/textBoxes.json`: the engine itself refuses text that does not
+  fit the margins or cannot be seen. `out/engine-report.json` ties the video to the
+  engine's version, the script, the plan, the images and the margins, and `check`
+  fails if any of them changed.
+
 ## Images and credits
 
 For each scene, use engine layers or find a freely reusable image. Only use

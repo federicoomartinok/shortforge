@@ -1,4 +1,4 @@
-// The bridge to shorts-engine (https://github.com/federicoomartinok/shorts-engine).
+// The bridge to shorts-engine, the new engine (an optional npm dependency).
 // The only file that knows its field names, which are in Spanish: everything that
 // goes in or comes out of here uses ShortForge's own.
 //

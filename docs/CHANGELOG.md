@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22
+
+- **A simple short can be drawn with shorts-engine**, the new engine:
+  `shortforge render <id> --engine shorts-engine`. It makes cards, pictures, a
+  recorded voice and captions, and refuses by name what it cannot draw yet
+  ([layers](render-plan.md#the-other-engine-shorts-engine)). Without the option
+  nothing changes.
+- **Node 22 is now the minimum.**
+
 ## 2026-12-21
 
 - **The guards close three gaps.** A script written into the line can no longer
