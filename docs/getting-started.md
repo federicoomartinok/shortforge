@@ -4,7 +4,7 @@
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 20.12 or newer. To build videos you also
+You need [Node.js](https://nodejs.org) 22 or newer. To build videos you also
 need **FFmpeg 6 or newer** (a free program for video and audio) with libx264, its
 H.264 video encoder. ShortForge does not include FFmpeg:
 

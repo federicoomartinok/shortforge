@@ -24,7 +24,7 @@ You pick the idea. Nothing is published until you say OK.
 
 ## Get started
 
-You need [Node.js](https://nodejs.org) 20.12+ and [FFmpeg](docs/getting-started.md#install) 6+.
+You need [Node.js](https://nodejs.org) 22+ and [FFmpeg](docs/getting-started.md#install) 6+.
 
 ```sh
 git clone https://github.com/federicoomartinok/shortforge
