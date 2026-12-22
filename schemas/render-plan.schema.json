@@ -33,6 +33,10 @@
         60
       ]
     },
+    "engine": {
+      "const": "shorts-engine",
+      "description": "Set by render --engine shorts-engine. Without it, the built-in engine draws the video."
+    },
     "scenes": {
       "type": "array",
       "items": {
