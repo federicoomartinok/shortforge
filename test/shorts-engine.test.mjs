@@ -289,6 +289,23 @@ test('what is refused before starting leaves the previous video as it was', asyn
     assert.deepEqual(checkWork(root, { id: 'glass-rain' }).errors, before, String(message));
     assert.equal(existsSync(join(root, '.render-pending')), false, String(message));
   }
+  // An engine that is not installed, and a voice module that does not load.
+  mkdirSync(join(root, 'tts'));
+  writeFileSync(join(root, 'tts', 'torn.mjs'), 'export const = ;');
+  writeFileSync(join(root, 'tts', 'empty.mjs'), 'export const name = 1;');
+  const load = () => Promise.reject(Object.assign(new Error('x'), { code: 'ERR_MODULE_NOT_FOUND' }));
+  for (const [change, options, message] of [
+    [{ scenes: simple(plan) }, { engine: 'shorts-engine', load }, /shorts-engine is not installed/],
+    [{}, { tts: 'torn' }, /Unexpected token/],
+    [{}, { tts: 'empty' }, /tts\/empty\.mjs must export synthesize/],
+  ]) {
+    writeFileSync(join(item, 'render-plan.json'), JSON.stringify({ ...plan, voice: { provider: 'unused' }, ...change }));
+    const before = checkWork(root, { id: 'glass-rain' }).errors;
+    await assert.rejects(renderItem(root, 'glass-rain', options), (error) => message.test(error.message) && /is still the previous video/.test(error.message), String(message));
+    assert.deepEqual(checkWork(root, { id: 'glass-rain' }).errors, before, String(message));
+    assert.equal(existsSync(join(root, '.render-pending')), false, String(message));
+  }
+  writeFileSync(join(item, 'render-plan.json'), JSON.stringify({ ...plan, voice: { provider: 'unused' }, engine: 'shorts-engine', scenes: pictures }));
   // The license is there and the file is not.
   mkdirSync(join(root, 'art'));
   writeFileSync(join(root, 'art', 'leaf.png.license.json'), '{}');
