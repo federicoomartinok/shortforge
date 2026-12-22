@@ -14,6 +14,8 @@ const ICONS = JSON.parse(readFileSync(new URL('icons.json', import.meta.url), 'u
 export const LANGUAGES = ['en', 'es'];
 const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
 const MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+// The timeline's air at the sides and at the bottom.
+const MARGIN = 19;
 
 // Color tokens: thin blue lines. Amber is only for a human gate, green for a pass.
 const COLORS = { bg: '#0b111c', panel: '#121b2a', border: '#2b4566', group: '#3f628d', line: '#4f93e6', idle: '#334154', text: '#e6edf6', muted: '#95a5bb', accent: '#6aaaf5', gate: '#e0a82e', gatebg: '#2a2110', ok: '#3fb950' };
@@ -176,11 +178,12 @@ export function render(spec, language) {
   // the loop ends, so the last frame equals the first. A `you` step is a decision
   // of the person's, in the second color.
   function timeline() {
-    const { seconds: T, each, top = 72, row = 68 } = spec;
-    const [x, tx, r] = [36, 68, 17];
+    const { seconds: T, each, top = 90, row = 68 } = spec;
+    const [x, tx, r] = [MARGIN + 17, MARGIN + 49, 17];
     const reset = T - 0.6;
     const pct = (t) => `${round((t / T) * 100)}%`;
     const css = [
+      '.h{font-size:24px;text-anchor:start}',
       `.tt,.ts{text-anchor:start}.tt{font-size:21px;font-weight:600;fill:${c.muted}}.ts{font-size:16px;fill:${c.muted}}.n{font-size:16px;font-weight:700;fill:${c.muted}}`,
       `.dot{fill:${c.bg};stroke:${c.muted};stroke-width:1.5}.rail{stroke:${c.border};stroke-width:1.5}.you .dot{stroke:${c.gate}}.you .n{fill:${c.gate}}`,
       `.on{opacity:0;animation:${T}s linear infinite}.on .tt{fill:${c.text}}.on .dot{fill:${c.text};stroke:${c.text}}.on .n{fill:${c.bg}}.on .rail{stroke:${c.text}}`,
@@ -258,7 +261,7 @@ export function render(spec, language) {
     `<title>${title}</title><style>${style(c, spec.large, spec.fonts)}${extra}</style>`,
     `<defs>${symbols.join('')}</defs>`,
     `<rect width="${w}" height="${h}" rx="${spec.rx ?? 12}" fill="${c.bg}"/>`,
-    text(w / 2, 34, 'h', spec.title),
+    spec.style === 'timeline' ? text(MARGIN, 40, 'h', spec.title) : text(w / 2, 34, 'h', spec.title),
     ...groups, ...wires, ...nodes, ...notes, ...packets,
     '</svg>',
     '',
