@@ -73,10 +73,7 @@ shorts for now:
 
 Add `music` to `render-plan.json`, beside `scenes`, and render with
 `--engine shorts-engine`. The built-in engine has no music and refuses the plan.
-
-```json
-"music": { "asset": "work/seedling/assets/calm.mp3", "volume": -16 }
-```
+For example: `"music": {"asset": "work/seedling/assets/calm.mp3", "volume": -16}`.
 
 | Field | What it does | Default |
 |---|---|---|
