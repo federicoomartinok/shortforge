@@ -23,7 +23,8 @@ Words in the picture: **render** means building the video, and **blind QA** is a
 review by an agent that never saw the script. **Drawings or licensed images** are
 what the agent prepares for each scene, without asking you for any. **Safe area**
 is the part of the screen the app's buttons do not cover. In the second color are
-your turns. Before you approve, the agent writes the **posts** (titles and texts
+your turns; the first frame one (step 4) applies when you ask for several videos.
+Before you approve, the agent writes the **posts** (titles and texts
 for the networks you named), and your OK covers them too. A failed check or review
 means fixing the source and rendering again. After publishing, you can have the
 video measured from the figures you export.

@@ -31,7 +31,7 @@
   },
   {
    "title": { "en": "Checks and blind QA", "es": "Controles y QA ciego" },
-   "sub": { "en": "Facts, rights, safe area, sound", "es": "Datos, derechos, área, sonido" }
+   "sub": { "en": "Facts, rights, safe area, sound", "es": "Datos, derechos, zona segura, sonido" }
   },
   {
    "title": { "en": "You approve", "es": "Tú apruebas" },
@@ -40,7 +40,8 @@
   },
   {
    "title": { "en": "Publish", "es": "Publicar" },
-   "sub": { "en": "From your browser, after your yes", "es": "En tu navegador, con tu sí" }
+   "sub": { "en": "From your browser, after your yes", "es": "En tu navegador, con tu sí" },
+   "you": true
   }
  ]
 }
