@@ -81,7 +81,7 @@ enters when the word "leaf" is said:
 |---|---|---|
 | `asset` | The file, inside the project, with its `<asset>.license.json`. A clip is MP4, MOV, M4V, WebM or MKV | required |
 | `fit` | `whole` shows all of it, over a blurred copy where it does not reach. `fill` cuts it to cover the frame | `whole` |
-| `center` | With `fill`, the point to keep in the middle: `x` and `y`, from 0 to 1. A picture with `fill` needs this or `protect` | 0.5 |
+| `center` | Only with `fill`: the point to keep in the middle: `x` and `y`, from 0 to 1. A picture with `fill` needs this or `protect` | 0.5 |
 | `protect` | The part that must be seen: `x`, `y`, `width` and `height`, in fractions. It is placed between the texts, and refused if it leaves the margins or a text covers it | none |
 | `crop` | The part to use: `x`, `y`, `width` and `height`, in fractions. For black bars, a logo or a caption | all of it |
 | `at` | When it starts: seconds from the start of the scene, `@word` or `end-1.5`. Never in the first one; in all the others or in none | equal parts |

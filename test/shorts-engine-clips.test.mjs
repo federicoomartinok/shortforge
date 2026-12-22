@@ -3,7 +3,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,7 @@ import { sha256 } from '../cli/lib/hash.mjs';
 import { prepareQa } from '../cli/lib/qa.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { loadValidators } from '../cli/lib/schemas.mjs';
-import { describe, renderShorts, sourceHash, translate } from '../cli/lib/shorts-engine.mjs';
+import { describe, hashFiles, renderShorts, sourceHash, translate } from '../cli/lib/shorts-engine.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
 import { recording } from './fixtures/tone-voice.mjs';
 
@@ -23,11 +23,11 @@ after(() => rmSync(root, { recursive: true, force: true }));
 const film = join(root, 'film.mp4');
 const photo = join(root, 'leaf.png');
 
-// Six seconds: the left half is red; the right one is blue, and green after the
+// Three seconds: the left half is red; the right one is blue, and green after the
 // first second. One pixel tells the side and the moment it comes from.
 before(() => {
   const box = (color, when) => `drawbox=x=960:w=960:h=1080:color=${color}:t=fill:enable='${when}'`;
-  ffmpeg(['-y', '-f', 'lavfi', '-i', `color=red:s=1920x1080:r=25:d=6,${box('blue', 'lt(t,1)')},${box('0x00ff00', 'gte(t,1)')}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', film]);
+  ffmpeg(['-y', '-f', 'lavfi', '-i', `color=red:s=1920x1080:r=25:d=3,${box('blue', 'lt(t,1)')},${box('0x00ff00', 'gte(t,1)')}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', film]);
   const art = createCanvas(1080, 1920);
   const ctx = art.getContext('2d');
   ctx.fillStyle = '#ffff00';
@@ -78,7 +78,7 @@ test('every setting of a picture or a clip is translated, and the engine takes i
 });
 
 test('a clip that ends before its scene holds its last frame', async () => {
-  const short = { ...clip, start: 5.5 };
+  const short = { ...clip, start: 2.5 };
   await assert.rejects(theirs(ask([short])), { codigo: 'CLIP_CORTO' });
   await theirs(ask([{ ...short, freeze: true }]));
 });
@@ -121,7 +121,7 @@ test('the plan and the engine take the same limits', async () => {
   // The good ones together, as the engine measures the clip each time.
   await theirs(ask([
     { ...clip, speed: 0.1, start: 0, fit: 'fill', center: { x: 0, y: 1 }, crop: { x: 0, y: 0, width: 1, height: 1 } },
-    { ...clip, speed: 4 },
+    { ...clip, speed: 4, freeze: true },
   ]));
   for (const [at, fine] of [[0.5, true], ['@until', true], ['@until#1+0.2', true], ['end-1.5', true], [0, false], ['until', false], ['end+1', false], ['fin-1', false]]) {
     assert.equal(schema(plan({ ...image, at })), fine, `at ${at}`);
@@ -133,6 +133,8 @@ test('the plan and the engine take the same limits', async () => {
 test('what cannot be is refused before rendering, with the scene, the layer and the way out', () => {
   for (const [shots, message] of [
     [[{ ...image, fit: 'fill' }], 'scene s1, layer image: "fit": "fill" cuts the picture, so give "center"'],
+    [[{ ...image, center: { x: 0.4 } }], 'scene s1, layer image: "center" needs "fit": "fill"'],
+    [[{ ...clip, fit: 'whole', center: { x: 0.4 } }], 'scene s1, layer clip: "center" needs "fit": "fill"'],
     [[{ ...image, move: { type: 'in' } }], 'scene s1, layer image: "move" needs "fit": "fill"'],
     [[{ ...clip, fit: 'fill', move: { type: 'in' } }], 'scene s1, layer clip: shorts-engine has no "move" setting'],
     [[{ ...clip, at: 1 }, image], 'scene s1, layer clip: the first one starts with the scene, so it takes no "at"'],
@@ -153,7 +155,7 @@ test('an engine error names the file and the fields of the plan', async () => {
     const error = await theirs(asked).then(() => assert.fail('the engine took it'), (e) => e);
     return (error.errores ?? [error]).map((e) => describe(e, { scenes: [scene] }, asked)).join('\n');
   };
-  assert.match(await say([{ ...clip, start: 5.5 }]), /^scene s1, layer clip \(film\.mp4\): CLIP_CORTO: .*set "freeze" to true to hold the last frame/);
+  assert.match(await say([{ ...clip, start: 2.5 }]), /^scene s1, layer clip \(film\.mp4\): CLIP_CORTO: .*set "freeze" to true to hold the last frame/);
   assert.match(await say([{ ...clip, crop: { x: 0.5, y: 0, width: 0.6, height: 1 } }]), /layer clip \(film\.mp4\): RECORTE_INVALIDO: .*"crop" must be inside .* x \+ width and y \+ height up to 1, width and height above 0/);
   const region = { x: 0, y: 0, width: 1, height: 1 };
   const outside = await say([{ ...image, fit: 'fill', protect: region, move: { type: 'in' } }]);
@@ -186,6 +188,22 @@ function demo(change) {
   save('render-plan.json', change(plan));
   return { dir, item, save, plan: change(plan) };
 }
+
+test('a clip of more than 2 GiB has a hash too', () => {
+  const dir = mkdtempSync(join(root, 'big-'));
+  const big = join(dir, 'big.mp4');
+  writeFileSync(big, '');
+  truncateSync(big, 2 ** 31 + 1); // Node refuses to read a file this long in one go.
+  try {
+    const used = { scenes: [{ layers: [{ ...clip, asset: 'big.mp4' }] }] };
+    const whole = hashFiles(used, dir).get('big.mp4');
+    assert.match(whole, /^[0-9a-f]{64}$/);
+    truncateSync(big, 2 ** 31);
+    assert.notEqual(hashFiles(used, dir).get('big.mp4'), whole);
+  } finally {
+    rmSync(big);
+  }
+});
 
 test('the built-in engine refuses clips and the settings it would leave out', async () => {
   PROVIDERS.unused = { synthesize: () => assert.fail('the voice was made for a video that cannot be') };

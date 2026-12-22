@@ -105,6 +105,7 @@ function readScene(scene, layers, problem) {
   if (shots.length && shot.label) problem('label', 'shorts-engine has no place for it over a picture or a clip');
   for (const { type, fit, center, protect, move } of shots) {
     if (type === 'image' && fit === 'fill' && !center && !protect) problem(type, '"fit": "fill" cuts the picture, so give "center", the point to keep in the middle, or "protect", the part that must be seen');
+    if (center && fit !== 'fill') problem(type, '"center" needs "fit": "fill": the whole of it is always in the middle');
     if (type === 'image' && move && fit !== 'fill') problem(type, '"move" needs "fit": "fill"');
   }
   if (shots.length && 'at' in shots[0]) problem(shots[0].type, 'the first one starts with the scene, so it takes no "at"');
