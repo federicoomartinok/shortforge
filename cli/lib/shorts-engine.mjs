@@ -8,7 +8,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { INSTALLATION } from './docs.mjs';
 import { binary, fingerprint, inside } from './engine.mjs';
-import { sha256 } from './hash.mjs';
+import { sha256, sha256File } from './hash.mjs';
 
 export const SHORTS_ENGINE = 'shorts-engine';
 /** The name on the command line of ShortForge's own engine, which no plan writes. */
@@ -129,9 +129,34 @@ function failure(error, id, script, music) {
  */
 export function sourceHash(plan, script, projectDir) {
   const base = fingerprint(plan, script, projectDir);
-  if (!plan.music) return base;
-  const file = resolve(projectDir, plan.music.asset); // "check" reports one outside the project
-  return sha256(`${base}\n${statSync(file, { throwIfNoEntry: false })?.isFile() ? sha256(readFileSync(file)) : 'missing'}`);
+  return plan.music ? sha256(`${base}\n${hashOf(projectDir, plan.music.asset)}`) : base;
+}
+
+function hashOf(projectDir, asset) {
+  const file = resolve(projectDir, asset); // "check" reports one outside the project
+  return statSync(file, { throwIfNoEntry: false })?.isFile() ? sha256File(file) : 'missing';
+}
+
+/** Every file a plan uses, with its hash now. */
+export function hashFiles({ scenes, music }, projectDir) {
+  const assets = scenes.flatMap((s) => s.layers.filter((l) => l.asset).map((l) => l.asset));
+  return new Map([...assets, ...(music ? [music.asset] : [])].map((asset) => [asset, hashOf(projectDir, asset)]));
+}
+
+/** A file of the project that is there, with its license beside it. */
+export function licensed(projectDir, asset) {
+  const file = inside(projectDir, asset);
+  if (!existsSync(`${file}.license.json`)) throw new Error(`no license file for ${asset} (expected ${asset}.license.json)`);
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) throw new Error(`no such file: ${asset}`);
+  return file;
+}
+
+/** The files of a translation, by the engine's names. */
+export function locate({ images, music }, projectDir) {
+  return {
+    pictures: Object.fromEntries(Object.entries(images).map(([name, asset]) => [name, licensed(projectDir, asset)])),
+    track: music ? licensed(projectDir, music) : null,
+  };
 }
 
 /** What "sourceHash" covers, for a message about a video that is out of date. */
@@ -159,18 +184,13 @@ function tools() {
  * (a file per scene). Returns the mp4, the engine's version and, in frames, where
  * each scene and caption ended up.
  */
-export async function renderShorts(engine, { request, images, music }, { id, script, projectDir, workDir, recording, takes, warn = console.warn }) {
-  const licensed = (asset) => {
-    const file = inside(projectDir, asset);
-    if (!existsSync(`${file}.license.json`)) throw new Error(`no license file for ${asset} (expected ${asset}.license.json)`);
-    return file;
-  };
-  const files = Object.fromEntries(Object.entries(images).map(([name, asset]) => [name, licensed(asset)]));
-  const track = music ? licensed(music) : null;
+export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, warn = console.warn }) {
+  const { request, music } = asked;
+  const { pictures, track } = locate(asked, projectDir);
   try {
     const { version, salidas: [output] } = await engine.renderizar(request, {
       trabajo: workDir,
-      imagenes: files,
+      imagenes: pictures,
       ...(track ? { musica: track } : {}),
       ...(recording ? { grabacion: recording } : { voces: Object.fromEntries(takes.map((file, i) => [takeOf(i), file])) }),
       ...tools(),

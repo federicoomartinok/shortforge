@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { chequear } from 'shorts-engine';
 import { checkWork } from '../cli/lib/check.mjs';
 import { UNFINISHED } from '../cli/lib/check-render.mjs';
-import { binary, fingerprint, writeWav } from '../cli/lib/engine.mjs';
+import { binary, ffmpeg, fingerprint, writeWav } from '../cli/lib/engine.mjs';
 import { sha256 } from '../cli/lib/hash.mjs';
 import { prepareQa } from '../cli/lib/qa.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
@@ -193,6 +193,7 @@ test('the sheet has the first frame and one per caption, and the cover has no ca
   assert.equal(coverFrame(scenes), 55);
 });
 
+const save = (file, data) => writeFileSync(file, JSON.stringify(data));
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
 function demo() {
   const root = temp();
@@ -260,20 +261,89 @@ test('another music file, or another setting, makes the report out of date', () 
   assert.match(found(), /path leaves the project/);
 });
 
+// Layers both engines draw.
+const simple = (plan) => plan.scenes.map((s) => ({ ...s, layers: [{ type: 'background' }, { type: 'text' }, { type: 'caption' }] }));
+
+test('what is refused before starting leaves the previous video as it was', async () => {
+  const root = demo();
+  const item = join(root, 'work', 'glass-rain');
+  const plan = JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8'));
+  mkdirSync(join(item, 'out'));
+  writeFileSync(join(item, 'out', 'video.mp4'), 'the approved video');
+  PROVIDERS.unused = { synthesize: () => assert.fail('the voice was made for a video that cannot be') };
+  const picture = [{ type: 'image', asset: 'art/leaf.png' }, { type: 'text' }, { type: 'caption' }];
+  const pictures = plan.scenes.map((s) => ({ ...s, layers: picture }));
+  for (const [change, options, message] of [
+    [{ engine: 'shorts-engine', scenes: simple(plan), music: { asset: 'music/calm.wav' } }, { engine: 'built-in' }, /the built-in engine has none/],
+    [{}, { engine: 'shorts-engine' }, /shorts-engine does not draw this layer/],
+    [{ scenes: simple(plan), voice: { provider: 'silent' } }, { engine: 'shorts-engine' }, /needs a real voice/],
+    [{ scenes: simple(plan), music: { asset: 'music/calm.wav' } }, { engine: 'shorts-engine' }, /no license file for music\/calm\.wav/],
+    [{ scenes: pictures }, { engine: 'shorts-engine' }, /no license file for art\/leaf\.png/],
+    [{ engine: 'shorts-engine', scenes: pictures }, { engine: 'built-in' }, /no license file for art\/leaf\.png/],
+  ]) {
+    writeFileSync(join(item, 'render-plan.json'), JSON.stringify({ ...plan, voice: { provider: 'unused' }, ...change }));
+    const before = checkWork(root, { id: 'glass-rain' }).errors;
+    await assert.rejects(renderItem(root, 'glass-rain', options), (error) => message.test(error.message) && /is still the previous video/.test(error.message), String(message));
+    assert.deepEqual(checkWork(root, { id: 'glass-rain' }).errors, before, String(message));
+    assert.equal(existsSync(join(root, '.render-pending')), false, String(message));
+  }
+  // The license is there and the file is not.
+  mkdirSync(join(root, 'art'));
+  writeFileSync(join(root, 'art', 'leaf.png.license.json'), '{}');
+  await assert.rejects(renderItem(root, 'glass-rain', { engine: 'built-in' }), /no such file: art\/leaf\.png/);
+  assert.equal(existsSync(join(root, '.render-pending')), false);
+});
+
+test('a file that changes while the video is being made fails the render', async () => {
+  const root = demo();
+  const item = join(root, 'work', 'glass-rain');
+  const plan = JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8'));
+  const files = { 'music/calm.wav': 'one song', 'art/leaf.png': 'one picture' };
+  for (const [asset, bytes] of Object.entries(files)) {
+    mkdirSync(join(root, asset, '..'), { recursive: true });
+    writeFileSync(join(root, asset), bytes);
+    writeFileSync(join(root, `${asset}.license.json`), '{}');
+  }
+  save(join(item, 'render-plan.json'), {
+    ...plan, music: { asset: 'music/calm.wav' }, scenes: plan.scenes.map((s) => ({ ...s, layers: [{ type: 'image', asset: 'art/leaf.png' }, { type: 'caption' }] })),
+  });
+  PROVIDERS.tone = { synthesize: () => ({ samples: new Float32Array(2400), sampleRate: 24000 }) };
+  const film = join(root, 'film.mp4');
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=red:s=1080x1920:r=30:d=0.2', '-pix_fmt', 'yuv420p', film]);
+  // An engine that is done with the files when "touch" changes one.
+  const load = (touch) => async () => ({
+    async renderizar({ escenas }, { trabajo }) {
+      mkdirSync(trabajo, { recursive: true });
+      cpSync(film, join(trabajo, 'salida.mp4'));
+      save(join(trabajo, 'linea.json'), { escenas: escenas.map(() => ({ inicio: 0, fin: 6, subtitulos: [] })) });
+      touch();
+      return { version: '9.9.9', salidas: [{ mp4: join(trabajo, 'salida.mp4') }] };
+    },
+  });
+  const make = (touch) => renderItem(root, 'glass-rain', { engine: 'shorts-engine', tts: 'tone', load: load(touch) });
+  await make(() => {});
+  const report = readFileSync(join(item, 'out', 'engine-report.json'), 'utf8');
+  for (const [asset, bytes] of Object.entries(files)) {
+    await assert.rejects(make(() => writeFileSync(join(root, asset), 'another')), new RegExp(`${asset} changed while the video was being made: render again`));
+    assert.equal(readFileSync(join(item, 'out', 'engine-report.json'), 'utf8'), report);
+    writeFileSync(join(root, asset), bytes);
+  }
+});
+
 test('a failed render that only changes the engine leaves the old video refused, both ways', async () => {
   PROVIDERS.broken = { synthesize: () => { throw new Error('no voice today'); } };
-  for (const [from, to, why] of [[undefined, 'shorts-engine', /does not draw this layer/], ['shorts-engine', 'built-in', /no voice today/]]) {
+  for (const [from, to] of [[undefined, 'shorts-engine'], ['shorts-engine', 'built-in']]) {
     const root = demo();
     const item = join(root, 'work', 'glass-rain');
     const plan = JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8'));
-    writeFileSync(join(item, 'render-plan.json'), JSON.stringify({ ...plan, ...(from ? { engine: from } : {}), voice: { provider: 'broken' } }));
+    writeFileSync(join(item, 'render-plan.json'), JSON.stringify({ ...plan, ...(from ? { engine: from } : {}), voice: { provider: 'broken' }, scenes: simple(plan) }));
     mkdirSync(join(item, 'out'), { recursive: true });
     writeFileSync(join(item, 'out', 'video.mp4'), 'the previous video');
     const refused = () => checkWork(root, { id: 'glass-rain' }).errors.some((e) => e.includes(UNFINISHED));
     // The engine it already has is no change, so that failure leaves no word.
     await assert.rejects(renderItem(root, 'glass-rain', { engine: from ?? 'built-in' }), /is still the previous video/);
     assert.equal(refused(), false, `${from} again`);
-    await assert.rejects(renderItem(root, 'glass-rain', { engine: to }), why);
+    await assert.rejects(renderItem(root, 'glass-rain', { engine: to }), /no voice today/);
     assert.equal(refused(), true, `to ${to}`);
   }
 });

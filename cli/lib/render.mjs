@@ -8,7 +8,7 @@ import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
 import { listen, sceneFrames, scenePauses } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
-import { BUILT_IN, loadShortsEngine, renderShorts, SHORTS_ENGINE, sourceHash, translate } from './shorts-engine.mjs';
+import { BUILT_IN, hashFiles, licensed, loadShortsEngine, locate, renderShorts, SHORTS_ENGINE, sourceHash, translate } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
 import { cutStills } from './stills.mjs';
@@ -176,6 +176,13 @@ export async function renderItem(projectDir, id, options = {}) {
   // Said before anything is written, so an approved video stays approved.
   const typo = mistyped(projectDir, workDir, options);
   if (typo) throw new Error(previous ? typo + still : typo);
+  let job;
+  try {
+    job = prepare(projectDir, id, workDir, options);
+  } catch (error) {
+    if (previous) error.message += still;
+    throw error;
+  }
   const another = asksForAnother(workDir, options);
   const pending = unfinished(projectDir, id);
   // Written before anything else, so a render that is cut short counts too.
@@ -185,7 +192,7 @@ export async function renderItem(projectDir, id, options = {}) {
   };
   if (another) leaveWord();
   try {
-    const built = await build(projectDir, id, workDir, options);
+    const built = await build(projectDir, id, workDir, options, job);
     rmSync(pending, { force: true });
     return built;
   } catch (error) {
@@ -243,9 +250,10 @@ function keepRecording(file, audioDir) {
 }
 
 /** What build() does with shorts-engine, which times the scenes itself. */
-async function buildShorts({ projectDir, id, stage, audioDir, script, layers, fps, lufs, safeArea, provider, voice, audio, music }) {
-  const asked = translate({ id, script, layers, fps, safeArea, lufs, voice: voice.provider, music });
-  const engine = await loadShortsEngine();
+async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, fps, safeArea, provider, voice, audio, music, load }) {
+  const files = { scenes: layers.map((l) => ({ layers: l })), music };
+  const before = hashFiles(files, projectDir);
+  const engine = await loadShortsEngine(load);
   const recording = audio ? keepRecording(resolve(audio), audioDir) : null;
   const takes = [];
   if (!recording) {
@@ -281,10 +289,18 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, layers, fp
     videoSha256: sha256(readFileSync(mp4)),
     safeArea,
   }, null, 2)}\n`);
+  // Last, so the hash in the report is of the files the video was made from.
+  for (const [asset, hash] of hashFiles(files, projectDir)) {
+    if (hash !== before.get(asset)) throw new Error(`${asset} changed while the video was being made: render again`);
+  }
   return { mp4, sheet, cover, report };
 }
 
-async function build(projectDir, id, workDir, { tts, voice, audio, engine }) {
+/**
+ * What a render needs, read and checked. It writes nothing, so whatever is
+ * refused here leaves the previous video, and its approval, as they were.
+ */
+function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
   const validators = loadValidators();
   const read = (name, required) => {
     const file = join(workDir, `${name}.json`);
@@ -309,10 +325,27 @@ async function build(projectDir, id, workDir, { tts, voice, audio, engine }) {
   const fps = previous?.fps ?? 30;
   const providerName = audio ? 'file' : tts ?? previous?.voice.provider ?? 'silent';
   if (providerName === 'file' && !audio) throw new Error('this video uses your own recording: pass --audio <file> again');
-  const provider = audio ? null : await loadProvider(providerName, projectDir);
   const voiceName = audio ? basename(audio) : voice ?? (previous?.voice.provider === providerName ? previous.voice.name : undefined);
   const voicePlan = { provider: providerName, ...(voiceName ? { name: voiceName } : {}) };
   const layersOf = (scene) => previous?.scenes.find((s) => s.scene === scene.id)?.layers ?? DEFAULT_LAYERS;
+  const { safeArea } = selectProfile(projectDir, idea);
+  let asked = null;
+  if (shorts) {
+    asked = translate({ id, script, layers: script.scenes.map(layersOf), fps, safeArea, lufs, voice: providerName, music: previous?.music });
+    locate(asked, projectDir);
+  } else {
+    // The built-in engine draws the first picture of each scene.
+    for (const scene of script.scenes) {
+      const picture = layersOf(scene).find((l) => l.type === 'image');
+      if (picture) licensed(projectDir, picture.asset);
+    }
+  }
+  return { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, safeArea, asked };
+}
+
+async function build(projectDir, id, workDir, { audio, load }, job) {
+  const { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, safeArea, asked } = job;
+  const provider = audio ? null : await loadProvider(providerName, projectDir);
 
   // Everything is built aside and swapped in at the end, so a render that fails
   // leaves the previous video, its files and its QA folder as they were.
@@ -329,10 +362,9 @@ async function build(projectDir, id, workDir, { tts, voice, audio, engine }) {
     return Object.fromEntries(Object.entries(built).map(([key, file]) => [key, join(workDir, 'out', basename(file))]));
   };
   try {
-    const { safeArea } = selectProfile(projectDir, idea);
     if (shorts) {
       return finish(await buildShorts({
-        projectDir, id, stage, audioDir, script, layers: script.scenes.map(layersOf), fps, lufs, safeArea, provider, voice: voicePlan, audio, music: previous?.music,
+        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, load,
       }));
     }
     const scenes = [];
