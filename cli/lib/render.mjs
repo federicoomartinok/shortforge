@@ -253,7 +253,7 @@ function keepRecording(file, audioDir) {
 }
 
 /** What build() does with shorts-engine, which times the scenes itself. */
-async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, pauses, fps, safeArea, provider, voice, audio, music, engine }) {
+async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, pauses, fps, safeArea, provider, voice, audio, music, captions, engine }) {
   const files = { scenes: layers.map((l) => ({ layers: l })), music };
   const before = hashFiles(files, projectDir);
   const recording = audio ? keepRecording(resolve(audio), audioDir) : null;
@@ -274,6 +274,7 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
     id, width: 1080, height: 1920, fps, engine: SHORTS_ENGINE, voice,
     ...(recording ? { recordingSha256: recording.sha256 } : {}),
     ...(music ? { music } : {}),
+    ...(captions ? { captions } : {}),
     scenes: script.scenes.map((scene, i) => ({
       scene: scene.id,
       seconds: Math.round(((made.scenes[i].end - made.scenes[i].start) / fps) * 10000) / 10000,
@@ -335,7 +336,7 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
   const { safeArea } = selectProfile(projectDir, idea);
   let asked = null;
   if (shorts) {
-    asked = translate({ id, script, layers: script.scenes.map(layersOf), fps, safeArea, lufs, voice: providerName, music: previous?.music, pauses });
+    asked = translate({ id, script, layers: script.scenes.map(layersOf), fps, safeArea, lufs, voice: providerName, music: previous?.music, captions: previous?.captions, pauses });
     locate(asked, projectDir);
   } else {
     // The built-in engine draws the first picture of each scene.
@@ -367,7 +368,7 @@ async function build(projectDir, id, workDir, { audio }, job) {
   try {
     if (shorts) {
       return finish(await buildShorts({
-        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), pauses, fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, engine,
+        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), pauses, fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, captions: previous?.captions, engine,
       }));
     }
     const scenes = [];

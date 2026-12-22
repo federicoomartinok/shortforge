@@ -56,7 +56,7 @@ shorts for now:
 | Shots | One or more `image` and `clip`, optional `text` and `note`, `caption` | Each picture or clip in turn, with `onScreen` as the title of the scene and `note` as a credit |
 | Number | One or more `image` and `clip`, `number`, `label`, optional `text` and `note`, `caption` | The number over the pictures, with the `label` above and `onScreen` below it |
 
-- Captions come in groups of up to three words, and every scene needs its
+- Captions come in groups of up to three words, unless the plan [says otherwise](#title-and-captions), and every scene needs its
   `caption` layer: this engine cannot leave them out.
 - Everything else is refused before rendering, naming the scene and the layer: the
   space layers, a `note` on a card, a `label` over a picture with no number or too
@@ -100,6 +100,19 @@ settings (only `asset`, for an image), and refuses the plan. With your own recor
 under the same name makes the video out of date, as another image does. If the license
 asks for credit, give it in the description, and on screen with a `note` if the terms
 ask for it.
+
+### Title and captions
+
+`"highlight"` in a `text` layer draws some words of `onScreen` in the highlight color:
+`{"type": "text", "highlight": "asleep"}`. They must be there, whole and in that order.
+It is for a title, so not with a number.
+
+`words` (1 to 20, three without it) and `lines` (1 to 4, two without it) are the most a
+caption takes. Put them in `captions`, beside `scenes`, for the whole video, as in
+`"captions": {"words": 4, "lines": 1}`, or in the `caption` layer of a scene, which wins:
+`{"type": "caption", "words": 2}`.
+
+The built-in engine has none of these settings and refuses the plan.
 
 ### Number, credit and pauses
 

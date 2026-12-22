@@ -90,6 +90,42 @@ test('each scene is followed by its pause, also the last one', async () => {
   for (const [pauseAfter, fine] of [[0, true], [60, true], [-0.1, false], [60.1, false]]) assert.equal(schema(plan([image, caption], { pauseAfter })), fine, `pauseAfter ${pauseAfter}`);
 });
 
+test('some words of a title are highlighted, over a picture and on a card', async () => {
+  const lit = (highlight) => ({ ...text, highlight });
+  const over = ask([image, lit('The  shade'), note, caption]);
+  assert.deepEqual(over.request.escenas[0].parametros, { imagen: 'image-1', modo: 'entera', titulo: 'in the shade', destacado: 'The  shade', fuente: 'Illustration' });
+  await theirs(over);
+  const card = ask([lit('shade'), caption]);
+  assert.deepEqual(card.request.escenas[0].parametros, { rotulo: '—', texto: 'in the shade', destacado: 'shade' });
+  await theirs(card);
+  // What is refused here is what the engine refuses.
+  for (const wrong of ['shad', 'the in', 'light', ' ']) {
+    assert.throws(() => ask([image, lit(wrong), caption]), /scene s1, layer text: "highlight" must be words of the "onScreen" text/, wrong);
+    const asked = ask([image, text, caption]);
+    asked.request.escenas[0].parametros.destacado = wrong;
+    await assert.rejects(theirs(asked), undefined, `engine: ${wrong}`);
+  }
+});
+
+test('the captions take their words and lines from the scene, then from the video', async () => {
+  const captions = (layer, general) => shown([image, text, layer], { captions: general }).subtitulos;
+  assert.deepEqual(captions(caption), { palabras: 3 });
+  assert.deepEqual(captions(caption, { words: 4, lines: 1 }), { palabras: 4, renglones: 1 });
+  assert.deepEqual(captions({ ...caption, words: 2 }, { words: 4, lines: 1 }), { palabras: 2, renglones: 1 });
+  assert.deepEqual(captions({ ...caption, lines: 2 }), { palabras: 3, renglones: 2 });
+  const schema = loadValidators()['render-plan'];
+  for (const [settings, fine] of [[{ words: 1 }, true], [{ words: 20 }, true], [{ words: 0 }, false], [{ words: 21 }, false], [{ lines: 1 }, true], [{ lines: 4 }, true], [{ lines: 0 }, false], [{ lines: 5 }, false]]) {
+    const named = JSON.stringify(settings);
+    assert.equal(schema(plan([image, { ...caption, ...settings }])), fine, `scene: ${named}`);
+    assert.equal(schema({ ...plan([image, caption]), captions: settings }), fine, `video: ${named}`);
+    const asked = ask([image, { ...caption, ...settings }]);
+    if (fine) await theirs(asked);
+    else await assert.rejects(theirs(asked), undefined, `engine: ${named}`);
+  }
+  const [line] = await theirs(ask([image, { ...caption, words: 2, lines: 1 }]));
+  assert.ok(line.escenas[0].subtitulos.every((c) => c.texto.split(' ').length <= 2));
+});
+
 test('what cannot be is refused, with the scene, the layer and the way out', () => {
   const bare = { ...scene, number: undefined, label: undefined };
   for (const [layers, message, one = scene] of [
@@ -100,6 +136,7 @@ test('what cannot be is refused, with the scene, the layer and the way out', () 
     [[image, number, number, label, caption], 'scene s1, layer number: shorts-engine draws only one per scene'],
     [[image, { ...number, size: 90 }, label, caption], 'scene s1, layer number: shorts-engine has no "size" setting'],
     [[image, { ...note, delay: 1 }, caption], 'scene s1, layer note: shorts-engine has no "delay" setting'],
+    [[image, number, label, { ...text, highlight: 'shade' }, caption], 'scene s1, layer text: "highlight" is for a title'],
     [[image, label, caption], 'scene s1, layer label: shorts-engine has no place for it over a picture'],
   ]) {
     assert.throws(() => ask(layers, { scenes: [one] }), (error) => error.message.includes(message) && error.message.includes('--engine built-in'), message);
@@ -162,6 +199,11 @@ test('the built-in engine refuses the number and the pause it would leave out', 
   const first = (change) => (p) => ({ ...p, scenes: p.scenes.map((s, i) => (i ? s : { ...s, ...change(s) })) });
   await assert.rejects(renderItem(demo(undefined, first(() => ({ pauseAfter: 1 }))), 'glass-rain'), /scene s1: the built-in engine has no "pauseAfter" setting: render with --engine shorts-engine, or take "pauseAfter" out/);
   await assert.rejects(renderItem(demo(undefined, first((s) => ({ layers: [...s.layers, number] }))), 'glass-rain'), /scene s1, layer number: the built-in engine does not draw this layer/);
+  await assert.rejects(renderItem(demo(undefined, (p) => ({ ...p, captions: { words: 2 } })), 'glass-rain'), /render-plan\.json has "captions", and the built-in engine has no such setting: render with --engine shorts-engine, or take "captions" out/);
+  for (const [type, setting] of [['text', { highlight: 'rain' }], ['caption', { words: 2 }], ['caption', { lines: 1 }]]) {
+    const [name] = Object.keys(setting);
+    await assert.rejects(renderItem(demo(undefined, first(() => ({ layers: [{ type, ...setting }] }))), 'glass-rain'), (e) => e.message.includes(`scene s1, layer ${type}: the built-in engine has no "${name}" setting`), name);
+  }
 });
 
 test('a number over a picture, with the words and the pause of the project', async () => {
@@ -186,11 +228,14 @@ test('a number over a picture, with the words and the pause of the project', asy
   save('state.json', { id: 'leaf', step: 'scripted', owner: null, blocked: null, updatedAt: '2026-01-15T12:00:00Z', evidence: { step: 'scripted', kind: 'check', ref: 'none' } });
   save('research.json', { id: 'leaf', facts: [{ id: 'f1', claim: 'c', status: 'unverified' }] });
   save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ ...scene, facts: ['f1'], hedged: true }] });
-  const layers = [{ type: 'image', asset: 'work/leaf/assets/leaf.png' }, { ...number, at: '@nine' }, label, text, note, caption];
-  save('render-plan.json', { ...plan(layers, { pauseAfter: 1 }), engine: 'shorts-engine', voice: { provider: 'silent' } });
+  const layers = [{ type: 'image', asset: 'work/leaf/assets/leaf.png' }, { ...number, at: '@nine' }, label, text, note, { ...caption, lines: 1 }];
+  const captions = { words: 2 };
+  save('render-plan.json', { ...plan(layers, { pauseAfter: 1 }), captions, engine: 'shorts-engine', voice: { provider: 'silent' } });
 
   await renderItem(project, 'leaf', { tts: 'tones' });
-  const [made] = JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8')).scenes;
+  const kept = JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8'));
+  assert.deepEqual(kept.captions, captions);
+  const [made] = kept.scenes;
   assert.deepEqual([made.layers, made.pauseAfter], [layers, 1]);
   // Five words, the last one ending at 2.2 seconds, and the pause.
   assert.ok(Math.abs(made.seconds - 3.2) < 0.05, `${made.seconds} s`);

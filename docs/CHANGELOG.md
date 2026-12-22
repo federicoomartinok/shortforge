@@ -17,6 +17,9 @@
   a picture or a clip, the scene's `note` as a credit, `pauseAfter` for the silence
   after each scene, and the times of the words when your voice module gives them
   ([number, credit and pauses](render-plan.md#number-credit-and-pauses)).
+- **Title and captions with shorts-engine:** `highlight` for some words of a title, and
+  how many `words` and `lines` a caption takes, for the video or for one scene
+  ([title and captions](render-plan.md#title-and-captions)).
 - **Node 22 is now the minimum.**
 
 ## 2026-12-21
