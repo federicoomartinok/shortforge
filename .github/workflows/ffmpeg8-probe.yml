@@ -1,0 +1,30 @@
+# Temporary, never merged: which FFmpeg settings give no frame past the end of a clip.
+name: ffmpeg8-probe
+on:
+  push:
+    branches: [federicoomartinok/ffmpeg8-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ffmpeg
+        timeout-minutes: 5
+      - shell: bash
+        run: |
+          ffmpeg -version | head -1
+          ffmpeg -v error -y -f lavfi -i "color=red:s=192x108:r=25:d=3" -pix_fmt yuv420p c.mp4
+          count() { echo $(( $(ffmpeg -v error -ss "$1" -i c.mp4 -map 0:v:0 -vf "$2" -frames:v 5 -f rawvideo - | wc -c) / 82944 )); }
+          for run in 1 2 3; do
+            for speed in 0.5 1 1.4 1.5 2 3 4; do
+              now="setpts=PTS/$speed,fps=24:start_time=0,format=rgba,tpad=stop_mode=clone:stop=-1"
+              pad="tpad=stop_mode=clone:stop=-1,setpts=PTS/$speed,fps=24:start_time=0,format=rgba"
+              echo "run $run, speed $speed, from 2.94 of 3 s: $(count 2.94 "$now") of 5 frames as the engine asks, $(count 2.94 "$pad") with tpad first"
+            done
+          done
+          ffmpeg -v verbose -ss 2.94 -i c.mp4 -vf "setpts=PTS/4,fps=24:start_time=0" -f null - 2>&1 | grep "Parsed_fps"
