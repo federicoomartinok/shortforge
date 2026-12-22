@@ -23,11 +23,11 @@ after(() => rmSync(root, { recursive: true, force: true }));
 const film = join(root, 'film.mp4');
 const photo = join(root, 'leaf.png');
 
-// Three seconds: the left half is red; the right one is blue, and green after the
+// Six seconds: the left half is red; the right one is blue, and green after the
 // first second. One pixel tells the side and the moment it comes from.
 before(() => {
   const box = (color, when) => `drawbox=x=960:w=960:h=1080:color=${color}:t=fill:enable='${when}'`;
-  ffmpeg(['-y', '-f', 'lavfi', '-i', `color=red:s=1920x1080:r=25:d=3,${box('blue', 'lt(t,1)')},${box('0x00ff00', 'gte(t,1)')}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', film]);
+  ffmpeg(['-y', '-f', 'lavfi', '-i', `color=red:s=1920x1080:r=25:d=6,${box('blue', 'lt(t,1)')},${box('0x00ff00', 'gte(t,1)')}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', film]);
   const art = createCanvas(1080, 1920);
   const ctx = art.getContext('2d');
   ctx.fillStyle = '#ffff00';
@@ -77,6 +77,12 @@ test('every setting of a picture or a clip is translated, and the engine takes i
   await theirs(ask([image, clip, image]));
 });
 
+test('a clip that ends before its scene holds its last frame', async () => {
+  const short = { ...clip, start: 5.5 };
+  await assert.rejects(theirs(ask([short])), { codigo: 'CLIP_CORTO' });
+  await theirs(ask([{ ...short, freeze: true }]));
+});
+
 test('a picture can move, and keeps in view the part it protects', async () => {
   const protect = { x: 0.4, y: 0.45, width: 0.2, height: 0.1 };
   const moving = (move) => ask([{ ...image, fit: 'fill', protect, move }]);
@@ -115,7 +121,7 @@ test('the plan and the engine take the same limits', async () => {
   // The good ones together, as the engine measures the clip each time.
   await theirs(ask([
     { ...clip, speed: 0.1, start: 0, fit: 'fill', center: { x: 0, y: 1 }, crop: { x: 0, y: 0, width: 1, height: 1 } },
-    { ...clip, speed: 4, freeze: true },
+    { ...clip, speed: 4 },
   ]));
   for (const [at, fine] of [[0.5, true], ['@until', true], ['@until#1+0.2', true], ['end-1.5', true], [0, false], ['until', false], ['end+1', false], ['fin-1', false]]) {
     assert.equal(schema(plan({ ...image, at })), fine, `at ${at}`);
@@ -147,7 +153,7 @@ test('an engine error names the file and the fields of the plan', async () => {
     const error = await theirs(asked).then(() => assert.fail('the engine took it'), (e) => e);
     return (error.errores ?? [error]).map((e) => describe(e, { scenes: [scene] }, asked)).join('\n');
   };
-  assert.match(await say([{ ...clip, start: 2.5 }]), /^scene s1, layer clip \(film\.mp4\): CLIP_CORTO: .*set "freeze" to true to hold the last frame/);
+  assert.match(await say([{ ...clip, start: 5.5 }]), /^scene s1, layer clip \(film\.mp4\): CLIP_CORTO: .*set "freeze" to true to hold the last frame/);
   assert.match(await say([{ ...clip, crop: { x: 0.5, y: 0, width: 0.6, height: 1 } }]), /layer clip \(film\.mp4\): RECORTE_INVALIDO: .*"crop" must be inside .* x \+ width and y \+ height up to 1, width and height above 0/);
   const region = { x: 0, y: 0, width: 1, height: 1 };
   const outside = await say([{ ...image, fit: 'fill', protect: region, move: { type: 'in' } }]);
