@@ -179,6 +179,9 @@ export async function renderItem(projectDir, id, options = {}) {
   let job;
   try {
     job = prepare(projectDir, id, workDir, options);
+    // Also what it runs with: one that does not load is a render that never began.
+    if (job.shorts) job.engine = await loadShortsEngine(options.load);
+    if (!options.audio) job.provider = await loadProvider(job.providerName, projectDir);
   } catch (error) {
     if (previous) error.message += still;
     throw error;
@@ -250,10 +253,9 @@ function keepRecording(file, audioDir) {
 }
 
 /** What build() does with shorts-engine, which times the scenes itself. */
-async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, fps, safeArea, provider, voice, audio, music, load }) {
+async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, fps, safeArea, provider, voice, audio, music, engine }) {
   const files = { scenes: layers.map((l) => ({ layers: l })), music };
   const before = hashFiles(files, projectDir);
-  const engine = await loadShortsEngine(load);
   const recording = audio ? keepRecording(resolve(audio), audioDir) : null;
   const takes = [];
   if (!recording) {
@@ -341,9 +343,8 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
   return { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, safeArea, asked };
 }
 
-async function build(projectDir, id, workDir, { audio, load }, job) {
-  const { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, safeArea, asked } = job;
-  const provider = audio ? null : await loadProvider(providerName, projectDir);
+async function build(projectDir, id, workDir, { audio }, job) {
+  const { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, safeArea, asked, engine, provider } = job;
 
   // Everything is built aside and swapped in at the end, so a render that fails
   // leaves the previous video, its files and its QA folder as they were.
@@ -362,7 +363,7 @@ async function build(projectDir, id, workDir, { audio, load }, job) {
   try {
     if (shorts) {
       return finish(await buildShorts({
-        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, load,
+        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, engine,
       }));
     }
     const scenes = [];
