@@ -4,14 +4,17 @@
   "en"
  ],
  "width": 720,
- "height": 610,
+ "height": 454,
  "seconds": 10,
  "title": "Who does what",
  "steps": [
   {
    "icon": "search",
    "title": "Research",
-   "sub": "Every fact gets a source.",
+   "sub": [
+    "Every fact",
+    "gets a source."
+   ],
    "file": "researcher"
   },
   {
@@ -20,25 +23,37 @@
    "gate": true,
    "hold": 1.5,
    "title": "You pick the idea",
-   "sub": "From its verified facts.",
+   "sub": [
+    "From its",
+    "verified facts."
+   ],
    "file": "you"
   },
   {
    "icon": "pen-line",
    "title": "Script and visuals",
-   "sub": "Draws or finds each scene.",
+   "sub": [
+    "Draws or finds",
+    "each scene."
+   ],
    "file": "scriptwriter"
   },
   {
    "icon": "film",
    "title": "Render and check",
-   "sub": "Built, then verified.",
+   "sub": [
+    "Built, then",
+    "verified."
+   ],
    "file": "shortforge check"
   },
   {
    "icon": "eye",
    "title": "Blind QA",
-   "sub": "Reviews without the script.",
+   "sub": [
+    "Reviews without",
+    "the script."
+   ],
    "file": "blind-qa"
   },
   {
@@ -47,24 +62,30 @@
    "gate": true,
    "hold": 1.5,
    "title": "Human approval",
-   "sub": "Your yes to video and posts.",
+   "sub": [
+    "Your yes to",
+    "video and posts."
+   ],
    "file": "you"
   },
   {
    "icon": "smartphone",
    "title": "Assisted publishing",
-   "sub": "Your browser, after your yes.",
+   "sub": [
+    "Your browser,",
+    "after your yes."
+   ],
    "file": "publish-assist"
   }
  ],
  "fonts": {
-  "t": 17,
+  "t": 16,
   "s": 14,
   "m": 13
  },
  "card": [
-  200,
-  152
+  157,
+  170
  ],
  "layout": {
   "icon": [
@@ -73,6 +94,13 @@
   ],
   "title": 90,
   "sub": 113,
-  "file": 138
- }
+  "file": 156
+ },
+ "rx": 0,
+ "gifWidth": 720,
+ "columns": 4,
+ "gap": [
+  24,
+  40
+ ]
 }
