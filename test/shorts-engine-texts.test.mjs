@@ -1,0 +1,199 @@
+// The number, the credit, the pauses and the times of the words with shorts-engine:
+// what is asked for, what is refused, and one short video made for real.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createCanvas } from '@napi-rs/canvas';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chequear } from 'shorts-engine';
+import { checkWork } from '../cli/lib/check.mjs';
+import { renderItem } from '../cli/lib/render.mjs';
+import { loadValidators } from '../cli/lib/schemas.mjs';
+import { describe, renderShorts, sourceHash, translate } from '../cli/lib/shorts-engine.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'sf-shorts-texts-'));
+after(() => rmSync(root, { recursive: true, force: true }));
+const photo = join(root, 'leaf.png');
+before(() => {
+  const art = createCanvas(1080, 1920);
+  const ctx = art.getContext('2d');
+  ctx.fillStyle = '#0b3d2e';
+  ctx.fillRect(0, 0, 1080, 1920);
+  writeFileSync(photo, art.toBuffer('image/png'));
+  writeFileSync(`${photo}.license.json`, JSON.stringify({ license: 'CC0-1.0', source: 'made by this test' }));
+});
+
+const scene = { id: 's1', narration: 'It takes nine hundred days.', label: 'IT TAKES', onScreen: 'in the shade', note: 'Illustration', number: { value: 930 }, visual: 'v' };
+const image = { type: 'image', asset: 'leaf.png' };
+const [number, label, text, note, caption] = ['number', 'label', 'text', 'note', 'caption'].map((type) => ({ type }));
+const ask = (layers, { scenes = [scene], ...more } = {}) => translate({
+  id: 'leaf', script: { language: 'en', scenes }, layers: scenes.map(() => layers), fps: 24, lufs: -14, voice: 'file',
+  safeArea: { top: 250, right: 180, bottom: 440, left: 60 }, ...more,
+});
+const shown = (...args) => ask(...args).request.escenas[0];
+/** What the engine itself says of a translation, with no rendering. */
+const theirs = ({ request, images }) => chequear(request, {
+  palabras: Object.fromEntries(request.escenas.map(({ voz: [{ toma, frase }] }) => [toma, frase.split(' ').map((palabra, i) => ({ palabra, inicio: i * 24000, fin: i * 24000 + 20000 }))])),
+  imagenes: Object.fromEntries(Object.keys(images).map((name) => [name, photo])),
+});
+const plan = (layers, more = {}) => ({ id: 'leaf', width: 1080, height: 1920, fps: 24, voice: { provider: 'file' }, scenes: [{ scene: 's1', seconds: 1, layers, ...more }] });
+
+test('a number is translated with its label, the line below and the credit, and the engine takes it', async () => {
+  assert.deepEqual([shown([image, number, label, caption]).anim, shown([image, number, label, caption]).parametros], ['dato', { imagen: 'image-1', modo: 'entera', etiqueta: 'IT TAKES', valor: 930 }]);
+  const scenes = [{ ...scene, number: { value: 1930.5, prefix: '≈ ', suffix: ' °C', decimals: 1 } }];
+  const all = ask([image, { ...image, at: '@days.' }, { ...number, at: '@nine' }, label, text, note, caption], { scenes });
+  assert.deepEqual(all.request.escenas[0].parametros, {
+    planos: [{ imagen: 'image-1', modo: 'entera' }, { imagen: 'image-1', modo: 'entera', en: '@days.' }],
+    etiqueta: 'IT TAKES', valor: 1930.5, prefijo: '≈ ', sufijo: ' °C', decimales: 1, detalle: 'in the shade', en: '@nine', fuente: 'Illustration',
+  });
+  const [line] = await theirs(ask([image, { ...image, at: 1.5 }, { ...number, at: '@nine' }, label, text, note, caption], { scenes }));
+  // "nine" is said one second in.
+  assert.equal(line.escenas[0].parametros.en, 24);
+  assert.equal(shown([image, { ...number, at: 'end-0.5' }, label, caption]).parametros.en, 'fin-0.5');
+});
+
+test('the number takes the same limits in the script and in the engine', async () => {
+  const schema = loadValidators().script;
+  for (const [value, fine] of [
+    [{ value: 0 }, true], [{ value: -1e12 }, true], [{ value: 1e12 }, true], [{ value: 1.1e12 }, false], [{ value: '930' }, false],
+    [{ value: 1, decimals: 0 }, true], [{ value: 1, decimals: 3 }, true], [{ value: 1, decimals: 4 }, false], [{ value: 1, decimals: -1 }, false],
+  ]) {
+    const scenes = [{ ...scene, number: value }];
+    const named = JSON.stringify(value);
+    assert.equal(schema({ id: 'leaf', title: 't', language: 'en', scenes }), fine, `schema: ${named}`);
+    // The engine takes a text as well, which the script says with "onScreen".
+    if (fine) await theirs(ask([image, number, label, caption], { scenes }));
+    else if (typeof value.value === 'number') await assert.rejects(theirs(ask([image, number, label, caption], { scenes })), undefined, `engine: ${named}`);
+  }
+  assert.equal(schema({ id: 'leaf', title: 't', language: 'en', scenes: [{ ...scene, number: { suffix: '%' } }] }), false, 'a number with no value');
+});
+
+test('the credit is the note of the scene, over a picture', async () => {
+  const credited = ask([image, text, note, caption]);
+  assert.deepEqual(credited.request.escenas[0].parametros, { imagen: 'image-1', modo: 'entera', titulo: 'in the shade', fuente: 'Illustration' });
+  await theirs(credited);
+  assert.equal('fuente' in shown([image, text, caption]).parametros, false);
+});
+
+test('each scene is followed by its pause, also the last one', async () => {
+  const scenes = [scene, { ...scene, id: 's2' }, { ...scene, id: 's3' }];
+  const asked = ask([image, text, caption], { scenes, pauses: [undefined, 0, 1.5] });
+  assert.deepEqual(asked.request.escenas.map((e) => e.voz[0].pausa), [14400, 0, 72000]);
+  const [line] = await theirs(asked);
+  const [a, b, c] = line.escenas.map((e) => e.muestras);
+  assert.equal(a - b, 14400);
+  // The last one is made longer up to a whole frame.
+  assert.ok(c - b >= 72000 && c - b < 72000 + 2000, `${c - b} samples`);
+  const schema = loadValidators()['render-plan'];
+  for (const [pauseAfter, fine] of [[0, true], [60, true], [-0.1, false], [60.1, false]]) assert.equal(schema(plan([image, caption], { pauseAfter })), fine, `pauseAfter ${pauseAfter}`);
+});
+
+test('what cannot be is refused, with the scene, the layer and the way out', () => {
+  const bare = { ...scene, number: undefined, label: undefined };
+  for (const [layers, message, one = scene] of [
+    [[image, number, label, caption], 'scene s1, layer number: the scene has no "number" in script.json', { ...bare, label: 'L' }],
+    [[image, number, caption], 'scene s1, layer number: it needs a "label" layer'],
+    [[number, label, caption], 'scene s1, layer number: it needs an "image" or a "clip" behind it'],
+    [[text, note, caption], 'scene s1, layer note: shorts-engine has no place for it on a card'],
+    [[image, number, number, label, caption], 'scene s1, layer number: shorts-engine draws only one per scene'],
+    [[image, { ...number, size: 90 }, label, caption], 'scene s1, layer number: shorts-engine has no "size" setting'],
+    [[image, { ...note, delay: 1 }, caption], 'scene s1, layer note: shorts-engine has no "delay" setting'],
+    [[image, label, caption], 'scene s1, layer label: shorts-engine has no place for it over a picture'],
+  ]) {
+    assert.throws(() => ask(layers, { scenes: [one] }), (error) => error.message.includes(message) && error.message.includes('--engine built-in'), message);
+  }
+  assert.throws(() => ask([image, number, caption], { pauses: [2] }), /\(it has no pauseAfter or number: take "pauseAfter" and "number" out of render-plan\.json first\)/);
+});
+
+test('an engine error names the layer of a number and of a credit', async () => {
+  const say = async (layers, one) => {
+    const asked = ask(layers, { scenes: [one] });
+    const error = await theirs(asked).then(() => assert.fail('the engine took it'), (e) => e);
+    return (error.errores ?? [error]).map((e) => describe(e, { scenes: [one] }, asked)).join('\n');
+  };
+  const long = 'A TEXT THAT GOES ON AND ON '.repeat(8).trim();
+  assert.match(await say([image, number, label, caption], { ...scene, number: { value: 1, suffix: ` ${long}` } }), /scene s1, layer number: TEXTO_DESBORDA/);
+  assert.match(await say([image, text, note, caption], { ...scene, note: long }), /scene s1, layer note: BLOQUE_NO_ENTRA/);
+  assert.match(await say([image, { ...number, at: '@never' }, label, caption], scene), /scene s1, layer number: ANCLA_NO_ENCONTRADA/);
+});
+
+test('the times a voice gives for its words reach the engine, and a wrong list is refused', async () => {
+  const calls = [];
+  const engine = { renderizar: async (request, options) => { calls.push(options.palabras); throw new Error('stop'); } };
+  const scenes = [scene, { ...scene, id: 's2' }];
+  const send = (words) => renderShorts(engine, ask([text, caption], { scenes }), { id: 'leaf', script: { scenes }, projectDir: root, workDir: 'w', takes: ['1.wav', '2.wav'], words });
+  // Only the scenes that have them: the engine works out the others.
+  await assert.rejects(send([undefined, [{ word: 'It', start: 0, end: 0.25 }, { word: 'takes', start: 0.25, end: 0.5 }]]), /stop/);
+  await assert.rejects(send([]), /stop/);
+  assert.deepEqual(calls, [{ 'scene-2': [{ palabra: 'It', inicio: 0, fin: 12000 }, { palabra: 'takes', inicio: 12000, fin: 24000 }] }, undefined]);
+  for (const wrong of [[], 'It takes', [{ word: 'It', start: 0 }], [{ word: 'It', start: 0.2, end: 0.1 }], [{ word: 'It', start: '0', end: 1 }], [{ palabra: 'It', start: 0, end: 1 }]]) {
+    await assert.rejects(send([wrong]), /scene s1: the "words" your voice module gives must be a list of \{ word, start, end \}, in seconds/, JSON.stringify(wrong));
+  }
+  assert.equal(calls.length, 2);
+  const said = describe({ codigo: 'FRASE_EQUIVOCADA', toma: 'scene-2', ingles: 'Expected a but found b. Match frase to the words in palabras.' }, { scenes });
+  assert.equal(said, 'scene s2: FRASE_EQUIVOCADA: Expected a but found b. Make the words your voice module gives those of the narration.');
+});
+
+test('another number makes the video out of date, and a number needs a fact', () => {
+  const script = { language: 'en', scenes: [scene] };
+  const change = (value) => sourceHash(plan([text]), { ...script, scenes: [{ ...scene, number: value }] }, root);
+  const hashes = [undefined, { value: 930 }, { value: 931 }, { value: 930, suffix: '%' }, { value: 930, prefix: '%' }, { value: 930, decimals: 1 }].map(change);
+  assert.equal(new Set(hashes).size, hashes.length);
+  assert.equal(change({ value: 930, suffix: '%' }), change({ suffix: '%', value: 930 }), 'the order of the fields does not matter');
+
+  const dir = demo((s) => ({ ...s, scenes: s.scenes.map((one, i) => (i === 3 ? { ...one, number: { value: 7 } } : one)) }));
+  assert.match(checkWork(dir, { id: 'glass-rain' }).errors.join('\n'), /scene s4 states a number without citing a fact/);
+});
+
+const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
+function demo(changeScript = (s) => s, changePlan = (p) => p) {
+  const dir = mkdtempSync(join(root, 'demo-'));
+  cpSync(example, dir, { recursive: true, filter: (path) => !/[\\/](out|qa-input)$/.test(path) });
+  for (const [name, change] of [['script', changeScript], ['render-plan', changePlan]]) {
+    const file = join(dir, 'work', 'glass-rain', `${name}.json`);
+    writeFileSync(file, JSON.stringify(change(JSON.parse(readFileSync(file, 'utf8')))));
+  }
+  return dir;
+}
+
+test('the built-in engine refuses the number and the pause it would leave out', async () => {
+  const first = (change) => (p) => ({ ...p, scenes: p.scenes.map((s, i) => (i ? s : { ...s, ...change(s) })) });
+  await assert.rejects(renderItem(demo(undefined, first(() => ({ pauseAfter: 1 }))), 'glass-rain'), /scene s1: the built-in engine has no "pauseAfter" setting: render with --engine shorts-engine, or take "pauseAfter" out/);
+  await assert.rejects(renderItem(demo(undefined, first((s) => ({ layers: [...s.layers, number] }))), 'glass-rain'), /scene s1, layer number: the built-in engine does not draw this layer/);
+});
+
+test('a number over a picture, with the words and the pause of the project', async () => {
+  const project = mkdtempSync(join(root, 'real-'));
+  const item = join(project, 'work', 'leaf');
+  mkdirSync(join(item, 'assets'), { recursive: true });
+  mkdirSync(join(project, 'tts'));
+  for (const end of ['', '.license.json']) cpSync(`${photo}${end}`, join(item, 'assets', `leaf.png${end}`));
+  // A tone per word, and when each one sounds.
+  writeFileSync(join(project, 'tts', 'tones.mjs'), `
+    export async function synthesize({ text }) {
+      const rate = 48000, samples = [], words = [];
+      for (const [i, word] of text.split(' ').entries()) {
+        const start = samples.length / rate;
+        for (let k = 0; k < rate * 0.4; k += 1) samples.push(0.25 * Math.min(1, k / 480, (rate * 0.4 - k) / 480) * Math.sin(2 * Math.PI * (k / rate) * (300 + 170 * i + 500 * (k / rate))));
+        words.push({ word, start, end: samples.length / rate });
+        for (let k = 0; k < rate * 0.05; k += 1) samples.push(0);
+      }
+      return { samples: Float32Array.from(samples), sampleRate: rate, words };
+    }`);
+  const save = (name, data) => writeFileSync(join(item, name), JSON.stringify(data));
+  save('state.json', { id: 'leaf', step: 'scripted', owner: null, blocked: null, updatedAt: '2026-01-15T12:00:00Z', evidence: { step: 'scripted', kind: 'check', ref: 'none' } });
+  save('research.json', { id: 'leaf', facts: [{ id: 'f1', claim: 'c', status: 'unverified' }] });
+  save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ ...scene, facts: ['f1'], hedged: true }] });
+  const layers = [{ type: 'image', asset: 'work/leaf/assets/leaf.png' }, { ...number, at: '@nine' }, label, text, note, caption];
+  save('render-plan.json', { ...plan(layers, { pauseAfter: 1 }), engine: 'shorts-engine', voice: { provider: 'silent' } });
+
+  await renderItem(project, 'leaf', { tts: 'tones' });
+  const [made] = JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8')).scenes;
+  assert.deepEqual([made.layers, made.pauseAfter], [layers, 1]);
+  // Five words, the last one ending at 2.2 seconds, and the pause.
+  assert.ok(Math.abs(made.seconds - 3.2) < 0.05, `${made.seconds} s`);
+  // Length is up to the platform, and this one is as short as it can be.
+  assert.deepEqual(checkWork(project, { id: 'leaf' }).errors.filter((e) => !/duration/.test(e)), []);
+});

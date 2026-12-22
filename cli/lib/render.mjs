@@ -250,22 +250,24 @@ function keepRecording(file, audioDir) {
 }
 
 /** What build() does with shorts-engine, which times the scenes itself. */
-async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, fps, safeArea, provider, voice, audio, music, load }) {
+async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, pauses, fps, safeArea, provider, voice, audio, music, load }) {
   const files = { scenes: layers.map((l) => ({ layers: l })), music };
   const before = hashFiles(files, projectDir);
   const engine = await loadShortsEngine(load);
   const recording = audio ? keepRecording(resolve(audio), audioDir) : null;
   const takes = [];
+  const words = [];
   if (!recording) {
     for (const [index, scene] of script.scenes.entries()) {
-      const { samples, sampleRate } = await provider.synthesize({
+      const { samples, sampleRate, words: times } = await provider.synthesize({
         text: scene.narration, language: script.language, voice: voice.name, projectDir,
       });
+      words.push(times);
       takes.push(join(audioDir, `${index + 1}.wav`));
       writeWav(takes[index], samples, sampleRate);
     }
   }
-  const made = await renderShorts(engine, asked, { id, script, projectDir, workDir: join(stage, 'engine'), recording: recording?.file, takes });
+  const made = await renderShorts(engine, asked, { id, script, projectDir, workDir: join(stage, 'engine'), recording: recording?.file, takes, words });
   const plan = {
     id, width: 1080, height: 1920, fps, engine: SHORTS_ENGINE, voice,
     ...(recording ? { recordingSha256: recording.sha256 } : {}),
@@ -274,6 +276,7 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
       scene: scene.id,
       seconds: Math.round(((made.scenes[i].end - made.scenes[i].start) / fps) * 10000) / 10000,
       ...(recording ? {} : { audio: `out/audio/${i + 1}.wav` }),
+      ...(pauses[i] === undefined ? {} : { pauseAfter: pauses[i] }),
       layers: layers[i],
     })),
   };
@@ -326,10 +329,11 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
   const voiceName = audio ? basename(audio) : voice ?? (previous?.voice.provider === providerName ? previous.voice.name : undefined);
   const voicePlan = { provider: providerName, ...(voiceName ? { name: voiceName } : {}) };
   const layersOf = (scene) => previous?.scenes.find((s) => s.scene === scene.id)?.layers ?? DEFAULT_LAYERS;
+  const pauses = script.scenes.map((scene) => previous?.scenes.find((s) => s.scene === scene.id)?.pauseAfter);
   const { safeArea } = selectProfile(projectDir, idea);
   let asked = null;
   if (shorts) {
-    asked = translate({ id, script, layers: script.scenes.map(layersOf), fps, safeArea, lufs, voice: providerName, music: previous?.music });
+    asked = translate({ id, script, layers: script.scenes.map(layersOf), fps, safeArea, lufs, voice: providerName, music: previous?.music, pauses });
     locate(asked, projectDir);
   } else {
     // The built-in engine draws the first picture of each scene.
@@ -338,11 +342,11 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
       if (picture) licensed(projectDir, picture.asset);
     }
   }
-  return { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, safeArea, asked };
+  return { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, pauses, safeArea, asked };
 }
 
 async function build(projectDir, id, workDir, { audio, load }, job) {
-  const { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, safeArea, asked } = job;
+  const { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, pauses, safeArea, asked } = job;
   const provider = audio ? null : await loadProvider(providerName, projectDir);
 
   // Everything is built aside and swapped in at the end, so a render that fails
@@ -362,7 +366,7 @@ async function build(projectDir, id, workDir, { audio, load }, job) {
   try {
     if (shorts) {
       return finish(await buildShorts({
-        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, load,
+        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), pauses, fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, load,
       }));
     }
     const scenes = [];

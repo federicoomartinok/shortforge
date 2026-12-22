@@ -21,6 +21,7 @@ from the plan: the same plan gives the same frames.
 | `label` | The scene's `label`, spaced out above the text | `animate`, `delay` |
 | `caption` | The scene's `narration`, in chunks | `plate` (`false` gives one clean line), `size`, `animate`, `delay` |
 | `note` | The scene's `note`, a footnote at the bottom of the safe area | `animate`, `delay` |
+| `number` | The scene's `number`, counting up. Only with [shorts-engine](#number-credit-and-pauses) | `at` |
 | `image` | A licensed image, as large as fits the frame, never cropped; text over it gets a dark plate, except a `caption` with `"plate": false` | `asset` (required, with `<asset>.license.json`) |
 
 `note` and `caption` text is never drawn smaller than 2% of the frame height
@@ -52,12 +53,14 @@ shorts for now:
 | Scene | Layers | What it draws |
 |---|---|---|
 | Card | `background`, `text`, optional `label`, `caption` | `onScreen` in the middle, the `label` above it (a dash when there is none) |
-| Shots | One or more `image` and `clip`, optional `text`, `caption` | Each picture or clip in turn, with `onScreen` as the title of the scene |
+| Shots | One or more `image` and `clip`, optional `text` and `note`, `caption` | Each picture or clip in turn, with `onScreen` as the title of the scene and `note` as a credit |
+| Number | One or more `image` and `clip`, `number`, `label`, optional `text` and `note`, `caption` | The number over the pictures, with the `label` above and `onScreen` below it |
 
 - Captions come in groups of up to three words, and every scene needs its
   `caption` layer: this engine cannot leave them out.
 - Everything else is refused before rendering, naming the scene and the layer: the
-  space layers, `note`, a `label` over a picture or too long, and any setting of a
+  space layers, a `note` on a card, a `label` over a picture with no number or too
+  long, and any setting of a
   layer that is not named here, such as `color`, `size`, `animate` or `plate`.
 - It needs a real voice (`--audio` or `--tts`), and `audio.lufs` from -24 to -12.
 - With `--audio`, leave about a second of silence between scenes. The engine cuts
@@ -95,7 +98,27 @@ The sound of a clip is not used. The built-in engine has no clips and none of th
 settings (only `asset`, for an image), and refuses the plan. With your own recording,
 `@word` follows times worked out from its pauses, so look at those cuts. Another file
 under the same name makes the video out of date, as another image does. If the license
-asks for credit, give it in the description: a clip has no `note`.
+asks for credit, give it in the description, and on screen with a `note` if the terms
+ask for it.
+
+### Number, credit and pauses
+
+A number belongs to the scene in `script.json`, as every text on screen:
+`"label": "THE SHIELD", "number": {"value": 930, "suffix": " °C"}`. `prefix`, `suffix`
+and `decimals` (0 to 3) are optional. It needs a fact, as any number. In
+`render-plan.json` give the scene a `number` layer and a `label` layer, over an
+`image` or a `clip`. It counts up from zero in 0.9 seconds, from the start of the
+scene or from its `at` (`{"type": "number", "at": "@shield"}`), and gets the thousands
+separators of the script's language: write a year in `onScreen`, not as a number.
+
+The `note` of a scene is drawn small at the bottom, over a picture or a clip, in up to
+two lines: a credit, or a word such as "Illustration".
+
+`"pauseAfter": 1.5`, beside the `layers` of a scene, is the silence after its voice, in
+seconds from 0 to 60 (0.3 without it): the one before the next scene, or the end of the
+video. Music rises in one of 1.5 seconds or more.
+
+The built-in engine has no `number` and no `pauseAfter`, and refuses the plan.
 
 ### Music
 

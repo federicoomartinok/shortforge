@@ -66,7 +66,7 @@ test('what the engine cannot draw is refused, with the scene, the layer and the 
   const s1 = (...layers) => () => ask({ scenes: [{ ...card, note: 'n' }], layers: [layers] });
   const [background, text, , caption] = LAYERS.s1;
   for (const [make, message] of [
-    ...['stars', 'nebula', 'planet', 'orbit', 'logo', 'camera', 'note'].map((type) => [s1(background, { type }, text, caption), `scene s1, layer ${type}: shorts-engine does not draw this layer`]),
+    ...['stars', 'nebula', 'planet', 'orbit', 'logo', 'camera'].map((type) => [s1(background, { type }, text, caption), `scene s1, layer ${type}: shorts-engine does not draw this layer`]),
     [s1({ type: 'background', color: '#000000' }, text, caption), 'scene s1, layer background: shorts-engine has no "color" setting'],
     [s1(background, { type: 'text', color: '#ffffff', animate: 'fade' }, caption), 'scene s1, layer text: shorts-engine has no "animate" setting'],
     [s1(background, text, { type: 'caption', plate: false }), 'scene s1, layer caption: shorts-engine has no "plate" setting'],
