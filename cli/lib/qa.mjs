@@ -2,9 +2,10 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fingerprint, probe } from './engine.mjs';
+import { probe } from './engine.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadValidators } from './schemas.mjs';
+import { sourceHash, sourcesOf } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { workItem } from './render.mjs';
 
@@ -41,8 +42,8 @@ export function prepareQa(projectDir, id) {
   const read = (file) => (existsSync(join(workDir, file)) ? JSON.parse(readFileSync(join(workDir, file), 'utf8')) : null);
   const [plan, script] = ['render-plan.json', 'script.json'].map(read);
   const record = read(plan?.engine ? 'out/engine-report.json' : 'out/textBoxes.json');
-  if (record && plan && script && record.sourceSha256 !== fingerprint(plan, script, projectDir)) {
-    throw new Error(`work/${id}/out/video.mp4 is out of date: the script, plan or images changed since this render. Run "shortforge render ${id}" first`);
+  if (record && plan && script && record.sourceSha256 !== sourceHash(plan, script, projectDir)) {
+    throw new Error(`work/${id}/out/video.mp4 is out of date: ${sourcesOf(plan)} changed since this render. Run "shortforge render ${id}" first`);
   }
   const target = join(workDir, 'qa-input');
   rmSync(target, { recursive: true, force: true });

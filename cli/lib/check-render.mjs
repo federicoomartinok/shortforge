@@ -7,6 +7,7 @@ import { binary, fingerprint, inside, MIN_TEXT, probe, SILENCE_LUFS } from './en
 import { attempts } from './external.mjs';
 import { selectProfile } from './platforms.mjs';
 import { unfinished } from './render.mjs';
+import { sourceHash, sourcesOf } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 
 // It stops approving and publishing, not the record of what already happened.
@@ -17,29 +18,29 @@ const LUFS_TOLERANCE = 1;
 // What the engine writes, so that players show the colors it drew.
 const COLOR = { range: 'tv', matrix: 'bt709', primaries: 'bt709', transfer: 'bt709' };
 
-/** Every image used needs a license file next to it. */
+/** Every image used, and the music, needs a license file next to it. */
 export function checkAssets(projectDir, artifacts, fail) {
-  for (const scene of artifacts['render-plan']?.scenes ?? []) {
-    for (const { type, asset } of scene.layers) {
-      if (type !== 'image') continue;
-      let file;
-      try {
-        file = inside(projectDir, asset);
-      } catch (error) {
-        fail('render-plan.json', error.message);
-        continue;
-      }
-      if (existsSync(file) && !statSync(file).isFile()) {
-        fail('render-plan.json', `image "${asset}" is not a file`);
-        continue;
-      }
-      let record = null;
-      try {
-        record = JSON.parse(readFileSync(`${file}.license.json`, 'utf8'));
-      } catch { /* reported below */ }
-      if (!record?.license || !record?.source) {
-        fail('render-plan.json', `image "${asset}" has no license file with "license" and "source" (${asset}.license.json)`);
-      }
+  const { scenes = [], music } = artifacts['render-plan'] ?? {};
+  const used = scenes.flatMap((scene) => scene.layers.filter((l) => l.type === 'image').map((l) => ['image', l.asset]));
+  if (music) used.push(['music', music.asset]);
+  for (const [kind, asset] of used) {
+    let file;
+    try {
+      file = inside(projectDir, asset);
+    } catch (error) {
+      fail('render-plan.json', error.message);
+      continue;
+    }
+    if (existsSync(file) && !statSync(file).isFile()) {
+      fail('render-plan.json', `${kind} "${asset}" is not a file`);
+      continue;
+    }
+    let record = null;
+    try {
+      record = JSON.parse(readFileSync(`${file}.license.json`, 'utf8'));
+    } catch { /* reported below */ }
+    if (!record?.license || !record?.source) {
+      fail('render-plan.json', `${kind} "${asset}" has no license file with "license" and "source" (${asset}.license.json)`);
     }
   }
 }
@@ -126,7 +127,7 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
 /**
  * A video by another engine has no text boxes: that engine refuses a text that
  * does not fit or cannot be seen. What is checked here is that its report is of
- * this video, made from the script, plan and images there are now, and with
+ * this video, made from the script, plan, images and music there are now, and with
  * margins no smaller than the ones the platforms ask for today.
  */
 function checkReport(file, { id, video, profile, projectDir, artifacts, fail, note }) {
@@ -145,7 +146,7 @@ function checkReport(file, { id, video, profile, projectDir, artifacts, fail, no
   }
   if (video && report.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) bad('belongs to a different video: render again');
   if (!script) bad('a render needs a valid script.json to be verified');
-  else if (report.sourceSha256 !== fingerprint(plan, script, projectDir)) bad('the script, plan or images changed since this render: render again');
+  else if (report.sourceSha256 !== sourceHash(plan, script, projectDir)) bad(`${sourcesOf(plan)} changed since this render: render again`);
   const short = Object.keys(profile.safeArea).filter((side) => !(report.safeArea?.[side] >= profile.safeArea[side]));
   if (short.length) bad(`made with a smaller margin than ${profile.name} needs (${short.join(', ')}): render again`);
   if (plan.voice.provider === 'file') note(`${plan.engine} times the captions from the pauses of your recording: look at them before approving`);

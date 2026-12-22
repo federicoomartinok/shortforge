@@ -8,11 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { approve } from '../cli/lib/approve.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
-import { writeWav } from '../cli/lib/engine.mjs';
 import { sha256 } from '../cli/lib/hash.mjs';
 import { prepareQa } from '../cli/lib/qa.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { passBlindQa } from './fixtures/blind-qa.mjs';
+import { recording } from './fixtures/tone-voice.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'sf-shorts-render-'));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -24,32 +24,6 @@ const scenes = [
   { id: 's1', narration: 'Seeds sleep until spring.', onScreen: 'Seeds sleep', visual: 'A card.' },
   { id: 's2', narration: 'Then the first leaf opens.', onScreen: 'First leaf', visual: 'A leaf.' },
 ];
-
-// A tone that never repeats itself, one per word and as long as its letters, with
-// a second of silence between scenes: the engine looks for pauses, not words.
-function recording(file) {
-  const rate = 48000;
-  const samples = [];
-  const silence = (seconds) => { for (let i = 0; i < seconds * rate; i += 1) samples.push(0); };
-  let words = 0;
-  let seed = 7;
-  silence(0.3);
-  for (const { narration } of scenes) {
-    for (const word of narration.split(' ')) {
-      const length = Math.round(word.length * 0.08 * rate);
-      const pitch = 300 + 170 * ((words += 1) % 5);
-      for (let i = 0; i < length; i += 1) {
-        seed = (seed * 16807) % 2147483647;
-        const t = i / rate;
-        const edge = Math.min(1, i / 480, (length - i) / 480);
-        samples.push(edge * (0.25 * Math.sin(2 * Math.PI * t * (pitch + 500 * t)) + 0.02 * (seed / 2147483647 - 0.5)));
-      }
-      silence(0.04);
-    }
-    silence(1.1);
-  }
-  writeWav(file, Float32Array.from(samples), rate);
-}
 
 test('a short goes from render to approve with shorts-engine', async () => {
   mkdirSync(join(item, 'assets'), { recursive: true });
@@ -70,7 +44,7 @@ test('a short goes from render to approve with shorts-engine', async () => {
   ];
   save('render-plan.json', { id: 'leaf', width: 1080, height: 1920, fps: 24, voice: { provider: 'silent' }, scenes: scenes.map((s, i) => ({ scene: s.id, seconds: 1, layers: layers[i] })) });
   const voice = join(root, 'voice.wav');
-  recording(voice);
+  recording(voice, scenes);
 
   const made = await renderItem(root, 'leaf', { engine: 'shorts-engine', audio: voice });
   for (const file of Object.values(made)) assert.ok(existsSync(file), file);

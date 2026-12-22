@@ -66,8 +66,31 @@ shorts for now:
 - It needs FFprobe, which comes with FFmpeg, and is tested with FFmpeg 9.1.
 - There is no `out/textBoxes.json`: the engine itself refuses text that does not
   fit the margins or cannot be seen. `out/engine-report.json` ties the video to the
-  engine's version, the script, the plan, the images and the margins, and `check`
-  fails if any of them changed.
+  engine's version, the script, the plan, the images, the music and the margins, and
+  `check` fails if any of them changed.
+
+### Music
+
+Add `music` to `render-plan.json`, beside `scenes`, and render with
+`--engine shorts-engine`. The built-in engine has no music and refuses the plan.
+
+```json
+"music": { "asset": "work/seedling/assets/calm.mp3", "volume": -16 }
+```
+
+| Field | What it does | Default |
+|---|---|---|
+| `asset` | The file (WAV, M4A or MP3), inside the project, with its `<asset>.license.json` | required |
+| `volume` | Level under speech, in dB from the voice, -40 to 0 | -13 |
+| `rise` | How many dB it rises in pauses of 1.5 seconds or more, 0 to 12 | 5 |
+| `start` | Second of the file where it starts, 0 to 3600 | 0 |
+
+A short file repeats, and the music fades out at the end. Another file under the
+same name, or another setting, makes the video out of date for `check` and
+`qa-prep`, as another image does. A recording with a silence of about 9 seconds
+inside one scene, over a sustained music, may be refused with `FRASE_AMBIGUA`:
+shorten the silence. If the license asks for credit, give it in the description,
+as for an image.
 
 ## Images and credits
 
@@ -118,7 +141,7 @@ legibly, or if the description has no room for the full attribution.
 
 `shortforge check` validates the plan schema, rejects paths outside the
 project and existing non-file targets, and requires readable JSON with
-truthy `license` and `source` for each image. Keep these records in the
+truthy `license` and `source` for each image and for the music. Keep these records in the
 subfolder because the item root only accepts known JSON artifacts.
 A missing image can pass this check if its record exists. Render must
 read and decode the actual file. Verify the author, rights and visible

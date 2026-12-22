@@ -3,12 +3,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
-import { binary, DEFAULT_LAYERS, ffmpeg, fingerprint, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
+import { binary, DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
 import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
 import { listen, sceneFrames, scenePauses } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
-import { BUILT_IN, loadShortsEngine, renderShorts, SHORTS_ENGINE, translate } from './shorts-engine.mjs';
+import { BUILT_IN, loadShortsEngine, renderShorts, SHORTS_ENGINE, sourceHash, translate } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
 import { cutStills } from './stills.mjs';
@@ -243,8 +243,8 @@ function keepRecording(file, audioDir) {
 }
 
 /** What build() does with shorts-engine, which times the scenes itself. */
-async function buildShorts({ projectDir, id, stage, audioDir, script, layers, fps, lufs, safeArea, provider, voice, audio }) {
-  const asked = translate({ id, script, layers, fps, safeArea, lufs, voice: voice.provider });
+async function buildShorts({ projectDir, id, stage, audioDir, script, layers, fps, lufs, safeArea, provider, voice, audio, music }) {
+  const asked = translate({ id, script, layers, fps, safeArea, lufs, voice: voice.provider, music });
   const engine = await loadShortsEngine();
   const recording = audio ? keepRecording(resolve(audio), audioDir) : null;
   const takes = [];
@@ -261,6 +261,7 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, layers, fp
   const plan = {
     id, width: 1080, height: 1920, fps, engine: SHORTS_ENGINE, voice,
     ...(recording ? { recordingSha256: recording.sha256 } : {}),
+    ...(music ? { music } : {}),
     scenes: script.scenes.map((scene, i) => ({
       scene: scene.id,
       seconds: Math.round(((made.scenes[i].end - made.scenes[i].start) / fps) * 10000) / 10000,
@@ -276,7 +277,7 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, layers, fp
     id,
     engine: SHORTS_ENGINE,
     engineVersion: made.version,
-    sourceSha256: fingerprint(plan, script, projectDir),
+    sourceSha256: sourceHash(plan, script, projectDir),
     videoSha256: sha256(readFileSync(mp4)),
     safeArea,
   }, null, 2)}\n`);
@@ -301,6 +302,10 @@ async function build(projectDir, id, workDir, { tts, voice, audio, engine }) {
   const previous = read('render-plan');
   const unreadable = undrawable(script, previous);
   if (unreadable.length) throw new Error(unreadable.join('\n'));
+  const shorts = (engine ?? previous?.engine) === SHORTS_ENGINE;
+  if (previous?.music && !shorts) {
+    throw new Error(`render-plan.json asks for music (${previous.music.asset}), and the built-in engine has none: render with --engine ${SHORTS_ENGINE}, or take "music" out of the plan`);
+  }
   const fps = previous?.fps ?? 30;
   const providerName = audio ? 'file' : tts ?? previous?.voice.provider ?? 'silent';
   if (providerName === 'file' && !audio) throw new Error('this video uses your own recording: pass --audio <file> again');
@@ -325,9 +330,9 @@ async function build(projectDir, id, workDir, { tts, voice, audio, engine }) {
   };
   try {
     const { safeArea } = selectProfile(projectDir, idea);
-    if ((engine ?? previous?.engine) === SHORTS_ENGINE) {
+    if (shorts) {
       return finish(await buildShorts({
-        projectDir, id, stage, audioDir, script, layers: script.scenes.map(layersOf), fps, lufs, safeArea, provider, voice: voicePlan, audio,
+        projectDir, id, stage, audioDir, script, layers: script.scenes.map(layersOf), fps, lufs, safeArea, provider, voice: voicePlan, audio, music: previous?.music,
       }));
     }
     const scenes = [];
