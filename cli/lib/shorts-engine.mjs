@@ -63,11 +63,16 @@ const LAYERS = {
 // out is left out, so the engine uses its own value.
 const MUSIC = { volume: 'volumen', rise: 'subida', start: 'desde' };
 
+// What a plan says once for the whole video, and only shorts-engine has.
+const WHOLE = ['captions', 'title', 'countUp'];
+/** Those settings of a plan. */
+export const lookOf = (plan) => Object.fromEntries(WHOLE.filter((name) => plan?.[name] !== undefined).map((name) => [name, plan[name]]));
+
 /** What a plan asks for that the built-in engine would leave out: a line and a name each. */
-function onlyHere({ scenes, music, captions }) {
+function onlyHere({ scenes, music, ...look }) {
   const found = [];
   if (music) found.push(['music', `render-plan.json asks for music (${music.asset}), and the built-in engine has none`]);
-  if (captions) found.push(['captions', 'render-plan.json has "captions", and the built-in engine has no such setting']);
+  for (const name of Object.keys(lookOf(look))) found.push([name, `render-plan.json has "${name}", and the built-in engine has no such setting`]);
   for (const { scene, layers, pauseAfter } of scenes) {
     if (pauseAfter !== undefined) found.push(['pauseAfter', `scene ${scene}: the built-in engine has no "pauseAfter" setting`]);
     for (const layer of layers) {
@@ -92,7 +97,7 @@ const nameOf = (type, scene, shot) => `${type}-${scene + 1}${shot ? `-${shot + 1
 
 /** Whether some whole words are in a text, one after another. */
 function includes(text, some) {
-  const [all, part] = [text, some].map((t) => t.toLocaleUpperCase().split(/\s+/).filter(Boolean).join(' '));
+  const [all, part] = [text, some].map((t) => t.split(/\s+/).filter(Boolean).join(' '));
   return part !== '' && ` ${all} `.includes(` ${part} `);
 }
 
@@ -139,11 +144,11 @@ function readScene(scene, layers, problem) {
 const marked = (highlight) => (highlight === undefined ? {} : { destacado: highlight });
 
 /** The texts over the pictures of a scene: a title, or a number with its label and an optional line below. */
-function textsOf({ title, highlight, note, label, number }) {
+function textsOf({ title, highlight, note, label, number }, countUp) {
   const credit = note ? { fuente: note } : {};
   if (!number) return { anim: 'imagen', texts: { ...(title ? { titulo: title } : {}), ...marked(highlight), ...credit } };
-  const { value, prefix, suffix, decimals, at } = number;
-  const set = { prefijo: prefix, sufijo: suffix, decimales: decimals, detalle: title, ...(at === undefined ? {} : FRAMING.at(at)) };
+  const { value, prefix, suffix, decimals, says, at } = number;
+  const set = { prefijo: prefix, sufijo: suffix, decimales: decimals, dice: says, contar: countUp, detalle: title, ...(at === undefined ? {} : FRAMING.at(at)) };
   return { anim: 'dato', texts: { etiqueta: label, valor: value, ...Object.fromEntries(Object.entries(set).filter(([, v]) => v !== undefined)), ...credit } };
 }
 
@@ -151,12 +156,13 @@ function textsOf({ title, highlight, note, label, number }) {
  * What shorts-engine is asked for, from the script and the layers of each scene.
  * Draws and reads nothing. Throws one line per thing it cannot do.
  */
-export function translate({ id, script, layers, fps, safeArea, lufs, voice, music, captions, pauses = [] }) {
+export function translate({ id, script, layers, fps, safeArea, lufs, voice, music, look = {}, pauses = [] }) {
   const problems = [];
   if (voice === 'silent') problems.push('voice "silent": shorts-engine needs a real voice, so give --audio <file> or --tts <voice>');
   if (!(lufs >= LOUDNESS.min && lufs <= LOUDNESS.max)) {
     problems.push(`audio.lufs is ${lufs} in shortforge.config.yaml: shorts-engine takes ${LOUDNESS.min} to ${LOUDNESS.max}`);
   }
+  const { captions: { position, ...captions } = {}, title, countUp } = look;
   const files = { image: {}, clip: {} };
   const scenes = script.scenes.map((scene, i) => {
     const shot = readScene(scene, layers[i], (layer, message) => problems.push(`scene ${scene.id}, layer ${layer}: ${message}`));
@@ -166,7 +172,7 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
       known[name] = asset;
       return Object.entries(settings).reduce((made, [field, value]) => ({ ...made, ...SETTINGS[field]?.(value) }), { [type === 'clip' ? 'clip' : 'imagen']: name, modo: 'entera' });
     });
-    const { anim, texts } = textsOf(shot);
+    const { anim, texts } = textsOf(shot, countUp);
     const lettering = { ...CAPTIONS, ...captions, ...shot.captions };
     return {
       id: scene.id,
@@ -177,10 +183,14 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
       subtitulos: { palabras: lettering.words, ...(lettering.lines === undefined ? {} : { renglones: lettering.lines }) },
     };
   });
-  const { names } = onlyHere({ music, captions, scenes: script.scenes.map((scene, i) => ({ scene: scene.id, layers: layers[i], pauseAfter: pauses[i] })) });
+  const { names } = onlyHere({ music, ...look, scenes: script.scenes.map((scene, i) => ({ scene: scene.id, layers: layers[i], pauseAfter: pauses[i] })) });
   if (problems.length) throw new Error([...problems, wayOut(id, names)].join('\n'));
   const language = script.language.toLowerCase().split(/[-_]/)[0];
   const { top, right, bottom, left } = safeArea;
+  const style = {
+    ...(position === undefined ? {} : { lugar: position }),
+    ...(title ? { titulo: { dura: title.seconds === 'scene' ? 'escena' : title.seconds } } : {}),
+  };
   const tuned = Object.entries(MUSIC).filter(([name]) => music?.[name] !== undefined).map(([name, theirs]) => [theirs, music[name]]);
   return {
     images: files.image,
@@ -192,7 +202,8 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
       fps,
       ...(LANGUAGES.includes(language) ? { idioma: language } : {}),
       audio: { lufs, ...(tuned.length ? { musica: Object.fromEntries(tuned) } : {}) },
-      // The channel's style (font, colors, captions) goes here once the engine takes it.
+      ...(Object.keys(style).length ? { estilo: style } : {}),
+      // The channel's style (font, colors) goes there too once the engine takes it.
       total: 0, // verdicts, which ShortForge has none of
       salidas: [{ id: 'vertical', formato: 'vertical', zonas: [{ nombre: 'platform', arriba: top, derecha: right, abajo: bottom, izquierda: left }] }],
       escenas: scenes,
@@ -250,7 +261,7 @@ function failure(error, id, script, asked) {
 export function sourceHash(plan, script, projectDir) {
   const base = fingerprint(plan, script, projectDir);
   const files = [...new Set([...(plan.music ? [plan.music.asset] : []), ...clipsOf(plan)])];
-  const numbers = script.scenes.some((s) => s.number) ? [JSON.stringify(script.scenes.map(({ number: n }) => n && [n.value, n.prefix, n.suffix, n.decimals]))] : [];
+  const numbers = script.scenes.some((s) => s.number) ? [JSON.stringify(script.scenes.map(({ number: n }) => n && [n.value, n.prefix, n.suffix, n.decimals, n.says]))] : [];
   const more = [...files.map((asset) => hashOf(projectDir, asset)), ...numbers];
   return more.length ? sha256([base, ...more].join('\n')) : base;
 }

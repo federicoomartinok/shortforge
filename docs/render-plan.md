@@ -21,7 +21,7 @@ from the plan: the same plan gives the same frames.
 | `label` | The scene's `label`, spaced out above the text | `animate`, `delay` |
 | `caption` | The scene's `narration`, in chunks | `plate` (`false` gives one clean line), `size`, `animate`, `delay` |
 | `note` | The scene's `note`, a footnote at the bottom of the safe area | `animate`, `delay` |
-| `number` | The scene's `number`, counting up. Only with [shorts-engine](#number-credit-and-pauses) | `at` |
+| `number` | The scene's `number`, large. Only with [shorts-engine](#number-credit-and-pauses) | `at` |
 | `image` | A licensed image, as large as fits the frame, never cropped; text over it gets a dark plate, except a `caption` with `"plate": false` | `asset` (required, with `<asset>.license.json`) |
 
 `note` and `caption` text is never drawn smaller than 2% of the frame height
@@ -56,7 +56,7 @@ shorts for now:
 | Shots | One or more `image` and `clip`, optional `text` and `note`, `caption` | Each picture or clip in turn, with `onScreen` as the title of the scene and `note` as a credit |
 | Number | One or more `image` and `clip`, `number`, `label`, optional `text` and `note`, `caption` | The number over the pictures, with the `label` above and `onScreen` below it |
 
-- Captions come in groups of up to three words, unless the plan [says otherwise](#title-and-captions), and every scene needs its
+- Captions come in groups of up to three words, unless the plan [says otherwise](#title-captions-and-number), and every scene needs its
   `caption` layer: this engine cannot leave them out.
 - Everything else is refused before rendering, naming the scene and the layer: the
   space layers, a `note` on a card, a `label` over a picture with no number or too
@@ -101,7 +101,7 @@ under the same name makes the video out of date, as another image does. If the l
 asks for credit, give it in the description, and on screen with a `note` if the terms
 ask for it.
 
-### Title and captions
+### Title, captions and number
 
 `"highlight"` in a `text` layer draws some words of `onScreen` in the highlight color:
 `{"type": "text", "highlight": "asleep"}`. They must be there, whole and in that order.
@@ -112,6 +112,14 @@ caption takes. Put them in `captions`, beside `scenes`, for the whole video, as 
 `"captions": {"words": 4, "lines": 1}`, or in the `caption` layer of a scene, which wins:
 `{"type": "caption", "words": 2}`.
 
+These go in the plan, beside `scenes`, and count for the whole video:
+
+| Field | What it does | Default |
+|---|---|---|
+| `captions.position` | Height of the captions, from 0 (top) to 100 (bottom) | chosen by the engine, the same in every scene |
+| `title.seconds` | How long a title stays, in seconds, or `"scene"` for the whole scene | until the first caption, 2 seconds at most |
+| `countUp` | `true` makes the numbers count up from zero | `false`: they come in with their final value |
+
 The built-in engine has none of these settings and refuses the plan.
 
 ### Number, credit and pauses
@@ -120,8 +128,10 @@ A number belongs to the scene in `script.json`, as every text on screen:
 `"label": "THE SHIELD", "number": {"value": 930, "suffix": " °C"}`. `prefix`, `suffix`
 and `decimals` (0 to 3) are optional. It needs a fact, as any number. In
 `render-plan.json` give the scene a `number` layer and a `label` layer, over an
-`image` or a `clip`. It counts up from zero in 0.9 seconds, from the start of the
-scene or from its `at` (`{"type": "number", "at": "@shield"}`), and gets the thousands
+`image` or a `clip`. It comes in at the start of the scene or at its
+`at` (`{"type": "number", "at": "@shield"}`), and the caption that says the same number
+is left out. If the engine does not recognize how the narration says it, give those
+words: `"says": "nine hundred and thirty"`, beside `value`. It gets the thousands
 separators of the script's language: write a year in `onScreen`, not as a number.
 
 The `note` of a scene is drawn small at the bottom, over a picture or a clip, in up to

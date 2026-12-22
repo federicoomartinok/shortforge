@@ -92,14 +92,14 @@ test('each scene is followed by its pause, also the last one', async () => {
 
 test('some words of a title are highlighted, over a picture and on a card', async () => {
   const lit = (highlight) => ({ ...text, highlight });
-  const over = ask([image, lit('The  shade'), note, caption]);
-  assert.deepEqual(over.request.escenas[0].parametros, { imagen: 'image-1', modo: 'entera', titulo: 'in the shade', destacado: 'The  shade', fuente: 'Illustration' });
+  const over = ask([image, lit('the  shade'), note, caption]);
+  assert.deepEqual(over.request.escenas[0].parametros, { imagen: 'image-1', modo: 'entera', titulo: 'in the shade', destacado: 'the  shade', fuente: 'Illustration' });
   await theirs(over);
   const card = ask([lit('shade'), caption]);
   assert.deepEqual(card.request.escenas[0].parametros, { rotulo: '—', texto: 'in the shade', destacado: 'shade' });
   await theirs(card);
   // What is refused here is what the engine refuses.
-  for (const wrong of ['shad', 'the in', 'light', ' ']) {
+  for (const wrong of ['shad', 'the in', 'light', ' ', 'The shade']) {
     assert.throws(() => ask([image, lit(wrong), caption]), /scene s1, layer text: "highlight" must be words of the "onScreen" text/, wrong);
     const asked = ask([image, text, caption]);
     asked.request.escenas[0].parametros.destacado = wrong;
@@ -108,7 +108,7 @@ test('some words of a title are highlighted, over a picture and on a card', asyn
 });
 
 test('the captions take their words and lines from the scene, then from the video', async () => {
-  const captions = (layer, general) => shown([image, text, layer], { captions: general }).subtitulos;
+  const captions = (layer, general) => shown([image, text, layer], { look: { captions: general } }).subtitulos;
   assert.deepEqual(captions(caption), { palabras: 3 });
   assert.deepEqual(captions(caption, { words: 4, lines: 1 }), { palabras: 4, renglones: 1 });
   assert.deepEqual(captions({ ...caption, words: 2 }, { words: 4, lines: 1 }), { palabras: 2, renglones: 1 });
@@ -124,6 +124,23 @@ test('the captions take their words and lines from the scene, then from the vide
   }
   const [line] = await theirs(ask([image, { ...caption, words: 2, lines: 1 }]));
   assert.ok(line.escenas[0].subtitulos.every((c) => c.texto.split(' ').length <= 2));
+});
+
+test('what the plan says for the whole video is translated, and left out when it is not there', () => {
+  const layers = [image, number, label, caption];
+  assert.equal('estilo' in ask(layers).request, false);
+  const scenes = [{ ...scene, number: { value: 930, says: 'nine hundred' } }];
+  const { request } = ask(layers, { scenes, look: { captions: { position: 62, words: 4 }, title: { seconds: 1.5 }, countUp: true } });
+  assert.deepEqual(request.estilo, { lugar: 62, titulo: { dura: 1.5 } });
+  assert.deepEqual(request.escenas[0].subtitulos, { palabras: 4 });
+  assert.deepEqual(request.escenas[0].parametros, { imagen: 'image-1', modo: 'entera', etiqueta: 'IT TAKES', valor: 930, dice: 'nine hundred', contar: true });
+  assert.deepEqual(ask(layers, { look: { captions: { position: 0 }, title: { seconds: 'scene' } } }).request.estilo, { lugar: 0, titulo: { dura: 'escena' } });
+  const schema = loadValidators()['render-plan'];
+  for (const [setting, fine] of [
+    [{ captions: { position: 0 } }, true], [{ captions: { position: 100 } }, true], [{ captions: { position: -1 } }, false], [{ captions: { position: 101 } }, false],
+    [{ title: { seconds: 0.5 } }, true], [{ title: { seconds: 'scene' } }, true], [{ title: { seconds: 0 } }, false], [{ title: { seconds: 'video' } }, false],
+    [{ countUp: false }, true], [{ countUp: 'yes' }, false],
+  ]) assert.equal(schema({ ...plan(layers), ...setting }), fine, JSON.stringify(setting));
 });
 
 test('what cannot be is refused, with the scene, the layer and the way out', () => {
@@ -176,7 +193,7 @@ test('the times a voice gives for its words reach the engine, and a wrong list i
 test('another number makes the video out of date, and a number needs a fact', () => {
   const script = { language: 'en', scenes: [scene] };
   const change = (value) => sourceHash(plan([text]), { ...script, scenes: [{ ...scene, number: value }] }, root);
-  const hashes = [undefined, { value: 930 }, { value: 931 }, { value: 930, suffix: '%' }, { value: 930, prefix: '%' }, { value: 930, decimals: 1 }].map(change);
+  const hashes = [undefined, { value: 930 }, { value: 931 }, { value: 930, suffix: '%' }, { value: 930, prefix: '%' }, { value: 930, decimals: 1 }, { value: 930, says: 'n' }].map(change);
   assert.equal(new Set(hashes).size, hashes.length);
   assert.equal(change({ value: 930, suffix: '%' }), change({ suffix: '%', value: 930 }), 'the order of the fields does not matter');
 
@@ -199,7 +216,9 @@ test('the built-in engine refuses the number and the pause it would leave out', 
   const first = (change) => (p) => ({ ...p, scenes: p.scenes.map((s, i) => (i ? s : { ...s, ...change(s) })) });
   await assert.rejects(renderItem(demo(undefined, first(() => ({ pauseAfter: 1 }))), 'glass-rain'), /scene s1: the built-in engine has no "pauseAfter" setting: render with --engine shorts-engine, or take "pauseAfter" out/);
   await assert.rejects(renderItem(demo(undefined, first((s) => ({ layers: [...s.layers, number] }))), 'glass-rain'), /scene s1, layer number: the built-in engine does not draw this layer/);
-  await assert.rejects(renderItem(demo(undefined, (p) => ({ ...p, captions: { words: 2 } })), 'glass-rain'), /render-plan\.json has "captions", and the built-in engine has no such setting: render with --engine shorts-engine, or take "captions" out/);
+  for (const [name, value] of [['captions', { words: 2 }], ['title', { seconds: 1 }], ['countUp', true]]) {
+    await assert.rejects(renderItem(demo(undefined, (p) => ({ ...p, [name]: value })), 'glass-rain'), (e) => e.message.includes(`render-plan.json has "${name}", and the built-in engine has no such setting: render with --engine shorts-engine, or take "${name}" out`), name);
+  }
   for (const [type, setting] of [['text', { highlight: 'rain' }], ['caption', { words: 2 }], ['caption', { lines: 1 }]]) {
     const [name] = Object.keys(setting);
     await assert.rejects(renderItem(demo(undefined, first(() => ({ layers: [{ type, ...setting }] }))), 'glass-rain'), (e) => e.message.includes(`scene s1, layer ${type}: the built-in engine has no "${name}" setting`), name);
