@@ -19,12 +19,9 @@ jobs:
         run: |
           ffmpeg -version | head -1
           ffmpeg -v error -y -f lavfi -i "color=red:s=192x108:r=25:d=3" -pix_fmt yuv420p c.mp4
-          count() { echo $(( $(ffmpeg -v error -ss "$1" -i c.mp4 -map 0:v:0 -vf "$2" -frames:v 5 -f rawvideo - | wc -c) / 82944 )); }
-          for run in 1 2 3; do
-            for speed in 0.5 1 1.4 1.5 2 3 4; do
-              now="setpts=PTS/$speed,fps=24:start_time=0,format=rgba,tpad=stop_mode=clone:stop=-1"
-              pad="tpad=stop_mode=clone:stop=-1,setpts=PTS/$speed,fps=24:start_time=0,format=rgba"
-              echo "run $run, speed $speed, from 2.94 of 3 s: $(count 2.94 "$now") of 5 frames as the engine asks, $(count 2.94 "$pad") with tpad first"
-            done
+          ffmpeg -v error -y -f lavfi -i "color=red:s=640x360:r=25:d=3,drawbox=c=0x00ff00:t=fill:enable='gte(t,2.91)'" -pix_fmt yuv420p m.mp4
+          for engine in "before 451b0568e58685155faef09ec21c93ee6f08b1da" "after 59c6dc6462602691d46348c1a94862939cf075a2"; do
+            read -r name sha <<< "$engine"
+            mkdir "$name" && (cd "$name" && npm init -y > /dev/null && npm install --no-audit --no-fund "https://codeload.github.com/federicoomartinok/shorts-engine/tar.gz/$sha")
           done
-          ffmpeg -v verbose -ss 2.94 -i c.mp4 -vf "setpts=PTS/4,fps=24:start_time=0" -f null - 2>&1 | grep "Parsed_fps"
+          node probe.mjs before after
