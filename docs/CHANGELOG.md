@@ -8,7 +8,7 @@
   ([layers](render-plan.md#the-other-engine-shorts-engine)). Without the option
   nothing changes.
 - **Video clips with shorts-engine:** a scene can show several pictures and clips in
-  turn, each with its part, speed, framing and moment
+  turn, each with its part, speed, framing, motion and moment
   ([pictures and clips](render-plan.md#pictures-and-clips)).
 - **Background music with shorts-engine:** `music` in `render-plan.json`, with its
   license file. It stays under the voice and rises in long pauses

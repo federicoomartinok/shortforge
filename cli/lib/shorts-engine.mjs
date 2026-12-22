@@ -25,25 +25,31 @@ const NO_LABEL = '—';
 
 // Pictures and clips are the shots of a scene, one after another in the order of
 // the plan. The settings only shorts-engine has, and what each one becomes there.
+const MOVES = { in: 'acercar', out: 'alejar', left: 'izquierda', right: 'derecha', up: 'arriba', down: 'abajo' };
+const part = ({ x, y, width, height }) => ({ x, y, ancho: width, alto: height });
 const FRAMING = {
   fit: (value) => ({ modo: value === 'fill' ? 'llena' : 'entera' }),
-  crop: ({ x, y, width, height }) => ({ recorte: { x, y, ancho: width, alto: height } }),
+  crop: (value) => ({ recorte: part(value) }),
+  protect: (value) => ({ proteger: part(value) }),
   center: (value) => ({ centro: value }),
   transition: () => ({ transicion: 'golpe' }), // "punch", the only one
   at: (value) => ({ en: typeof value === 'string' ? value.replace(/^end/, 'fin') : value }),
+};
+const PICTURE = {
+  move: ({ type, speed }) => ({ movimiento: { tipo: MOVES[type], ...(speed === undefined ? {} : { velocidad: speed }) } }),
 };
 const CLIP = {
   start: (value) => ({ inicio: value }),
   speed: (value) => ({ velocidad: value }),
   freeze: (value) => (value ? { final: 'congelar' } : {}),
 };
-const SETTINGS = { ...FRAMING, ...CLIP };
+const SETTINGS = { ...FRAMING, ...PICTURE, ...CLIP };
 const isShot = ({ type }) => type === 'image' || type === 'clip';
 
 const LAYERS = {
   background: { fields: [], put: () => {} },
-  image: { fields: ['asset', ...Object.keys(FRAMING)], put: (shot, scene, layer) => { shot.shots.push(layer); } },
-  clip: { fields: ['asset', ...Object.keys(SETTINGS)], put: (shot, scene, layer) => { shot.shots.push(layer); } },
+  image: { fields: ['asset', ...Object.keys(FRAMING), ...Object.keys(PICTURE)], put: (shot, scene, layer) => { shot.shots.push(layer); } },
+  clip: { fields: ['asset', ...Object.keys(FRAMING), ...Object.keys(CLIP)], put: (shot, scene, layer) => { shot.shots.push(layer); } },
   text: { fields: [], put: (shot, scene) => { shot.title = scene.onScreen; } },
   label: { fields: [], put: (shot, scene) => { shot.label = scene.label; } },
   caption: { fields: [], put: (shot) => { shot.captions = true; } },
@@ -97,8 +103,9 @@ function readScene(scene, layers, problem) {
   if (!shot.captions) problem('caption', 'it is missing, and shorts-engine cannot leave the captions out');
   const { shots } = shot;
   if (shots.length && shot.label) problem('label', 'shorts-engine has no place for it over a picture or a clip');
-  for (const { type, fit, center } of shots) {
-    if (type === 'image' && fit === 'fill' && !center) problem(type, '"fit": "fill" cuts the picture, so give "center", the point to keep in the middle');
+  for (const { type, fit, center, protect, move } of shots) {
+    if (type === 'image' && fit === 'fill' && !center && !protect) problem(type, '"fit": "fill" cuts the picture, so give "center", the point to keep in the middle, or "protect", the part that must be seen');
+    if (type === 'image' && move && fit !== 'fill') problem(type, '"move" needs "fit": "fill"');
   }
   if (shots.length && 'at' in shots[0]) problem(shots[0].type, 'the first one starts with the scene, so it takes no "at"');
   const timed = shots.slice(1).filter((s) => 'at' in s).length;
@@ -161,6 +168,10 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
 // The layer behind a text or a field the engine names in an error.
 const layerOf = (name = '') => ({ etiqueta: 'label', rotulo: 'label', texto: 'text', titulo: 'text' }[name] ?? (name.startsWith('subtitulo') ? 'caption' : null));
 
+const REGION = [
+  ['proteger region', '"protect" region'], ['a lower velocidad, another tipo', 'a lower "speed" or another "type" of "move"'],
+  ['modo "entera" without movimiento', '"fit": "whole" without "move"'], ['modo "entera"', '"fit": "whole"'],
+];
 // Fields its English texts name, by code: the words of a script could be the same.
 const SAYS = {
   MUSICA_MUDA: [['audio.musica.desde', '"start"']],
@@ -168,13 +179,18 @@ const SAYS = {
   CLIP_CORTO: [['final to "congelar"', '"freeze" to true']],
   PLANOS_DESORDENADOS: [['Give en to', 'Give "at" to']],
   RECORTE_INVALIDO: [['recorte must', '"crop" must'], ['ancho', 'width'], ['alto', 'height']],
+  REGION_INVALIDA: [['proteger region', '"protect" region'], ['ancho', 'width'], ['alto', 'height']],
+  REGION_FUERA: REGION,
+  REGION_TAPADA: REGION,
+  IMAGEN_DETALLE: [['another velocidad, another tipo of movimiento', 'another "speed" or "type" of "move"']],
 };
 
 /** An engine error or warning as a line: its scene and file here, its code and its English text. */
 export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {} } = {}) {
   const scene = escena ?? script.scenes.find((_, i) => takeOf(i) === toma)?.id;
-  const layer = clip ? 'clip' : imagen ? 'image' : layerOf(id ?? campo?.split('/').at(-1));
-  const file = clip ? clips[clip] : images[imagen] ?? clips[imagen]; // A region names a clip as "imagen" too.
+  const film = clip ?? (imagen in clips ? imagen : undefined); // A region names a clip as "imagen" too.
+  const layer = film ? 'clip' : imagen ? 'image' : layerOf(id ?? campo?.split('/').at(-1));
+  const file = clips[film] ?? images[imagen];
   const where = codigo.startsWith('MUSICA_') ? 'music' : [scene && `scene ${scene}`, layer && `layer ${layer}${file ? ` (${file})` : ''}`].filter(Boolean).join(', ');
   const text = (SAYS[codigo] ?? []).reduce((said, [theirs, ours]) => said.replaceAll(theirs, ours), ingles);
   return `${where ? `${where}: ` : ''}${codigo}: ${text}`;

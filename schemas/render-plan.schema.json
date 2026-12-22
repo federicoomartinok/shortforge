@@ -253,6 +253,28 @@
                     "y": { "type": "number", "minimum": 0, "maximum": 1 }
                   }
                 },
+                "protect": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["x", "y", "width", "height"],
+                  "description": "image and clip, only with shorts-engine: the part that must be seen, clear of the texts, in fractions.",
+                  "properties": {
+                    "x": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "y": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "width": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+                    "height": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+                  }
+                },
+                "move": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["type"],
+                  "description": "image, only with shorts-engine and fill: slow motion while it is on screen.",
+                  "properties": {
+                    "type": { "enum": ["in", "out", "left", "right", "up", "down"] },
+                    "speed": { "type": "number", "minimum": 1, "maximum": 10, "description": "Percent per second. Default 2." }
+                  }
+                },
                 "transition": {
                   "enum": ["punch"],
                   "description": "image and clip, only with shorts-engine: it enters slightly enlarged and settles."

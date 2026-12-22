@@ -77,12 +77,27 @@ test('every setting of a picture or a clip is translated, and the engine takes i
   await theirs(ask([image, clip, image]));
 });
 
+test('a picture can move, and keeps in view the part it protects', async () => {
+  const protect = { x: 0.4, y: 0.45, width: 0.2, height: 0.1 };
+  const moving = (move) => ask([{ ...image, fit: 'fill', protect, move }]);
+  assert.deepEqual(moving({ type: 'in', speed: 3 }).request.escenas[0].parametros, {
+    titulo: 'Seeds sleep', imagen: 'image-1', modo: 'llena', proteger: { x: 0.4, y: 0.45, ancho: 0.2, alto: 0.1 }, movimiento: { tipo: 'acercar', velocidad: 3 },
+  });
+  const types = { in: 'acercar', out: 'alejar', left: 'izquierda', right: 'derecha', up: 'arriba', down: 'abajo' };
+  for (const [type, tipo] of Object.entries(types)) {
+    const asked = moving({ type });
+    assert.deepEqual(asked.request.escenas[0].parametros.movimiento, { tipo });
+    await theirs(asked);
+  }
+});
+
 test('the plan and the engine take the same limits', async () => {
   const schema = loadValidators()['render-plan'];
   const plan = (layer) => ({ id: 'leaf', width: 1080, height: 1920, fps: 24, voice: { provider: 'file' }, scenes: [{ scene: 's1', seconds: 1, layers: [layer, ...texts] }] });
   for (const [settings, fine] of [
     [{ speed: 0.1 }, true], [{ speed: 0.09 }, false], [{ speed: 4, freeze: true }, true], [{ speed: 4.1, freeze: true }, false],
     [{ start: 0 }, true], [{ start: -0.1 }, false],
+    [{ protect: { x: 0.4, y: 0.4, width: 0.1, height: 0.1 } }, true], [{ protect: { x: 0, y: 0, width: 0, height: 1 } }, false],
     [{ fit: 'fill', center: { x: 0, y: 1 } }, true], [{ fit: 'fill', center: { x: -0.1 } }, false], [{ fit: 'fill', center: { y: 1.1 } }, false],
     [{ crop: { x: 0, y: 0, width: 1, height: 1 } }, true], [{ crop: { x: 0, y: 0, width: 0, height: 1 } }, false], [{ crop: { x: 0, y: 0, width: 1.1, height: 1 } }, false],
   ]) {
@@ -90,6 +105,12 @@ test('the plan and the engine take the same limits', async () => {
     const named = JSON.stringify(settings);
     assert.equal(schema(plan(layer)), fine, `schema: ${named}`);
     if (!fine) await assert.rejects(theirs(ask([layer])), undefined, `engine: ${named}`);
+  }
+  for (const [speed, fine] of [[1, true], [10, true], [0.9, false], [10.1, false]]) {
+    const layer = { ...image, fit: 'fill', center: { x: 0.5 }, move: { type: 'in', speed } };
+    assert.equal(schema(plan(layer)), fine, `schema: move ${speed}`);
+    if (fine) await theirs(ask([layer]));
+    else await assert.rejects(theirs(ask([layer])), undefined, `engine: move ${speed}`);
   }
   // The good ones together, as the engine measures the clip each time.
   await theirs(ask([
@@ -106,6 +127,8 @@ test('the plan and the engine take the same limits', async () => {
 test('what cannot be is refused before rendering, with the scene, the layer and the way out', () => {
   for (const [shots, message] of [
     [[{ ...image, fit: 'fill' }], 'scene s1, layer image: "fit": "fill" cuts the picture, so give "center"'],
+    [[{ ...image, move: { type: 'in' } }], 'scene s1, layer image: "move" needs "fit": "fill"'],
+    [[{ ...clip, fit: 'fill', move: { type: 'in' } }], 'scene s1, layer clip: shorts-engine has no "move" setting'],
     [[{ ...clip, at: 1 }, image], 'scene s1, layer clip: the first one starts with the scene, so it takes no "at"'],
     [[clip, { ...image, at: 1 }, clip], 'scene s1, layer clip: give "at" to every picture and clip after the first, or to none'],
     [[{ ...image, speed: 2 }], 'scene s1, layer image: shorts-engine has no "speed" setting'],
@@ -126,6 +149,11 @@ test('an engine error names the file and the fields of the plan', async () => {
   };
   assert.match(await say([{ ...clip, start: 2.5 }]), /^scene s1, layer clip \(film\.mp4\): CLIP_CORTO: .*set "freeze" to true to hold the last frame/);
   assert.match(await say([{ ...clip, crop: { x: 0.5, y: 0, width: 0.6, height: 1 } }]), /layer clip \(film\.mp4\): RECORTE_INVALIDO: .*"crop" must be inside .* x \+ width and y \+ height up to 1, width and height above 0/);
+  const region = { x: 0, y: 0, width: 1, height: 1 };
+  const outside = await say([{ ...image, fit: 'fill', protect: region, move: { type: 'in' } }]);
+  assert.match(outside, /layer image \(leaf\.png\): REGION_FUERA: .*"protect" region .* a lower "speed" or another "type" of "move", "fit": "whole" without "move"/);
+  assert.match(await say([{ ...image, protect: { ...region, x: 0.5 } }]), /REGION_INVALIDA: .*"protect" region .* x \+ width/);
+  assert.match(await say([{ ...clip, protect: { x: 0, y: 0, width: 0.1, height: 0.1 } }]), /layer clip \(film\.mp4\): REGION_FUERA/);
   assert.match(await say([clip, { ...image, at: '@spring' }, { ...clip, at: '@until' }]), /^scene s1: PLANOS_DESORDENADOS: .*Give "at" to every shot/);
   assert.match(await say([{ ...clip, crop: { x: 0, y: 0, width: 0.2, height: 0.2 } }]), /layer clip \(film\.mp4\): CLIP_CHICO: /);
 });
@@ -159,6 +187,7 @@ test('the built-in engine refuses clips and the settings it would leave out', as
     [clip, /scene s1, layer clip: the built-in engine does not draw this layer: render with --engine shorts-engine, or take "clip" out/],
     [{ ...image, crop: { x: 0, y: 0, width: 1, height: 0.5 } }, /scene s1, layer image: the built-in engine has no "crop" setting/],
     [{ ...image, at: 1 }, /scene s1, layer image: the built-in engine has no "at" setting/],
+    [{ ...image, move: { type: 'in' } }, /scene s1, layer image: the built-in engine has no "move" setting/],
   ]) {
     const { dir, item, plan } = demo((p) => ({ ...p, scenes: p.scenes.map((s, i) => (i ? s : { ...s, layers: [layer, ...texts] })) }));
     await assert.rejects(renderItem(dir, 'glass-rain', { tts: 'unused' }), message);
