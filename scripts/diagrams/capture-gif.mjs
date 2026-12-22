@@ -33,7 +33,7 @@ const browser = await chromium.launch({ channel: values.channel });
 
 for (const spec of specs().filter((s) => !values.only || s.name === values.only)) {
   const width = spec.gifWidth ?? WIDTH;
-  for (const language of LANGUAGES) {
+  for (const language of spec.languages ?? LANGUAGES) {
     const frames = mkdtempSync(join(tmpdir(), 'sf-gif-'));
     const page = await browser.newPage({
       viewport: { width, height: Math.round((spec.height * width) / spec.width) },

@@ -17,7 +17,7 @@ La idea se elige a mano. No se publica nada hasta dar el OK.
 
 <p align="center">
   <img src="assets/demo/planet-short.gif" alt="El video de ejemplo: un planeta azul sobre fondo oscuro bajo la cifra 5,400 mph, en inglés" width="300">
-  <img src="assets/diagrams/gif/video-flow.es.gif" alt="Un video, de punta a punta: investigación con una fuente para cada dato; tú eliges la idea; guion y video; ves un primer cuadro antes de que se hagan los demás videos; controles y QA ciego; tú apruebas, y sin tu OK no se publica nada; publicación desde tu navegador, con tu sí." width="350">
+  <img src="assets/diagrams/gif/video-flow.gif" alt="Un video, de punta a punta, en inglés: investigación con una fuente para cada dato; tú eliges la idea; guion y video; ves un primer cuadro antes de que se hagan los demás videos; controles y QA ciego; tú apruebas, y sin tu OK no se publica nada; publicación desde tu navegador, con tu sí." width="350">
 </p>
 
 [Ver el ejemplo con sonido][demo-video] (15 s, en inglés, hecho por ShortForge; el planeta es una ilustración).

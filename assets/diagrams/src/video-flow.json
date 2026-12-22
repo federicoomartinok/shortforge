@@ -1,46 +1,44 @@
 {
  "style": "timeline",
+ "languages": ["en"],
  "width": 360,
  "height": 543,
  "rx": 0,
  "gifWidth": 720,
  "seconds": 17,
  "each": 2.2,
- "title": {
-  "en": "One video, end to end",
-  "es": "Un video, de punta a punta"
- },
+ "title": "One video, end to end",
  "steps": [
   {
-   "title": { "en": "Research", "es": "Investigación" },
-   "sub": { "en": "Every fact needs a source", "es": "Cada dato pide una fuente" }
+   "title": "Research",
+   "sub": "Every fact needs a source"
   },
   {
-   "title": { "en": "You pick the idea", "es": "Tú eliges la idea" },
-   "sub": { "en": "The agent waits for you", "es": "El agente te espera" },
+   "title": "You pick the idea",
+   "sub": "The agent waits for you",
    "you": true
   },
   {
-   "title": { "en": "Script and render", "es": "Guion y video" },
-   "sub": { "en": "Drawings or licensed images", "es": "Dibujos o imágenes con licencia" }
+   "title": "Script and render",
+   "sub": "Drawings or licensed images"
   },
   {
-   "title": { "en": "You see a first frame", "es": "Ves un primer cuadro" },
-   "sub": { "en": "Before it makes the other videos", "es": "Antes de hacer los demás videos" },
+   "title": "You see a first frame",
+   "sub": "Before it makes the other videos",
    "you": true
   },
   {
-   "title": { "en": "Checks and blind QA", "es": "Controles y QA ciego" },
-   "sub": { "en": "Facts, rights, safe area, sound", "es": "Datos, derechos, zona segura, sonido" }
+   "title": "Checks and blind QA",
+   "sub": "Facts, rights, safe area, sound"
   },
   {
-   "title": { "en": "You approve", "es": "Tú apruebas" },
-   "sub": { "en": "Without your OK, nothing goes out", "es": "Sin tu OK no se publica nada" },
+   "title": "You approve",
+   "sub": "Without your OK, nothing goes out",
    "you": true
   },
   {
-   "title": { "en": "Publish", "es": "Publicar" },
-   "sub": { "en": "From your browser, after your yes", "es": "En tu navegador, con tu sí" },
+   "title": "Publish",
+   "sub": "From your browser, after your yes",
    "you": true
   }
  ]

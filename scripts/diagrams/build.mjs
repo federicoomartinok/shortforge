@@ -276,7 +276,8 @@ export const fileName = (name, language) => `${name}${language === 'en' ? '' : `
 export function diagrams() {
   const files = {};
   for (const spec of specs()) {
-    for (const language of LANGUAGES) files[fileName(spec.name, language)] = render(spec, language);
+    // A spec may declare fewer languages; its other files are left as they are.
+    for (const language of spec.languages ?? LANGUAGES) files[fileName(spec.name, language)] = render(spec, language);
   }
   return files;
 }
