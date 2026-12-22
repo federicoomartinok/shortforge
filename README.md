@@ -17,13 +17,10 @@ You pick the idea. Nothing is published until you say OK.
 
 <p align="center">
   <img src="assets/demo/planet-short.gif" alt="The demo video: a blue planet on a dark background under the figure 5,400 mph" width="300">
+  <img src="assets/diagrams/gif/video-flow.gif" alt="One video, end to end: research with a source for every fact; you pick the idea; script and render; you see a first frame before the other videos are made; checks and blind QA; you approve, and without your OK nothing goes out; publishing from your browser after your yes." width="350">
 </p>
 
 [Watch the demo with sound][demo-video] (15 s, made by ShortForge; the planet is an artist's impression).
-
-<p align="center">
-  <img src="assets/diagrams/gif/video-flow.gif" alt="One video, end to end: research with a source for every fact; you pick the idea; script and render; you see a first frame before the other videos are made; checks and blind QA; you approve, and without your OK nothing goes out; publishing from your browser after your yes." width="340">
-</p>
 
 ## Get started
 
