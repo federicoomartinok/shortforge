@@ -8,7 +8,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { INSTALLATION } from './docs.mjs';
 import { binary, fingerprint, inside } from './engine.mjs';
-import { sha256 } from './hash.mjs';
+import { sha256, sha256File } from './hash.mjs';
 
 export const SHORTS_ENGINE = 'shorts-engine';
 /** The name on the command line of ShortForge's own engine, which no plan writes. */
@@ -211,11 +211,32 @@ function failure(error, id, script, asked) {
 export function sourceHash(plan, script, projectDir) {
   const base = fingerprint(plan, script, projectDir);
   const files = [...new Set([...(plan.music ? [plan.music.asset] : []), ...clipsOf(plan)])];
-  if (!files.length) return base;
-  return sha256([base, ...files.map((asset) => {
-    const file = resolve(projectDir, asset); // "check" reports one outside the project
-    return statSync(file, { throwIfNoEntry: false })?.isFile() ? sha256(readFileSync(file)) : 'missing';
-  })].join('\n'));
+  return files.length ? sha256([base, ...files.map((asset) => hashOf(projectDir, asset))].join('\n')) : base;
+}
+
+function hashOf(projectDir, asset) {
+  const file = resolve(projectDir, asset); // "check" reports one outside the project
+  return statSync(file, { throwIfNoEntry: false })?.isFile() ? sha256File(file) : 'missing';
+}
+
+/** Every file a plan uses, with its hash now. */
+export function hashFiles({ scenes, music }, projectDir) {
+  const assets = scenes.flatMap((s) => s.layers.filter((l) => l.asset).map((l) => l.asset));
+  return new Map([...assets, ...(music ? [music.asset] : [])].map((asset) => [asset, hashOf(projectDir, asset)]));
+}
+
+/** A file of the project that is there, with its license beside it. */
+export function licensed(projectDir, asset) {
+  const file = inside(projectDir, asset);
+  if (!existsSync(`${file}.license.json`)) throw new Error(`no license file for ${asset} (expected ${asset}.license.json)`);
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) throw new Error(`no such file: ${asset}`);
+  return file;
+}
+
+/** The files of a translation, by the engine's names. */
+export function locate({ images, clips, music }, projectDir) {
+  const all = (assets) => Object.fromEntries(Object.entries(assets).map(([name, asset]) => [name, licensed(projectDir, asset)]));
+  return { pictures: all(images), films: all(clips), track: music ? licensed(projectDir, music) : null };
 }
 
 const clipsOf = (plan) => plan.scenes.flatMap((s) => s.layers.filter((l) => l.type === 'clip').map((l) => l.asset));
@@ -249,15 +270,8 @@ function tools() {
  * each scene and caption ended up.
  */
 export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, warn = console.warn }) {
-  const { request, images, clips, music } = asked;
-  const licensed = (asset) => {
-    const file = inside(projectDir, asset);
-    if (!existsSync(`${file}.license.json`)) throw new Error(`no license file for ${asset} (expected ${asset}.license.json)`);
-    return file;
-  };
-  const all = (assets) => Object.fromEntries(Object.entries(assets).map(([name, asset]) => [name, licensed(asset)]));
-  const [pictures, films] = [all(images), all(clips)];
-  const track = music ? licensed(music) : null;
+  const { request } = asked;
+  const { pictures, films, track } = locate(asked, projectDir);
   try {
     const { version, salidas: [output] } = await engine.renderizar(request, {
       trabajo: workDir,

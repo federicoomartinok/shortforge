@@ -53,6 +53,10 @@ test('the music of the plan is heard in the video, under the voice, and stays in
   assert.deepEqual(JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8')).music, music);
   // Length is up to the platform, and this one is as short as it can be.
   assert.deepEqual(checkWork(root, { id: 'leaf' }).errors.filter((e) => !/duration/.test(e)), []);
+  // The built-in engine has no music. Asking for it does not spoil this video.
+  const before = checkWork(root, { id: 'leaf' }).errors;
+  await assert.rejects(renderItem(root, 'leaf', { engine: 'built-in', audio: voice }), /the built-in engine has none/);
+  assert.deepEqual(checkWork(root, { id: 'leaf' }).errors, before);
   const [alone, mixed] = [level(voice), level(mp4)];
   t.diagnostic(`${PITCH} Hz: ${alone.toFixed(1)} dB in the voice alone, ${mixed.toFixed(1)} dB in the video`);
   assert.ok(alone < -60, `the voice alone already has ${alone} dB`);
