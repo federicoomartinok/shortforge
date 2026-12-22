@@ -89,6 +89,7 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice }) {
       fps,
       ...(LANGUAGES.includes(language) ? { idioma: language } : {}),
       audio: { lufs },
+      // The channel's style (font, colors, captions) goes here once the engine takes it.
       total: 0, // verdicts, which ShortForge has none of
       salidas: [{ id: 'vertical', formato: 'vertical', zonas: [{ nombre: 'platform', arriba: top, derecha: right, abajo: bottom, izquierda: left }] }],
       escenas: scenes,
