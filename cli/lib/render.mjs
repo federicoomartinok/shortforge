@@ -95,7 +95,7 @@ function ownTrack(file, script, fps, audioDir) {
   return { sha256: sha256(bytes), scenes: scenes.map((s, i) => ({ ...s, pauses: pauses[i] })) };
 }
 
-// Where a render that asks for another voice leaves word that it has not
+// Where a render that asks for another voice or engine leaves word that it has not
 // finished. Outside the work folder, so the item's files stay as they were.
 export const unfinished = (projectDir, id) => join(projectDir, '.render-pending', `${id}.json`);
 
@@ -114,15 +114,17 @@ function sameSound(file, track) {
   }
 }
 
-/** Whether these options ask for a voice or recording the video there was not made with. */
-function asksForAnother(workDir, { tts, voice, audio }) {
+/** Whether these options ask for a voice, recording or engine the video there was not made with. */
+function asksForAnother(workDir, { tts, voice, audio, engine }) {
   if (!existsSync(join(workDir, 'out', 'video.mp4'))) return false;
   let plan;
   try {
     plan = JSON.parse(readFileSync(join(workDir, 'render-plan.json'), 'utf8'));
   } catch {
-    return Boolean(tts || voice || audio);
+    return Boolean(tts || voice || audio || engine);
   }
+  // A plan names its engine only when it is not the built-in one.
+  if (engine && engine !== (plan.engine ?? BUILT_IN)) return true;
   if (audio) {
     const file = resolve(audio);
     if (!(existsSync(file) && statSync(file).isFile())) return true;

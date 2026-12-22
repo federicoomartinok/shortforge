@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chequear } from 'shorts-engine';
 import { checkWork } from '../cli/lib/check.mjs';
+import { UNFINISHED } from '../cli/lib/check-render.mjs';
 import { fingerprint } from '../cli/lib/engine.mjs';
 import { sha256 } from '../cli/lib/hash.mjs';
 import { prepareQa } from '../cli/lib/qa.mjs';
@@ -149,6 +150,24 @@ test('a refused render writes nothing and asks for no voice', async () => {
   await assert.rejects(renderItem(root, 'glass-rain', { engine: 'shorts' }), /unknown engine "shorts"/);
   assert.equal(readFileSync(plan, 'utf8'), before);
   assert.equal(existsSync(join(root, 'work', 'glass-rain', 'out', 'video.mp4')), false);
+});
+
+test('a failed render that only changes the engine leaves the old video refused, both ways', async () => {
+  PROVIDERS.broken = { synthesize: () => { throw new Error('no voice today'); } };
+  for (const [from, to, why] of [[undefined, 'shorts-engine', /does not draw this layer/], ['shorts-engine', 'built-in', /no voice today/]]) {
+    const root = demo();
+    const item = join(root, 'work', 'glass-rain');
+    const plan = JSON.parse(readFileSync(join(item, 'render-plan.json'), 'utf8'));
+    writeFileSync(join(item, 'render-plan.json'), JSON.stringify({ ...plan, ...(from ? { engine: from } : {}), voice: { provider: 'broken' } }));
+    mkdirSync(join(item, 'out'), { recursive: true });
+    writeFileSync(join(item, 'out', 'video.mp4'), 'the previous video');
+    const refused = () => checkWork(root, { id: 'glass-rain' }).errors.some((e) => e.includes(UNFINISHED));
+    // The engine it already has is no change, so that failure leaves no word.
+    await assert.rejects(renderItem(root, 'glass-rain', { engine: from ?? 'built-in' }), /is still the previous video/);
+    assert.equal(refused(), false, `${from} again`);
+    await assert.rejects(renderItem(root, 'glass-rain', { engine: to }), why);
+    assert.equal(refused(), true, `to ${to}`);
+  }
 });
 
 test('check ties the report to the video, the script, the plan and the margins', () => {
