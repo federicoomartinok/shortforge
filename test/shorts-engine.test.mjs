@@ -89,7 +89,7 @@ test('an engine error keeps its code and English text, tied to the scene and lay
   const asked = ask({ scenes: [long], layers: [LAYERS.s1] });
   const check = { renderizar: (request) => chequear(request, { palabras: spoken(request) }) };
   await assert.rejects(renderShorts(check, asked, { id: 'leaf', script: { scenes: [long] }, takes: [] }), (error) => {
-    assert.match(error.message, /scene s1, layer label: TEXTO_DESBORDA: .*Shorten the text/);
+    assert.match(error.message, /scene s1, layer label: BLOQUE_NO_ENTRA: .*Shorten the text/);
     assert.match(error.message, /--engine built-in/);
     return true;
   });
@@ -191,6 +191,8 @@ test('the sheet has the first frame and one per caption, and the cover has no ca
   const scenes = [{ start: 0, end: 60, captions: [{ start: 0, end: 20 }, { start: 20, end: 50 }] }, { start: 60, end: 90, captions: [] }];
   assert.deepEqual(sheetFrames(scenes), [0, 10, 35, 75]);
   assert.equal(coverFrame(scenes), 55);
+  // A caption that stays to the end leaves no frame without one: the last of the scene, never past it.
+  assert.equal(coverFrame([{ start: 0, end: 60, captions: [{ start: 0, end: 60 }] }]), 59);
 });
 
 const save = (file, data) => writeFileSync(file, JSON.stringify(data));

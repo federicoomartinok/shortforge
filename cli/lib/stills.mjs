@@ -11,8 +11,8 @@ const middle = ({ start, end }) => Math.floor((start + end) / 2);
 /** The frames shown: the first one, then one per caption (or per scene with none). */
 export const sheetFrames = (scenes) => [0, ...scenes.flatMap((s) => (s.captions.length ? s.captions : [s]).map(middle))];
 
-/** Late in the first scene, in the pause after its last caption has gone. */
-export const coverFrame = ([{ start, end, captions }]) => middle({ start: captions.at(-1)?.end ?? start, end });
+/** Late in the first scene, in the pause after its last caption has gone, or its last frame if that one stays to the end. */
+export const coverFrame = ([{ start, end, captions }]) => Math.min(middle({ start: captions.at(-1)?.end ?? start, end }), end - 1);
 
 function sheetOf(images, frames, fps, safe) {
   const [w, h, gap, label, columns] = [360, 640, 16, 40, Math.min(4, images.length)];
