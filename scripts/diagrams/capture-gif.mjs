@@ -32,10 +32,11 @@ const gifski = spawnSync('gifski', ['--version']).status === 0;
 const browser = await chromium.launch({ channel: values.channel });
 
 for (const spec of specs().filter((s) => !values.only || s.name === values.only)) {
+  const width = spec.gifWidth ?? WIDTH;
   for (const language of LANGUAGES) {
     const frames = mkdtempSync(join(tmpdir(), 'sf-gif-'));
     const page = await browser.newPage({
-      viewport: { width: WIDTH, height: Math.round((spec.height * WIDTH) / spec.width) },
+      viewport: { width, height: Math.round((spec.height * width) / spec.width) },
       reducedMotion: 'no-preference',
     });
     await page.goto(new URL(`../../assets/diagrams/${fileName(spec.name, language)}`, import.meta.url).href);
@@ -60,13 +61,13 @@ for (const spec of specs().filter((s) => !values.only || s.name === values.only)
     const gif = join(out, `${spec.name}${language === 'en' ? '' : `.${language}`}.gif`);
     if (gifski) {
       const pngs = readdirSync(frames).map((f) => join(frames, f));
-      const run = spawnSync('gifski', ['--fps', String(FPS), '--width', String(WIDTH), '-o', gif, ...pngs]);
+      const run = spawnSync('gifski', ['--fps', String(FPS), '--width', String(width), '-o', gif, ...pngs]);
       if (run.status !== 0) throw new Error(`gifski failed: ${run.stderr}`);
     } else {
       const encoder = ffmpegPipe([
-        '-y', '-framerate', String(FPS), '-i', join(frames, '%03d.png'),
+        '-y', '-filter_threads', '2', '-threads', '2', '-framerate', String(FPS), '-i', join(frames, '%03d.png'),
         '-vf', 'split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none:diff_mode=rectangle',
-        '-loop', '0', gif,
+        '-threads', '2', '-loop', '0', gif,
       ]);
       encoder.stdin.end();
       await encoder.done;

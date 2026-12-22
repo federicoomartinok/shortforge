@@ -1,238 +1,46 @@
 {
- "style": "flow",
- "width": 720,
- "height": 610,
- "seconds": 14,
- "fonts": {
-  "t": 16,
-  "s": 14,
-  "m": 13
- },
+ "style": "timeline",
+ "width": 360,
+ "height": 510,
+ "rx": 0,
+ "gifWidth": 720,
+ "seconds": 17,
+ "each": 2.2,
  "title": {
   "en": "One video, end to end",
   "es": "Un video, de punta a punta"
  },
- "columns": 4,
- "card": [
-  151,
-  148
- ],
- "gap": [
-  28,
-  32
- ],
- "layout": {
-  "icon": [
-   36,
-   28
-  ],
-  "title": 74,
-  "sub": 95,
-  "file": 134
- },
  "steps": [
   {
-   "icon": "lightbulb",
-   "title": "Idea",
-   "sub": [
-    "orchestrator"
-   ],
-   "file": "idea.json"
+   "title": { "en": "Research", "es": "Investigación" },
+   "sub": { "en": "Every fact needs a source", "es": "Cada dato pide una fuente" }
   },
   {
-   "icon": "search",
-   "title": {
-    "en": "Research",
-    "es": "Investigación"
-   },
-   "sub": [
-    "researcher",
-    {
-     "en": "sources every fact",
-     "es": "cada dato con fuente"
-    }
-   ],
-   "file": "research.json"
+   "title": { "en": "You pick the idea", "es": "Tú eliges la idea" },
+   "sub": { "en": "The agent waits for you", "es": "El agente te espera" },
+   "you": true
   },
   {
-   "icon": "user-check",
-   "title": {
-    "en": "You pick",
-    "es": "Tú eliges"
-   },
-   "gate": true,
-   "hold": 1.2,
-   "sub": [
-    {
-     "en": "human gate 1",
-     "es": "puerta humana 1"
-    }
-   ]
+   "title": { "en": "Script and render", "es": "Guion y video" },
+   "sub": { "en": "Drawings or licensed images", "es": "Dibujos o imágenes con licencia" }
   },
   {
-   "icon": "pen-line",
-   "title": {
-    "en": "Script",
-    "es": "Guion"
-   },
-   "sub": [
-    "scriptwriter",
-    {
-     "en": "verified facts only",
-     "es": "datos verificados"
-    }
-   ],
-   "file": "script.json"
+   "title": { "en": "You see a first frame", "es": "Ves un primer cuadro" },
+   "sub": { "en": "Before it makes the other videos", "es": "Antes de hacer los demás videos" },
+   "you": true
   },
   {
-   "icon": "images",
-   "title": {
-    "en": "Visuals",
-    "es": "Imágenes"
-   },
-   "sub": [
-    {
-     "en": "draws or finds",
-     "es": "dibuja o busca"
-    },
-    {
-     "en": "licensed images",
-     "es": "imágenes libres"
-    }
-   ],
-   "file": "render-plan.json"
+   "title": { "en": "Checks and blind QA", "es": "Controles y QA ciego" },
+   "sub": { "en": "Facts, rights, safe area, sound", "es": "Datos, derechos, área, sonido" }
   },
   {
-   "icon": "film",
-   "title": "Render",
-   "sub": [
-    {
-     "en": "engine + voice",
-     "es": "motor + voz"
-    }
-   ],
-   "file": "out/video.mp4"
+   "title": { "en": "You approve", "es": "Tú apruebas" },
+   "sub": { "en": "Without your OK, nothing goes out", "es": "Sin tu OK no se publica nada" },
+   "you": true
   },
   {
-   "icon": "shield-check",
-   "title": {
-    "en": "Check",
-    "es": "Control"
-   },
-   "sub": [
-    {
-     "en": "facts, rights,",
-     "es": "datos, derechos,"
-    },
-    {
-     "en": "safe area, sound",
-     "es": "área y sonido"
-    }
-   ],
-   "file": "shortforge check"
-  },
-  {
-   "icon": "eye",
-   "title": {
-    "en": "Blind QA",
-    "es": "QA ciego"
-   },
-   "sub": [
-    {
-     "en": "blind-qa role",
-     "es": "rol blind-qa"
-    },
-    {
-     "en": "never saw the script",
-     "es": "no vio el guion"
-    }
-   ],
-   "file": "qa-report.json"
-  },
-  {
-   "icon": "file-text",
-   "title": {
-    "en": "Posts",
-    "es": "Publicaciones"
-   },
-   "sub": [
-    {
-     "en": "titles, texts,",
-     "es": "títulos, textos,"
-    },
-    {
-     "en": "chosen networks",
-     "es": "redes elegidas"
-    }
-   ],
-   "file": "publish-plan.json"
-  },
-  {
-   "icon": "lock",
-   "title": {
-    "en": "You approve",
-    "es": "Tú apruebas"
-   },
-   "done": "circle-check",
-   "gate": true,
-   "hold": 1.5,
-   "sub": [
-    {
-     "en": "video and posts",
-     "es": "video y textos"
-    },
-    {
-     "en": "human gate 2",
-     "es": "puerta humana 2"
-    }
-   ],
-   "file": "approval.json"
-  },
-  {
-   "icon": "smartphone",
-   "title": {
-    "en": "Publish",
-    "es": "Publicar"
-   },
-   "sub": [
-    {
-     "en": "your browser,",
-     "es": "tu navegador,"
-    },
-    {
-     "en": "after your yes",
-     "es": "con tu sí"
-    }
-   ],
-   "file": "actions.log"
-  },
-  {
-   "icon": "clipboard-check",
-   "title": {
-    "en": "Measure",
-    "es": "Medir"
-   },
-   "sub": [
-    {
-     "en": "from the figures",
-     "es": "con las cifras"
-    },
-    {
-     "en": "you export",
-     "es": "que exportas"
-    }
-   ],
-   "file": "metrics.json"
-  }
- ],
- "notes": [
-  {
-   "x": 360,
-   "y": 594,
-   "text": {
-    "en": "A failed check or review: fix the source and render again.",
-    "es": "Si falla un control o la revisión: corrige la fuente y renderiza de nuevo."
-   }
+   "title": { "en": "Publish", "es": "Publicar" },
+   "sub": { "en": "From your browser, after your yes", "es": "En tu navegador, con tu sí" }
   }
  ]
 }
