@@ -114,6 +114,7 @@
                   "enum": [
                     "background",
                     "image",
+                    "clip",
                     "text",
                     "caption",
                     "stars",
@@ -225,12 +226,64 @@
                 },
                 "rule": {
                   "type": "boolean"
+                },
+                "fit": {
+                  "enum": ["whole", "fill"],
+                  "description": "image and clip, only with shorts-engine: all of it, or cut to fill the frame. Default whole."
+                },
+                "crop": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["x", "y", "width", "height"],
+                  "description": "image and clip, only with shorts-engine: the part to use, in fractions of it.",
+                  "properties": {
+                    "x": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "y": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "width": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+                    "height": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+                  }
+                },
+                "center": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "minProperties": 1,
+                  "description": "image and clip, only with shorts-engine: with fill, the point to keep in the middle, in fractions. Default 0.5.",
+                  "properties": {
+                    "x": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "y": { "type": "number", "minimum": 0, "maximum": 1 }
+                  }
+                },
+                "transition": {
+                  "enum": ["punch"],
+                  "description": "image and clip, only with shorts-engine: it enters slightly enlarged and settles."
+                },
+                "at": {
+                  "anyOf": [
+                    { "type": "number", "exclusiveMinimum": 0 },
+                    { "type": "string", "pattern": "^(@.+|end-[0-9]+([.][0-9]+)?)$" }
+                  ],
+                  "description": "image and clip, only with shorts-engine: when it starts, in seconds of the scene, at a spoken word (@word) or before the end (end-1.5)."
+                },
+                "start": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "clip: second of the file where it starts. Default 0."
+                },
+                "speed": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4,
+                  "description": "clip: 1 is normal, 0.5 is half speed."
+                },
+                "freeze": {
+                  "type": "boolean",
+                  "description": "clip: hold its last frame if the scene is longer."
                 }
               },
               "if": {
                 "properties": {
                   "type": {
-                    "const": "image"
+                    "enum": ["image", "clip"]
                   }
                 }
               },

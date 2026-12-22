@@ -86,7 +86,7 @@ are guardrails, not a security boundary.
    Control: check `facts` (numbers and cited facts only).
 4. **Rights first.** Use only original material, freely licensed material, or
    material with a saved permission. Record license and source per asset.
-   Control: check `assets` (images and music only).
+   Control: check `assets` (images, clips and music only).
 5. **Never play audio or video on the computer.** Inspect files with probes and
    contact sheets; someone may be using the machine. This covers every way of running
    a command, background monitors and skill commands included: no `ffplay`,

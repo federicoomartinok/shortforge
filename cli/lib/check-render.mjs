@@ -18,10 +18,10 @@ const LUFS_TOLERANCE = 1;
 // What the engine writes, so that players show the colors it drew.
 const COLOR = { range: 'tv', matrix: 'bt709', primaries: 'bt709', transfer: 'bt709' };
 
-/** Every image used, and the music, needs a license file next to it. */
+/** Every image and clip used, and the music, needs a license file next to it. */
 export function checkAssets(projectDir, artifacts, fail) {
   const { scenes = [], music } = artifacts['render-plan'] ?? {};
-  const used = scenes.flatMap((scene) => scene.layers.filter((l) => l.type === 'image').map((l) => ['image', l.asset]));
+  const used = scenes.flatMap((scene) => scene.layers.filter((l) => ['image', 'clip'].includes(l.type)).map((l) => [l.type, l.asset]));
   if (music) used.push(['music', music.asset]);
   for (const [kind, asset] of used) {
     let file;
@@ -127,7 +127,7 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
 /**
  * A video by another engine has no text boxes: that engine refuses a text that
  * does not fit or cannot be seen. What is checked here is that its report is of
- * this video, made from the script, plan, images and music there are now, and with
+ * this video, made from the script, plan and files there are now, and with
  * margins no smaller than the ones the platforms ask for today.
  */
 function checkReport(file, { id, video, profile, projectDir, artifacts, fail, note }) {
