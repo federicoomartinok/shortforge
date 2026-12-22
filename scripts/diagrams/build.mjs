@@ -14,6 +14,8 @@ const ICONS = JSON.parse(readFileSync(new URL('icons.json', import.meta.url), 'u
 export const LANGUAGES = ['en', 'es'];
 const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
 const MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+// The timeline's air at the sides and at the bottom.
+const MARGIN = 19;
 
 // Color tokens: thin blue lines. Amber is only for a human gate, green for a pass.
 const COLORS = { bg: '#0b111c', panel: '#121b2a', border: '#2b4566', group: '#3f628d', line: '#4f93e6', idle: '#334154', text: '#e6edf6', muted: '#95a5bb', accent: '#6aaaf5', gate: '#e0a82e', gatebg: '#2a2110', ok: '#3fb950' };
@@ -171,6 +173,40 @@ export function render(spec, language) {
     return css.join('');
   }
 
+  // Numbered steps in one narrow column, for reading on a phone. All of them are
+  // always there; one more lights up every `each` seconds and stays lit until
+  // the loop ends, so the last frame equals the first. A `you` step is a decision
+  // of the person's, in the second color.
+  function timeline() {
+    const { seconds: T, each, top = 90, row = 68 } = spec;
+    const [x, tx, r] = [MARGIN + 17, MARGIN + 49, 17];
+    const reset = T - 0.6;
+    const pct = (t) => `${round((t / T) * 100)}%`;
+    const css = [
+      '.h{font-size:24px;text-anchor:start}',
+      `.tt,.ts{text-anchor:start}.tt{font-size:21px;font-weight:600;fill:${c.muted}}.ts{font-size:16px;fill:${c.muted}}.n{font-size:16px;font-weight:700;fill:${c.muted}}`,
+      `.dot{fill:${c.bg};stroke:${c.muted};stroke-width:1.5}.rail{stroke:${c.border};stroke-width:1.5}.you .dot{stroke:${c.gate}}.you .n{fill:${c.gate}}`,
+      `.on{opacity:0;animation:${T}s linear infinite}.on .tt{fill:${c.text}}.on .dot{fill:${c.text};stroke:${c.text}}.on .n{fill:${c.bg}}.on .rail{stroke:${c.text}}`,
+      `.on.you .tt{fill:${c.gate}}.on.you .dot{fill:${c.gate};stroke:${c.gate}}.on.you .n{fill:${c.bg}}`,
+    ];
+    spec.steps.forEach((step, i) => {
+      const y = top + i * row;
+      const at = 0.3 + i * each;
+      const marks = [
+        i ? `<path d="M${x} ${y - row + r}V${y - r}" class="rail"/>` : '',
+        `<circle cx="${x}" cy="${y}" r="${r}" class="dot"/>`,
+        text(x, y + 5.5, 'n', String(i + 1)),
+        text(tx, y - 1, 'tt', step.title),
+      ].join('');
+      const you = step.you ? ' you' : '';
+      nodes.push(`<g class="step${you}">${marks}${text(tx, y + 22, 'ts', step.sub)}</g>`);
+      // The lit layer repeats only what changes color.
+      nodes.push(`<g class="on l${i}${you}">${marks}</g>`);
+      css.push(`@keyframes l${i}{0%,${pct(at)}{opacity:0}${pct(at + 0.3)},${pct(reset)}{opacity:1}${pct(reset + 0.3)},100%{opacity:0}}.l${i}{animation-name:l${i}}`);
+    });
+    return css.join('');
+  }
+
   const draw = {
     // Icon on top, then title, lines and an optional file name.
     box({ x, y, w, h, icon: name, title, text: body = [], file, list = [] }, cls = 'box') {
@@ -211,6 +247,7 @@ export function render(spec, language) {
 
   let extra = '';
   if (spec.style === 'flow') extra = flow();
+  if (spec.style === 'timeline') extra = timeline();
   for (const e of spec.edges ?? []) edge(e);
   for (const node of spec.nodes ?? []) draw[node.kind ?? 'box'](node);
 
@@ -223,8 +260,8 @@ export function render(spec, language) {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${title}">`,
     `<title>${title}</title><style>${style(c, spec.large, spec.fonts)}${extra}</style>`,
     `<defs>${symbols.join('')}</defs>`,
-    `<rect width="${w}" height="${h}" rx="12" fill="${c.bg}"/>`,
-    text(w / 2, 34, 'h', spec.title),
+    `<rect width="${w}" height="${h}" rx="${spec.rx ?? 12}" fill="${c.bg}"/>`,
+    spec.style === 'timeline' ? text(MARGIN, 40, 'h', spec.title) : text(w / 2, 34, 'h', spec.title),
     ...groups, ...wires, ...nodes, ...notes, ...packets,
     '</svg>',
     '',
@@ -239,7 +276,8 @@ export const fileName = (name, language) => `${name}${language === 'en' ? '' : `
 export function diagrams() {
   const files = {};
   for (const spec of specs()) {
-    for (const language of LANGUAGES) files[fileName(spec.name, language)] = render(spec, language);
+    // A spec may declare fewer languages; its other files are left as they are.
+    for (const language of spec.languages ?? LANGUAGES) files[fileName(spec.name, language)] = render(spec, language);
   }
   return files;
 }
