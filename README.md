@@ -21,6 +21,10 @@ You pick the idea. Nothing is published until you say OK.
 
 [Watch the demo with sound][demo-video] (15 s, made by ShortForge; the planet is an artist's impression).
 
+<p align="center">
+  <img src="assets/diagrams/gif/video-flow.gif" alt="One video, end to end: research with a source for every fact; you pick the idea; script and render; you see a first frame before the other videos are made; checks and blind QA; you approve, and without your OK nothing goes out; publishing from your browser after your yes." width="340">
+</p>
+
 ## Get started
 
 You need [Node.js](https://nodejs.org) 20.12+ and [FFmpeg](docs/getting-started.md#install) 6+.

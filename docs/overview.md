@@ -17,12 +17,13 @@
 > [statistics](metrics.md) and sort [comments](comments.md) from files
 > you export, and draft answers for you to send.
 
-<img src="../assets/diagrams/video-flow.svg" alt="One video end to end, in twelve steps: idea, research, you pick the idea, script, visuals, render, check, blind QA, posts for your chosen networks, you approve the video and posts, publishing in your browser after your yes, and measuring from the figures you export." width="720">
+<img src="../assets/diagrams/video-flow.svg" alt="One video end to end, in seven steps: research, you pick the idea, script and render, you see a first frame before the other videos are made, checks and blind QA, you approve, and publishing from your browser after your yes." width="340">
 
-Words in the picture: **orchestrator** is the role that moves the work from step
-to step. **Render** means building the video. **Blind QA** is a review by an agent
-that never saw the script. **Visuals** are the drawings or licensed images the
-agent prepares for each scene, without asking you for any. **Posts** are the
-titles and texts for each network. **Safe area** is the part of the screen the app's
-buttons do not cover, and **loudness** is how loud it sounds. At a **human gate**
-the agent is told to wait for you.
+Words in the picture: **render** means building the video, and **blind QA** is a
+review by an agent that never saw the script. **Drawings or licensed images** are
+what the agent prepares for each scene, without asking you for any. **Safe area**
+is the part of the screen the app's buttons do not cover. In the second color are
+your turns. Before you approve, the agent writes the **posts** (titles and texts
+for the networks you named), and your OK covers them too. A failed check or review
+means fixing the source and rendering again. After publishing, you can have the
+video measured from the figures you export.

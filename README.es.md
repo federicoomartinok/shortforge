@@ -21,6 +21,10 @@ La idea se elige a mano. No se publica nada hasta dar el OK.
 
 [Ver el ejemplo con sonido][demo-video] (15 s, en inglés, hecho por ShortForge; el planeta es una ilustración).
 
+<p align="center">
+  <img src="assets/diagrams/gif/video-flow.es.gif" alt="Un video, de punta a punta: investigación con una fuente para cada dato; tú eliges la idea; guion y video; ves un primer cuadro antes de que se hagan los demás videos; controles y QA ciego; tú apruebas, y sin tu OK no se publica nada; publicación desde tu navegador, con tu sí." width="340">
+</p>
+
 ## Para empezar
 
 Hacen falta [Node.js](https://nodejs.org) 20.12+ y [FFmpeg](docs/getting-started.md#install) 6+.
