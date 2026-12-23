@@ -86,14 +86,14 @@
       "description": "For the titles of the whole video, only with shorts-engine.",
       "properties": {
         "seconds": {
-          "anyOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "const": "scene" }],
-          "description": "How long a title stays, or \"scene\" for all of it. Without it, until the first caption and 2 seconds at most."
+          "anyOf": [{ "type": "number", "minimum": 0.5, "maximum": 60 }, { "const": "scene" }],
+          "description": "How long a title stays, from 0.5 to 60, or \"scene\" for all of it. Without it, until the first caption and 2 seconds at most."
         }
       }
     },
     "countUp": {
       "type": "boolean",
-      "description": "Only with shorts-engine: true makes the numbers of the video count up from zero. Without it they come in with their final value."
+      "description": "Only with shorts-engine: true makes the numbers of the video count up, from the first one with as many digits: 930 starts at 100. Without it they come in with their final value."
     },
     "scenes": {
       "type": "array",

@@ -117,8 +117,8 @@ These go in the plan, beside `scenes`, and count for the whole video:
 | Field | What it does | Default |
 |---|---|---|
 | `captions.position` | Height of the captions, from 0 (top) to 100 (bottom) | chosen by the engine, the same in every scene |
-| `title.seconds` | How long a title stays, in seconds, or `"scene"` for the whole scene | until the first caption, 2 seconds at most |
-| `countUp` | `true` makes the numbers count up from zero | `false`: they come in with their final value |
+| `title.seconds` | How long a title stays, in seconds (0.5 to 60), or `"scene"` for the whole scene | until the first caption, 2 seconds at most |
+| `countUp` | `true` makes the numbers count up, from the first one with as many digits: 930 starts at 100, and a single digit at 0 | `false`: they come in with their final value |
 
 The built-in engine has none of these settings and refuses the plan.
 

@@ -212,11 +212,12 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
 }
 
 // The layer behind a text or a field the engine names in an error.
-const layerOf = (name = '') => ({ etiqueta: 'label', rotulo: 'label', texto: 'text', titulo: 'text', destacado: 'text', detalle: 'text', valor: 'number', fuente: 'note' }[name]
+const layerOf = (name = '') => ({ etiqueta: 'label', rotulo: 'label', texto: 'text', titulo: 'text', destacado: 'text', detalle: 'text', valor: 'number', dice: 'number', fuente: 'note' }[name]
   ?? (name.startsWith('subtitulo') ? 'caption' : name.startsWith('numero') ? 'number' : null));
 
 const REGION = [
   ['proteger region', '"protect" region'], ['a lower velocidad, another tipo', 'a lower "speed" or another "type" of "move"'],
+  ['change estilo.lugar', 'change "captions.position"'],
   ['modo "entera" without movimiento', '"fit": "whole" without "move"'], ['modo "entera"', '"fit": "whole"'],
 ];
 // Fields its English texts name, by code: the words of a script could be the same.
@@ -232,14 +233,24 @@ const SAYS = {
   REGION_INVALIDA: [['proteger region', '"protect" region'], ['ancho', 'width'], ['alto', 'height']],
   REGION_FUERA: REGION,
   REGION_TAPADA: REGION,
+  SOLAPE: [['change estilo.lugar', 'change "captions.position"']],
+  LUGAR_FUERA: [['Set estilo.lugar', 'Set "captions.position"']],
+  DICE_NO_ENCONTRADO: [['Copy the words exactly as they appear in frase, or move en earlier', 'Copy the words into "says" exactly as they appear in "narration", or move "at" earlier']],
+  VOZ_SIN_SUBTITULO: [['Add it to titulo, or shorten estilo.titulo.dura', 'Add it to "onScreen", or shorten "title.seconds"']],
+  TITULO_CON_SUBTITULOS: [['remove estilo.titulo to let', 'remove "title" from render-plan.json to let']],
+  NUMERO_SIN_RECONOCER: [['Copy those words into dice, for example', 'Copy those words into "says", for example']],
+  CUENTA_SIN_LUGAR: [['Move en earlier or remove contar', 'Move "at" earlier or remove "countUp"']],
   IMAGEN_DETALLE: [['another velocidad, another tipo of movimiento', 'another "speed" or "type" of "move"']],
 };
+
+// The layer of the codes that come with no field.
+const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text', NUMERO_SIN_RECONOCER: 'number' };
 
 /** An engine error or warning as a line: its scene and file here, its code and its English text. */
 export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {} } = {}) {
   const scene = escena ?? script.scenes.find((_, i) => takeOf(i) === toma)?.id;
   const film = clip ?? (imagen in clips ? imagen : undefined); // A region names a clip as "imagen" too.
-  const layer = film ? 'clip' : imagen ? 'image' : campo === 'parametros/en' ? 'number' : layerOf(id ?? campo?.split(/[/.]/).at(-1));
+  const layer = film ? 'clip' : imagen ? 'image' : /^parametros[/.]en$/.test(campo) ? 'number' : LAYER[codigo] ?? layerOf(id ?? campo?.split(/[/.]/).at(-1));
   const file = clips[film] ?? images[imagen];
   const where = codigo.startsWith('MUSICA_') ? 'music' : [scene && `scene ${scene}`, layer && `layer ${layer}${file ? ` (${file})` : ''}`].filter(Boolean).join(', ');
   const text = (SAYS[codigo] ?? []).reduce((said, [theirs, ours]) => said.replaceAll(theirs, ours), ingles);

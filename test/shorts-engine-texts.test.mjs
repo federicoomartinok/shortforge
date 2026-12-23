@@ -138,7 +138,7 @@ test('what the plan says for the whole video is translated, and left out when it
   const schema = loadValidators()['render-plan'];
   for (const [setting, fine] of [
     [{ captions: { position: 0 } }, true], [{ captions: { position: 100 } }, true], [{ captions: { position: -1 } }, false], [{ captions: { position: 101 } }, false],
-    [{ title: { seconds: 0.5 } }, true], [{ title: { seconds: 'scene' } }, true], [{ title: { seconds: 0 } }, false], [{ title: { seconds: 'video' } }, false],
+    [{ title: { seconds: 0.5 } }, true], [{ title: { seconds: 'scene' } }, true], [{ title: { seconds: 60 } }, true], [{ title: { seconds: 0.4 } }, false], [{ title: { seconds: 60.1 } }, false], [{ title: { seconds: 'video' } }, false],
     [{ countUp: false }, true], [{ countUp: 'yes' }, false],
   ]) assert.equal(schema({ ...plan(layers), ...setting }), fine, JSON.stringify(setting));
 });
@@ -171,6 +171,29 @@ test('an engine error names the layer of a number and of a credit', async () => 
   assert.match(await say([image, number, label, caption], { ...scene, number: { value: 1, suffix: ` ${long}` } }), /scene s1, layer number: TEXTO_DESBORDA/);
   assert.match(await say([image, text, note, caption], { ...scene, note: long }), /scene s1, layer note: BLOQUE_NO_ENTRA/);
   assert.match(await say([image, { ...number, at: '@never' }, label, caption], scene), /scene s1, layer number: ANCLA_NO_ENCONTRADA/);
+});
+
+test('the texts of the engine about titles, captions and numbers name the fields of ShortForge', () => {
+  const say = (codigo, ingles, more) => describe({ codigo, ingles, ...more }, { scenes: [scene] });
+  const at = { escena: 's1' };
+  for (const [codigo, more, ingles, ours] of [
+    ['LUGAR_FUERA', { campo: 'estilo.lugar' }, 'Captions do not fit in the safe area at 95% of the height. Set estilo.lugar from 20 to 70.',
+      'LUGAR_FUERA: Captions do not fit in the safe area at 95% of the height. Set "captions.position" from 20 to 70.'],
+    ['DICE_NO_ENCONTRADO', { ...at, campo: 'parametros.dice' }, '“move en earlier” is not said while the number is on screen. Copy the words exactly as they appear in frase, or move en earlier.',
+      'scene s1, layer number: DICE_NO_ENCONTRADO: “move en earlier” is not said while the number is on screen. Copy the words into "says" exactly as they appear in "narration", or move "at" earlier.'],
+    ['VOZ_SIN_SUBTITULO', at, 'Nobody reads “titulo”: it is said while the title is on screen and the title does not contain it. Add it to titulo, or shorten estilo.titulo.dura.',
+      'scene s1, layer text: VOZ_SIN_SUBTITULO: Nobody reads “titulo”: it is said while the title is on screen and the title does not contain it. Add it to "onScreen", or shorten "title.seconds".'],
+    ['TITULO_CON_SUBTITULOS', at, 'The title and the captions are on screen at the same time. Check that both can be read, or remove estilo.titulo to let the title leave before the first caption.',
+      'scene s1, layer text: TITULO_CON_SUBTITULOS: The title and the captions are on screen at the same time. Check that both can be read, or remove "title" from render-plan.json to let the title leave before the first caption.'],
+    ['NUMERO_SIN_RECONOCER', at, 'Could not tell which spoken words say the number 930, so its caption stays: “dice”. Copy those words into dice, for example “nine hundred thirty degrees”.',
+      'scene s1, layer number: NUMERO_SIN_RECONOCER: Could not tell which spoken words say the number 930, so its caption stays: “dice”. Copy those words into "says", for example “nine hundred thirty degrees”.'],
+    ['CUENTA_SIN_LUGAR', { ...at, campo: 'parametros.en' }, 'The voice says 930 too soon after it appears, so it does not count up. Move en earlier or remove contar.',
+      'scene s1, layer number: CUENTA_SIN_LUGAR: The voice says 930 too soon after it appears, so it does not count up. Move "at" earlier or remove "countUp".'],
+    ['REGION_TAPADA', { ...at, id: 'subtitulo-2' }, 'The captions cover the proteger region. They stay at one height in the whole video: change estilo.lugar, use a smaller region or another image for this format.',
+      'scene s1, layer caption: REGION_TAPADA: The captions cover the "protect" region. They stay at one height in the whole video: change "captions.position", use a smaller region or another image for this format.'],
+    ['SOLAPE', { ...at, id: 'titulo' }, 'It overlaps a caption. The captions stay at one height in the whole video and there is no room left for this text. Shorten it, change estilo.lugar or make the captions shorter.',
+      'scene s1, layer text: SOLAPE: It overlaps a caption. The captions stay at one height in the whole video and there is no room left for this text. Shorten it, change "captions.position" or make the captions shorter.'],
+  ]) assert.equal(say(codigo, ingles, more), ours);
 });
 
 test('the times a voice gives for its words reach the engine, and a wrong list is refused', async () => {
