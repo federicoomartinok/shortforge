@@ -155,7 +155,8 @@ test('an engine error names the file and the fields of the plan', async () => {
     const error = await theirs(asked).then(() => assert.fail('the engine took it'), (e) => e);
     return (error.errores ?? [error]).map((e) => describe(e, { scenes: [scene] }, asked)).join('\n');
   };
-  assert.match(await say([{ ...clip, start: 2.5 }]), /^scene s1, layer clip \(film\.mp4\): CLIP_CORTO: .*set "freeze" to true to hold the last frame/);
+  assert.match(await say([{ ...clip, start: 2.5 }]), /^scene s1, layer clip \(film\.mp4\): CLIP_CORTO: .*lower "speed", .*set "freeze" to true to hold the last frame/);
+  assert.match(await say([{ ...clip, start: 9, freeze: true }]), /^scene s1, layer clip \(film\.mp4\): CLIP_CORTO: .*Set "start" to [\d.]+ or less/);
   assert.match(await say([{ ...clip, crop: { x: 0.5, y: 0, width: 0.6, height: 1 } }]), /layer clip \(film\.mp4\): RECORTE_INVALIDO: .*"crop" must be inside .* x \+ width and y \+ height up to 1, width and height above 0/);
   const region = { x: 0, y: 0, width: 1, height: 1 };
   const outside = await say([{ ...image, fit: 'fill', protect: region, move: { type: 'in' } }]);

@@ -177,7 +177,7 @@ const REGION = [
 const SAYS = {
   MUSICA_MUDA: [['audio.musica.desde', '"start"']],
   MUSICA_CORTA: [['audio.musica.desde', '"start"']],
-  CLIP_CORTO: [['final to "congelar"', '"freeze" to true']],
+  CLIP_CORTO: [['final to "congelar"', '"freeze" to true'], ['lower velocidad', 'lower "speed"'], ['Set inicio to', 'Set "start" to']],
   PLANOS_DESORDENADOS: [['Give en to', 'Give "at" to']],
   RECORTE_INVALIDO: [['recorte must', '"crop" must'], ['ancho', 'width'], ['alto', 'height']],
   REGION_INVALIDA: [['proteger region', '"protect" region'], ['ancho', 'width'], ['alto', 'height']],
