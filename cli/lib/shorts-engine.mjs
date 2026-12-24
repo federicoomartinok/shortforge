@@ -227,7 +227,7 @@ const SAYS = {
   MUSICA_CORTA: [['audio.musica.desde', '"start"']],
   TIEMPOS_GRABACION: [['Remove this entry from palabras.json or correct its times', 'Correct the word times your voice module gives']],
   FRASE_EQUIVOCADA: [['Match frase to the words in palabras', 'Make the words your voice module gives those of the narration']],
-  CLIP_CORTO: [['final to "congelar"', '"freeze" to true']],
+  CLIP_CORTO: [['final to "congelar"', '"freeze" to true'], ['lower velocidad', 'lower "speed"'], ['Set inicio to', 'Set "start" to']],
   PLANOS_DESORDENADOS: [['Give en to', 'Give "at" to']],
   RECORTE_INVALIDO: [['recorte must', '"crop" must'], ['ancho', 'width'], ['alto', 'height']],
   REGION_INVALIDA: [['proteger region', '"protect" region'], ['ancho', 'width'], ['alto', 'height']],
