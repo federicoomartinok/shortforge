@@ -123,7 +123,7 @@ test('the captions take their words and lines from the scene, then from the vide
     if (fine) await theirs(asked);
     else await assert.rejects(theirs(asked), undefined, `engine: ${named}`);
   }
-  const wordy = { ...scene, onScreen: undefined, narration: 'This leaf grows deep inside and it never falls.' };
+  const wordy = { ...scene, onScreen: undefined, narration: 'Rain is good for all the trees.' };
   const texts = async (layer) => (await theirs(ask([image, layer], { scenes: [wordy] })))[0].escenas[0].subtitulos.map((c) => c.texto);
   const longest = (all) => Math.max(...all.map((t) => t.split(' ').length));
   // Where it cuts is the engine's. Ours is that three is a limit only when the plan says so.
