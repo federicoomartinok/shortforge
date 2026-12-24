@@ -94,6 +94,14 @@
     "reason": "The public repository URL, for git clone. Only this exact URL; other paths under it are still flagged."
   },
   {
+    "exact": "https://github.com/federicoomartinok/shortforge/actions/workflows/ci.yml/badge.svg?branch=main",
+    "reason": "The image of the CI badge in README.md and README.es.md: a relative address does not load on the front page of the repository. Only this exact address."
+  },
+  {
+    "exact": "https://github.com/federicoomartinok/shortforge/actions/workflows/ci.yml?query=branch%3Amain",
+    "reason": "Where the CI badge of README.md and README.es.md leads. Only this exact address."
+  },
+  {
     "exact": "https://github.com/federicoomartinok/shorts-engine/releases/download/v0.2.0/shorts-engine-0.2.0.tgz",
     "reason": "The published shorts-engine 0.2.0 that npm installs: package.json and package-lock.json need its address, with the public name of the account. Only this exact file; the account alone and any other address are still flagged."
   },
