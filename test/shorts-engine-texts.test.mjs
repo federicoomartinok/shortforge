@@ -34,7 +34,8 @@ const ask = (layers, { scenes = [scene], ...more } = {}) => translate({
 });
 const shown = (...args) => ask(...args).request.escenas[0];
 /** What the engine itself says of a translation, with no rendering. */
-const theirs = ({ request, images }) => chequear(request, {
+const theirs = ({ request, images }, alAvisar) => chequear(request, {
+  alAvisar,
   palabras: Object.fromEntries(request.escenas.map(({ voz: [{ toma, frase }] }) => [toma, frase.split(' ').map((palabra, i) => ({ palabra, inicio: i * 24000, fin: i * 24000 + 20000 }))])),
   imagenes: Object.fromEntries(Object.keys(images).map((name) => [name, photo])),
 });
@@ -194,6 +195,28 @@ test('the texts of the engine about titles, captions and numbers name the fields
     ['SOLAPE', { ...at, id: 'titulo' }, 'It overlaps a caption. The captions stay at one height in the whole video and there is no room left for this text. Shorten it, change estilo.lugar or make the captions shorter.',
       'scene s1, layer text: SOLAPE: It overlaps a caption. The captions stay at one height in the whole video and there is no room left for this text. Shorten it, change "captions.position" or make the captions shorter.'],
   ]) assert.equal(say(codigo, ingles, more), ours);
+});
+
+test('the engine itself gives those texts, and its advice names no field of its own', async () => {
+  const titled = { ...scene, label: undefined, number: undefined };
+  const covered = { x: 0.3, y: 0.55, width: 0.3, height: 0.1 };
+  for (const [code, ours, layers, one, look] of [
+    ['LUGAR_FUERA', 'Set "captions.position" from', [image, text, caption], titled, { captions: { position: 99 } }],
+    ['TITULO_CON_SUBTITULOS', 'remove "title" from render-plan.json', [image, text, caption], titled, { title: { seconds: 'scene' } }],
+    ['VOZ_SIN_SUBTITULO', 'or shorten "title.seconds"', [image, text, caption], titled],
+    ['DICE_NO_ENCONTRADO', 'Copy the words into "says"', [image, number, label, caption], { ...scene, number: { value: 930, says: 'thirty' } }],
+    ['NUMERO_SIN_RECONOCER', 'Copy those words into "says"', [image, number, label, caption], scene],
+    ['CUENTA_SIN_LUGAR', 'Move "at" earlier or remove "countUp"', [image, { ...number, at: '@nine' }, label, caption], { ...scene, number: { value: 900 } }, { countUp: true }],
+    ['REGION_TAPADA', 'change "captions.position"', [{ ...image, protect: covered }, text, caption], { ...titled, onScreen: 'It takes nine' }],
+  ]) {
+    const asked = ask(layers, { scenes: [one], look });
+    const said = [];
+    await theirs(asked, (warning) => said.push(warning)).catch((error) => said.push(...(error.errores ?? [error])));
+    const lines = said.map((e) => describe(e, { scenes: [one] }, asked));
+    assert.ok(lines.some((line) => line.includes(`${code}: `) && line.includes(ours)), `${code}: ${lines.join(' | ')}`);
+    // Before the dash the engine says where it is, with its own names.
+    assert.doesNotMatch(lines.map((line) => line.split(' — ').at(-1)).join('\n'), /estilo|titulo|\bdice\b|contar|\ben\b|frase|lugar|proteger/);
+  }
 });
 
 test('the times a voice gives for its words reach the engine, and a wrong list is refused', async () => {
