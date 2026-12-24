@@ -73,7 +73,7 @@ test('the number takes the same limits in the script and in the engine', async (
 
 test('a number shows the decimals of its value, and one with more than the engine draws is refused', async () => {
   const drawn = (value) => shown([image, number, label, caption], { scenes: [{ ...scene, number: value }] }).parametros.decimales;
-  for (const [value, decimals] of [[4.7, 1], [0.4, 1], [-0.25, 2], [1930.125, 3], [0.001, 3], [640, undefined], [0, undefined], [1e12, undefined]]) {
+  for (const [value, decimals] of [[4.7, 1], [3.8, 1], [0.4, 1], [-0.25, 2], [1930.125, 3], [0.001, 3], [640, undefined], [0, undefined], [1e12, undefined]]) {
     assert.equal(drawn({ value }), decimals, String(value));
   }
   assert.equal(drawn({ value: 4.7, decimals: 0 }), 0, 'rounded because the script says so');

@@ -42,11 +42,10 @@ State lives in files, so you can stop and resume at any step: read
    offers only if cleared. Never ask for images to proceed. Before downloading,
    ask once for all of them (AGENTS.md rule 11). If they say no, or a search or
    rights check fails, use the built-in layers and continue to render.
-5. **Render.** Run `shortforge render <id>`, with `--engine shorts-engine` the
-   first time if you chose it in step 4. The default voice is silent (a
-   draft that cannot be approved). For a real voice use `--audio <file>` or
-   `--tts <name>` (your own text-to-speech in `tts/<name>.mjs`); see
-   `<shortforge>/docs/voice.md`.
+5. **Render.** Run `shortforge render <id>`, adding `--engine shorts-engine` if
+   you chose it. The default voice is silent (a draft that cannot be approved).
+   For a real one use `--audio <file>` or `--tts <name>` (your own text-to-speech
+   in `tts/<name>.mjs`); see `<shortforge>/docs/voice.md`.
    When they asked for several videos, render the first one, show them one
    representative still of it (`out/cover.jpg` or a frame of `out/sheet.jpg`,
    with its full path) and wait for their yes before making the rest. That yes
@@ -61,9 +60,8 @@ State lives in files, so you can stop and resume at any step: read
    folder." Write the real full path and file names, and offer no other place.
    Then render with `--audio recordings/<id>.m4a`.
 6. **Check and blind QA.** If `render` warned with `ORDEN_SIN_VERIFICAR`, cut
-   frames at the seconds it names (`ffmpeg -ss`) and see that the picture moves
-   on; tell the person those seconds, to watch before they approve.
-   Run `shortforge check`. If it notes that a scene
+   frames at the seconds it names (`ffmpeg -ss`), see that the picture moves on,
+   and give the person those seconds to watch before approving. Run `shortforge check`. If it notes that a scene
    "starts at an estimate", the picture can change mid-sentence, and the blind
    review cannot hear it: ask them to record again, with about a second of silence
    between scenes. Then run `shortforge qa-prep <id>`

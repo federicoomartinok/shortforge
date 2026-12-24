@@ -313,7 +313,7 @@ test('what is refused before starting leaves the previous video as it was', asyn
     assert.equal(existsSync(join(root, '.render-pending')), false, String(message));
   }
   // An engine that is not installed, and a voice module that does not load.
-  mkdirSync(join(root, 'tts'));
+  mkdirSync(join(root, 'tts'), { recursive: true });
   writeFileSync(join(root, 'tts', 'torn.mjs'), 'export const = ;');
   writeFileSync(join(root, 'tts', 'empty.mjs'), 'export const name = 1;');
   const load = () => Promise.reject(Object.assign(new Error('x'), { code: 'ERR_MODULE_NOT_FOUND' }));

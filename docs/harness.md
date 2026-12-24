@@ -68,9 +68,8 @@ Sources:
 6. **Team size fits the task, with a budget.** Why: a loop with no exit spends
    without limit. Prevents: a fix loop that runs all night. `limits` in
    `shortforge.config.yaml`: `maxTurns` automatic steps in a row, `maxRetries`
-   failed rounds of review or blind QA (with 2, the run stops at the second; only
-   the person can give more), `maxCostUsd` per item. `shortforge doctor`
-   shows the values. Each role gets only the tools its `access` needs
+   failed rounds of review or blind QA (2 stops at the second), `maxCostUsd` per
+   item. `shortforge doctor` shows the values. Each role gets only the tools its `access` needs
    ([support](support.md#tool-limits-per-role)). Control: instructions; no code
    counts turns or cost.
 7. **Every failure becomes harness.** Why: a fix in chat is gone next session.

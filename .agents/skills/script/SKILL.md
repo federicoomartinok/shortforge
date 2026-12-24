@@ -77,7 +77,19 @@ permission, and record its source, author and terms like any other image.
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
 relative to the project root. For a new plan use positive placeholder seconds.
 Render replaces timing from the voice and keeps your layers. Preserve existing
-voice settings when revising a plan.
+voice settings when revising a plan. Both engines draw this one:
+
+```json
+{
+  "id": "seedling", "width": 1080, "height": 1920, "fps": 30, "voice": { "provider": "silent" },
+  "scenes": [
+    { "scene": "leaf", "seconds": 1, "layers": [
+      { "type": "image", "asset": "work/seedling/assets/leaf.png" }, { "type": "text" }, { "type": "caption" }, { "type": "note" }
+    ] },
+    { "scene": "growth", "seconds": 1, "layers": [{ "type": "background" }, { "type": "text" }, { "type": "caption" }] }
+  ]
+}
+```
 
 **Done when:** `shortforge check` passes and reading only the narration still
 makes sense.

@@ -44,12 +44,10 @@ See `examples/demo-channel/work/glass-rain/render-plan.json` for a full example.
 
 ## The other engine: shorts-engine
 
-`shortforge render <id> --engine shorts-engine` draws the video with
-shorts-engine, the new engine, instead of the
-built-in engine. The choice is kept as `engine` in `render-plan.json`, so the next
-`render` and `check` follow it; `--engine built-in` goes back. For an example to
-start from, see `examples/demo-channel/work/tall-tree/`, which `npm run demo:shorts`
-draws and renders. What it takes:
+`shortforge render <id> --engine shorts-engine` draws the video with this engine.
+The plan keeps the choice as `engine`, so the next `render` and `check` follow it;
+`--engine built-in` goes back. Start from `examples/demo-channel/work/tall-tree/`,
+which `npm run demo:shorts` draws and renders. What it takes:
 
 | Scene | Layers | What it draws |
 |---|---|---|
@@ -124,7 +122,7 @@ These go in the plan, beside `scenes`, and count for the whole video:
 
 | Field | What it does | Default |
 |---|---|---|
-| `captions.position` | Height of the captions, in percent from the top. What fits depends on the safe area: 15 to 72 with the usual one, and the error gives the exact range | chosen by the engine, the same in every scene |
+| `captions.position` | Height of the captions, in percent from the top. What fits depends on the safe area: about 17 to 70 with the usual one, and the error gives the exact range | chosen by the engine, the same in every scene |
 | `title.seconds` | How long a title stays, in seconds (0.5 to 60), or `"scene"` for the whole scene | 1 to 2 seconds: until a sentence ends, or before a word the title does not have |
 | `countUp` | `true` makes the numbers count up, from the first one with as many digits: 640 starts at 100, and a single digit at 0 | `false`: they come in with their final value |
 
