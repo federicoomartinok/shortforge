@@ -75,6 +75,19 @@
             "type": "string",
             "minLength": 1,
             "description": "Short heading above the on-screen figure, for example \"WIND\". Shown by a label layer."
+          },
+          "number": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "description": "A large number on screen, for example 930 with the suffix \" °C\". Shown by a number layer, only with shorts-engine. Needs a fact, as any number.",
+            "properties": {
+              "value": { "type": "number", "minimum": -1000000000000, "maximum": 1000000000000 },
+              "prefix": { "type": "string", "minLength": 1 },
+              "suffix": { "type": "string", "minLength": 1 },
+              "decimals": { "type": "integer", "minimum": 0, "maximum": 3, "description": "Default: the ones the value has. Fewer round it." },
+              "says": { "type": "string", "minLength": 1, "description": "The words of the narration that say it, when the engine does not recognize them. That caption is left out, as the number says it." }
+            }
           }
         }
       },

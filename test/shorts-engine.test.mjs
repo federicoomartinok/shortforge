@@ -44,8 +44,8 @@ test('a card, a picture, the voice, the captions, the margins and the loudness a
     version: 1, fps: 30, idioma: 'en', audio: { lufs: -14 }, total: 0,
     salidas: [{ id: 'vertical', formato: 'vertical', zonas: [{ nombre: 'platform', arriba: 250, derecha: 180, abajo: 440, izquierda: 60 }] }],
     escenas: [
-      { id: 's1', anim: 'tarjeta', parametros: { rotulo: 'GARDEN', texto: 'Seeds sleep' }, voz: [{ toma: 'scene-1', frase: card.narration, pausa: 14400 }], subtitulos: { palabras: 3 } },
-      { id: 's2', anim: 'imagen', parametros: { imagen: 'image-2', modo: 'entera', titulo: 'First leaf' }, voz: [{ toma: 'scene-2', frase: photo.narration, pausa: 14400 }], subtitulos: { palabras: 3 } },
+      { id: 's1', anim: 'tarjeta', parametros: { rotulo: 'GARDEN', texto: 'Seeds sleep' }, voz: [{ toma: 'scene-1', frase: card.narration, pausa: 14400 }] },
+      { id: 's2', anim: 'imagen', parametros: { imagen: 'image-2', modo: 'entera', titulo: 'First leaf' }, voz: [{ toma: 'scene-2', frase: photo.narration, pausa: 14400 }] },
     ],
   });
 });
@@ -67,7 +67,7 @@ test('what the engine cannot draw is refused, with the scene, the layer and the 
   const s1 = (...layers) => () => ask({ scenes: [{ ...card, note: 'n' }], layers: [layers] });
   const [background, text, , caption] = LAYERS.s1;
   for (const [make, message] of [
-    ...['stars', 'nebula', 'planet', 'orbit', 'logo', 'camera', 'note'].map((type) => [s1(background, { type }, text, caption), `scene s1, layer ${type}: shorts-engine does not draw this layer`]),
+    ...['stars', 'nebula', 'planet', 'orbit', 'logo', 'camera'].map((type) => [s1(background, { type }, text, caption), `scene s1, layer ${type}: shorts-engine does not draw this layer`]),
     [s1({ type: 'background', color: '#000000' }, text, caption), 'scene s1, layer background: shorts-engine has no "color" setting'],
     [s1(background, { type: 'text', color: '#ffffff', animate: 'fade' }, caption), 'scene s1, layer text: shorts-engine has no "animate" setting'],
     [s1(background, text, { type: 'caption', plate: false }), 'scene s1, layer caption: shorts-engine has no "plate" setting'],
@@ -112,7 +112,7 @@ test('a title that is not what the voice says keeps the captions, and the warnin
   const other = await checked({ ...photo, onScreen: 'A new season' });
   assert.equal(other.captions, photo.narration, 'no word is lost');
   assert.equal(other.lines.length, 1);
-  assert.match(other.lines[0], /^layer text: VOZ_SIN_SUBTITULO: .*Scene s2 .*both the title and those captions are shown\. To show only the title, write those words in "onScreen"\.$/);
+  assert.match(other.lines[0], /^layer text: VOZ_SIN_SUBTITULO: .*Scene s2 .*both the title and those captions are shown\. To show only the title, write those words in "onScreen", or shorten "title\.seconds"\.$/);
   assert.deepEqual(await checked({ ...photo, onScreen: 'Then the first leaf' }), { lines: [], captions: 'opens.' });
 });
 

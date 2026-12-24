@@ -21,6 +21,7 @@ from the plan: the same plan gives the same frames.
 | `label` | The scene's `label`, spaced out above the text | `animate`, `delay` |
 | `caption` | The scene's `narration`, in chunks | `plate` (`false` gives one clean line), `size`, `animate`, `delay` |
 | `note` | The scene's `note`, a footnote at the bottom of the safe area | `animate`, `delay` |
+| `number` | The scene's `number`, large. Only with [shorts-engine](#number-credit-and-pauses) | `at` |
 | `image` | A licensed image, as large as fits the frame, never cropped; text over it gets a dark plate, except a `caption` with `"plate": false` | `asset` (required, with `<asset>.license.json`) |
 
 `note` and `caption` text is never drawn smaller than 2% of the frame height
@@ -52,15 +53,18 @@ shorts for now:
 | Scene | Layers | What it draws |
 |---|---|---|
 | Card | `background`, `text`, optional `label`, `caption` | `onScreen` in the middle, the `label` above it (a dash when there is none) |
-| Shots | One or more `image` and `clip`, optional `text`, `caption` | Each picture or clip in turn, with `onScreen` as the title of the scene |
+| Shots | One or more `image` and `clip`, optional `text` and `note`, `caption` | Each picture or clip in turn, with `onScreen` as the title of the scene and `note` as a credit |
+| Number | One or more `image` and `clip`, `number`, `label`, optional `text` and `note`, `caption` | The number over the pictures, with the `label` above and `onScreen` below it |
 
-- Captions come in groups of up to three words, and every scene needs its
+- Captions come in groups of two or three words, four now and then, unless the plan [says otherwise](#title-captions-and-number), and every scene needs its
   `caption` layer: this engine cannot leave them out.
-- The title over a picture stays 1 to 2 seconds. What the voice says meanwhile is left
+- The title over a picture stays 1 to 2 seconds, unless the plan
+  [says otherwise](#title-captions-and-number). What the voice says meanwhile is left
   out of the captions only when the title has it word for word; if not, both are shown
   and `render` warns with `VOZ_SIN_SUBTITULO`.
 - Everything else is refused before rendering, naming the scene and the layer: the
-  space layers, `note`, a `label` over a picture or too long, and any setting of a
+  space layers, a `note` on a card, a `label` over a picture with no number or too
+  long, and any setting of a
   layer that is not named here, such as `color`, `size`, `animate` or `plate`.
 - It needs a real voice (`--audio` or `--tts`), and `audio.lufs` from -24 to -12.
 - With `--audio`, leave about a second of silence between scenes. The engine cuts
@@ -98,7 +102,57 @@ The sound of a clip is not used. The built-in engine has no clips and none of th
 settings (only `asset`, for an image), and refuses the plan. With your own recording,
 `@word` follows times worked out from its pauses, so look at those cuts. Another file
 under the same name makes the video out of date, as another image does. If the license
-asks for credit, give it in the description: a clip has no `note`.
+asks for credit, give it in the description, and on screen with a `note` if the terms
+ask for it.
+
+### Title, captions and number
+
+`"highlight"` in a `text` layer draws some words of `onScreen` in the highlight color:
+`{"type": "text", "highlight": "asleep"}`. They must be there, whole and in that order; capitals do not matter.
+It is for a title, so not with a number.
+
+Without `words` or `lines`, shorts-engine shares out the captions: two or three words in
+each, and four when that avoids a word on its own or an ending like "and" or "the".
+
+`words` (1 to 20) and `lines` (1 to 4) are the most a caption takes, whatever word it ends
+in. `lines` alone goes with three words. Put them in `captions`, beside `scenes`, for the whole video, as in
+`"captions": {"words": 4, "lines": 1}`, or in the `caption` layer of a scene, which wins:
+`{"type": "caption", "words": 2}`.
+
+These go in the plan, beside `scenes`, and count for the whole video:
+
+| Field | What it does | Default |
+|---|---|---|
+| `captions.position` | Height of the captions, from 0 (top) to 100 (bottom) | chosen by the engine, the same in every scene |
+| `title.seconds` | How long a title stays, in seconds (0.5 to 60), or `"scene"` for the whole scene | 1 to 2 seconds: until a sentence ends, or before a word the title does not have |
+| `countUp` | `true` makes the numbers count up, from the first one with as many digits: 930 starts at 100, and a single digit at 0 | `false`: they come in with their final value |
+
+The built-in engine has none of these settings and refuses the plan.
+
+### Number, credit and pauses
+
+A number belongs to the scene in `script.json`, as every text on screen:
+`"label": "THE SHIELD", "number": {"value": 930, "suffix": " °C"}`. `prefix`, `suffix`
+and `decimals` (0 to 3) are optional. Without `decimals` the number shows the ones its value
+has, and a value with more than 3 is refused. It needs a fact, as any number. In
+`render-plan.json` give the scene a `number` layer and a `label` layer, over an
+`image` or a `clip`. It comes in at the start of the scene or at its
+`at` (`{"type": "number", "at": "@shield"}`), and the caption that says the same number
+is left out. With a unit on screen, such as `" °C"`, the voice must say the unit too. If
+the engine does not recognize how the narration says it, or finds it said twice, the
+caption stays and `render` warns: give those words, unit included, as in
+`"says": "nine hundred and thirty degrees"`, beside `value`. The number is written as
+in English (`12,500.5`) when the script is in English, and as in Spanish (`12.500,5`) in any
+other language. Write a year in `onScreen`, not as a number.
+
+The `note` of a scene is drawn small at the bottom, over a picture or a clip, in up to
+two lines: a credit, or a word such as "Illustration".
+
+`"pauseAfter": 1.5`, beside the `layers` of a scene, is the silence after its voice, in
+seconds from 0 to 60 (0.3 without it): the one before the next scene, or the end of the
+video. Music rises in one of 1.5 seconds or more.
+
+The built-in engine has no `number` and no `pauseAfter`, and refuses the plan.
 
 ### Music
 
