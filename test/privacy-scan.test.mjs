@@ -162,7 +162,7 @@ test('the two addresses of the CI badge are allowed, and no other of the same ac
   const account = pathname.split('/')[1];
   const repository = `${origin}/${account}/shortforge`;
   assert.equal(workflow, `${repository}/actions/workflows/ci.yml`);
-  const run = (line) => scan({ 'README.md': `ok\n${line}\n`, '.privacy-allowlist.json': allowlist }, { args: ['--all'], deny: [account] });
+  const run = (line) => scan({ 'notes.md': `ok\n${line}\n`, '.privacy-allowlist.json': allowlist }, { args: ['--all'], deny: [account] });
   const passes = run(`[![CI](${image})](${link})`);
   assert.equal(passes.status, 0, passes.output);
   for (const line of [
@@ -172,6 +172,6 @@ test('the two addresses of the CI badge are allowed, and no other of the same ac
   ]) {
     const { status, output } = run(line);
     assert.equal(status, 1, 'another address or the account alone should be flagged');
-    assert.match(output, /README\.md:2: private deny-list entry/);
+    assert.match(output, /notes\.md:2: private deny-list entry/);
   }
 });
