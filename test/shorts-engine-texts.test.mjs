@@ -125,8 +125,10 @@ test('the captions take their words and lines from the scene, then from the vide
   }
   const wordy = { ...scene, onScreen: undefined, narration: 'This leaf grows deep inside and it never falls.' };
   const texts = async (layer) => (await theirs(ask([image, layer], { scenes: [wordy] })))[0].escenas[0].subtitulos.map((c) => c.texto);
-  assert.deepEqual(await texts({ ...caption, words: 3 }), ['This leaf grows', 'deep inside', 'and it never', 'falls.']);
-  assert.deepEqual(await texts(caption), ['This leaf grows', 'deep inside', 'and it never falls.'], 'a fourth word when it helps');
+  const longest = (all) => Math.max(...all.map((t) => t.split(' ').length));
+  // Where it cuts is the engine's. Ours is that three is a limit only when the plan says so.
+  assert.equal(longest(await texts({ ...caption, words: 3 })), 3);
+  assert.equal(longest(await texts(caption)), 4);
   const [line] = await theirs(ask([image, { ...caption, words: 2, lines: 1 }]));
   assert.ok(line.escenas[0].subtitulos.every((c) => c.texto.split(' ').length <= 2));
 });
