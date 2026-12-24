@@ -13,7 +13,7 @@ In ShortForge's own repository, a test keeps this table in line with the roles.
 | `work/<id>/research.json` | researcher | returns; orchestrator saves |
 | `work/<id>/script.json` | scriptwriter | writes |
 | `work/<id>/render-plan.json` | scriptwriter | writes layers; `shortforge render` fills in timing and keeps them |
-| `work/<id>/assets/` | scriptwriter | saves images, music and their license records as part of the render plan |
+| `work/<id>/assets/` | scriptwriter | saves images, clips, music and their license records as part of the render plan |
 | `work/<id>/qa-report.json` | blind-qa | returns; orchestrator saves |
 | `work/<id>/replies.json` | community | writes drafts after `shortforge comments triage` |
 | `work/<id>/metrics.json` | shortforge | `shortforge metrics import` |

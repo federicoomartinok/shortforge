@@ -13,7 +13,7 @@ allowed-tools:
 
 Goal: a `script` that is clear in the channel's voice and states only verified
 facts. Follow the `script` skill to choose layers for each scene. Save any
-cleared images and music, with their `.license.json` records, in `work/<id>/assets/` as part
+cleared images, clips and music, with their `.license.json` records, in `work/<id>/assets/` as part
 of `render-plan.json`, with required credits in the script. If you lack web
 access, use verified candidates from the researcher or draw with engine layers.
 Never make the human supply images.

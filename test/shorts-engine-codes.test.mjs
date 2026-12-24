@@ -47,8 +47,7 @@ const NOT_HERE = {
   'ShortForge writes that part of the request itself': ['ESTRUCTURA_INVALIDA', 'SUBTITULOS_SIN_VOZ', 'TRABAJO_FALTA', 'ZONA_FALTA', 'GRABACION_SIN_FRASES', 'GRABACION_SIN_USO', 'TOMA_DESCONOCIDA'],
   'ShortForge gives no times for the words': ['TIEMPOS_SIN_ORIGEN', 'TIEMPOS_GRABACION', 'FRASE_EQUIVOCADA'],
   'ShortForge does not choose the height of the captions': ['LUGAR_FUERA'],
-  'a picture is always whole, still and alone': ['REGION_FALTA', 'REGION_INVALIDA', 'REGION_FUERA', 'REGION_TAPADA', 'RECORTE_INVALIDO', 'MOVIMIENTO_SIN_LLENA', 'MOVIMIENTO_EN_CLIP', 'IMAGEN_DETALLE', 'PLANOS_DESORDENADOS'],
-  'there are no clips': ['CLIP_CORTO'],
+  'ShortForge refuses it first, with its own words': ['REGION_FALTA', 'MOVIMIENTO_SIN_LLENA', 'MOVIMIENTO_EN_CLIP'],
   'the settings of the music always go with its file': ['MUSICA_FALTA'],
   'there is no number layer': ['CUENTA_SIN_LUGAR', 'DICE_NO_ENCONTRADO', 'DICE_REPETIDO', 'NUMERO_SIN_RECONOCER'],
 };

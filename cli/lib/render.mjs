@@ -8,7 +8,7 @@ import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
 import { listen, sceneFrames, scenePauses } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
-import { BUILT_IN, hashFiles, licensed, loadShortsEngine, locate, renderShorts, SHORTS_ENGINE, sourceHash, translate } from './shorts-engine.mjs';
+import { BUILT_IN, hashFiles, licensed, loadShortsEngine, locate, refuseBuiltIn, renderShorts, SHORTS_ENGINE, sourceHash, translate } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
 import { cutStills } from './stills.mjs';
@@ -321,9 +321,7 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
   const unreadable = undrawable(script, previous);
   if (unreadable.length) throw new Error(unreadable.join('\n'));
   const shorts = (engine ?? previous?.engine) === SHORTS_ENGINE;
-  if (previous?.music && !shorts) {
-    throw new Error(`render-plan.json asks for music (${previous.music.asset}), and the built-in engine has none: render with --engine ${SHORTS_ENGINE}, or take "music" out of the plan`);
-  }
+  if (previous && !shorts) refuseBuiltIn(previous);
   const fps = previous?.fps ?? 30;
   const providerName = audio ? 'file' : tts ?? previous?.voice.provider ?? 'silent';
   if (providerName === 'file' && !audio) throw new Error('this video uses your own recording: pass --audio <file> again');

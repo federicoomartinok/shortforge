@@ -8,8 +8,13 @@ import { ffmpeg, HEIGHT, safeRect, WIDTH } from './engine.mjs';
 
 const middle = ({ start, end }) => Math.floor((start + end) / 2);
 
-/** The frames shown: the first one, then one per caption (or per scene with none). */
-export const sheetFrames = (scenes) => [0, ...scenes.flatMap((s) => (s.captions.length ? s.captions : [s]).map(middle))];
+/** The frames shown: the first one, then one per caption and one for each stretch with none. */
+export const sheetFrames = (scenes, fps = 30) => [0, ...scenes.flatMap((s) => {
+  // Half a second or more with no caption is where a title or a number is on its own.
+  const alone = [...s.captions, { start: s.end }].map((c, i) => ({ start: s.captions[i - 1]?.end ?? s.start, end: c.start }))
+    .filter(({ start, end }) => !s.captions.length || end - start >= fps / 2);
+  return [...s.captions, ...alone].map(middle).sort((a, b) => a - b);
+})];
 
 /** Late in the first scene, in the pause after its last caption has gone, or its last frame if that one stays to the end. */
 export const coverFrame = ([{ start, end, captions }]) => Math.min(middle({ start: captions.at(-1)?.end ?? start, end }), end - 1);
@@ -40,7 +45,7 @@ function sheetOf(images, frames, fps, safe) {
 
 /** "scenes" says where each scene and caption starts and ends, in frames. */
 export async function cutStills(video, { scenes, fps, safeArea, sheet, cover }) {
-  const shown = sheetFrames(scenes);
+  const shown = sheetFrames(scenes, fps);
   const covered = coverFrame(scenes);
   const wanted = [...new Set([...shown, covered])].sort((a, b) => a - b);
   const folder = mkdtempSync(join(tmpdir(), 'sf-stills-'));

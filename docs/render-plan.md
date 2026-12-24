@@ -52,7 +52,7 @@ shorts for now:
 | Scene | Layers | What it draws |
 |---|---|---|
 | Card | `background`, `text`, optional `label`, `caption` | `onScreen` in the middle, the `label` above it (a dash when there is none) |
-| Picture | `image`, optional `text`, `caption` | The whole image, with `onScreen` as its title |
+| Shots | One or more `image` and `clip`, optional `text`, `caption` | Each picture or clip in turn, with `onScreen` as the title of the scene |
 
 - Captions come in groups of up to three words, and every scene needs its
   `caption` layer: this engine cannot leave them out.
@@ -61,7 +61,7 @@ shorts for now:
   and `render` warns with `VOZ_SIN_SUBTITULO`.
 - Everything else is refused before rendering, naming the scene and the layer: the
   space layers, `note`, a `label` over a picture or too long, and any setting of a
-  layer, such as `color`, `size`, `animate` or `plate`.
+  layer that is not named here, such as `color`, `size`, `animate` or `plate`.
 - It needs a real voice (`--audio` or `--tts`), and `audio.lufs` from -24 to -12.
 - With `--audio`, leave about a second of silence between scenes. The engine cuts
   the recording there and leaves 0.3 seconds in the video. It refuses one it cannot
@@ -69,8 +69,36 @@ shorts for now:
 - It needs FFprobe, which comes with FFmpeg, and is tested with FFmpeg 9.1.
 - There is no `out/textBoxes.json`: the engine itself refuses text that does not
   fit the margins or cannot be seen. `out/engine-report.json` ties the video to the
-  engine's version, the script, the plan, the images, the music and the margins, and
+  engine's version, the script, the plan, the images, the clips, the music and the margins, and
   `check` fails if any of them changed.
+
+### Pictures and clips
+
+A scene shows its `image` and `clip` layers one after another, in the order of the
+plan, with a hard cut between them. For example, a clip and then a picture that
+enters when the word "leaf" is said:
+`{"type": "clip", "asset": "work/seedling/assets/rain.mp4", "fit": "fill", "start": 12.5},`
+`{"type": "image", "asset": "work/seedling/assets/leaf.png", "at": "@leaf", "transition": "punch"}`.
+
+| Field | What it does | Default |
+|---|---|---|
+| `asset` | The file, inside the project, with its `<asset>.license.json`. A clip is MP4, MOV, M4V, WebM or MKV | required |
+| `fit` | `whole` shows all of it, over a blurred copy where it does not reach. `fill` cuts it to cover the frame | `whole` |
+| `center` | Only with `fill`: the point to keep in the middle: `x` and `y`, from 0 to 1. A picture with `fill` needs this or `protect` | 0.5 |
+| `protect` | The part that must be seen: `x`, `y`, `width` and `height`, in fractions. It is placed between the texts, and refused if it leaves the margins or a text covers it | none |
+| `crop` | The part to use: `x`, `y`, `width` and `height`, in fractions. For black bars, a logo or a caption | all of it |
+| `at` | When it starts: seconds from the start of the scene, `@word` or `end-1.5`. Never in the first one; in all the others or in none | equal parts |
+| `transition` | `punch`: it enters slightly enlarged and settles in 0.3 seconds | none |
+| `move` | Picture only, with `fill`: `type` is `in`, `out`, `left`, `right`, `up` or `down`, where the view goes, and `speed` is 1 to 10 percent per second (default 2) | still |
+| `start` | Clip only: second of the file where it starts | 0 |
+| `speed` | Clip only: 0.1 to 4; 0.5 is half speed, and repeats frames | 1 |
+| `freeze` | Clip only: `true` holds the last frame when the clip is too short, instead of refusing it | `false` |
+
+The sound of a clip is not used. The built-in engine has no clips and none of these
+settings (only `asset`, for an image), and refuses the plan. With your own recording,
+`@word` follows times worked out from its pauses, so look at those cuts. Another file
+under the same name makes the video out of date, as another image does. If the license
+asks for credit, give it in the description: a clip has no `note`.
 
 ### Music
 
@@ -141,7 +169,7 @@ legibly, or if the description has no room for the full attribution.
 
 `shortforge check` validates the plan schema, rejects paths outside the
 project and existing non-file targets, and requires readable JSON with
-truthy `license` and `source` for each image and for the music. Keep these records in the
+truthy `license` and `source` for each image and clip and for the music. Keep these records in the
 subfolder because the item root only accepts known JSON artifacts.
 A missing image can pass this check if its record exists. Render must
 read and decode the actual file. Verify the author, rights and visible
