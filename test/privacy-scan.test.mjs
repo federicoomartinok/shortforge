@@ -149,3 +149,29 @@ test('the address of the shorts-engine file is allowed, and the account in it is
     assert.match(output, /package\.json:2: private deny-list entry/);
   }
 });
+
+test('the two addresses of the CI badge are allowed, and no other of the same account', () => {
+  const allowlist = readFileSync(new URL('../.privacy-allowlist.json', import.meta.url), 'utf8');
+  const badge = JSON.parse(allowlist).filter((entry) => entry.exact?.includes('/actions/'));
+  assert.equal(badge.length, 2);
+  assert.ok(badge.every((entry) => entry.reason), 'each with its reason');
+  const [image, link] = badge.map((entry) => entry.exact);
+  const [workflow] = link.split('?');
+  assert.deepEqual([image, link], [`${workflow}/badge.svg?branch=main`, `${workflow}?query=branch%3Amain`]);
+  const { origin, pathname } = new URL(workflow);
+  const account = pathname.split('/')[1];
+  const repository = `${origin}/${account}/shortforge`;
+  assert.equal(workflow, `${repository}/actions/workflows/ci.yml`);
+  const run = (line) => scan({ 'notes.md': `ok\n${line}\n`, '.privacy-allowlist.json': allowlist }, { args: ['--all'], deny: [account] });
+  const passes = run(`[![CI](${image})](${link})`);
+  assert.equal(passes.status, 0, passes.output);
+  for (const line of [
+    account, `[![CI](${image})](${link}) by ${account}`, workflow, `${workflow}/badge.svg`, `${repository}/actions`,
+    `${image}&event=push`, `${link}+x`, image.replace('branch=main', 'branch=other'), image.replace('ci.yml', 'other.yml'),
+    link.replace('/shortforge/', '/other/'), image.replace('https:', 'http:'), image.replace('github.com', 'example.com'),
+  ]) {
+    const { status, output } = run(line);
+    assert.equal(status, 1, 'another address or the account alone should be flagged');
+    assert.match(output, /notes\.md:2: private deny-list entry/);
+  }
+});
