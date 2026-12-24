@@ -58,6 +58,10 @@ shorts for now:
 
 - Captions come in groups of two or three words, four now and then, unless the plan [says otherwise](#title-captions-and-number), and every scene needs its
   `caption` layer: this engine cannot leave them out.
+- The title over a picture stays 1 to 2 seconds, unless the plan
+  [says otherwise](#title-captions-and-number). What the voice says meanwhile is left
+  out of the captions only when the title has it word for word; if not, both are shown
+  and `render` warns with `VOZ_SIN_SUBTITULO`.
 - Everything else is refused before rendering, naming the scene and the layer: the
   space layers, a `note` on a card, a `label` over a picture with no number or too
   long, and any setting of a
@@ -104,7 +108,7 @@ ask for it.
 ### Title, captions and number
 
 `"highlight"` in a `text` layer draws some words of `onScreen` in the highlight color:
-`{"type": "text", "highlight": "asleep"}`. They must be there, whole and in that order.
+`{"type": "text", "highlight": "asleep"}`. They must be there, whole and in that order; capitals do not matter.
 It is for a title, so not with a number.
 
 Without `words` or `lines`, shorts-engine shares out the captions: two or three words in
@@ -120,7 +124,7 @@ These go in the plan, beside `scenes`, and count for the whole video:
 | Field | What it does | Default |
 |---|---|---|
 | `captions.position` | Height of the captions, from 0 (top) to 100 (bottom) | chosen by the engine, the same in every scene |
-| `title.seconds` | How long a title stays, in seconds (0.5 to 60), or `"scene"` for the whole scene | until the first caption, 2 seconds at most |
+| `title.seconds` | How long a title stays, in seconds (0.5 to 60), or `"scene"` for the whole scene | 1 to 2 seconds: until a sentence ends, or before a word the title does not have |
 | `countUp` | `true` makes the numbers count up, from the first one with as many digits: 930 starts at 100, and a single digit at 0 | `false`: they come in with their final value |
 
 The built-in engine has none of these settings and refuses the plan.
@@ -133,8 +137,10 @@ and `decimals` (0 to 3) are optional. It needs a fact, as any number. In
 `render-plan.json` give the scene a `number` layer and a `label` layer, over an
 `image` or a `clip`. It comes in at the start of the scene or at its
 `at` (`{"type": "number", "at": "@shield"}`), and the caption that says the same number
-is left out. If the engine does not recognize how the narration says it, give those
-words: `"says": "nine hundred and thirty"`, beside `value`. It gets the thousands
+is left out. With a unit on screen, such as `" °C"`, the voice must say the unit too. If
+the engine does not recognize how the narration says it, or finds it said twice, the
+caption stays and `render` warns: give those words, unit included, as in
+`"says": "nine hundred and thirty degrees"`, beside `value`. The number gets the thousands
 separators of the script's language: write a year in `onScreen`, not as a number.
 
 The `note` of a scene is drawn small at the bottom, over a picture or a clip, in up to

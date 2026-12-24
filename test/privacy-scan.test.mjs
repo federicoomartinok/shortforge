@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -126,4 +126,26 @@ test('an exact URL allow exempts only that URL, never other paths or accounts', 
   }
   // An entry that is not a full URL allows nothing.
   assert.equal(run(denyWord, JSON.stringify([{ exact: denyWord }])).status, 1);
+});
+
+test('the address of the shorts-engine file is allowed, and the account in it is not', () => {
+  const allowlist = readFileSync(new URL('../.privacy-allowlist.json', import.meta.url), 'utf8');
+  const { optionalDependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const url = optionalDependencies['shorts-engine'];
+  const { origin, pathname } = new URL(url);
+  const account = pathname.split('/')[1];
+  const engine = `${origin}/${account}/shorts-engine`;
+  assert.ok(JSON.parse(allowlist).some((entry) => entry.exact === url && entry.reason), 'an exact entry with its reason');
+  const run = (line) => scan({ 'package.json': `{\n${line}\n}\n`, '.privacy-allowlist.json': allowlist }, { args: ['--all'], deny: [account] });
+  const passes = run(`"shorts-engine": "${url}"`);
+  assert.equal(passes.status, 0, passes.output);
+  for (const line of [
+    account, `by ${account}`, `${url} by ${account}`, `${origin}/${account}`, engine, `${engine}/releases`,
+    url.replaceAll('0.2.0', '0.2.1'), `${url}.sig`, `${url}?raw=1`, url.replace('https:', 'http:'),
+    `https://codeload.github.com/${account}/shorts-engine/tar.gz/main`,
+  ]) {
+    const { status, output } = run(line);
+    assert.equal(status, 1, 'another address or the account alone should be flagged');
+    assert.match(output, /package\.json:2: private deny-list entry/);
+  }
 });

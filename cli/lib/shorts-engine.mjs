@@ -95,9 +95,9 @@ const takeOf = (index) => `scene-${index + 1}`;
 /** The engine's name for a file: the scene and the shot that use it first. */
 const nameOf = (type, scene, shot) => `${type}-${scene + 1}${shot ? `-${shot + 1}` : ''}`;
 
-/** Whether some whole words are in a text, one after another. */
+/** Whether some whole words are in a text, one after another. Capitals do not matter: a title is drawn in them. */
 function includes(text, some) {
-  const [all, part] = [text, some].map((t) => t.split(/\s+/).filter(Boolean).join(' '));
+  const [all, part] = [text, some].map((t) => t.toLocaleUpperCase('es').split(/\s+/).filter(Boolean).join(' '));
   return part !== '' && ` ${all} `.includes(` ${part} `);
 }
 
@@ -121,7 +121,7 @@ function readScene(scene, layers, problem) {
   const { shots, number, highlight } = shot;
   if (highlight !== undefined) {
     if (number) problem('text', '"highlight" is for a title, and with a number this text goes small below it');
-    else if (!includes(shot.title ?? '', highlight)) problem('text', `"highlight" must be words of the "onScreen" text, as they are written there: "${highlight}" is not in it`);
+    else if (!includes(shot.title ?? '', highlight)) problem('text', `"highlight" must be words of the "onScreen" text, in the same order: "${highlight}" is not in it`);
   }
   if (number) {
     if (number.value === undefined) problem('number', 'the scene has no "number" in script.json');
@@ -221,9 +221,15 @@ const REGION = [
   ['change estilo.lugar', 'change "captions.position"'],
   ['modo "entera" without movimiento', '"fit": "whole" without "move"'], ['modo "entera"', '"fit": "whole"'],
 ];
-// Fields its English texts name, by code: the words of a script could be the same.
+// Where its English texts name a field of its own, by code: the words of a script
+// could be the same. test/shorts-engine-codes.test.mjs goes through every code.
+const ONE_FILE = [['use one file per take in voz/', 'use a voice module (--tts), which gives one file per scene']];
 const SAYS = {
-  BLOQUE_NO_ENTRA: [['Lower subtitulos.palabras.', 'Lower "words".']],
+  FRASES_JUNTAS: ONE_FILE,
+  FRASE_PARTIDA: ONE_FILE,
+  RITMOS_DISTINTOS: ONE_FILE,
+  CORTES_DUDOSOS: ONE_FILE,
+  RITMO_DUDOSO: [['The frase has', 'The narration has'], ['says this frase', 'says this narration']],
   MUSICA_MUDA: [['audio.musica.desde', '"start"']],
   MUSICA_CORTA: [['audio.musica.desde', '"start"']],
   TIEMPOS_GRABACION: [['Remove this entry from palabras.json or correct its times', 'Correct the word times your voice module gives']],
@@ -234,14 +240,16 @@ const SAYS = {
   REGION_INVALIDA: [['proteger region', '"protect" region'], ['ancho', 'width'], ['alto', 'height']],
   REGION_FUERA: REGION,
   REGION_TAPADA: REGION,
-  SOLAPE: [['change estilo.lugar', 'change "captions.position"']],
+  SOLAPE: [['Lower subtitulos.palabras.', 'Lower "words".'], ['change estilo.lugar', 'change "captions.position"']],
   LUGAR_FUERA: [['Set estilo.lugar', 'Set "captions.position"']],
   DICE_NO_ENCONTRADO: [['Copy the words exactly as they appear in frase, or move en earlier', 'Copy the words into "says" exactly as they appear in "narration", or move "at" earlier']],
-  VOZ_SIN_SUBTITULO: [['Add it to titulo, or shorten estilo.titulo.dura', 'Add it to "onScreen", or shorten "title.seconds"']],
+  VOZ_SIN_SUBTITULO: [['Write those words in titulo, or shorten estilo.titulo.dura', 'To show only the title, write those words in "onScreen", or shorten "title.seconds"']],
   TITULO_CON_SUBTITULOS: [['remove estilo.titulo to let', 'remove "title" from render-plan.json to let']],
+  DICE_REPETIDO: [['say it into dice, such', 'say it into "says", such']],
   NUMERO_SIN_RECONOCER: [['Copy those words into dice, for example', 'Copy those words into "says", for example']],
   CUENTA_SIN_LUGAR: [['Move en earlier or remove contar', 'Move "at" earlier or remove "countUp"']],
   IMAGEN_DETALLE: [['another velocidad, another tipo of movimiento', 'another "speed" or "type" of "move"']],
+  BLOQUE_NO_ENTRA: [['Lower subtitulos.palabras.', 'Lower "words".']],
 };
 
 // The layer of the codes that come with no field.

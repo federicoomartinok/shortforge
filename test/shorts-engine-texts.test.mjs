@@ -99,8 +99,9 @@ test('some words of a title are highlighted, over a picture and on a card', asyn
   const card = ask([lit('shade'), caption]);
   assert.deepEqual(card.request.escenas[0].parametros, { rotulo: '—', texto: 'in the shade', destacado: 'shade' });
   await theirs(card);
+  await theirs(ask([image, lit('The Shade'), caption])); // capitals do not matter
   // What is refused here is what the engine refuses.
-  for (const wrong of ['shad', 'the in', 'light', ' ', 'The shade']) {
+  for (const wrong of ['shad', 'the in', 'light', ' ', 'shade.']) {
     assert.throws(() => ask([image, lit(wrong), caption]), /scene s1, layer text: "highlight" must be words of the "onScreen" text/, wrong);
     const asked = ask([image, text, caption]);
     asked.request.escenas[0].parametros.destacado = wrong;
@@ -188,8 +189,10 @@ test('the texts of the engine about titles, captions and numbers name the fields
       'LUGAR_FUERA: Captions do not fit in the safe area at 95% of the height. Set "captions.position" from 20 to 70.'],
     ['DICE_NO_ENCONTRADO', { ...at, campo: 'parametros.dice' }, '“move en earlier” is not said while the number is on screen. Copy the words exactly as they appear in frase, or move en earlier.',
       'scene s1, layer number: DICE_NO_ENCONTRADO: “move en earlier” is not said while the number is on screen. Copy the words into "says" exactly as they appear in "narration", or move "at" earlier.'],
-    ['VOZ_SIN_SUBTITULO', at, 'Nobody reads “titulo”: it is said while the title is on screen and the title does not contain it. Add it to titulo, or shorten estilo.titulo.dura.',
-      'scene s1, layer text: VOZ_SIN_SUBTITULO: Nobody reads “titulo”: it is said while the title is on screen and the title does not contain it. Add it to "onScreen", or shorten "title.seconds".'],
+    ['VOZ_SIN_SUBTITULO', at, 'The voice says “titulo” while the title is on screen, and the title does not have it word for word, so both the title and those captions are shown. Write those words in titulo, or shorten estilo.titulo.dura.',
+      'scene s1, layer text: VOZ_SIN_SUBTITULO: The voice says “titulo” while the title is on screen, and the title does not have it word for word, so both the title and those captions are shown. To show only the title, write those words in "onScreen", or shorten "title.seconds".'],
+    ['DICE_REPETIDO', { ...at, campo: 'parametros.dice' }, '“into dice” is said more than once while the number 930 is on screen, so its caption stays. Copy more of the words that say it into dice, such as its unit.',
+      'scene s1, layer number: DICE_REPETIDO: “into dice” is said more than once while the number 930 is on screen, so its caption stays. Copy more of the words that say it into "says", such as its unit.'],
     ['TITULO_CON_SUBTITULOS', at, 'The title and the captions are on screen at the same time. Check that both can be read, or remove estilo.titulo to let the title leave before the first caption.',
       'scene s1, layer text: TITULO_CON_SUBTITULOS: The title and the captions are on screen at the same time. Check that both can be read, or remove "title" from render-plan.json to let the title leave before the first caption.'],
     ['NUMERO_SIN_RECONOCER', at, 'Could not tell which spoken words say the number 930, so its caption stays: “dice”. Copy those words into dice, for example “nine hundred thirty degrees”.',
@@ -211,6 +214,7 @@ test('the engine itself gives those texts, and its advice names no field of its 
     ['TITULO_CON_SUBTITULOS', 'remove "title" from render-plan.json', [image, text, caption], titled, { title: { seconds: 'scene' } }],
     ['VOZ_SIN_SUBTITULO', 'or shorten "title.seconds"', [image, text, caption], titled],
     ['DICE_NO_ENCONTRADO', 'Copy the words into "says"', [image, number, label, caption], { ...scene, number: { value: 930, says: 'thirty' } }],
+    ['DICE_REPETIDO', 'say it into "says", such', [image, number, label, caption], { ...scene, narration: 'Nine hundred days and nine hundred nights.', number: { value: 900, says: 'nine hundred' } }],
     ['NUMERO_SIN_RECONOCER', 'Copy those words into "says"', [image, number, label, caption], scene],
     ['CUENTA_SIN_LUGAR', 'Move "at" earlier or remove "countUp"', [image, { ...number, at: '@nine' }, label, caption], { ...scene, number: { value: 900 } }, { countUp: true }],
     ['REGION_TAPADA', 'change "captions.position"', [{ ...image, protect: covered }, text, caption], { ...titled, onScreen: 'It takes nine' }],
@@ -223,6 +227,18 @@ test('the engine itself gives those texts, and its advice names no field of its 
     // Before the dash the engine says where it is, with its own names.
     assert.doesNotMatch(lines.map((line) => line.split(' — ').at(-1)).join('\n'), /estilo|titulo|\bdice\b|contar|\ben\b|frase|lugar|proteger/);
   }
+});
+
+test('the caption of a number is left out only when the voice says it with its unit', async () => {
+  const captions = async (narration, number) => {
+    const one = { ...scene, narration, number: { value: 930, suffix: ' °C', ...number } };
+    const said = [];
+    const [line] = await theirs(ask([image, { type: 'number' }, label, caption], { scenes: [one] }), (warning) => said.push(warning.codigo));
+    return [line.escenas[0].subtitulos.map((c) => c.texto).join(' '), said];
+  };
+  assert.deepEqual(await captions('It takes nine hundred thirty degrees here.'), ['It takes here.', []]);
+  assert.deepEqual(await captions('It takes nine hundred thirty here.'), ['It takes nine hundred thirty here.', ['NUMERO_SIN_RECONOCER']]);
+  assert.deepEqual(await captions('It takes nine hundred thirty here.', { says: 'nine hundred thirty' }), ['It takes here.', []]);
 });
 
 test('the times a voice gives for its words reach the engine, and a wrong list is refused', async () => {
