@@ -1,0 +1,13 @@
+{
+  "id": "tall-tree",
+  "title": "The giant that starts as a tiny seed",
+  "brief": "A two scene example of what shorts-engine draws: pictures and a clip in turn, a title, a large number, a credit, a pause and music.",
+  "language": "en",
+  "hypothesis": "Showing the giant first makes the small seed a surprise.",
+  "targetSeconds": 9,
+  "platforms": [
+    "youtube",
+    "tiktok",
+    "instagram"
+  ]
+}

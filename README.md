@@ -38,6 +38,8 @@ Open the folder in your AI tool, such as Claude Code or Codex, and say:
 
 The agent sets up your channel and asks what it needs. It shows you a first frame
 before it makes the rest. It asks before it installs anything.
+For photos, clips, music or a large number, it draws with
+[shorts-engine](docs/render-plan.md#the-other-engine-shorts-engine).
 
 With Codex, first type `/hooks` and trust the ShortForge hooks.
 

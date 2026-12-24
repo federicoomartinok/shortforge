@@ -36,7 +36,7 @@ before(() => {
   writeFileSync(join(root, 'fonts', 'Brand.woff2'), 'x');
 });
 
-const scene = { id: 's1', narration: 'It takes nine hundred days.', label: 'IT TAKES', onScreen: 'in the shade', number: { value: 930 }, visual: 'v' };
+const scene = { id: 's1', narration: 'It takes six hundred days.', label: 'IT TAKES', onScreen: 'in the shade', number: { value: 640 }, visual: 'v' };
 const image = { type: 'image', asset: 'leaf.png' };
 const [number, label, text, caption] = ['number', 'label', 'text', 'caption'].map((type) => ({ type }));
 const ask = (style, { layers = [image, text, caption], look, scenes = [scene] } = {}) => translate({

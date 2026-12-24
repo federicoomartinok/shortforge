@@ -1,0 +1,31 @@
+{
+  "id": "tall-tree",
+  "title": "The giant that starts as a tiny seed",
+  "language": "en",
+  "scenes": [
+    {
+      "id": "seed",
+      "narration": "This giant starts tiny, from a seed no bigger than a tomato's.",
+      "onScreen": "This giant starts tiny",
+      "visual": "A redwood that stands above the forest, then its seed beside one of a tomato. Drawn for this example.",
+      "note": "Drawing: ShortForge",
+      "facts": [
+        "f1"
+      ]
+    },
+    {
+      "id": "height",
+      "narration": "A coast redwood may grow to one hundred and twelve meters.",
+      "label": "It may grow to",
+      "number": {
+        "value": 112,
+        "suffix": " m"
+      },
+      "visual": "Up the trunk from the ground, then the whole tree. Drawn for this example.",
+      "note": "Drawing: ShortForge",
+      "facts": [
+        "f1"
+      ]
+    }
+  ]
+}

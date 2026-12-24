@@ -18,7 +18,7 @@ models:
 # state.json and reports. Instructions only: no code counts turns or cost.
 limits:
   maxTurns: 4      # automatic steps in a row before saving state and asking the human
-  maxRetries: 2    # failed review or blind QA rounds per item
+  maxRetries: 2    # failed rounds of review or blind QA per item: with 2, stop at the second
   maxCostUsd: 5    # model spend per item, as the tool reports it
 
 # The loudness your channel publishes at, in LUFS (-30 to -8). "render" levels the

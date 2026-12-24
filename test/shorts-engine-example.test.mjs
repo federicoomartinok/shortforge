@@ -1,0 +1,58 @@
+// The example the skills send to, examples/demo-channel/work/tall-tree, drawn and
+// rendered as it is: what people and agents copy has to work.
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkWork } from '../cli/lib/check.mjs';
+import { ffmpeg } from '../cli/lib/engine.mjs';
+import { prepareQa } from '../cli/lib/qa.mjs';
+import { renderItem } from '../cli/lib/render.mjs';
+import { drawTallTree } from '../scripts/tall-tree-media.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'sf-example-'));
+after(() => rmSync(root, { recursive: true, force: true }));
+const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
+const planOf = (dir) => JSON.parse(readFileSync(join(dir, 'work', 'tall-tree', 'render-plan.json'), 'utf8'));
+
+test('the example has every part it is there to show', () => {
+  const { engine, music, scenes } = planOf(example);
+  const layers = scenes.flatMap((s) => s.layers);
+  const count = (type) => layers.filter((l) => l.type === type).length;
+  assert.equal(engine, 'shorts-engine');
+  assert.ok(music && scenes.some((s) => s.pauseAfter), 'music and a pause');
+  assert.ok(count('image') >= 2 && layers.some((l) => l.protect) && layers.some((l) => l.highlight));
+  for (const type of ['clip', 'number', 'label', 'text', 'note', 'caption']) assert.ok(count(type), type);
+});
+
+test('the example renders as it is, and passes the checks', async (t) => {
+  cpSync(example, root, { recursive: true, filter: (path) => !/[\\/](out|qa-input)$|\.(png|mp4|wav)$/.test(path) });
+  drawTallTree(root);
+  const said = t.mock.method(console, 'warn', () => {});
+  const { mp4 } = await renderItem(root, 'tall-tree', {});
+  // This one is about pictures that move slowly, and the skill says what to do with it.
+  assert.deepEqual(said.mock.calls.map((c) => c.arguments[0]).filter((line) => !line.includes('ORDEN_SIN_VERIFICAR')), []);
+  assert.deepEqual(planOf(root), planOf(example), 'the plan in the repository has the times of its render');
+  assert.deepEqual(checkWork(root, { id: 'tall-tree' }).errors, []);
+  prepareQa(root, 'tall-tree');
+
+  // One point of each picture that no text covers, when it is on.
+  const colorAt = async (seconds, x, y) => {
+    const still = join(root, 'still.png');
+    ffmpeg(['-y', '-ss', String(seconds), '-i', mp4, '-frames:v', '1', still]);
+    const ctx = createCanvas(1080, 1920).getContext('2d');
+    ctx.drawImage(await loadImage(readFileSync(still)), 0, 0);
+    return [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3);
+  };
+  const [r1, , b1] = await colorAt(0.4, 1000, 60);
+  assert.ok(b1 > r1 + 30, `sky: ${r1}, ${b1}`);
+  const [r2, , b2] = await colorAt(3.4, 1000, 960);
+  assert.ok(r2 > b2 + 30, `wood: ${r2}, ${b2}`);
+  const [r3, , b3] = await colorAt(5, 540, 900);
+  assert.ok(r3 > b3 + 60, `bark: ${r3}, ${b3}`);
+  const [r4, , b4] = await colorAt(9.8, 1000, 60);
+  assert.ok(b4 > r4 + 30, `sky again: ${r4}, ${b4}`);
+});

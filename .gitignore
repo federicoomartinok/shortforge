@@ -36,6 +36,9 @@ qa-input/
 # The demo mp4 ships as a release download, not in the repository.
 assets/demo/*.mp4
 
+# Drawn by scripts/tall-tree-media.mjs
+examples/demo-channel/work/tall-tree/assets/*.png
+
 # Written by the metrics and comments commands on the demo channel
 examples/demo-channel/reports/
 examples/demo-channel/memory/

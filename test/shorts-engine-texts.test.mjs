@@ -25,7 +25,7 @@ before(() => {
   writeFileSync(`${photo}.license.json`, JSON.stringify({ license: 'CC0-1.0', source: 'made by this test' }));
 });
 
-const scene = { id: 's1', narration: 'It takes nine hundred days.', label: 'IT TAKES', onScreen: 'in the shade', note: 'Illustration', number: { value: 930 }, visual: 'v' };
+const scene = { id: 's1', narration: 'It takes six hundred days.', label: 'IT TAKES', onScreen: 'in the shade', note: 'Illustration', number: { value: 640 }, visual: 'v' };
 const image = { type: 'image', asset: 'leaf.png' };
 const [number, label, text, note, caption] = ['number', 'label', 'text', 'note', 'caption'].map((type) => ({ type }));
 const ask = (layers, { scenes = [scene], ...more } = {}) => translate({
@@ -42,15 +42,15 @@ const theirs = ({ request, images }, alAvisar) => chequear(request, {
 const plan = (layers, more = {}) => ({ id: 'leaf', width: 1080, height: 1920, fps: 24, voice: { provider: 'file' }, scenes: [{ scene: 's1', seconds: 1, layers, ...more }] });
 
 test('a number is translated with its label, the line below and the credit, and the engine takes it', async () => {
-  assert.deepEqual([shown([image, number, label, caption]).anim, shown([image, number, label, caption]).parametros], ['dato', { imagen: 'image-1', modo: 'entera', etiqueta: 'IT TAKES', valor: 930 }]);
+  assert.deepEqual([shown([image, number, label, caption]).anim, shown([image, number, label, caption]).parametros], ['dato', { imagen: 'image-1', modo: 'entera', etiqueta: 'IT TAKES', valor: 640 }]);
   const scenes = [{ ...scene, number: { value: 1930.5, prefix: '≈ ', suffix: ' °C', decimals: 1 } }];
-  const all = ask([image, { ...image, at: '@days.' }, { ...number, at: '@nine' }, label, text, note, caption], { scenes });
+  const all = ask([image, { ...image, at: '@days.' }, { ...number, at: '@six' }, label, text, note, caption], { scenes });
   assert.deepEqual(all.request.escenas[0].parametros, {
     planos: [{ imagen: 'image-1', modo: 'entera' }, { imagen: 'image-1', modo: 'entera', en: '@days.' }],
-    etiqueta: 'IT TAKES', valor: 1930.5, prefijo: '≈ ', sufijo: ' °C', decimales: 1, detalle: 'in the shade', en: '@nine', fuente: 'Illustration',
+    etiqueta: 'IT TAKES', valor: 1930.5, prefijo: '≈ ', sufijo: ' °C', decimales: 1, detalle: 'in the shade', en: '@six', fuente: 'Illustration',
   });
-  const [line] = await theirs(ask([image, { ...image, at: 1.5 }, { ...number, at: '@nine' }, label, text, note, caption], { scenes }));
-  // "nine" is said one second in.
+  const [line] = await theirs(ask([image, { ...image, at: 1.5 }, { ...number, at: '@six' }, label, text, note, caption], { scenes }));
+  // "six" is said one second in.
   assert.equal(line.escenas[0].parametros.en, 24);
   assert.equal(shown([image, { ...number, at: 'end-0.5' }, label, caption]).parametros.en, 'fin-0.5');
 });
@@ -58,7 +58,7 @@ test('a number is translated with its label, the line below and the credit, and 
 test('the number takes the same limits in the script and in the engine', async () => {
   const schema = loadValidators().script;
   for (const [value, fine] of [
-    [{ value: 0 }, true], [{ value: -1e12 }, true], [{ value: 1e12 }, true], [{ value: 1.1e12 }, false], [{ value: '930' }, false],
+    [{ value: 0 }, true], [{ value: -1e12 }, true], [{ value: 1e12 }, true], [{ value: 1.1e12 }, false], [{ value: '640' }, false],
     [{ value: 1, decimals: 0 }, true], [{ value: 1, decimals: 3 }, true], [{ value: 1, decimals: 4 }, false], [{ value: 1, decimals: -1 }, false],
   ]) {
     const scenes = [{ ...scene, number: value }];
@@ -73,7 +73,7 @@ test('the number takes the same limits in the script and in the engine', async (
 
 test('a number shows the decimals of its value, and one with more than the engine draws is refused', async () => {
   const drawn = (value) => shown([image, number, label, caption], { scenes: [{ ...scene, number: value }] }).parametros.decimales;
-  for (const [value, decimals] of [[4.7, 1], [0.4, 1], [-0.25, 2], [1930.125, 3], [0.001, 3], [930, undefined], [0, undefined], [1e12, undefined]]) {
+  for (const [value, decimals] of [[4.7, 1], [0.4, 1], [-0.25, 2], [1930.125, 3], [0.001, 3], [640, undefined], [0, undefined], [1e12, undefined]]) {
     assert.equal(drawn({ value }), decimals, String(value));
   }
   assert.equal(drawn({ value: 4.7, decimals: 0 }), 0, 'rounded because the script says so');
@@ -170,11 +170,11 @@ test('the captions take their words and lines from the scene, then from the vide
 test('what the plan says for the whole video is translated, and left out when it is not there', () => {
   const layers = [image, number, label, caption];
   assert.equal('estilo' in ask(layers).request, false);
-  const scenes = [{ ...scene, number: { value: 930, says: 'nine hundred' } }];
+  const scenes = [{ ...scene, number: { value: 640, says: 'six hundred' } }];
   const { request } = ask(layers, { scenes, look: { captions: { position: 62, words: 4 }, title: { seconds: 1.5 }, countUp: true } });
   assert.deepEqual(request.estilo, { lugar: 62, titulo: { dura: 1.5 } });
   assert.deepEqual(request.escenas[0].subtitulos, { palabras: 4 });
-  assert.deepEqual(request.escenas[0].parametros, { imagen: 'image-1', modo: 'entera', etiqueta: 'IT TAKES', valor: 930, dice: 'nine hundred', contar: true });
+  assert.deepEqual(request.escenas[0].parametros, { imagen: 'image-1', modo: 'entera', etiqueta: 'IT TAKES', valor: 640, dice: 'six hundred', contar: true });
   assert.deepEqual(ask(layers, { look: { captions: { position: 0 }, title: { seconds: 'scene' } } }).request.estilo, { lugar: 0, titulo: { dura: 'escena' } });
   const schema = loadValidators()['render-plan'];
   for (const [setting, fine] of [
@@ -225,14 +225,14 @@ test('the texts of the engine about titles, captions and numbers name the fields
       'scene s1, layer number: DICE_NO_ENCONTRADO: “move en earlier” is not said while the number is on screen. Copy the words into "says" exactly as they appear in "narration", or move "at" earlier.'],
     ['VOZ_SIN_SUBTITULO', at, 'The voice says “titulo” while the title is on screen, and the title does not have it word for word, so both the title and those captions are shown. Write those words in titulo, or shorten estilo.titulo.dura.',
       'scene s1, layer text: VOZ_SIN_SUBTITULO: The voice says “titulo” while the title is on screen, and the title does not have it word for word, so both the title and those captions are shown. To show only the title, write those words in "onScreen", or shorten "title.seconds".'],
-    ['DICE_REPETIDO', { ...at, campo: 'parametros.dice' }, '“into dice” is said more than once while the number 930 is on screen, so its caption stays. Copy more of the words that say it into dice, such as its unit.',
-      'scene s1, layer number: DICE_REPETIDO: “into dice” is said more than once while the number 930 is on screen, so its caption stays. Copy more of the words that say it into "says", such as its unit.'],
+    ['DICE_REPETIDO', { ...at, campo: 'parametros.dice' }, '“into dice” is said more than once while the number 640 is on screen, so its caption stays. Copy more of the words that say it into dice, such as its unit.',
+      'scene s1, layer number: DICE_REPETIDO: “into dice” is said more than once while the number 640 is on screen, so its caption stays. Copy more of the words that say it into "says", such as its unit.'],
     ['TITULO_CON_SUBTITULOS', at, 'The title and the captions are on screen at the same time. Check that both can be read, or remove estilo.titulo to let the title leave before the first caption.',
       'scene s1, layer text: TITULO_CON_SUBTITULOS: The title and the captions are on screen at the same time. Check that both can be read, or remove "title" from render-plan.json to let the title leave before the first caption.'],
-    ['NUMERO_SIN_RECONOCER', at, 'Could not tell which spoken words say the number 930, so its caption stays: “dice”. Copy those words into dice, for example “nine hundred thirty degrees”.',
-      'scene s1, layer number: NUMERO_SIN_RECONOCER: Could not tell which spoken words say the number 930, so its caption stays: “dice”. Copy those words into "says", for example “nine hundred thirty degrees”.'],
-    ['CUENTA_SIN_LUGAR', { ...at, campo: 'parametros.en' }, 'The voice says 930 too soon after it appears, so it does not count up. Move en earlier or remove contar.',
-      'scene s1, layer number: CUENTA_SIN_LUGAR: The voice says 930 too soon after it appears, so it does not count up. Move "at" earlier or remove "countUp".'],
+    ['NUMERO_SIN_RECONOCER', at, 'Could not tell which spoken words say the number 640, so its caption stays: “dice”. Copy those words into dice, for example “six hundred forty degrees”.',
+      'scene s1, layer number: NUMERO_SIN_RECONOCER: Could not tell which spoken words say the number 640, so its caption stays: “dice”. Copy those words into "says", for example “six hundred forty degrees”.'],
+    ['CUENTA_SIN_LUGAR', { ...at, campo: 'parametros.en' }, 'The voice says 640 too soon after it appears, so it does not count up. Move en earlier or remove contar.',
+      'scene s1, layer number: CUENTA_SIN_LUGAR: The voice says 640 too soon after it appears, so it does not count up. Move "at" earlier or remove "countUp".'],
     ['REGION_TAPADA', { ...at, id: 'subtitulo-2' }, 'The captions cover the proteger region. They stay at one height in the whole video: change estilo.lugar, use a smaller region or another image for this format.',
       'scene s1, layer caption: REGION_TAPADA: The captions cover the "protect" region. They stay at one height in the whole video: change "captions.position", use a smaller region or another image for this format.'],
     ['SOLAPE', { ...at, id: 'titulo' }, 'It overlaps a caption. The captions stay at one height in the whole video and there is no room left for this text. Shorten it, change estilo.lugar or make the captions shorter.',
@@ -247,11 +247,11 @@ test('the engine itself gives those texts, and its advice names no field of its 
     ['LUGAR_FUERA', 'Set "captions.position" from', [image, text, caption], titled, { captions: { position: 99 } }],
     ['TITULO_CON_SUBTITULOS', 'remove "title" from render-plan.json', [image, text, caption], titled, { title: { seconds: 'scene' } }],
     ['VOZ_SIN_SUBTITULO', 'or shorten "title.seconds"', [image, text, caption], titled],
-    ['DICE_NO_ENCONTRADO', 'Copy the words into "says"', [image, number, label, caption], { ...scene, number: { value: 930, says: 'thirty' } }],
-    ['DICE_REPETIDO', 'say it into "says", such', [image, number, label, caption], { ...scene, narration: 'Nine hundred days and nine hundred nights.', number: { value: 900, says: 'nine hundred' } }],
+    ['DICE_NO_ENCONTRADO', 'Copy the words into "says"', [image, number, label, caption], { ...scene, number: { value: 640, says: 'forty' } }],
+    ['DICE_REPETIDO', 'say it into "says", such', [image, number, label, caption], { ...scene, narration: 'Six hundred days and six hundred nights.', number: { value: 900, says: 'six hundred' } }],
     ['NUMERO_SIN_RECONOCER', 'Copy those words into "says"', [image, number, label, caption], scene],
-    ['CUENTA_SIN_LUGAR', 'Move "at" earlier or remove "countUp"', [image, { ...number, at: '@nine' }, label, caption], { ...scene, number: { value: 900 } }, { countUp: true }],
-    ['REGION_TAPADA', 'change "captions.position"', [{ ...image, protect: covered }, text, caption], { ...titled, onScreen: 'It takes nine' }],
+    ['CUENTA_SIN_LUGAR', 'Move "at" earlier or remove "countUp"', [image, { ...number, at: '@six' }, label, caption], { ...scene, number: { value: 600 } }, { countUp: true }],
+    ['REGION_TAPADA', 'change "captions.position"', [{ ...image, protect: covered }, text, caption], { ...titled, onScreen: 'It takes six' }],
   ]) {
     const asked = ask(layers, { scenes: [one], look });
     const said = [];
@@ -265,14 +265,14 @@ test('the engine itself gives those texts, and its advice names no field of its 
 
 test('the caption of a number is left out only when the voice says it with its unit', async () => {
   const captions = async (narration, number) => {
-    const one = { ...scene, narration, number: { value: 930, suffix: ' °C', ...number } };
+    const one = { ...scene, narration, number: { value: 640, suffix: ' °C', ...number } };
     const said = [];
     const [line] = await theirs(ask([image, { type: 'number' }, label, caption], { scenes: [one] }), (warning) => said.push(warning.codigo));
     return [line.escenas[0].subtitulos.map((c) => c.texto).join(' '), said];
   };
-  assert.deepEqual(await captions('It takes nine hundred thirty degrees here.'), ['It takes here.', []]);
-  assert.deepEqual(await captions('It takes nine hundred thirty here.'), ['It takes nine hundred thirty here.', ['NUMERO_SIN_RECONOCER']]);
-  assert.deepEqual(await captions('It takes nine hundred thirty here.', { says: 'nine hundred thirty' }), ['It takes here.', []]);
+  assert.deepEqual(await captions('It takes six hundred forty degrees here.'), ['It takes here.', []]);
+  assert.deepEqual(await captions('It takes six hundred forty here.'), ['It takes six hundred forty here.', ['NUMERO_SIN_RECONOCER']]);
+  assert.deepEqual(await captions('It takes six hundred forty here.', { says: 'six hundred forty' }), ['It takes here.', []]);
 });
 
 test('the times a voice gives for its words reach the engine, and a wrong list is refused', async () => {
@@ -295,9 +295,9 @@ test('the times a voice gives for its words reach the engine, and a wrong list i
 test('another number makes the video out of date, and a number needs a fact', () => {
   const script = { language: 'en', scenes: [scene] };
   const change = (value) => sourceHash(plan([text]), { ...script, scenes: [{ ...scene, number: value }] }, root);
-  const hashes = [undefined, { value: 930 }, { value: 931 }, { value: 930, suffix: '%' }, { value: 930, prefix: '%' }, { value: 930, decimals: 1 }, { value: 930, says: 'n' }].map(change);
+  const hashes = [undefined, { value: 640 }, { value: 931 }, { value: 640, suffix: '%' }, { value: 640, prefix: '%' }, { value: 640, decimals: 1 }, { value: 640, says: 'n' }].map(change);
   assert.equal(new Set(hashes).size, hashes.length);
-  assert.equal(change({ value: 930, suffix: '%' }), change({ suffix: '%', value: 930 }), 'the order of the fields does not matter');
+  assert.equal(change({ value: 640, suffix: '%' }), change({ suffix: '%', value: 640 }), 'the order of the fields does not matter');
 
   const dir = demo((s) => ({ ...s, scenes: s.scenes.map((one, i) => (i === 3 ? { ...one, number: { value: 7 } } : one)) }));
   assert.match(checkWork(dir, { id: 'glass-rain' }).errors.join('\n'), /scene s4 states a number without citing a fact/);
@@ -349,7 +349,7 @@ test('a number over a picture, with the words and the pause of the project', asy
   save('state.json', { id: 'leaf', step: 'scripted', owner: null, blocked: null, updatedAt: '2026-01-15T12:00:00Z', evidence: { step: 'scripted', kind: 'check', ref: 'none' } });
   save('research.json', { id: 'leaf', facts: [{ id: 'f1', claim: 'c', status: 'unverified' }] });
   save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ ...scene, facts: ['f1'], hedged: true }] });
-  const layers = [{ type: 'image', asset: 'work/leaf/assets/leaf.png' }, { ...number, at: '@nine' }, label, text, note, { ...caption, lines: 1 }];
+  const layers = [{ type: 'image', asset: 'work/leaf/assets/leaf.png' }, { ...number, at: '@six' }, label, text, note, { ...caption, lines: 1 }];
   const captions = { words: 2 };
   save('render-plan.json', { ...plan(layers, { pauseAfter: 1 }), captions, engine: 'shorts-engine', voice: { provider: 'silent' } });
 

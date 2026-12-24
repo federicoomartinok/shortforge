@@ -47,8 +47,9 @@ See `examples/demo-channel/work/glass-rain/render-plan.json` for a full example.
 `shortforge render <id> --engine shorts-engine` draws the video with
 shorts-engine, the new engine, instead of the
 built-in engine. The choice is kept as `engine` in `render-plan.json`, so the next
-`render` and `check` follow it; `--engine built-in` goes back. It makes simple
-shorts for now:
+`render` and `check` follow it; `--engine built-in` goes back. For an example to
+start from, see `examples/demo-channel/work/tall-tree/`, which `npm run demo:shorts`
+draws and renders. What it takes:
 
 | Scene | Layers | What it draws |
 |---|---|---|
@@ -123,9 +124,9 @@ These go in the plan, beside `scenes`, and count for the whole video:
 
 | Field | What it does | Default |
 |---|---|---|
-| `captions.position` | Height of the captions, from 0 (top) to 100 (bottom) | chosen by the engine, the same in every scene |
+| `captions.position` | Height of the captions, in percent from the top. What fits depends on the safe area: 15 to 72 with the usual one, and the error gives the exact range | chosen by the engine, the same in every scene |
 | `title.seconds` | How long a title stays, in seconds (0.5 to 60), or `"scene"` for the whole scene | 1 to 2 seconds: until a sentence ends, or before a word the title does not have |
-| `countUp` | `true` makes the numbers count up, from the first one with as many digits: 930 starts at 100, and a single digit at 0 | `false`: they come in with their final value |
+| `countUp` | `true` makes the numbers count up, from the first one with as many digits: 640 starts at 100, and a single digit at 0 | `false`: they come in with their final value |
 
 The built-in engine has none of these settings and refuses the plan.
 
@@ -163,16 +164,16 @@ style:
 ### Number, credit and pauses
 
 A number belongs to the scene in `script.json`, as every text on screen:
-`"label": "THE SHIELD", "number": {"value": 930, "suffix": " °C"}`. `prefix`, `suffix`
+`"label": "It may grow to", "number": {"value": 112, "suffix": " m"}`. `prefix`, `suffix`
 and `decimals` (0 to 3) are optional. Without `decimals` the number shows the ones its value
 has, and a value with more than 3 is refused. It needs a fact, as any number. In
 `render-plan.json` give the scene a `number` layer and a `label` layer, over an
 `image` or a `clip`. It comes in at the start of the scene or at its
-`at` (`{"type": "number", "at": "@shield"}`), and the caption that says the same number
-is left out. With a unit on screen, such as `" °C"`, the voice must say the unit too. If
+`at` (`{"type": "number", "at": "@one"}`), and the caption that says the same number
+is left out. With a unit on screen, such as `" m"`, the voice must say the unit too. If
 the engine does not recognize how the narration says it, or finds it said twice, the
 caption stays and `render` warns: give those words, unit included, as in
-`"says": "nine hundred and thirty degrees"`, beside `value`. The number is written as
+`"says": "one hundred and twelve meters"`, beside `value`. The number is written as
 in English (`12,500.5`) when the script is in English, and as in Spanish (`12.500,5`) in any
 other language. Write a year in `onScreen`, not as a number.
 
