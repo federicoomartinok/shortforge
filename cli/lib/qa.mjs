@@ -39,8 +39,9 @@ export function prepareQa(projectDir, id) {
   }
   // A blind review of an older script would pass for a review of this one.
   const read = (file) => (existsSync(join(workDir, file)) ? JSON.parse(readFileSync(join(workDir, file), 'utf8')) : null);
-  const [boxes, plan, script] = ['out/textBoxes.json', 'render-plan.json', 'script.json'].map(read);
-  if (boxes && plan && script && boxes.sourceSha256 !== fingerprint(plan, script, projectDir)) {
+  const [plan, script] = ['render-plan.json', 'script.json'].map(read);
+  const record = read(plan?.engine ? 'out/engine-report.json' : 'out/textBoxes.json');
+  if (record && plan && script && record.sourceSha256 !== fingerprint(plan, script, projectDir)) {
     throw new Error(`work/${id}/out/video.mp4 is out of date: the script, plan or images changed since this render. Run "shortforge render ${id}" first`);
   }
   const target = join(workDir, 'qa-input');

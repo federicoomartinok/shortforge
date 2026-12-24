@@ -71,8 +71,8 @@ are guardrails, not a security boundary.
    `shortforge publish-log` (never by editing the file). Its only controls are
    the skill's instructions and the refusal of `publish-plan` and `publish-log`
    without a valid approval, a passing blind QA of that video and a clean
-   `check` (except that `publish-log` accepts a later render with another voice
-   or recording that did not finish: it records what is already up); that line
+   `check` (except that `publish-log` accepts a later render with another voice,
+   recording or engine that did not finish: it records what is already up); that line
    is the agent's own claim, not proof.
 2. **Never create or edit `approval.json` by hand.** It is written only by
    `shortforge approve <id> --by <name>`, and you run that only right after the

@@ -10,7 +10,7 @@ import { unfinished } from './render.mjs';
 import { loadLoudness } from './source.mjs';
 
 // It stops approving and publishing, not the record of what already happened.
-export const UNFINISHED = 'a render that asked for another voice or recording did not finish';
+export const UNFINISHED = 'a render that asked for another voice, recording or engine did not finish';
 
 const LUFS_TOLERANCE = 1;
 
@@ -46,13 +46,15 @@ export function checkAssets(projectDir, artifacts, fail) {
 
 export function checkRender({ projectDir, dir, id, artifacts, validators, fail, note, reported }) {
   const video = join(dir, 'out', 'video.mp4');
-  const boxesFile = join(dir, 'out', 'textBoxes.json');
+  const external = Boolean(artifacts['render-plan']?.engine);
+  const boxesFile = join(dir, 'out', external ? 'engine-report.json' : 'textBoxes.json');
   const hasVideo = existsSync(video);
   if (!hasVideo && !existsSync(boxesFile)) return;
   const profile = selectProfile(projectDir, artifacts.idea);
 
   let boxes = null;
-  try {
+  if (external) checkReport(boxesFile, { id, video: hasVideo ? video : null, profile, projectDir, artifacts, fail, note });
+  else try {
     boxes = JSON.parse(readFileSync(boxesFile, 'utf8'));
   } catch {
     fail('out/textBoxes.json', 'missing or unreadable, so the safe area cannot be verified');
@@ -67,7 +69,7 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   }
   if (!hasVideo) return;
   if (existsSync(unfinished(projectDir, id))) {
-    fail('out/video.mp4', `${UNFINISHED}, so this is still the previous video: run that render again, or render with the previous voice (shortforge render ${id} --tts <name> or --audio <file>)`);
+    fail('out/video.mp4', `${UNFINISHED}, so this is still the previous video: run that render again, or render with the previous voice and engine (shortforge render ${id} --tts <name> or --audio <file>)`);
   }
 
   if (boxes && boxes.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) {
@@ -119,6 +121,34 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   } else if (!(Math.abs(info.lufs - target) <= LUFS_TOLERANCE)) {
     bad(`loudness is ${info.lufs} LUFS, expected ${target} +/- ${LUFS_TOLERANCE}`);
   }
+}
+
+/**
+ * A video by another engine has no text boxes: that engine refuses a text that
+ * does not fit or cannot be seen. What is checked here is that its report is of
+ * this video, made from the script, plan and images there are now, and with
+ * margins no smaller than the ones the platforms ask for today.
+ */
+function checkReport(file, { id, video, profile, projectDir, artifacts, fail, note }) {
+  const bad = (message) => fail('out/engine-report.json', message);
+  const { script, 'render-plan': plan } = artifacts;
+  let report;
+  try {
+    report = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    bad('missing or unreadable, so the video cannot be tied to its script: render again');
+    return;
+  }
+  if (report?.id !== id || report.engine !== plan.engine || !report.engineVersion || typeof report.engineVersion !== 'string') {
+    bad(`does not name this video ("${id}"), its engine ("${plan.engine}") and the version: render again`);
+    return;
+  }
+  if (video && report.videoSha256 !== createHash('sha256').update(readFileSync(video)).digest('hex')) bad('belongs to a different video: render again');
+  if (!script) bad('a render needs a valid script.json to be verified');
+  else if (report.sourceSha256 !== fingerprint(plan, script, projectDir)) bad('the script, plan or images changed since this render: render again');
+  const short = Object.keys(profile.safeArea).filter((side) => !(report.safeArea?.[side] >= profile.safeArea[side]));
+  if (short.length) bad(`made with a smaller margin than ${profile.name} needs (${short.join(', ')}): render again`);
+  if (plan.voice.provider === 'file') note(`${plan.engine} times the captions from the pauses of your recording: look at them before approving`);
 }
 
 // A wrong mark is an error. A missing one only warns: every video rendered

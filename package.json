@@ -29,7 +29,7 @@
     "examples/demo-channel/work/venus-day/state.json"
   ],
   "engines": {
-    "node": ">=20.12"
+    "node": ">=22"
   },
   "scripts": {
     "setup": "node scripts/setup-hooks.mjs",
@@ -53,5 +53,8 @@
   },
   "devDependencies": {
     "playwright": "1.66.1"
+  },
+  "optionalDependencies": {
+    "shorts-engine": "https://github.com/federicoomartinok/shorts-engine/releases/download/v0.2.0/shorts-engine-0.2.0.tgz"
   }
 }

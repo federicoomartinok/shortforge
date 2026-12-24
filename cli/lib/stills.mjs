@@ -1,0 +1,61 @@
+// The contact sheet and the cover, cut out of a finished video. They have the
+// sizes and the marks of the ones the built-in engine draws (engine/draw.mjs).
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ffmpeg, HEIGHT, safeRect, WIDTH } from './engine.mjs';
+
+const middle = ({ start, end }) => Math.floor((start + end) / 2);
+
+/** The frames shown: the first one, then one per caption (or per scene with none). */
+export const sheetFrames = (scenes) => [0, ...scenes.flatMap((s) => (s.captions.length ? s.captions : [s]).map(middle))];
+
+/** Late in the first scene, in the pause after its last caption has gone, or its last frame if that one stays to the end. */
+export const coverFrame = ([{ start, end, captions }]) => Math.min(middle({ start: captions.at(-1)?.end ?? start, end }), end - 1);
+
+function sheetOf(images, frames, fps, safe) {
+  const [w, h, gap, label, columns] = [360, 640, 16, 40, Math.min(4, images.length)];
+  const rows = Math.ceil(images.length / columns);
+  const sheet = createCanvas(columns * (w + gap) + gap, rows * (h + label + gap) + gap);
+  const ctx = sheet.getContext('2d');
+  ctx.fillStyle = '#777777';
+  ctx.fillRect(0, 0, sheet.width, sheet.height);
+  images.forEach((image, i) => {
+    const x = gap + (i % columns) * (w + gap);
+    const y = gap + Math.floor(i / columns) * (h + label + gap);
+    ctx.drawImage(image, x, y, w, h);
+    const s = w / WIDTH;
+    ctx.setLineDash([8, 8]);
+    ctx.strokeStyle = 'rgba(0,255,160,0.8)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + safe.x * s, y + safe.y * s, safe.width * s, safe.height * s);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '600 24px "ShortForge Inter"';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`${i + 1} · ${(frames[i] / fps).toFixed(1)}s`, x, y + h + 8);
+  });
+  return sheet;
+}
+
+/** "scenes" says where each scene and caption starts and ends, in frames. */
+export async function cutStills(video, { scenes, fps, safeArea, sheet, cover }) {
+  const shown = sheetFrames(scenes);
+  const covered = coverFrame(scenes);
+  const wanted = [...new Set([...shown, covered])].sort((a, b) => a - b);
+  const folder = mkdtempSync(join(tmpdir(), 'sf-stills-'));
+  try {
+    ffmpeg(['-i', video, '-map', '0:v:0', '-vf',
+      `select='${wanted.map((n) => `eq(n,${n})`).join('+')}',scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24`,
+      '-fps_mode', 'passthrough', join(folder, '%d.png')]);
+    const open = (frame) => loadImage(readFileSync(join(folder, `${wanted.indexOf(frame) + 1}.png`)));
+    const images = [];
+    for (const frame of shown) images.push(await open(frame));
+    writeFileSync(sheet, await sheetOf(images, shown, fps, safeRect(safeArea)).encode('jpeg', 88));
+    const full = createCanvas(WIDTH, HEIGHT);
+    full.getContext('2d').drawImage(await open(covered), 0, 0);
+    writeFileSync(cover, await full.encode('jpeg', 92));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}

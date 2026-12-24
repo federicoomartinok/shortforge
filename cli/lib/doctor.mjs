@@ -59,7 +59,7 @@ export function doctor(root) {
   const read = (file) => readFileSync(join(root, file), 'utf8');
 
   run('node version', () => {
-    if (Number(process.versions.node.split('.')[0]) < 20) throw new Error('Node 20 or newer is required');
+    if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Node 22 or newer is required');
     return process.versions.node;
   });
   run('shortforge', () => `${INSTALLATION} (<shortforge> in the project's files; documents in docs/)`);

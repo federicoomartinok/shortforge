@@ -4,7 +4,7 @@
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 20.12 or newer. To build videos you also
+You need [Node.js](https://nodejs.org) 22 or newer. To build videos you also
 need **FFmpeg 6 or newer** (a free program for video and audio) with libx264, its
 H.264 video encoder. ShortForge does not include FFmpeg:
 
@@ -124,7 +124,7 @@ approval is for the exact video.
 | `init` | Creates a project. Never overwrites your files. |
 | `sync --tool "claude,cursor"` (or `all`) | Writes each tool's files. With `--check` it only reports what is out of date. |
 | `doctor` | Checks your setup, tries the hooks, finds outdated files and says what the project still needs. |
-| `render <id>` | Builds the video in `work/<id>/out/`: the mp4, a cover, a sheet of still frames and the position of every text. |
+| `render <id>` | Builds the video in `work/<id>/out/`: the mp4, a cover, a sheet of still frames and the position of every text. `--engine shorts-engine` uses the [new engine](render-plan.md#the-other-engine-shorts-engine). |
 | `qa-prep <id>` | Copies what the blind reviewer may see into `work/<id>/qa-input/`. |
 | `check` | Checks the artifacts, the facts, the approval and the video. |
 | `approve <id> --by <name>` | Records that the owner said OK to this exact video, once its blind QA passed: writes `approval.json` with its sha1 and sha256 ([details](how-it-works.md#approving-a-video)). |

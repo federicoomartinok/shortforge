@@ -24,7 +24,7 @@ La idea se elige a mano. No se publica nada hasta dar el OK.
 
 ## Para empezar
 
-Hacen falta [Node.js](https://nodejs.org) 20.12+ y [FFmpeg](docs/getting-started.md#install) 6+.
+Hacen falta [Node.js](https://nodejs.org) 22+ y [FFmpeg](docs/getting-started.md#install) 6+.
 
 ```sh
 git clone https://github.com/federicoomartinok/shortforge

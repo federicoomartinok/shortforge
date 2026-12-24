@@ -15,7 +15,7 @@ anything, and nothing is approved without you.
 
 ## Quick start
 
-Needs [Node.js](https://nodejs.org) 20.12+, and
+Needs [Node.js](https://nodejs.org) 22+, and
 [FFmpeg](getting-started.md#install) 6+ (a free video program) to build
 videos.
 

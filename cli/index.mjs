@@ -39,6 +39,8 @@ const HELP = `shortforge <command> [--dir <project>]
                               --tts: "silent" or your own (tts/<voice>.mjs);
                               --audio: your own recording (see
                               ${doc('voice.md')})
+       [--engine <name>]      "shorts-engine" (see ${doc('render-plan.md')})
+                              or "built-in", the usual one; kept in the plan
   qa-prep <id>                build work/<id>/qa-input/ for blind review
   check                       validate artifacts and rendered video in work/<id>/
   approve <id> --by <name>    record the owner's OK: writes approval.json with the
@@ -108,6 +110,7 @@ async function main() {
       tts: { type: 'string' },
       voice: { type: 'string' },
       audio: { type: 'string' },
+      engine: { type: 'string' },
       model: { type: 'string' },
       platforms: { type: 'string' },
       by: { type: 'string' },
@@ -192,7 +195,7 @@ async function main() {
       return;
     }
     case 'render': {
-      const result = await renderItem(root, id, { tts: values.tts, voice: values.voice, audio: values.audio });
+      const result = await renderItem(root, id, { tts: values.tts, voice: values.voice, audio: values.audio, engine: values.engine });
       for (const path of Object.values(result)) console.log(`wrote ${path}`);
       return;
     }

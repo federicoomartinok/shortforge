@@ -3,17 +3,19 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
-import { binary, DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
+import { binary, DEFAULT_LAYERS, ffmpeg, fingerprint, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
 import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
 import { listen, sceneFrames, scenePauses } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
+import { BUILT_IN, loadShortsEngine, renderShorts, SHORTS_ENGINE, translate } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
+import { cutStills } from './stills.mjs';
 
 const PAUSE = 0.3;
 // What a render makes. "qa-input" is not one: a new render only takes it away.
-const OUTPUTS = ['out/audio', 'out/video.mp4', 'out/sheet.jpg', 'out/cover.jpg', 'out/textBoxes.json', 'render-plan.json'];
+const OUTPUTS = ['out/audio', 'out/video.mp4', 'out/sheet.jpg', 'out/cover.jpg', 'out/textBoxes.json', 'out/engine-report.json', 'render-plan.json'];
 
 /**
  * Moves what was built in "stage" over the item's files. The old ones are set
@@ -93,7 +95,7 @@ function ownTrack(file, script, fps, audioDir) {
   return { sha256: sha256(bytes), scenes: scenes.map((s, i) => ({ ...s, pauses: pauses[i] })) };
 }
 
-// Where a render that asks for another voice leaves word that it has not
+// Where a render that asks for another voice or engine leaves word that it has not
 // finished. Outside the work folder, so the item's files stay as they were.
 export const unfinished = (projectDir, id) => join(projectDir, '.render-pending', `${id}.json`);
 
@@ -112,15 +114,17 @@ function sameSound(file, track) {
   }
 }
 
-/** Whether these options ask for a voice or recording the video there was not made with. */
-function asksForAnother(workDir, { tts, voice, audio }) {
+/** Whether these options ask for a voice, recording or engine the video there was not made with. */
+function asksForAnother(workDir, { tts, voice, audio, engine }) {
   if (!existsSync(join(workDir, 'out', 'video.mp4'))) return false;
   let plan;
   try {
     plan = JSON.parse(readFileSync(join(workDir, 'render-plan.json'), 'utf8'));
   } catch {
-    return Boolean(tts || voice || audio);
+    return Boolean(tts || voice || audio || engine);
   }
+  // A plan names its engine only when it is not the built-in one.
+  if (engine && engine !== (plan.engine ?? BUILT_IN)) return true;
   if (audio) {
     const file = resolve(audio);
     if (!(existsSync(file) && statSync(file).isFile())) return true;
@@ -151,7 +155,8 @@ function usesRecording(workDir) {
 }
 
 /** A voice or recording that cannot be meant: a mistake in the command, not a failed render. */
-function mistyped(projectDir, workDir, { tts, voice, audio }) {
+function mistyped(projectDir, workDir, { tts, voice, audio, engine }) {
+  if (engine !== undefined && ![SHORTS_ENGINE, BUILT_IN].includes(engine)) return `unknown engine "${engine}": use --engine ${SHORTS_ENGINE}, or --engine ${BUILT_IN} for the usual one`;
   if (audio && tts) return 'use --audio <file> or --tts <voice>, not both';
   if (audio) {
     const file = resolve(audio);
@@ -229,7 +234,56 @@ function clearLeftovers(outDir, own) {
   }
 }
 
-async function build(projectDir, id, workDir, { tts, voice, audio }) {
+// The recording as it was given, read once so its hash is of the bytes used.
+function keepRecording(file, audioDir) {
+  const bytes = readFileSync(file);
+  const copy = join(audioDir, `recording${extname(file)}`);
+  writeFileSync(copy, bytes);
+  return { file: copy, sha256: sha256(bytes) };
+}
+
+/** What build() does with shorts-engine, which times the scenes itself. */
+async function buildShorts({ projectDir, id, stage, audioDir, script, layers, fps, lufs, safeArea, provider, voice, audio }) {
+  const asked = translate({ id, script, layers, fps, safeArea, lufs, voice: voice.provider });
+  const engine = await loadShortsEngine();
+  const recording = audio ? keepRecording(resolve(audio), audioDir) : null;
+  const takes = [];
+  if (!recording) {
+    for (const [index, scene] of script.scenes.entries()) {
+      const { samples, sampleRate } = await provider.synthesize({
+        text: scene.narration, language: script.language, voice: voice.name, projectDir,
+      });
+      takes.push(join(audioDir, `${index + 1}.wav`));
+      writeWav(takes[index], samples, sampleRate);
+    }
+  }
+  const made = await renderShorts(engine, asked, { id, script, projectDir, workDir: join(stage, 'engine'), recording: recording?.file, takes });
+  const plan = {
+    id, width: 1080, height: 1920, fps, engine: SHORTS_ENGINE, voice,
+    ...(recording ? { recordingSha256: recording.sha256 } : {}),
+    scenes: script.scenes.map((scene, i) => ({
+      scene: scene.id,
+      seconds: Math.round(((made.scenes[i].end - made.scenes[i].start) / fps) * 10000) / 10000,
+      ...(recording ? {} : { audio: `out/audio/${i + 1}.wav` }),
+      layers: layers[i],
+    })),
+  };
+  writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
+  const [mp4, sheet, cover, report] = ['video.mp4', 'sheet.jpg', 'cover.jpg', 'engine-report.json'].map((name) => join(stage, 'out', name));
+  renameSync(made.mp4, mp4);
+  await cutStills(mp4, { scenes: made.scenes, fps, safeArea, sheet, cover });
+  writeFileSync(report, `${JSON.stringify({
+    id,
+    engine: SHORTS_ENGINE,
+    engineVersion: made.version,
+    sourceSha256: fingerprint(plan, script, projectDir),
+    videoSha256: sha256(readFileSync(mp4)),
+    safeArea,
+  }, null, 2)}\n`);
+  return { mp4, sheet, cover, report };
+}
+
+async function build(projectDir, id, workDir, { tts, voice, audio, engine }) {
   const validators = loadValidators();
   const read = (name, required) => {
     const file = join(workDir, `${name}.json`);
@@ -252,6 +306,8 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
   if (providerName === 'file' && !audio) throw new Error('this video uses your own recording: pass --audio <file> again');
   const provider = audio ? null : await loadProvider(providerName, projectDir);
   const voiceName = audio ? basename(audio) : voice ?? (previous?.voice.provider === providerName ? previous.voice.name : undefined);
+  const voicePlan = { provider: providerName, ...(voiceName ? { name: voiceName } : {}) };
+  const layersOf = (scene) => previous?.scenes.find((s) => s.scene === scene.id)?.layers ?? DEFAULT_LAYERS;
 
   // Everything is built aside and swapped in at the end, so a render that fails
   // leaves the previous video, its files and its QA folder as they were.
@@ -261,7 +317,19 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
   let keep = false;
   const audioDir = join(stage, 'out', 'audio');
   mkdirSync(audioDir, { recursive: true });
+  const finish = (built) => {
+    swapIn(workDir, stage);
+    // The new video is in place: nothing from here on may say the render failed.
+    clearLeftovers(join(workDir, 'out'), stage);
+    return Object.fromEntries(Object.entries(built).map(([key, file]) => [key, join(workDir, 'out', basename(file))]));
+  };
   try {
+    const { safeArea } = selectProfile(projectDir, idea);
+    if ((engine ?? previous?.engine) === SHORTS_ENGINE) {
+      return finish(await buildShorts({
+        projectDir, id, stage, audioDir, script, layers: script.scenes.map(layersOf), fps, lufs, safeArea, provider, voice: voicePlan, audio,
+      }));
+    }
     const scenes = [];
     const own = audio ? ownTrack(resolve(audio), script, fps, audioDir) : null;
     for (const [index, scene] of script.scenes.entries()) {
@@ -274,7 +342,6 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
         // A separate take per scene, with a short pause after each.
         frames = Math.ceil((samples.length / sampleRate + PAUSE) * fps);
       }
-      const old = previous?.scenes.find((s) => s.scene === scene.id);
       scenes.push({
         scene: scene.id,
         // Whole frames, so audio and video stay aligned.
@@ -282,22 +349,17 @@ async function build(projectDir, id, workDir, { tts, voice, audio }) {
         ...(own ? {} : { audio: `out/audio/${index + 1}.wav` }),
         ...(own?.scenes[index].estimated ? { estimatedStart: true } : {}),
         ...(own ? { pauses: own.scenes[index].pauses } : {}),
-        layers: old?.layers ?? DEFAULT_LAYERS,
+        layers: layersOf(scene),
       });
     }
     const plan = {
       id, width: 1080, height: 1920, fps,
-      voice: { provider: providerName, ...(voiceName ? { name: voiceName } : {}) },
+      voice: voicePlan,
       ...(own ? { track: 'out/audio/recording.wav', recordingSha256: own.sha256 } : {}),
       scenes,
     };
     writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
-    const profile = selectProfile(projectDir, idea);
-    const built = await render(plan, { script, safeArea: profile.safeArea, projectDir, workDir: stage, lufs });
-    swapIn(workDir, stage);
-    // The new video is in place: nothing from here on may say the render failed.
-    clearLeftovers(join(workDir, 'out'), stage);
-    return Object.fromEntries(Object.entries(built).map(([key, file]) => [key, join(workDir, 'out', basename(file))]));
+    return finish(await render(plan, { script, safeArea, projectDir, workDir: stage, lufs }));
   } catch (error) {
     keep = Boolean(error.keep);
     throw error;
