@@ -6,7 +6,7 @@
 
 Each step has its own job, from research to publishing.
 
-<img src="../assets/diagrams/roles-cards.svg" alt="Six numbered steps in order: research; script and visuals; render and check; blind QA (a review without the script); your approval of the video and posts; and assisted publishing from your browser after your yes." width="720">
+<img src="../assets/diagrams/roles-cards.svg" alt="Seven numbered steps in order: research; you pick the idea from its verified facts; script and visuals; render and check; blind QA (a review without the script); your approval of the video and posts; and assisted publishing from your browser after your yes." width="720">
 
 ## One core, several tools
 
