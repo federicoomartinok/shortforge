@@ -71,7 +71,7 @@ State lives in files, so you can stop and resume at any step: read
    picked.
    Include `platform`, `title` and `visibility` (private or draft by default).
    Add the description, tags and `scheduledAt` with time zone when known.
-   For each image whose `.license.json` requires attribution, put the full
+   For each image or music whose `.license.json` requires attribution, put the full
    attribution in every post's `description`: title, author, source link,
    license name and link, and edits made (`<shortforge>/docs/render-plan.md`).
    Run `shortforge check`.

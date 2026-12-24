@@ -4,10 +4,11 @@
 //
 // To teach it a new layer, add it to LAYERS: the fields it takes and what it puts
 // in the scene ("shot") that is sent. Whatever is not there is refused by name.
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { INSTALLATION } from './docs.mjs';
-import { binary, inside } from './engine.mjs';
+import { binary, fingerprint, inside } from './engine.mjs';
+import { sha256, sha256File } from './hash.mjs';
 
 export const SHORTS_ENGINE = 'shorts-engine';
 /** The name on the command line of ShortForge's own engine, which no plan writes. */
@@ -30,7 +31,11 @@ const LAYERS = {
   caption: { fields: [], put: (shot) => { shot.captions = true; } },
 };
 
-const wayOut = (id) => `To draw it as it is, use the usual engine: shortforge render ${id} --engine ${BUILT_IN}`;
+// The settings of the plan's "music", and their names there. What a plan leaves
+// out is left out, so the engine uses its own value.
+const MUSIC = { volume: 'volumen', rise: 'subida', start: 'desde' };
+
+const wayOut = (id, music) => `To draw it as it is, use the usual engine: shortforge render ${id} --engine ${BUILT_IN}${music ? ' (it has no music: take "music" out of render-plan.json first)' : ''}`;
 const takeOf = (index) => `scene-${index + 1}`;
 const imageOf = (index) => `image-${index + 1}`;
 
@@ -60,7 +65,7 @@ function readScene(scene, layers, problem) {
  * What shorts-engine is asked for, from the script and the layers of each scene.
  * Draws and reads nothing. Throws one line per thing it cannot do.
  */
-export function translate({ id, script, layers, fps, safeArea, lufs, voice }) {
+export function translate({ id, script, layers, fps, safeArea, lufs, voice, music }) {
   const problems = [];
   if (voice === 'silent') problems.push('voice "silent": shorts-engine needs a real voice, so give --audio <file> or --tts <voice>');
   if (!(lufs >= LOUDNESS.min && lufs <= LOUDNESS.max)) {
@@ -79,16 +84,18 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice }) {
       subtitulos: { palabras: WORDS },
     };
   });
-  if (problems.length) throw new Error([...problems, wayOut(id)].join('\n'));
+  if (problems.length) throw new Error([...problems, wayOut(id, music)].join('\n'));
   const language = script.language.toLowerCase().split(/[-_]/)[0];
   const { top, right, bottom, left } = safeArea;
+  const tuned = Object.entries(MUSIC).filter(([name]) => music?.[name] !== undefined).map(([name, theirs]) => [theirs, music[name]]);
   return {
     images,
+    ...(music ? { music: music.asset } : {}),
     request: {
       version: 1,
       fps,
       ...(LANGUAGES.includes(language) ? { idioma: language } : {}),
-      audio: { lufs },
+      audio: { lufs, ...(tuned.length ? { musica: Object.fromEntries(tuned) } : {}) },
       // The channel's style (font, colors, captions) goes here once the engine takes it.
       total: 0, // verdicts, which ShortForge has none of
       salidas: [{ id: 'vertical', formato: 'vertical', zonas: [{ nombre: 'platform', arriba: top, derecha: right, abajo: bottom, izquierda: left }] }],
@@ -109,6 +116,8 @@ const SAYS = {
   RITMOS_DISTINTOS: ONE_FILE,
   CORTES_DUDOSOS: ONE_FILE,
   RITMO_DUDOSO: [['The frase has', 'The narration has'], ['says this frase', 'says this narration']],
+  MUSICA_MUDA: [['audio.musica.desde', '"start"']],
+  MUSICA_CORTA: [['audio.musica.desde', '"start"']],
   BLOQUE_NO_ENTRA: [['Lower subtitulos.palabras.', 'Use shorter words.']],
   SOLAPE: [['Lower subtitulos.palabras.', 'Use shorter words.'], ['Shorten it, change estilo.lugar or', 'Shorten it or']],
   VOZ_SIN_SUBTITULO: [['Write those words in titulo, or shorten estilo.titulo.dura', 'To show only the title, write those words in "onScreen"']],
@@ -122,17 +131,56 @@ const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text' };
 export function describe({ codigo, ingles, escena, toma, id, campo, imagen }, script) {
   const scene = escena ?? script.scenes.find((_, i) => takeOf(i) === toma)?.id;
   const layer = imagen ? 'image' : LAYER[codigo] ?? layerOf(id ?? campo?.split('/').at(-1));
-  const where = [scene && `scene ${scene}`, layer && `layer ${layer}`].filter(Boolean).join(', ');
+  const where = codigo.startsWith('MUSICA_') ? 'music' : [scene && `scene ${scene}`, layer && `layer ${layer}`].filter(Boolean).join(', ');
   const text = (SAYS[codigo] ?? []).reduce((said, [theirs, ours]) => said.replaceAll(theirs, ours), ingles);
   return `${where ? `${where}: ` : ''}${codigo}: ${text}`;
 }
 
-function failure(error, id, script) {
+function failure(error, id, script, music) {
   if (!error.codigo) return error;
   const lines = (error.errores ?? [error]).map((e) => describe(e, script));
   const detail = error.detalle ? `\n${error.detalle}` : '';
-  return Object.assign(new Error(`shorts-engine could not make the video:\n${lines.join('\n')}${detail}\n${wayOut(id)}`), { cause: error });
+  return Object.assign(new Error(`shorts-engine could not make the video:\n${lines.join('\n')}${detail}\n${wayOut(id, music)}`), { cause: error });
 }
+
+/**
+ * What a video was made from, as one hash. The built-in engine's covers the
+ * script, the plan and the images; the bytes of the music are added to it here.
+ */
+export function sourceHash(plan, script, projectDir) {
+  const base = fingerprint(plan, script, projectDir);
+  return plan.music ? sha256(`${base}\n${hashOf(projectDir, plan.music.asset)}`) : base;
+}
+
+function hashOf(projectDir, asset) {
+  const file = resolve(projectDir, asset); // "check" reports one outside the project
+  return statSync(file, { throwIfNoEntry: false })?.isFile() ? sha256File(file) : 'missing';
+}
+
+/** Every file a plan uses, with its hash now. */
+export function hashFiles({ scenes, music }, projectDir) {
+  const assets = scenes.flatMap((s) => s.layers.filter((l) => l.asset).map((l) => l.asset));
+  return new Map([...assets, ...(music ? [music.asset] : [])].map((asset) => [asset, hashOf(projectDir, asset)]));
+}
+
+/** A file of the project that is there, with its license beside it. */
+export function licensed(projectDir, asset) {
+  const file = inside(projectDir, asset);
+  if (!existsSync(`${file}.license.json`)) throw new Error(`no license file for ${asset} (expected ${asset}.license.json)`);
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) throw new Error(`no such file: ${asset}`);
+  return file;
+}
+
+/** The files of a translation, by the engine's names. */
+export function locate({ images, music }, projectDir) {
+  return {
+    pictures: Object.fromEntries(Object.entries(images).map(([name, asset]) => [name, licensed(projectDir, asset)])),
+    track: music ? licensed(projectDir, music) : null,
+  };
+}
+
+/** What "sourceHash" covers, for a message about a video that is out of date. */
+export const sourcesOf = (plan) => (plan.music ? 'the script, plan, images or music' : 'the script, plan or images');
 
 /** Loaded only when it is chosen, so the usual engine works without it. */
 export async function loadShortsEngine(load = () => import('shorts-engine')) {
@@ -156,16 +204,14 @@ function tools() {
  * (a file per scene). Returns the mp4, the engine's version and, in frames, where
  * each scene and caption ended up.
  */
-export async function renderShorts(engine, { request, images }, { id, script, projectDir, workDir, recording, takes, warn = console.warn }) {
-  const files = Object.fromEntries(Object.entries(images).map(([name, asset]) => {
-    const file = inside(projectDir, asset);
-    if (!existsSync(`${file}.license.json`)) throw new Error(`no license file for ${asset} (expected ${asset}.license.json)`);
-    return [name, file];
-  }));
+export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, warn = console.warn }) {
+  const { request, music } = asked;
+  const { pictures, track } = locate(asked, projectDir);
   try {
     const { version, salidas: [output] } = await engine.renderizar(request, {
       trabajo: workDir,
-      imagenes: files,
+      imagenes: pictures,
+      ...(track ? { musica: track } : {}),
       ...(recording ? { grabacion: recording } : { voces: Object.fromEntries(takes.map((file, i) => [takeOf(i), file])) }),
       ...tools(),
       alAvisar: (warning) => warn(`warning: shorts-engine: ${describe(warning, script)}`),
@@ -179,6 +225,6 @@ export async function renderShorts(engine, { request, images }, { id, script, pr
       })),
     };
   } catch (error) {
-    throw failure(error, id, script);
+    throw failure(error, id, script, music);
   }
 }

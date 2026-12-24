@@ -37,6 +37,37 @@
       "const": "shorts-engine",
       "description": "Set by render --engine shorts-engine. Without it, the built-in engine draws the video."
     },
+    "music": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset"],
+      "description": "Background music, under the voice. Only shorts-engine has it. See <shortforge>/docs/render-plan.md",
+      "properties": {
+        "asset": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The file, from the project root, with its <asset>.license.json."
+        },
+        "volume": {
+          "type": "number",
+          "minimum": -40,
+          "maximum": 0,
+          "description": "Level under speech, in dB from the voice. Default -13."
+        },
+        "rise": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 12,
+          "description": "How many dB it rises in pauses of 1.5 seconds or more. Default 5."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600,
+          "description": "Second of the file where it starts. Default 0."
+        }
+      }
+    },
     "scenes": {
       "type": "array",
       "items": {

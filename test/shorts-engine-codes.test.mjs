@@ -49,7 +49,7 @@ const NOT_HERE = {
   'ShortForge does not choose the height of the captions': ['LUGAR_FUERA'],
   'a picture is always whole, still and alone': ['REGION_FALTA', 'REGION_INVALIDA', 'REGION_FUERA', 'REGION_TAPADA', 'RECORTE_INVALIDO', 'MOVIMIENTO_SIN_LLENA', 'MOVIMIENTO_EN_CLIP', 'IMAGEN_DETALLE', 'PLANOS_DESORDENADOS'],
   'there are no clips': ['CLIP_CORTO'],
-  'there is no music': ['MUSICA_FALTA', 'MUSICA_MUDA', 'MUSICA_CORTA'],
+  'the settings of the music always go with its file': ['MUSICA_FALTA'],
   'there is no number layer': ['CUENTA_SIN_LUGAR', 'DICE_NO_ENCONTRADO', 'DICE_REPETIDO', 'NUMERO_SIN_RECONOCER'],
 };
 const unreachable = new Set(Object.values(NOT_HERE).flat());

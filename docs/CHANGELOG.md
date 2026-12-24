@@ -7,6 +7,9 @@
   recorded voice and captions, and refuses by name what it cannot draw yet
   ([layers](render-plan.md#the-other-engine-shorts-engine)). Without the option
   nothing changes.
+- **Background music with shorts-engine:** `music` in `render-plan.json`, with its
+  license file. It stays under the voice and rises in long pauses
+  ([music](render-plan.md#music)).
 - **Node 22 is now the minimum.**
 
 ## 2026-12-21
