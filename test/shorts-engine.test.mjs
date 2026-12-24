@@ -2,6 +2,7 @@
 // errors read. Nothing here renders: shorts-engine-render.test.mjs does, once.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createCanvas } from '@napi-rs/canvas';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -89,12 +90,30 @@ test('an engine error keeps its code and English text, tied to the scene and lay
   const asked = ask({ scenes: [long], layers: [LAYERS.s1] });
   const check = { renderizar: (request) => chequear(request, { palabras: spoken(request) }) };
   await assert.rejects(renderShorts(check, asked, { id: 'leaf', script: { scenes: [long] }, takes: [] }), (error) => {
-    assert.match(error.message, /scene s1, layer label: TEXTO_DESBORDA: .*Shorten the text/);
+    assert.match(error.message, /scene s1, layer label: BLOQUE_NO_ENTRA: .*Shorten the text/);
     assert.match(error.message, /--engine built-in/);
     return true;
   });
   // A take is a scene of the script.
   assert.equal(describe({ codigo: 'GRABACION_MUDA', ingles: 'Silent.', toma: 'scene-2' }, { scenes: [card, photo] }), 'scene s2: GRABACION_MUDA: Silent.');
+});
+
+test('a title that is not what the voice says keeps the captions, and the warning names the plan', async () => {
+  const picture = join(temp(), 'leaf.png');
+  writeFileSync(picture, createCanvas(1080, 1920).toBuffer('image/png'));
+  const checked = async (one) => {
+    const { request } = ask({ scenes: [one], layers: [LAYERS.s2] });
+    const lines = [];
+    const [{ escenas: [scene] }] = await chequear(request, {
+      palabras: spoken(request), imagenes: { 'image-1': picture }, alAvisar: (warning) => lines.push(describe(warning, { scenes: [one] })),
+    });
+    return { lines, captions: scene.subtitulos.map((c) => c.texto).join(' ') };
+  };
+  const other = await checked({ ...photo, onScreen: 'A new season' });
+  assert.equal(other.captions, photo.narration, 'no word is lost');
+  assert.equal(other.lines.length, 1);
+  assert.match(other.lines[0], /^layer text: VOZ_SIN_SUBTITULO: .*Scene s2 .*both the title and those captions are shown\. To show only the title, write those words in "onScreen"\.$/);
+  assert.deepEqual(await checked({ ...photo, onScreen: 'Then the first leaf' }), { lines: [], captions: 'opens.' });
 });
 
 test('the voice goes as one recording or one file per scene, and a picture needs its license', async () => {

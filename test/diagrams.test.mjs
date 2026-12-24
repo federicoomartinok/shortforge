@@ -5,11 +5,11 @@ import { diagrams } from '../scripts/diagrams/build.mjs';
 
 test('committed diagrams match their specs and stay self-contained', () => {
   const files = Object.entries(diagrams());
-  // By name, so no diagram loses a language unnoticed. video-flow is English
-  // only: its .es files are the previous version and are not generated.
+  // By name, so no diagram loses a language unnoticed. Only architecture is made
+  // in Spanish too: the other .es files are previous versions and stay as they are.
   assert.deepEqual(files.map(([name]) => name), [
-    'architecture.svg', 'architecture.es.svg', 'pr-cycle.svg', 'pr-cycle.es.svg',
-    'roles-cards.svg', 'roles-cards.es.svg', 'video-flow.svg',
+    'architecture.svg', 'architecture.es.svg', 'pr-cycle.svg',
+    'roles-cards.svg', 'video-flow.svg',
   ]);
   for (const [name, content] of files) {
     const committed = readFileSync(new URL(`../assets/diagrams/${name}`, import.meta.url), 'utf8');

@@ -56,6 +56,9 @@ shorts for now:
 
 - Captions come in groups of up to three words, and every scene needs its
   `caption` layer: this engine cannot leave them out.
+- The title over a picture stays 1 to 2 seconds. What the voice says meanwhile is left
+  out of the captions only when the title has it word for word; if not, both are shown
+  and `render` warns with `VOZ_SIN_SUBTITULO`.
 - Everything else is refused before rendering, naming the scene and the layer: the
   space layers, `note`, a `label` over a picture or too long, and any setting of a
   layer, such as `color`, `size`, `animate` or `plate`.

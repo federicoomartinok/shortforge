@@ -107,12 +107,32 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
 // The layer behind a text or a field the engine names in an error.
 const layerOf = (name = '') => ({ etiqueta: 'label', rotulo: 'label', texto: 'text', titulo: 'text' }[name] ?? (name.startsWith('subtitulo') ? 'caption' : null));
 
+// Where its English texts name a field of its own, by code: the words of a script
+// could be the same. test/shorts-engine-codes.test.mjs goes through every code.
+const ONE_FILE = [['use one file per take in voz/', 'use a voice module (--tts), which gives one file per scene']];
+const SAYS = {
+  FRASES_JUNTAS: ONE_FILE,
+  FRASE_PARTIDA: ONE_FILE,
+  RITMOS_DISTINTOS: ONE_FILE,
+  CORTES_DUDOSOS: ONE_FILE,
+  RITMO_DUDOSO: [['The frase has', 'The narration has'], ['says this frase', 'says this narration']],
+  MUSICA_MUDA: [['audio.musica.desde', '"start"']],
+  MUSICA_CORTA: [['audio.musica.desde', '"start"']],
+  BLOQUE_NO_ENTRA: [['Lower subtitulos.palabras.', 'Use shorter words.']],
+  SOLAPE: [['Lower subtitulos.palabras.', 'Use shorter words.'], ['Shorten it, change estilo.lugar or', 'Shorten it or']],
+  VOZ_SIN_SUBTITULO: [['Write those words in titulo, or shorten estilo.titulo.dura', 'To show only the title, write those words in "onScreen"']],
+  TITULO_CON_SUBTITULOS: [[', or remove estilo.titulo to let the title leave before the first caption', '']],
+};
+
+// The layer of the codes that come with no field.
+const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text' };
+
 /** An engine error or warning as a line: its scene here, its code and its English text. */
 export function describe({ codigo, ingles, escena, toma, id, campo, imagen }, script) {
   const scene = escena ?? script.scenes.find((_, i) => takeOf(i) === toma)?.id;
-  const layer = imagen ? 'image' : layerOf(id ?? campo?.split('/').at(-1));
+  const layer = imagen ? 'image' : LAYER[codigo] ?? layerOf(id ?? campo?.split('/').at(-1));
   const where = codigo.startsWith('MUSICA_') ? 'music' : [scene && `scene ${scene}`, layer && `layer ${layer}`].filter(Boolean).join(', ');
-  const text = Object.entries(MUSIC).reduce((said, [name, theirs]) => said.replaceAll(`audio.musica.${theirs}`, `"${name}"`), ingles);
+  const text = (SAYS[codigo] ?? []).reduce((said, [theirs, ours]) => said.replaceAll(theirs, ours), ingles);
   return `${where ? `${where}: ` : ''}${codigo}: ${text}`;
 }
 
