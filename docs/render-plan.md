@@ -153,6 +153,8 @@ style:
 | `captions`, `title`, `countUp` | As [in the plan](#title-captions-and-number) | as in the plan |
 
 - What the plan of a video says wins, field by field, and a `caption` layer wins over both.
+  A plan cannot go back to the engine's own choice of `title`, `captions.position` or
+  `words` and `lines`: write another value in it, or take the channel's out.
 - An unknown field, a bad value or a font outside the project is refused before
   rendering. The engine also refuses a text or highlight color that is hard to read
   against the outline, and a highlight too close to the text color.
