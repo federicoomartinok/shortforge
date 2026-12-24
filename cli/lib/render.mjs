@@ -11,6 +11,7 @@ import { selectProfile } from './platforms.mjs';
 import { BUILT_IN, hashFiles, licensed, loadShortsEngine, locate, lookOf, refuseBuiltIn, renderShorts, SHORTS_ENGINE, sourceHash, translate } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
+import { loadStyle, styleRecord } from './style.mjs';
 import { cutStills } from './stills.mjs';
 
 const PAUSE = 0.3;
@@ -186,6 +187,7 @@ export async function renderItem(projectDir, id, options = {}) {
     if (previous) error.message += still;
     throw error;
   }
+  if (!job.shorts && Object.keys(job.style).length) console.warn('warning: the built-in engine does not use "style" of shortforge.config.yaml: this video comes out with its usual look');
   const another = asksForAnother(workDir, options);
   const pending = unfinished(projectDir, id);
   // Written before anything else, so a render that is cut short counts too.
@@ -253,8 +255,8 @@ function keepRecording(file, audioDir) {
 }
 
 /** What build() does with shorts-engine, which times the scenes itself. */
-async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, pauses, fps, safeArea, provider, voice, audio, music, look, engine }) {
-  const files = { scenes: layers.map((l) => ({ layers: l })), music };
+async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, pauses, fps, safeArea, provider, voice, audio, music, look, style, engine }) {
+  const files = { scenes: layers.map((l) => ({ layers: l })), music, font: asked.font };
   const before = hashFiles(files, projectDir);
   const recording = audio ? keepRecording(resolve(audio), audioDir) : null;
   const takes = [];
@@ -294,6 +296,7 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
     sourceSha256: sourceHash(plan, script, projectDir),
     videoSha256: sha256(readFileSync(mp4)),
     safeArea,
+    style: styleRecord(style, look, projectDir),
   }, null, 2)}\n`);
   // Last, so the hash in the report is of the files the video was made from.
   for (const [asset, hash] of hashFiles(files, projectDir)) {
@@ -319,6 +322,7 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
     return data;
   };
   const lufs = loadLoudness(projectDir);
+  const style = loadStyle(projectDir);
   const script = read('script', true);
   const idea = read('idea');
   const previous = read('render-plan');
@@ -336,7 +340,7 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
   const { safeArea } = selectProfile(projectDir, idea);
   let asked = null;
   if (shorts) {
-    asked = translate({ id, script, layers: script.scenes.map(layersOf), fps, safeArea, lufs, voice: providerName, music: previous?.music, look: lookOf(previous), pauses });
+    asked = translate({ id, script, layers: script.scenes.map(layersOf), fps, safeArea, lufs, voice: providerName, music: previous?.music, look: lookOf(previous), style, pauses });
     locate(asked, projectDir);
   } else {
     // The built-in engine draws the first picture of each scene.
@@ -345,11 +349,11 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
       if (picture) licensed(projectDir, picture.asset);
     }
   }
-  return { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, pauses, safeArea, asked };
+  return { lufs, style, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, pauses, safeArea, asked };
 }
 
 async function build(projectDir, id, workDir, { audio }, job) {
-  const { lufs, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, pauses, safeArea, asked, engine, provider } = job;
+  const { lufs, style, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, pauses, safeArea, asked, engine, provider } = job;
 
   // Everything is built aside and swapped in at the end, so a render that fails
   // leaves the previous video, its files and its QA folder as they were.
@@ -368,7 +372,7 @@ async function build(projectDir, id, workDir, { audio }, job) {
   try {
     if (shorts) {
       return finish(await buildShorts({
-        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), pauses, fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, look: lookOf(previous), engine,
+        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), pauses, fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, look: lookOf(previous), style, engine,
       }));
     }
     const scenes = [];

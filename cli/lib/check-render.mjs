@@ -7,8 +7,9 @@ import { binary, fingerprint, inside, MIN_TEXT, probe, SILENCE_LUFS } from './en
 import { attempts } from './external.mjs';
 import { selectProfile } from './platforms.mjs';
 import { unfinished } from './render.mjs';
-import { sourceHash, sourcesOf } from './shorts-engine.mjs';
+import { lookOf, sourceHash, sourcesOf } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
+import { loadStyle, styleChanges, styleRecord } from './style.mjs';
 
 // It stops approving and publishing, not the record of what already happened.
 export const UNFINISHED = 'a render that asked for another voice, recording or engine did not finish';
@@ -150,6 +151,13 @@ function checkReport(file, { id, video, profile, projectDir, artifacts, fail, no
   const short = Object.keys(profile.safeArea).filter((side) => !(report.safeArea?.[side] >= profile.safeArea[side]));
   if (short.length) bad(`made with a smaller margin than ${profile.name} needs (${short.join(', ')}): render again`);
   if (plan.voice.provider === 'file') note(`${plan.engine} times the captions from the pauses of your recording: look at them before approving`);
+  // Only a note: the person approved the look they saw. A report from before styles has none.
+  try {
+    const changed = styleChanges(report.style ?? {}, styleRecord(loadStyle(projectDir), lookOf(plan), projectDir));
+    if (changed.length) note(`the channel's style changed after this video was made (${changed.join(', ')}): the video is still good, and only a new render takes the new style`);
+  } catch (error) {
+    note(`cannot tell whether the channel's style changed after this video was made: ${error.message}`);
+  }
 }
 
 // A wrong mark is an error. A missing one only warns: every video rendered

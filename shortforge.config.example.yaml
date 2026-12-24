@@ -21,3 +21,11 @@ limits:
 # track to it and "check" measures the finished video against it.
 audio:
   lufs: -14
+
+# How every video of the channel looks, with shorts-engine only: the built-in engine
+# does not use it. What you leave out keeps the usual look, and what the plan of a
+# video says wins. Colors go in quotes. Also: font, entrance, highlightSpoken, captions,
+# title and countUp (<shortforge>/docs/render-plan.md, "The channel's style").
+# style:
+#   size: normal     # small, normal or large
+#   colors: { text: "#FFFFFF", highlight: "#4CC9FF" }

@@ -9,6 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { INSTALLATION } from './docs.mjs';
 import { binary, fingerprint, inside } from './engine.mjs';
 import { sha256, sha256File } from './hash.mjs';
+import { styleFor } from './style.mjs';
 
 export const SHORTS_ENGINE = 'shorts-engine';
 /** The name on the command line of ShortForge's own engine, which no plan writes. */
@@ -67,6 +68,15 @@ const MUSIC = { volume: 'volumen', rise: 'subida', start: 'desde' };
 const WHOLE = ['captions', 'title', 'countUp'];
 /** Those settings of a plan. */
 export const lookOf = (plan) => Object.fromEntries(WHOLE.filter((name) => plan?.[name] !== undefined).map((name) => [name, plan[name]]));
+
+// The channel's style: the settings no plan has, and what each one becomes there.
+const COLORS = { text: 'texto', outline: 'contorno', highlight: 'resaltado', background: 'fondo' };
+const STYLE = {
+  size: (value) => ({ tamano: { small: 'chico', normal: 'normal', large: 'grande' }[value] }),
+  colors: (value) => (Object.keys(value).length ? { colores: Object.fromEntries(Object.entries(value).map(([name, color]) => [COLORS[name], color])) } : {}),
+  entrance: (value) => ({ entrada: { punch: 'golpe', soft: 'suave' }[value] }),
+  highlightSpoken: (value) => ({ resaltar: value }),
+};
 
 /** What a plan asks for that the built-in engine would leave out: a line and a name each. */
 function onlyHere({ scenes, music, ...look }) {
@@ -162,15 +172,18 @@ function textsOf({ title, highlight, note, label, number }, countUp) {
 
 /**
  * What shorts-engine is asked for, from the script and the layers of each scene.
+ * "look" is what the plan says for the whole video, which wins over the channel's "style".
  * Draws and reads nothing. Throws one line per thing it cannot do.
  */
-export function translate({ id, script, layers, fps, safeArea, lufs, voice, music, look = {}, pauses = [] }) {
+export function translate({ id, script, layers, fps, safeArea, lufs, voice, music, look = {}, style = {}, pauses = [] }) {
   const problems = [];
   if (voice === 'silent') problems.push('voice "silent": shorts-engine needs a real voice, so give --audio <file> or --tts <voice>');
   if (!(lufs >= LOUDNESS.min && lufs <= LOUDNESS.max)) {
     problems.push(`audio.lufs is ${lufs} in shortforge.config.yaml: shorts-engine takes ${LOUDNESS.min} to ${LOUDNESS.max}`);
   }
-  const { captions: { position, ...captions } = {}, title, countUp } = look;
+  const channel = styleFor(style, look);
+  const { position, ...captions } = { ...channel.captions, ...look.captions };
+  const { title, countUp } = { ...channel, ...look };
   const files = { image: {}, clip: {} };
   const scenes = script.scenes.map((scene, i) => {
     const shot = readScene(scene, layers[i], (layer, message) => problems.push(`scene ${scene.id}, layer ${layer}: ${message}`));
@@ -196,7 +209,8 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
   if (problems.length) throw new Error([...problems, wayOut(id, names)].join('\n'));
   const language = script.language.toLowerCase().split(/[-_]/)[0];
   const { top, right, bottom, left } = safeArea;
-  const style = {
+  const drawn = {
+    ...Object.entries(STYLE).reduce((made, [name, put]) => ({ ...made, ...(channel[name] === undefined ? {} : put(channel[name])) }), {}),
     ...(position === undefined ? {} : { lugar: position }),
     ...(title ? { titulo: { dura: title.seconds === 'scene' ? 'escena' : title.seconds } } : {}),
   };
@@ -206,13 +220,16 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
     clips: files.clip,
     onlyHere: names,
     ...(music ? { music: music.asset } : {}),
+    ...(channel.font ? { font: channel.font } : {}),
+    // For the messages: what came from the channel, and the scenes with their own words per caption.
+    channel,
+    ownWords: script.scenes.filter((_, i) => layers[i].some((l) => l.type === 'caption' && l.words !== undefined)).map((s) => s.id),
     request: {
       version: 1,
       fps,
       ...(LANGUAGES.includes(language) ? { idioma: language } : {}),
       audio: { lufs, ...(tuned.length ? { musica: Object.fromEntries(tuned) } : {}) },
-      ...(Object.keys(style).length ? { estilo: style } : {}),
-      // The channel's style (font, colors) goes there too once the engine takes it.
+      ...(Object.keys(drawn).length ? { estilo: drawn } : {}), // the font goes with the files, in renderShorts
       total: 0, // verdicts, which ShortForge has none of
       salidas: [{ id: 'vertical', formato: 'vertical', zonas: [{ nombre: 'platform', arriba: top, derecha: right, abajo: bottom, izquierda: left }] }],
       escenas: scenes,
@@ -258,7 +275,22 @@ const SAYS = {
   CUENTA_SIN_LUGAR: [['Move en earlier or remove contar', 'Move "at" earlier or remove "countUp"']],
   IMAGEN_DETALLE: [['another velocidad, another tipo of movimiento', 'another "speed" or "type" of "move"']],
   BLOQUE_NO_ENTRA: [['Lower subtitulos.palabras.', 'Lower "words".']],
+  COLOR_SIN_CONTRASTE: [['or change contorno', 'or change "style.colors.outline"']],
+  GLIFO_FALTA: [['another font in estilo.letra', 'another "style.font" in shortforge.config.yaml']],
+  LETRA_FALTA: [['Put it next to escenas.json or correct estilo.letra', 'Put it in the project or correct "style.font"']],
 };
+
+// The same names when the value is the channel's and not the plan's.
+const IN_CHANNEL = [
+  [({ captions }) => captions?.position !== undefined, [['"captions.position"', '"style.captions.position" in shortforge.config.yaml']]],
+  [({ captions }, own) => captions?.words !== undefined && !own, [['Lower "words"', 'Lower "style.captions.words" in shortforge.config.yaml']]],
+  [({ title }) => title, [['"title" from render-plan.json', '"style.title" from shortforge.config.yaml'], ['"title.seconds"', '"style.title.seconds" in shortforge.config.yaml']]],
+  [({ countUp }) => countUp, [['"countUp" out of render-plan.json', '"style.countUp" out of shortforge.config.yaml'], ['remove "countUp"', 'remove "style.countUp" from shortforge.config.yaml']]],
+];
+const swap = (text, pairs) => pairs.reduce((said, [from, to]) => said.replaceAll(from, () => to), text);
+
+// The settings of the style the engine names as the place of an error.
+const IN_STYLE = { 'estilo/letra': 'font', ...Object.fromEntries(Object.entries(COLORS).map(([ours, theirs]) => [`estilo/colores/${theirs}`, `colors.${ours}`])) };
 
 // The layer of the codes that come with no field.
 const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text', NUMERO_SIN_RECONOCER: 'number' };
@@ -266,15 +298,18 @@ const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text', NUMERO
 const COUNTING = ' While it counts up, a number can be wider than its final value: taking "countUp" out of render-plan.json may be enough.';
 
 /** An engine error or warning as a line: its scene and file here, its code and its English text. */
-export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {}, request } = {}) {
+export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {}, request, channel = {}, ownWords = [] } = {}) {
   const scene = escena ?? script.scenes.find((_, i) => takeOf(i) === toma)?.id;
   const film = clip ?? (imagen in clips ? imagen : undefined); // A region names a clip as "imagen" too.
   const layer = film ? 'clip' : imagen ? 'image' : /^parametros[/.]en$/.test(campo) ? 'number' : LAYER[codigo] ?? layerOf(id ?? campo?.split(/[/.]/).at(-1));
   const file = clips[film] ?? images[imagen];
-  const where = codigo.startsWith('MUSICA_') ? 'music' : [scene && `scene ${scene}`, layer && `layer ${layer}${file ? ` (${file})` : ''}`].filter(Boolean).join(', ');
-  const text = (SAYS[codigo] ?? []).reduce((said, [theirs, ours]) => said.replaceAll(theirs, ours), ingles);
+  const where = IN_STYLE[campo] ? `shortforge.config.yaml, style.${IN_STYLE[campo]}` : codigo.startsWith('MUSICA_') ? 'music' : [scene && `scene ${scene}`, layer && `layer ${layer}${file ? ` (${file})` : ''}`].filter(Boolean).join(', ');
+  const places = IN_CHANNEL.filter(([its]) => its(channel, ownWords.includes(scene))).flatMap(([, pairs]) => pairs);
+  // Before the dash the engine names the place its own way: here it goes in "where".
+  const said = ingles.replace(/^Field estilo\S+ — /, '').replace(/, Field estilo\S+ — /, ' — ');
+  const text = swap(said, (SAYS[codigo] ?? []).map(([theirs, ours]) => [theirs, swap(ours, places)]));
   const counts = codigo === 'TEXTO_DESBORDA' && layer === 'number' && request?.escenas.find((e) => e.id === scene)?.parametros.contar;
-  return `${where ? `${where}: ` : ''}${codigo}: ${text}${counts ? COUNTING : ''}`;
+  return `${where ? `${where}: ` : ''}${codigo}: ${text}${counts ? swap(COUNTING, places) : ''}`;
 }
 
 function failure(error, id, script, asked) {
@@ -303,9 +338,9 @@ function hashOf(projectDir, asset) {
 }
 
 /** Every file a plan uses, with its hash now. */
-export function hashFiles({ scenes, music }, projectDir) {
+export function hashFiles({ scenes, music, font }, projectDir) {
   const assets = scenes.flatMap((s) => s.layers.filter((l) => l.asset).map((l) => l.asset));
-  return new Map([...assets, ...(music ? [music.asset] : [])].map((asset) => [asset, hashOf(projectDir, asset)]));
+  return new Map([...assets, ...(music ? [music.asset] : []), ...(font ? [font] : [])].map((asset) => [asset, hashOf(projectDir, asset)]));
 }
 
 /** A file of the project that is there, with its license beside it. */
@@ -317,9 +352,9 @@ export function licensed(projectDir, asset) {
 }
 
 /** The files of a translation, by the engine's names. */
-export function locate({ images, clips, music }, projectDir) {
+export function locate({ images, clips, music, font }, projectDir) {
   const all = (assets) => Object.fromEntries(Object.entries(assets).map(([name, asset]) => [name, licensed(projectDir, asset)]));
-  return { pictures: all(images), films: all(clips), track: music ? licensed(projectDir, music) : null };
+  return { pictures: all(images), films: all(clips), track: music ? licensed(projectDir, music) : null, letter: font ? inside(projectDir, font) : null };
 }
 
 const clipsOf = (plan) => plan.scenes.flatMap((s) => s.layers.filter((l) => l.type === 'clip').map((l) => l.asset));
@@ -362,10 +397,10 @@ function timesOf(words, scene) {
  */
 export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, words = [], warn = console.warn }) {
   const { request } = asked;
-  const { pictures, films, track } = locate(asked, projectDir);
+  const { pictures, films, track, letter } = locate(asked, projectDir);
   const times = Object.fromEntries(script.scenes.flatMap((scene, i) => (words[i] === undefined ? [] : [[takeOf(i), timesOf(words[i], scene)]])));
   try {
-    const { version, salidas: [output] } = await engine.renderizar(request, {
+    const { version, salidas: [output] } = await engine.renderizar(letter ? { ...request, estilo: { ...request.estilo, letra: letter } } : request, {
       trabajo: workDir,
       imagenes: pictures,
       ...(Object.keys(films).length ? { clips: films } : {}),

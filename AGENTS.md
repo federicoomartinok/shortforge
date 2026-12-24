@@ -156,7 +156,7 @@ Once the human has published, `shortforge metrics import`, `report`, `audit` and
 | `.agents/skills/` | How to do each step. Load only the one you need. |
 | `roles/` | Who does what, with what access. |
 | `memory/` | One dated line per decision, lesson or discard. Notes win over recall. Keep any `[[wikilinks]]` between notes. |
-| `shortforge.config.yaml` | Model per tier, per tool. |
+| `shortforge.config.yaml` | Model per tier, per tool; `style`, the look of every video. |
 
 ## Working
 

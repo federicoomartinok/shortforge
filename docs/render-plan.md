@@ -129,6 +129,37 @@ These go in the plan, beside `scenes`, and count for the whole video:
 
 The built-in engine has none of these settings and refuses the plan.
 
+### The channel's style
+
+`style` in `shortforge.config.yaml` gives every video of the channel its look, once.
+All of it is optional: what you leave out is the engine's own.
+
+```yaml
+style:
+  font: fonts/MyFont.ttf
+  size: large
+  colors: { text: "#FFFFFF", outline: "#0E0F13", highlight: "#FFB000" }
+  captions: { words: 4, lines: 1 }
+```
+
+| Field | What it does | Default |
+|---|---|---|
+| `font` | A `.ttf` or `.otf` file inside the project, up to 64 MB. Use one whose license lets you put it in your videos | Archivo SemiCondensed Black |
+| `size` | `small`, `normal` or `large` | `normal` |
+| `colors` | `text`, `outline`, `highlight` (the word being said, and `highlight` in a title) and `background` (cards, and around a picture shown whole), as `"#RRGGBB"`, in quotes | `#FFFFFF`, `#0E0F13`, `#4CC9FF`, `#16181D` |
+| `entrance` | How texts come in: `punch` or `soft` | `punch` |
+| `highlightSpoken` | `false` stops coloring the word being said | `true` |
+| `captions`, `title`, `countUp` | As [in the plan](#title-captions-and-number) | as in the plan |
+
+- What the plan of a video says wins, field by field, and a `caption` layer wins over both.
+- An unknown field, a bad value or a font outside the project is refused before
+  rendering. The engine also refuses a text or highlight color that is hard to read
+  against the outline, and a highlight too close to the text color.
+- The style is not part of what makes a video out of date. If you change it, or the
+  font's file, `check` gives a note on the videos made before, which stay valid and
+  approved. The next render of any of them takes the new style.
+- The built-in engine does not use it: `render` says so in a line and goes on.
+
 ### Number, credit and pauses
 
 A number belongs to the scene in `script.json`, as every text on screen:
