@@ -151,6 +151,8 @@ test('the sheet has the first frame and one per caption, and the cover has no ca
   const scenes = [{ start: 0, end: 60, captions: [{ start: 0, end: 20 }, { start: 20, end: 50 }] }, { start: 60, end: 90, captions: [] }];
   assert.deepEqual(sheetFrames(scenes), [0, 10, 35, 75]);
   assert.equal(coverFrame(scenes), 55);
+  // A caption that stays to the end leaves no frame without one: the last of the scene, never past it.
+  assert.equal(coverFrame([{ start: 0, end: 60, captions: [{ start: 0, end: 60 }] }]), 59);
 });
 
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
