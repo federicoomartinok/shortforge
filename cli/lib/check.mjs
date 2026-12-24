@@ -191,7 +191,7 @@ function checkFacts({ research, script }, fail, note) {
     // A number is a strong claim: it must point at research. In figures it
     // blocks; written out it only warns, as words are not always counting.
     if (!scene.facts?.length) {
-      const said = `${scene.narration} ${scene.onScreen ?? ''} ${scene.note ?? ''} ${scene.label ?? ''}`;
+      const said = `${scene.narration} ${scene.onScreen ?? ''} ${scene.note ?? ''} ${scene.label ?? ''} ${scene.number?.value ?? ''}`;
       if (/\d/.test(said)) fail('script.json', `scene ${scene.id} states a number without citing a fact`);
       else {
         const word = spelledNumber(said, script.language);

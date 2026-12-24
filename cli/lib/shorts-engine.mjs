@@ -15,8 +15,8 @@ export const SHORTS_ENGINE = 'shorts-engine';
 export const BUILT_IN = 'built-in';
 
 const RATE = 48000;
-const PAUSE = 0.3 * RATE; // after each scene's voice, as the built-in engine leaves
-const WORDS = 3; // per caption
+const PAUSE = 0.3; // seconds after each scene's voice, as the built-in engine leaves
+const WORDS = 3; // in each caption when the plan only gives lines: the engine asks for both, and this is its own count
 const LOUDNESS = { min: -24, max: -12 }; // what "audio.lufs" takes there
 const LANGUAGES = ['en', 'es']; // of the few words it can draw by itself
 // A card there always has a heading. Without a label it gets this line, not words
@@ -44,29 +44,40 @@ const CLIP = {
   freeze: (value) => (value ? { final: 'congelar' } : {}),
 };
 const SETTINGS = { ...FRAMING, ...PICTURE, ...CLIP };
+// The settings of the texts only shorts-engine has.
+const TEXTS = ['highlight', 'words', 'lines'];
 const isShot = ({ type }) => type === 'image' || type === 'clip';
 
 const LAYERS = {
   background: { fields: [], put: () => {} },
   image: { fields: ['asset', ...Object.keys(FRAMING), ...Object.keys(PICTURE)], put: (shot, scene, layer) => { shot.shots.push(layer); } },
   clip: { fields: ['asset', ...Object.keys(FRAMING), ...Object.keys(CLIP)], put: (shot, scene, layer) => { shot.shots.push(layer); } },
-  text: { fields: [], put: (shot, scene) => { shot.title = scene.onScreen; } },
+  text: { fields: ['highlight'], put: (shot, scene, { highlight }) => { shot.title = scene.onScreen; shot.highlight = highlight; } },
   label: { fields: [], put: (shot, scene) => { shot.label = scene.label; } },
-  caption: { fields: [], put: (shot) => { shot.captions = true; } },
+  caption: { fields: ['words', 'lines'], put: (shot, scene, { type, ...settings }) => { shot.captions = settings; } },
+  note: { fields: [], put: (shot, scene) => { shot.note = scene.note; shot.credited = true; } },
+  number: { fields: ['at'], put: (shot, scene, { at }) => { shot.number = { ...scene.number, at }; } },
 };
 
 // The settings of the plan's "music", and their names there. What a plan leaves
 // out is left out, so the engine uses its own value.
 const MUSIC = { volume: 'volumen', rise: 'subida', start: 'desde' };
 
+// What a plan says once for the whole video, and only shorts-engine has.
+const WHOLE = ['captions', 'title', 'countUp'];
+/** Those settings of a plan. */
+export const lookOf = (plan) => Object.fromEntries(WHOLE.filter((name) => plan?.[name] !== undefined).map((name) => [name, plan[name]]));
+
 /** What a plan asks for that the built-in engine would leave out: a line and a name each. */
-function onlyHere({ scenes, music }) {
+function onlyHere({ scenes, music, ...look }) {
   const found = [];
   if (music) found.push(['music', `render-plan.json asks for music (${music.asset}), and the built-in engine has none`]);
-  for (const { scene, layers } of scenes) {
+  for (const name of Object.keys(lookOf(look))) found.push([name, `render-plan.json has "${name}", and the built-in engine has no such setting`]);
+  for (const { scene, layers, pauseAfter } of scenes) {
+    if (pauseAfter !== undefined) found.push(['pauseAfter', `scene ${scene}: the built-in engine has no "pauseAfter" setting`]);
     for (const layer of layers) {
-      if (layer.type === 'clip') found.push(['clip', `scene ${scene}, layer clip: the built-in engine does not draw this layer`]);
-      else for (const name of Object.keys(SETTINGS)) if (name in layer) found.push([name, `scene ${scene}, layer ${layer.type}: the built-in engine has no "${name}" setting`]);
+      if (layer.type === 'clip' || layer.type === 'number') found.push([layer.type, `scene ${scene}, layer ${layer.type}: the built-in engine does not draw this layer`]);
+      else for (const name of [...Object.keys(SETTINGS), ...TEXTS]) if (name in layer) found.push([name, `scene ${scene}, layer ${layer.type}: the built-in engine has no "${name}" setting`]);
     }
   }
   return { lines: found.map(([, line]) => line), names: [...new Set(found.map(([name]) => name))] };
@@ -83,6 +94,16 @@ const wayOut = (id, names) => `To draw it as it is, use the usual engine: shortf
 const takeOf = (index) => `scene-${index + 1}`;
 /** The engine's name for a file: the scene and the shot that use it first. */
 const nameOf = (type, scene, shot) => `${type}-${scene + 1}${shot ? `-${shot + 1}` : ''}`;
+
+/** Whether some whole words are in a text, one after another. Capitals do not matter: a title is drawn in them. */
+function includes(text, some) {
+  const [all, part] = [text, some].map((t) => t.toLocaleUpperCase('es').split(/\s+/).filter(Boolean).join(' '));
+  return part !== '' && ` ${all} `.includes(` ${part} `);
+}
+
+const DECIMALS = 3; // the most it draws
+/** How many decimals a value has, or nothing when they are more than it draws. */
+const decimalsOf = (value) => Array.from({ length: DECIMALS + 1 }, (_, n) => n).find((n) => Number(value.toFixed(n)) === value);
 
 function readScene(scene, layers, problem) {
   const shot = { shots: [] };
@@ -101,8 +122,17 @@ function readScene(scene, layers, problem) {
     known.put(shot, scene, layer);
   }
   if (!shot.captions) problem('caption', 'it is missing, and shorts-engine cannot leave the captions out');
-  const { shots } = shot;
-  if (shots.length && shot.label) problem('label', 'shorts-engine has no place for it over a picture or a clip');
+  const { shots, number, highlight } = shot;
+  if (highlight !== undefined) {
+    if (number) problem('text', '"highlight" is for a title, and with a number this text goes small below it');
+    else if (!includes(shot.title ?? '', highlight)) problem('text', `"highlight" must be words of the "onScreen" text, in the same order: "${highlight}" is not in it`);
+  }
+  if (number) {
+    if (number.value === undefined) problem('number', 'the scene has no "number" in script.json');
+    else if (number.decimals === undefined && decimalsOf(number.value) === undefined) problem('number', `shorts-engine draws up to ${DECIMALS} decimals, and ${number.value} has more: write the "value" as it must be seen, or give "decimals" to round it`);
+    if (!shot.label) problem('number', 'it needs a "label" layer, with the "label" text of the script, to say what it is');
+    if (!shots.length) problem('number', 'it needs an "image" or a "clip" behind it');
+  } else if (shots.length && shot.label) problem('label', 'shorts-engine has no place for it over a picture or a clip');
   for (const { type, fit, center, protect, move } of shots) {
     if (type === 'image' && fit === 'fill' && !center && !protect) problem(type, '"fit": "fill" cuts the picture, so give "center", the point to keep in the middle, or "protect", the part that must be seen');
     if (center && fit !== 'fill') problem(type, '"center" needs "fit": "fill": the whole of it is always in the middle');
@@ -111,20 +141,36 @@ function readScene(scene, layers, problem) {
   if (shots.length && 'at' in shots[0]) problem(shots[0].type, 'the first one starts with the scene, so it takes no "at"');
   const timed = shots.slice(1).filter((s) => 'at' in s).length;
   if (timed && timed < shots.length - 1) problem(shots.slice(1).find((s) => !('at' in s)).type, 'give "at" to every picture and clip after the first, or to none');
-  if (!shots.length && !shot.title) problem('text', 'a scene with no picture is a card, which needs this layer and the "onScreen" text of the script');
+  if (shot.credited && !shot.note) problem('note', 'the scene has no "note" in script.json');
+  if (!shots.length && shot.credited) problem('note', 'shorts-engine has no place for it on a card: it goes over an "image" or a "clip"');
+  if (!shots.length && !shot.title && !number) problem('text', 'a scene with no picture is a card, which needs this layer and the "onScreen" text of the script');
   return shot;
+}
+
+const marked = (highlight) => (highlight === undefined ? {} : { destacado: highlight });
+
+/** The texts over the pictures of a scene: a title, or a number with its label and an optional line below. */
+function textsOf({ title, highlight, note, label, number }, countUp) {
+  const credit = note ? { fuente: note } : {};
+  if (!number) return { anim: 'imagen', texts: { ...(title ? { titulo: title } : {}), ...marked(highlight), ...credit } };
+  const { value, prefix, suffix, says, at } = number;
+  // Left out, the engine would round the value to a whole number and say nothing.
+  const decimals = number.decimals ?? (value === undefined ? undefined : decimalsOf(value) || undefined);
+  const set = { prefijo: prefix, sufijo: suffix, decimales: decimals, dice: says, contar: countUp, detalle: title, ...(at === undefined ? {} : FRAMING.at(at)) };
+  return { anim: 'dato', texts: { etiqueta: label, valor: value, ...Object.fromEntries(Object.entries(set).filter(([, v]) => v !== undefined)), ...credit } };
 }
 
 /**
  * What shorts-engine is asked for, from the script and the layers of each scene.
  * Draws and reads nothing. Throws one line per thing it cannot do.
  */
-export function translate({ id, script, layers, fps, safeArea, lufs, voice, music }) {
+export function translate({ id, script, layers, fps, safeArea, lufs, voice, music, look = {}, pauses = [] }) {
   const problems = [];
   if (voice === 'silent') problems.push('voice "silent": shorts-engine needs a real voice, so give --audio <file> or --tts <voice>');
   if (!(lufs >= LOUDNESS.min && lufs <= LOUDNESS.max)) {
     problems.push(`audio.lufs is ${lufs} in shortforge.config.yaml: shorts-engine takes ${LOUDNESS.min} to ${LOUDNESS.max}`);
   }
+  const { captions: { position, ...captions } = {}, title, countUp } = look;
   const files = { image: {}, clip: {} };
   const scenes = script.scenes.map((scene, i) => {
     const shot = readScene(scene, layers[i], (layer, message) => problems.push(`scene ${scene.id}, layer ${layer}: ${message}`));
@@ -134,19 +180,26 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
       known[name] = asset;
       return Object.entries(settings).reduce((made, [field, value]) => ({ ...made, ...SETTINGS[field]?.(value) }), { [type === 'clip' ? 'clip' : 'imagen']: name, modo: 'entera' });
     });
+    const { anim, texts } = textsOf(shot, countUp);
+    const { words = WORDS, lines } = { ...captions, ...shot.captions };
+    const counted = Object.keys({ ...captions, ...shot.captions }).length > 0; // without it, the engine shares out the words
     return {
       id: scene.id,
       ...(shots.length
-        ? { anim: 'imagen', parametros: { ...(shots.length > 1 ? { planos: shots } : shots[0]), ...(shot.title ? { titulo: shot.title } : {}) } }
-        : { anim: 'tarjeta', parametros: { rotulo: shot.label ?? NO_LABEL, texto: shot.title } }),
-      voz: [{ toma: takeOf(i), frase: scene.narration, pausa: PAUSE }],
-      subtitulos: { palabras: WORDS },
+        ? { anim, parametros: { ...(shots.length > 1 ? { planos: shots } : shots[0]), ...texts } }
+        : { anim: 'tarjeta', parametros: { rotulo: shot.label ?? NO_LABEL, texto: shot.title, ...marked(shot.highlight) } }),
+      voz: [{ toma: takeOf(i), frase: scene.narration, pausa: Math.round((pauses[i] ?? PAUSE) * RATE) }],
+      ...(counted ? { subtitulos: { palabras: words, ...(lines === undefined ? {} : { renglones: lines }) } } : {}),
     };
   });
-  const { names } = onlyHere({ music, scenes: script.scenes.map((scene, i) => ({ scene: scene.id, layers: layers[i] })) });
+  const { names } = onlyHere({ music, ...look, scenes: script.scenes.map((scene, i) => ({ scene: scene.id, layers: layers[i], pauseAfter: pauses[i] })) });
   if (problems.length) throw new Error([...problems, wayOut(id, names)].join('\n'));
   const language = script.language.toLowerCase().split(/[-_]/)[0];
   const { top, right, bottom, left } = safeArea;
+  const style = {
+    ...(position === undefined ? {} : { lugar: position }),
+    ...(title ? { titulo: { dura: title.seconds === 'scene' ? 'escena' : title.seconds } } : {}),
+  };
   const tuned = Object.entries(MUSIC).filter(([name]) => music?.[name] !== undefined).map(([name, theirs]) => [theirs, music[name]]);
   return {
     images: files.image,
@@ -158,7 +211,8 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
       fps,
       ...(LANGUAGES.includes(language) ? { idioma: language } : {}),
       audio: { lufs, ...(tuned.length ? { musica: Object.fromEntries(tuned) } : {}) },
-      // The channel's style (font, colors, captions) goes here once the engine takes it.
+      ...(Object.keys(style).length ? { estilo: style } : {}),
+      // The channel's style (font, colors) goes there too once the engine takes it.
       total: 0, // verdicts, which ShortForge has none of
       salidas: [{ id: 'vertical', formato: 'vertical', zonas: [{ nombre: 'platform', arriba: top, derecha: right, abajo: bottom, izquierda: left }] }],
       escenas: scenes,
@@ -167,11 +221,12 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
 }
 
 // The layer behind a text or a field the engine names in an error.
-const layerOf = (name = '') => ({ etiqueta: 'label', rotulo: 'label', texto: 'text', titulo: 'text' }[name] ?? (name.startsWith('subtitulo') ? 'caption' : null));
+const layerOf = (name = '') => ({ etiqueta: 'label', rotulo: 'label', texto: 'text', titulo: 'text', destacado: 'text', detalle: 'text', valor: 'number', dice: 'number', fuente: 'note' }[name]
+  ?? (name.startsWith('subtitulo') ? 'caption' : name.startsWith('numero') ? 'number' : null));
 
 const REGION = [
   ['proteger region', '"protect" region'], ['a lower velocidad, another tipo', 'a lower "speed" or another "type" of "move"'],
-  [': change estilo.lugar, use', ': use'],
+  ['change estilo.lugar', 'change "captions.position"'],
   ['modo "entera" without movimiento', '"fit": "whole" without "move"'], ['modo "entera"', '"fit": "whole"'],
 ];
 // Where its English texts name a field of its own, by code: the words of a script
@@ -185,31 +240,41 @@ const SAYS = {
   RITMO_DUDOSO: [['The frase has', 'The narration has'], ['says this frase', 'says this narration']],
   MUSICA_MUDA: [['audio.musica.desde', '"start"']],
   MUSICA_CORTA: [['audio.musica.desde', '"start"']],
+  TIEMPOS_GRABACION: [['Remove this entry from palabras.json or correct its times', 'Correct the word times your voice module gives']],
+  FRASE_EQUIVOCADA: [['Match frase to the words in palabras', 'Make the words your voice module gives those of the narration']],
   CLIP_CORTO: [['final to "congelar"', '"freeze" to true'], ['lower velocidad', 'lower "speed"'], ['Set inicio to', 'Set "start" to']],
   PLANOS_DESORDENADOS: [['Give en to', 'Give "at" to']],
   RECORTE_INVALIDO: [['recorte must', '"crop" must'], ['ancho', 'width'], ['alto', 'height']],
   REGION_INVALIDA: [['proteger region', '"protect" region'], ['ancho', 'width'], ['alto', 'height']],
   REGION_FUERA: REGION,
   REGION_TAPADA: REGION,
+  SOLAPE: [['Lower subtitulos.palabras.', 'Lower "words".'], ['change estilo.lugar', 'change "captions.position"']],
+  LUGAR_FUERA: [['Set estilo.lugar', 'Set "captions.position"']],
+  DICE_NO_ENCONTRADO: [['Copy the words exactly as they appear in frase, or move en earlier', 'Copy the words into "says" exactly as they appear in "narration", or move "at" earlier']],
+  VOZ_SIN_SUBTITULO: [['Write those words in titulo, or shorten estilo.titulo.dura', 'To show only the title, write those words in "onScreen", or shorten "title.seconds"']],
+  TITULO_CON_SUBTITULOS: [['remove estilo.titulo to let', 'remove "title" from render-plan.json to let']],
+  DICE_REPETIDO: [['say it into dice, such', 'say it into "says", such']],
+  NUMERO_SIN_RECONOCER: [['Copy those words into dice, for example', 'Copy those words into "says", for example']],
+  CUENTA_SIN_LUGAR: [['Move en earlier or remove contar', 'Move "at" earlier or remove "countUp"']],
   IMAGEN_DETALLE: [['another velocidad, another tipo of movimiento', 'another "speed" or "type" of "move"']],
-  BLOQUE_NO_ENTRA: [['Lower subtitulos.palabras.', 'Use shorter words.']],
-  SOLAPE: [['Lower subtitulos.palabras.', 'Use shorter words.'], ['Shorten it, change estilo.lugar or', 'Shorten it or']],
-  VOZ_SIN_SUBTITULO: [['Write those words in titulo, or shorten estilo.titulo.dura', 'To show only the title, write those words in "onScreen"']],
-  TITULO_CON_SUBTITULOS: [[', or remove estilo.titulo to let the title leave before the first caption', '']],
+  BLOQUE_NO_ENTRA: [['Lower subtitulos.palabras.', 'Lower "words".']],
 };
 
 // The layer of the codes that come with no field.
-const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text' };
+const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text', NUMERO_SIN_RECONOCER: 'number' };
+
+const COUNTING = ' While it counts up, a number can be wider than its final value: taking "countUp" out of render-plan.json may be enough.';
 
 /** An engine error or warning as a line: its scene and file here, its code and its English text. */
-export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {} } = {}) {
+export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {}, request } = {}) {
   const scene = escena ?? script.scenes.find((_, i) => takeOf(i) === toma)?.id;
   const film = clip ?? (imagen in clips ? imagen : undefined); // A region names a clip as "imagen" too.
-  const layer = film ? 'clip' : imagen ? 'image' : LAYER[codigo] ?? layerOf(id ?? campo?.split('/').at(-1));
+  const layer = film ? 'clip' : imagen ? 'image' : /^parametros[/.]en$/.test(campo) ? 'number' : LAYER[codigo] ?? layerOf(id ?? campo?.split(/[/.]/).at(-1));
   const file = clips[film] ?? images[imagen];
   const where = codigo.startsWith('MUSICA_') ? 'music' : [scene && `scene ${scene}`, layer && `layer ${layer}${file ? ` (${file})` : ''}`].filter(Boolean).join(', ');
   const text = (SAYS[codigo] ?? []).reduce((said, [theirs, ours]) => said.replaceAll(theirs, ours), ingles);
-  return `${where ? `${where}: ` : ''}${codigo}: ${text}`;
+  const counts = codigo === 'TEXTO_DESBORDA' && layer === 'number' && request?.escenas.find((e) => e.id === scene)?.parametros.contar;
+  return `${where ? `${where}: ` : ''}${codigo}: ${text}${counts ? COUNTING : ''}`;
 }
 
 function failure(error, id, script, asked) {
@@ -221,13 +286,15 @@ function failure(error, id, script, asked) {
 
 /**
  * What a video was made from, as one hash. The built-in engine's covers the
- * script, the plan and the images; the bytes of the music and the clips are added
- * to it here.
+ * script, the plan and the images; the numbers of the script and the bytes of the
+ * music and the clips are added to it here.
  */
 export function sourceHash(plan, script, projectDir) {
   const base = fingerprint(plan, script, projectDir);
   const files = [...new Set([...(plan.music ? [plan.music.asset] : []), ...clipsOf(plan)])];
-  return files.length ? sha256([base, ...files.map((asset) => hashOf(projectDir, asset))].join('\n')) : base;
+  const numbers = script.scenes.some((s) => s.number) ? [JSON.stringify(script.scenes.map(({ number: n }) => n && [n.value, n.prefix, n.suffix, n.decimals, n.says]))] : [];
+  const more = [...files.map((asset) => hashOf(projectDir, asset)), ...numbers];
+  return more.length ? sha256([base, ...more].join('\n')) : base;
 }
 
 function hashOf(projectDir, asset) {
@@ -280,14 +347,23 @@ function tools() {
   return { ffmpeg, ffprobe: existsSync(ffprobe) ? ffprobe : 'ffprobe' };
 }
 
+/** The moments a voice module gives for the words of a scene, in seconds, as the engine takes them. */
+function timesOf(words, scene) {
+  const fine = Array.isArray(words) && words.length && words.every((w) => typeof w?.word === 'string' && Number.isFinite(w.start) && Number.isFinite(w.end) && w.start >= 0 && w.end > w.start);
+  if (!fine) throw new Error(`scene ${scene.id}: the "words" your voice module gives must be a list of { word, start, end }, in seconds from the start of the scene's audio`);
+  return words.map(({ word, start, end }) => ({ palabra: word, inicio: Math.round(start * RATE), fin: Math.round(end * RATE) }));
+}
+
 /**
  * Makes the video in "workDir". The voice is "recording" (one file) or "takes"
- * (a file per scene). Returns the mp4, the engine's version and, in frames, where
+ * (a file per scene); "words" has, for the takes that came with them, when each
+ * word is said. The engine works out the others. Returns the mp4, the engine's version and, in frames, where
  * each scene and caption ended up.
  */
-export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, warn = console.warn }) {
+export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, words = [], warn = console.warn }) {
   const { request } = asked;
   const { pictures, films, track } = locate(asked, projectDir);
+  const times = Object.fromEntries(script.scenes.flatMap((scene, i) => (words[i] === undefined ? [] : [[takeOf(i), timesOf(words[i], scene)]])));
   try {
     const { version, salidas: [output] } = await engine.renderizar(request, {
       trabajo: workDir,
@@ -295,6 +371,7 @@ export async function renderShorts(engine, asked, { id, script, projectDir, work
       ...(Object.keys(films).length ? { clips: films } : {}),
       ...(track ? { musica: track } : {}),
       ...(recording ? { grabacion: recording } : { voces: Object.fromEntries(takes.map((file, i) => [takeOf(i), file])) }),
+      ...(Object.keys(times).length ? { palabras: times } : {}),
       ...tools(),
       alAvisar: (warning) => warn(`warning: shorts-engine: ${describe(warning, script, asked)}`),
     });

@@ -45,11 +45,9 @@ const NOT_HERE = {
   'ShortForge sends no fixed length for a scene': ['VENTANA_CORTA', 'VENTANA_FALTA', 'PAUSA_CON_VENTANA', 'RECORTE_SIN_VENTANA'],
   'ShortForge sends no font or colors': ['LETRA_FALTA', 'COLOR_SIN_CONTRASTE', 'GLIFO_FALTA', 'CAMPO_DESCONOCIDO'],
   'ShortForge writes that part of the request itself': ['ESTRUCTURA_INVALIDA', 'SUBTITULOS_SIN_VOZ', 'TRABAJO_FALTA', 'ZONA_FALTA', 'GRABACION_SIN_FRASES', 'GRABACION_SIN_USO', 'TOMA_DESCONOCIDA'],
-  'ShortForge gives no times for the words': ['TIEMPOS_SIN_ORIGEN', 'TIEMPOS_GRABACION', 'FRASE_EQUIVOCADA'],
-  'ShortForge does not choose the height of the captions': ['LUGAR_FUERA'],
+  'ShortForge gives the times of the words only with one file per scene': ['TIEMPOS_SIN_ORIGEN'],
   'ShortForge refuses it first, with its own words': ['REGION_FALTA', 'MOVIMIENTO_SIN_LLENA', 'MOVIMIENTO_EN_CLIP'],
   'the settings of the music always go with its file': ['MUSICA_FALTA'],
-  'there is no number layer': ['CUENTA_SIN_LUGAR', 'DICE_NO_ENCONTRADO', 'DICE_REPETIDO', 'NUMERO_SIN_RECONOCER'],
 };
 const unreachable = new Set(Object.values(NOT_HERE).flat());
 

@@ -129,7 +129,11 @@ export async function synthesize({ text, language, voice, projectDir }) {
 ```
 
 Then `shortforge render <id> --tts mine [--voice <name>]`. It is called once per
-scene, so the timing follows the real audio. If you run a heavy model, keep the
+scene, so the timing follows the real audio. If your voice also knows when it says
+each word, return `words` beside `samples`: a list of `{ word, start, end }` with the
+words of `text` in order, in seconds from the start of that audio. shorts-engine uses
+them for the captions and for `@word`; without them it works the times out from the
+sound. The built-in engine does not use them. If you run a heavy model, keep the
 one-process-at-a-time rule inside your module. The module is your own code and
 runs with your permissions; ShortForge never plays the audio, and neither should
 your module (AGENTS.md rule 5).

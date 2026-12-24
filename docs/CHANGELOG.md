@@ -13,6 +13,14 @@
 - **Background music with shorts-engine:** `music` in `render-plan.json`, with its
   license file. It stays under the voice and rises in long pauses
   ([music](render-plan.md#music)).
+- **A number, a credit and pauses with shorts-engine:** a large `number` over
+  a picture or a clip, the scene's `note` as a credit, `pauseAfter` for the silence
+  after each scene, and the times of the words when your voice module gives them
+  ([number, credit and pauses](render-plan.md#number-credit-and-pauses)).
+- **Title and captions with shorts-engine:** `highlight` for some words of a title, and
+  how many `words` and `lines` a caption takes, for the video or for one scene. Also,
+  for the whole video, the height of the captions, how long a title stays and whether
+  numbers count up ([title, captions and number](render-plan.md#title-captions-and-number)).
 - **Node 22 is now the minimum.**
 
 ## 2026-12-21

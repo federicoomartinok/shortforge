@@ -68,6 +68,33 @@
         }
       }
     },
+    "captions": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "For the captions of the whole video, only with shorts-engine. The caption layer of a scene can say otherwise.",
+      "properties": {
+        "words": { "type": "integer", "minimum": 1, "maximum": 20, "description": "Words in each caption, at most, even if one ends in a word like \"and\" or \"the\". Without words or lines, the engine shares them out, two or three at a time, and four if that avoids such an ending." },
+        "lines": { "type": "integer", "minimum": 1, "maximum": 4, "description": "Lines in each caption, at most. Without words, it goes with three words at most." },
+        "position": { "type": "number", "minimum": 0, "maximum": 100, "description": "Height of the captions: 0 is the top and 100 the bottom." }
+      }
+    },
+    "title": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seconds"],
+      "description": "For the titles of the whole video, only with shorts-engine.",
+      "properties": {
+        "seconds": {
+          "anyOf": [{ "type": "number", "minimum": 0.5, "maximum": 60 }, { "const": "scene" }],
+          "description": "How long a title stays, from 0.5 to 60, or \"scene\" for all of it. Without it, until the first caption and 2 seconds at most."
+        }
+      }
+    },
+    "countUp": {
+      "type": "boolean",
+      "description": "Only with shorts-engine: true makes the numbers of the video count up, from the first one with as many digits: 930 starts at 100. Without it they come in with their final value."
+    },
     "scenes": {
       "type": "array",
       "items": {
@@ -100,6 +127,12 @@
             "type": "string",
             "minLength": 1
           },
+          "pauseAfter": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "Only with shorts-engine: seconds of silence after its voice, before the next scene or the end of the video. Default 0.3."
+          },
           "layers": {
             "type": "array",
             "minItems": 1,
@@ -124,7 +157,8 @@
                     "logo",
                     "camera",
                     "label",
-                    "note"
+                    "note",
+                    "number"
                   ]
                 },
                 "color": {
@@ -284,7 +318,7 @@
                     { "type": "number", "exclusiveMinimum": 0 },
                     { "type": "string", "pattern": "^(@.+|end-[0-9]+([.][0-9]+)?)$" }
                   ],
-                  "description": "image and clip, only with shorts-engine: when it starts, in seconds of the scene, at a spoken word (@word) or before the end (end-1.5)."
+                  "description": "image, clip and number, only with shorts-engine: when it starts, in seconds of the scene, at a spoken word (@word) or before the end (end-1.5)."
                 },
                 "start": {
                   "type": "number",
@@ -296,6 +330,19 @@
                   "minimum": 0.1,
                   "maximum": 4,
                   "description": "clip: 1 is normal, 0.5 is half speed."
+                },
+                "highlight": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "text, only with shorts-engine: the words of onScreen drawn in the highlight color."
+                },
+                "words": {
+                  "type": "integer", "minimum": 1, "maximum": 20,
+                  "description": "caption, only with shorts-engine: words in each caption of this scene, at most."
+                },
+                "lines": {
+                  "type": "integer", "minimum": 1, "maximum": 4,
+                  "description": "caption, only with shorts-engine: lines in each caption of this scene, at most."
                 },
                 "freeze": {
                   "type": "boolean",
