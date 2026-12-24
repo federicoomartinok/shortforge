@@ -9,8 +9,8 @@
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
 import { mix } from './audio.mjs';
 import { captionParts, captionTimes } from './captions.mjs';
 import { contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from './draw.mjs';
@@ -36,10 +36,21 @@ export function audioEncoding(help = aacHelp()) {
   return ['-c:a', 'aac', ...rate, '-b:a', '192k'];
 }
 
-/** Resolves a project-relative path and refuses to leave the project. */
+/** Where a path really is, through any linked folder. One that is not there yet counts from its nearest folder. */
+function real(path) {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    const parent = dirname(path);
+    return parent === path ? path : join(real(parent), path.slice(parent.length));
+  }
+}
+
+/** Resolves a project-relative path and refuses to leave the project, also through a link. */
 export function inside(root, path) {
   const full = resolve(root, path);
   if (!full.startsWith(resolve(root) + sep)) throw new Error(`path leaves the project: ${path}`);
+  if (!real(full).startsWith(real(resolve(root)) + sep)) throw new Error(`path leaves the project: ${path} goes through a link to another folder`);
   return full;
 }
 
