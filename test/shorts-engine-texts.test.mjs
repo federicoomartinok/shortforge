@@ -248,7 +248,7 @@ test('the engine itself gives those texts, and its advice names no field of its 
     ['TITULO_CON_SUBTITULOS', 'remove "title" from render-plan.json', [image, text, caption], titled, { title: { seconds: 'scene' } }],
     ['VOZ_SIN_SUBTITULO', 'or shorten "title.seconds"', [image, text, caption], titled],
     ['DICE_NO_ENCONTRADO', 'Copy the words into "says"', [image, number, label, caption], { ...scene, number: { value: 640, says: 'forty' } }],
-    ['DICE_REPETIDO', 'say it into "says", such', [image, number, label, caption], { ...scene, narration: 'Six hundred days and six hundred nights.', number: { value: 900, says: 'six hundred' } }],
+    ['DICE_REPETIDO', 'say it into "says", such', [image, number, label, caption], { ...scene, narration: 'Six hundred days and six hundred nights.', number: { value: 600, says: 'six hundred' } }],
     ['NUMERO_SIN_RECONOCER', 'Copy those words into "says"', [image, number, label, caption], scene],
     ['CUENTA_SIN_LUGAR', 'Move "at" earlier or remove "countUp"', [image, { ...number, at: '@six' }, label, caption], { ...scene, number: { value: 600 } }, { countUp: true }],
     ['REGION_TAPADA', 'change "captions.position"', [{ ...image, protect: covered }, text, caption], { ...titled, onScreen: 'It takes six' }],

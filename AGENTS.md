@@ -135,9 +135,10 @@ idea -> researched -> [HUMAN picks] -> scripted -> render -> check -> blind QA
 `shortforge render <id>` builds the video, with `--engine shorts-engine` for photos,
 clips, music or a large number; `shortforge qa-prep <id>` prepares the blind
 review. Connecting, publishing and replying are the human's (`connect`,
-`schedule run`, `reply`): stop at the approval gate. After the human approves, the
-`publish-assist` skill helps them publish from their own browser, pressing the
-final button only on their yes.
+`schedule run`, `reply`): stop at the approval gate instead of improvising
+publishing tools. After the human approves, the `publish-assist` skill helps
+them publish from their own browser, pressing the final button only on their
+yes.
 
 Once the human has published, `shortforge metrics import`, `report`, `audit` and
 `comments triage` send nothing. Replies stay drafts until the human runs
@@ -171,7 +172,8 @@ Once the human has published, `shortforge metrics import`, `report`, `audit` and
 - Read-only roles return their artifact as text; the caller saves it.
 - After saving an artifact, update `state.json` (`step`, `evidence`, `owner`,
   `updatedAt`).
-- Write full paths in commands, with no variables or `cd`: the guards refuse others.
+- In commands that write or delete, write the paths out in full: the guards refuse
+  one they cannot follow, such as a variable or a `cd` into one.
 - If you cannot continue, set `blocked` to the reason and ask the human.
 - Credentials are the human's: never ask for, read, paste, store or repeat a
   client secret or token. If one is pasted, do not use it; tell them to rotate

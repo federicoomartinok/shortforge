@@ -35,7 +35,9 @@ carries its unit.
 
 Choose the engine first; the plan keeps it:
 
-- **shorts-engine**, for photos, clips, music or a large number with a real voice:
+- **shorts-engine**, for photos, clips, music or a large number, always with a real
+  voice, and whenever the channel has its own look (`style` in
+  `shortforge.config.yaml`: font, colors), which the built-in engine ignores:
   `shortforge render <id> --engine shorts-engine`. Start from
   `<shortforge>/examples/demo-channel/work/tall-tree/render-plan.json` and the
   `script.json` beside it. It has no space layers and no `color`.
@@ -78,7 +80,8 @@ permission, and record its source, author and terms like any other image.
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
 relative to the project root. For a new plan use positive placeholder seconds.
 Render replaces timing from the voice and keeps your layers. Preserve existing
-voice settings when revising a plan. Both engines draw this one:
+voice settings when revising a plan. Both engines draw this one, but shorts-engine
+needs a real voice: add `--tts <voice>` or `--audio <file>`.
 
 ```json
 {
