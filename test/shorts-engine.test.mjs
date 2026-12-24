@@ -43,8 +43,8 @@ test('a card, a picture, the voice, the captions, the margins and the loudness a
     version: 1, fps: 30, idioma: 'en', audio: { lufs: -14 }, total: 0,
     salidas: [{ id: 'vertical', formato: 'vertical', zonas: [{ nombre: 'platform', arriba: 250, derecha: 180, abajo: 440, izquierda: 60 }] }],
     escenas: [
-      { id: 's1', anim: 'tarjeta', parametros: { rotulo: 'GARDEN', texto: 'Seeds sleep' }, voz: [{ toma: 'scene-1', frase: card.narration, pausa: 14400 }], subtitulos: { palabras: 3 } },
-      { id: 's2', anim: 'imagen', parametros: { imagen: 'image-2', modo: 'entera', titulo: 'First leaf' }, voz: [{ toma: 'scene-2', frase: photo.narration, pausa: 14400 }], subtitulos: { palabras: 3 } },
+      { id: 's1', anim: 'tarjeta', parametros: { rotulo: 'GARDEN', texto: 'Seeds sleep' }, voz: [{ toma: 'scene-1', frase: card.narration, pausa: 14400 }] },
+      { id: 's2', anim: 'imagen', parametros: { imagen: 'image-2', modo: 'entera', titulo: 'First leaf' }, voz: [{ toma: 'scene-2', frase: photo.narration, pausa: 14400 }] },
     ],
   });
 });

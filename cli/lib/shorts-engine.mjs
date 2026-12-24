@@ -16,7 +16,7 @@ export const BUILT_IN = 'built-in';
 
 const RATE = 48000;
 const PAUSE = 0.3; // seconds after each scene's voice, as the built-in engine leaves
-const CAPTIONS = { words: 3 }; // in each one, when the plan does not say
+const WORDS = 3; // in each caption when the plan only gives lines: the engine asks for both, and this is its own count
 const LOUDNESS = { min: -24, max: -12 }; // what "audio.lufs" takes there
 const LANGUAGES = ['en', 'es']; // of the few words it can draw by itself
 // A card there always has a heading. Without a label it gets this line, not words
@@ -173,14 +173,15 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
       return Object.entries(settings).reduce((made, [field, value]) => ({ ...made, ...SETTINGS[field]?.(value) }), { [type === 'clip' ? 'clip' : 'imagen']: name, modo: 'entera' });
     });
     const { anim, texts } = textsOf(shot, countUp);
-    const lettering = { ...CAPTIONS, ...captions, ...shot.captions };
+    const { words = WORDS, lines } = { ...captions, ...shot.captions };
+    const counted = Object.keys({ ...captions, ...shot.captions }).length > 0; // without it, the engine shares out the words
     return {
       id: scene.id,
       ...(shots.length
         ? { anim, parametros: { ...(shots.length > 1 ? { planos: shots } : shots[0]), ...texts } }
         : { anim: 'tarjeta', parametros: { rotulo: shot.label ?? NO_LABEL, texto: shot.title, ...marked(shot.highlight) } }),
       voz: [{ toma: takeOf(i), frase: scene.narration, pausa: Math.round((pauses[i] ?? PAUSE) * RATE) }],
-      subtitulos: { palabras: lettering.words, ...(lettering.lines === undefined ? {} : { renglones: lettering.lines }) },
+      ...(counted ? { subtitulos: { palabras: words, ...(lines === undefined ? {} : { renglones: lines }) } } : {}),
     };
   });
   const { names } = onlyHere({ music, ...look, scenes: script.scenes.map((scene, i) => ({ scene: scene.id, layers: layers[i], pauseAfter: pauses[i] })) });

@@ -74,8 +74,8 @@
       "minProperties": 1,
       "description": "For the captions of the whole video, only with shorts-engine. The caption layer of a scene can say otherwise.",
       "properties": {
-        "words": { "type": "integer", "minimum": 1, "maximum": 20, "description": "Words in each caption, at most. Default 3." },
-        "lines": { "type": "integer", "minimum": 1, "maximum": 4, "description": "Lines in each caption, at most. Default 2." },
+        "words": { "type": "integer", "minimum": 1, "maximum": 20, "description": "Words in each caption, at most, even if one ends in a word like \"and\" or \"the\". Without words or lines, the engine shares them out, two or three at a time, and four if that avoids such an ending." },
+        "lines": { "type": "integer", "minimum": 1, "maximum": 4, "description": "Lines in each caption, at most. Without words, it goes with three words at most." },
         "position": { "type": "number", "minimum": 0, "maximum": 100, "description": "Height of the captions: 0 is the top and 100 the bottom." }
       }
     },

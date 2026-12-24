@@ -110,7 +110,7 @@ test('some words of a title are highlighted, over a picture and on a card', asyn
 
 test('the captions take their words and lines from the scene, then from the video', async () => {
   const captions = (layer, general) => shown([image, text, layer], { look: { captions: general } }).subtitulos;
-  assert.deepEqual(captions(caption), { palabras: 3 });
+  assert.equal(captions(caption), undefined, 'the engine shares them out');
   assert.deepEqual(captions(caption, { words: 4, lines: 1 }), { palabras: 4, renglones: 1 });
   assert.deepEqual(captions({ ...caption, words: 2 }, { words: 4, lines: 1 }), { palabras: 2, renglones: 1 });
   assert.deepEqual(captions({ ...caption, lines: 2 }), { palabras: 3, renglones: 2 });
@@ -123,6 +123,10 @@ test('the captions take their words and lines from the scene, then from the vide
     if (fine) await theirs(asked);
     else await assert.rejects(theirs(asked), undefined, `engine: ${named}`);
   }
+  const wordy = { ...scene, onScreen: undefined, narration: 'This leaf grows deep inside and it never falls.' };
+  const texts = async (layer) => (await theirs(ask([image, layer], { scenes: [wordy] })))[0].escenas[0].subtitulos.map((c) => c.texto);
+  assert.deepEqual(await texts({ ...caption, words: 3 }), ['This leaf grows', 'deep inside', 'and it never', 'falls.']);
+  assert.deepEqual(await texts(caption), ['This leaf grows', 'deep inside', 'and it never falls.'], 'a fourth word when it helps');
   const [line] = await theirs(ask([image, { ...caption, words: 2, lines: 1 }]));
   assert.ok(line.escenas[0].subtitulos.every((c) => c.texto.split(' ').length <= 2));
 });
