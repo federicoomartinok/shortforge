@@ -171,10 +171,18 @@ const layerOf = (name = '') => ({ etiqueta: 'label', rotulo: 'label', texto: 'te
 
 const REGION = [
   ['proteger region', '"protect" region'], ['a lower velocidad, another tipo', 'a lower "speed" or another "type" of "move"'],
+  [': change estilo.lugar, use', ': use'],
   ['modo "entera" without movimiento', '"fit": "whole" without "move"'], ['modo "entera"', '"fit": "whole"'],
 ];
-// Fields its English texts name, by code: the words of a script could be the same.
+// Where its English texts name a field of its own, by code: the words of a script
+// could be the same. test/shorts-engine-codes.test.mjs goes through every code.
+const ONE_FILE = [['use one file per take in voz/', 'use a voice module (--tts), which gives one file per scene']];
 const SAYS = {
+  FRASES_JUNTAS: ONE_FILE,
+  FRASE_PARTIDA: ONE_FILE,
+  RITMOS_DISTINTOS: ONE_FILE,
+  CORTES_DUDOSOS: ONE_FILE,
+  RITMO_DUDOSO: [['The frase has', 'The narration has'], ['says this frase', 'says this narration']],
   MUSICA_MUDA: [['audio.musica.desde', '"start"']],
   MUSICA_CORTA: [['audio.musica.desde', '"start"']],
   CLIP_CORTO: [['final to "congelar"', '"freeze" to true'], ['lower velocidad', 'lower "speed"'], ['Set inicio to', 'Set "start" to']],
@@ -184,13 +192,20 @@ const SAYS = {
   REGION_FUERA: REGION,
   REGION_TAPADA: REGION,
   IMAGEN_DETALLE: [['another velocidad, another tipo of movimiento', 'another "speed" or "type" of "move"']],
+  BLOQUE_NO_ENTRA: [['Lower subtitulos.palabras.', 'Use shorter words.']],
+  SOLAPE: [['Lower subtitulos.palabras.', 'Use shorter words.'], ['Shorten it, change estilo.lugar or', 'Shorten it or']],
+  VOZ_SIN_SUBTITULO: [['Write those words in titulo, or shorten estilo.titulo.dura', 'To show only the title, write those words in "onScreen"']],
+  TITULO_CON_SUBTITULOS: [[', or remove estilo.titulo to let the title leave before the first caption', '']],
 };
+
+// The layer of the codes that come with no field.
+const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text' };
 
 /** An engine error or warning as a line: its scene and file here, its code and its English text. */
 export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {} } = {}) {
   const scene = escena ?? script.scenes.find((_, i) => takeOf(i) === toma)?.id;
   const film = clip ?? (imagen in clips ? imagen : undefined); // A region names a clip as "imagen" too.
-  const layer = film ? 'clip' : imagen ? 'image' : layerOf(id ?? campo?.split('/').at(-1));
+  const layer = film ? 'clip' : imagen ? 'image' : LAYER[codigo] ?? layerOf(id ?? campo?.split('/').at(-1));
   const file = clips[film] ?? images[imagen];
   const where = codigo.startsWith('MUSICA_') ? 'music' : [scene && `scene ${scene}`, layer && `layer ${layer}${file ? ` (${file})` : ''}`].filter(Boolean).join(', ');
   const text = (SAYS[codigo] ?? []).reduce((said, [theirs, ours]) => said.replaceAll(theirs, ours), ingles);

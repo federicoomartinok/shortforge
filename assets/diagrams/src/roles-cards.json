@@ -1,59 +1,59 @@
 {
  "style": "flow",
+ "languages": [
+  "en"
+ ],
  "width": 720,
- "height": 418,
- "seconds": 8,
- "title": {
-  "en": "Who does what",
-  "es": "Quién hace qué"
- },
+ "height": 454,
+ "seconds": 10,
+ "title": "Who does what",
  "steps": [
   {
    "icon": "search",
-   "title": {
-    "en": "Research",
-    "es": "Investigación"
-   },
-   "sub": {
-    "en": "Every fact gets a source.",
-    "es": "Cada dato lleva su fuente."
-   },
+   "title": "Research",
+   "sub": [
+    "Every fact",
+    "gets a source."
+   ],
    "file": "researcher"
   },
   {
+   "icon": "lightbulb",
+   "done": "circle-check",
+   "gate": true,
+   "hold": 1.5,
+   "title": "You pick the idea",
+   "sub": [
+    "From its",
+    "verified facts."
+   ],
+   "file": "you"
+  },
+  {
    "icon": "pen-line",
-   "title": {
-    "en": "Script and visuals",
-    "es": "Guion e imágenes"
-   },
-   "sub": {
-    "en": "Draws or finds each scene.",
-    "es": "Dibuja o busca cada escena."
-   },
+   "title": "Script and visuals",
+   "sub": [
+    "Draws or finds",
+    "each scene."
+   ],
    "file": "scriptwriter"
   },
   {
    "icon": "film",
-   "title": {
-    "en": "Render and check",
-    "es": "Render y control"
-   },
-   "sub": {
-    "en": "Built, then verified.",
-    "es": "Se arma y se verifica."
-   },
+   "title": "Render and check",
+   "sub": [
+    "Built, then",
+    "verified."
+   ],
    "file": "shortforge check"
   },
   {
    "icon": "eye",
-   "title": {
-    "en": "Blind QA",
-    "es": "QA ciego"
-   },
-   "sub": {
-    "en": "Reviews without the script.",
-    "es": "Revisa sin ver el guion."
-   },
+   "title": "Blind QA",
+   "sub": [
+    "Reviews without",
+    "the script."
+   ],
    "file": "blind-qa"
   },
   {
@@ -61,40 +61,31 @@
    "done": "circle-check",
    "gate": true,
    "hold": 1.5,
-   "title": {
-    "en": "Human approval",
-    "es": "Aprobación humana"
-   },
-   "sub": {
-    "en": "Your yes to video and posts.",
-    "es": "Tu sí al video y los textos."
-   },
-   "file": {
-    "en": "you",
-    "es": "tú"
-   }
+   "title": "Human approval",
+   "sub": [
+    "Your yes to",
+    "video and posts."
+   ],
+   "file": "you"
   },
   {
    "icon": "smartphone",
-   "title": {
-    "en": "Assisted publishing",
-    "es": "Publicación asistida"
-   },
-   "sub": {
-    "en": "Your browser, after your yes.",
-    "es": "Tu navegador, tras tu sí."
-   },
+   "title": "Assisted publishing",
+   "sub": [
+    "Your browser,",
+    "after your yes."
+   ],
    "file": "publish-assist"
   }
  ],
  "fonts": {
-  "t": 17,
+  "t": 16,
   "s": 14,
   "m": 13
  },
  "card": [
-  200,
-  152
+  157,
+  170
  ],
  "layout": {
   "icon": [
@@ -103,6 +94,13 @@
   ],
   "title": 90,
   "sub": 113,
-  "file": 138
- }
+  "file": 156
+ },
+ "rx": 0,
+ "gifWidth": 720,
+ "columns": 4,
+ "gap": [
+  24,
+  40
+ ]
 }

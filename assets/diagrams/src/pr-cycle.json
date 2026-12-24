@@ -1,12 +1,12 @@
 {
  "style": "platform",
+ "languages": [
+  "en"
+ ],
  "width": 720,
- "height": 366,
+ "height": 440,
  "seconds": 6,
- "title": {
-  "en": "How a change reaches main",
-  "es": "Cómo llega un cambio a main"
- },
+ "title": "How a change reaches main",
  "nodes": [
   {
    "x": 16,
@@ -14,19 +14,10 @@
    "w": 104,
    "h": 198,
    "icon": "git-branch",
-   "title": {
-    "en": "Branch",
-    "es": "Rama"
-   },
+   "title": "Branch",
    "text": [
-    {
-     "en": "never commit",
-     "es": "sin commits"
-    },
-    {
-     "en": "to main",
-     "es": "en main"
-    }
+    "never commit",
+    "to main"
    ]
   },
   {
@@ -37,14 +28,8 @@
    "icon": "git-pull-request",
    "title": "Pull request",
    "text": [
-    {
-     "en": "what, why,",
-     "es": "qué, por qué,"
-    },
-    {
-     "en": "how tested",
-     "es": "cómo se probó"
-    }
+    "what, why,",
+    "how tested"
    ]
   },
   {
@@ -56,11 +41,11 @@
    "title": "CI",
    "list": [
     "tests",
+    "tests-windows",
     "privacy-scan",
     "sync-check",
     "evals",
-    "render",
-    "risk-label"
+    "render"
    ]
   },
   {
@@ -69,19 +54,10 @@
    "w": 112,
    "h": 198,
    "icon": "eye",
-   "title": {
-    "en": "Review",
-    "es": "Revisión"
-   },
+   "title": "Review",
    "text": [
-    {
-     "en": "reads the diff,",
-     "es": "lee el diff"
-    },
-    {
-     "en": "comments",
-     "es": "y comenta"
-    }
+    "reads the diff,",
+    "comments"
    ]
   },
   {
@@ -92,39 +68,31 @@
    "icon": "git-merge",
    "title": "Merge",
    "text": [
-    {
-     "en": "green and",
-     "es": "en verde y"
-    },
-    {
-     "en": "reviewed",
-     "es": "revisado"
-    },
-    {
-     "en": "high risk:",
-     "es": "riesgo alto:"
-    },
-    {
-     "en": "owner's OK",
-     "es": "OK del dueño"
-    }
+    "green and",
+    "reviewed",
+    "high risk:",
+    "owner's OK"
    ]
   },
   {
    "kind": "row",
-   "x": 275,
+   "x": 270,
    "y": 290,
-   "w": 170,
+   "w": 180,
    "h": 56,
    "icon": "wrench",
-   "title": {
-    "en": "Fixes",
-    "es": "Correcciones"
-   },
-   "sub": {
-    "en": "at most 2 rounds",
-    "es": "máximo 2 rondas"
-   }
+   "title": "Fixes",
+   "sub": "review: 2 rounds max"
+  },
+  {
+   "kind": "later",
+   "x": 180,
+   "y": 368,
+   "w": 360,
+   "h": 56,
+   "icon": "file-text",
+   "title": "Only listed docs: short path",
+   "sub": "skips evals, render and full test suites"
   }
  ],
  "edges": [
@@ -186,7 +154,7 @@
      318
     ],
     [
-     445,
+     450,
      318
     ]
    ],
@@ -197,7 +165,7 @@
   {
    "points": [
     [
-     275,
+     270,
      318
     ],
     [
@@ -227,6 +195,18 @@
    "steps": [
     7
    ]
+  },
+  {
+   "points": [
+    [
+     360,
+     256
+    ],
+    [
+     360,
+     290
+    ]
+   ]
   }
  ],
  "notes": [
@@ -234,15 +214,14 @@
    "x": 528,
    "y": 290,
    "left": true,
-   "text": {
-    "en": "findings",
-    "es": "hallazgos"
-   }
+   "text": "findings"
   }
  ],
  "fonts": {
   "t": 16,
   "s": 14,
   "m": 14
- }
+ },
+ "rx": 0,
+ "gifWidth": 720
 }
