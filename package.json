@@ -55,6 +55,6 @@
     "playwright": "1.66.1"
   },
   "optionalDependencies": {
-    "shorts-engine": "https://codeload.github.com/federicoomartinok/shorts-engine/tar.gz/cbd71caf9c78bdd5cfae4cf4f24f07f24af57028"
+    "shorts-engine": "https://codeload.github.com/federicoomartinok/shorts-engine/tar.gz/c49a536101d850def0bd60c352f29e3eda6e7d65"
   }
 }
