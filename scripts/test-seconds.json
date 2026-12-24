@@ -38,6 +38,7 @@
   "test/render.test.mjs": [108, 102],
   "test/root-guard.test.mjs": [2, 3],
   "test/schedule.test.mjs": [35, 81],
+  "test/shorts-engine-example.test.mjs": [57, 50],
   "test/stall.test.mjs": [16, 17],
   "test/youtube.test.mjs": [18, 47]
 }

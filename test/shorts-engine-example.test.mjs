@@ -33,8 +33,8 @@ test('the example renders as it is, and passes the checks', async (t) => {
   drawTallTree(root);
   const said = t.mock.method(console, 'warn', () => {});
   const { mp4 } = await renderItem(root, 'tall-tree', {});
-  // This one is about pictures that move slowly, and the skill says what to do with it.
-  assert.deepEqual(said.mock.calls.map((c) => c.arguments[0]).filter((line) => !line.includes('ORDEN_SIN_VERIFICAR')), []);
+  // Those are about pictures that move slowly, which the skill explains, and the FFmpeg of this computer.
+  assert.deepEqual(said.mock.calls.map((c) => c.arguments[0]).filter((line) => !/ORDEN_SIN_VERIFICAR|VERSION_NO_PROBADA/.test(line)), []);
   assert.deepEqual(planOf(root), planOf(example), 'the plan in the repository has the times of its render');
   assert.deepEqual(checkWork(root, { id: 'tall-tree' }).errors, []);
   prepareQa(root, 'tall-tree');
