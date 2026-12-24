@@ -24,8 +24,8 @@
 
 ## Spanish versions of the diagrams
 
-The diagrams also exist in Spanish, as images and as GIF (the video one is the
-previous version):
+The diagrams also exist in Spanish, as images and as GIF (the video, roles and
+changes ones are previous versions):
 
 - Images: [video](../assets/diagrams/video-flow.es.svg),
   [roles](../assets/diagrams/roles-cards.es.svg),
