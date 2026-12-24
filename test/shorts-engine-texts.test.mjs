@@ -71,6 +71,39 @@ test('the number takes the same limits in the script and in the engine', async (
   assert.equal(schema({ id: 'leaf', title: 't', language: 'en', scenes: [{ ...scene, number: { suffix: '%' } }] }), false, 'a number with no value');
 });
 
+test('a number shows the decimals of its value, and one with more than the engine draws is refused', async () => {
+  const drawn = (value) => shown([image, number, label, caption], { scenes: [{ ...scene, number: value }] }).parametros.decimales;
+  for (const [value, decimals] of [[4.7, 1], [0.4, 1], [-0.25, 2], [1930.125, 3], [0.001, 3], [930, undefined], [0, undefined], [1e12, undefined]]) {
+    assert.equal(drawn({ value }), decimals, String(value));
+  }
+  assert.equal(drawn({ value: 4.7, decimals: 0 }), 0, 'rounded because the script says so');
+  assert.equal(drawn({ value: 5, decimals: 2 }), 2);
+  for (const value of [0.1234, 1930.0001, 1e-7]) {
+    assert.throws(() => drawn({ value }), (error) => error.message.includes(`scene s1, layer number: shorts-engine draws up to 3 decimals, and ${value} has more`), String(value));
+  }
+  // What the engine writes in the end.
+  const [line] = await theirs(ask([image, number, label, caption], { scenes: [{ ...scene, narration: 'It takes four point seven days.', number: { value: 4.7 } }] }));
+  assert.equal(line.escenas[0].subtitulos.map((c) => c.texto).join(' '), 'It takes days.', 'the engine takes it as the 4.7 the voice says');
+});
+
+test('a number that does not fit while it counts up gets the advice to take "countUp" out', async () => {
+  const errors = async (value, look) => {
+    const one = { ...scene, number: { value } };
+    const asked = ask([image, number, label, caption], { scenes: [one], look, fps: 30 });
+    return theirs(asked).then(() => [], (error) => (error.errores ?? [error]).map((e) => describe(e, { scenes: [one] }, asked)));
+  };
+  for (const value of [2000, 3000, 384400]) {
+    const [line] = await errors(value, { countUp: true });
+    assert.match(line, /^scene s1, layer number: TEXTO_DESBORDA: .*taking "countUp" out of render-plan\.json may be enough\.$/, String(value));
+    assert.deepEqual(await errors(value), [], `${value} fits without it`);
+  }
+  // Not the cause here, so not the advice.
+  const long = { ...scene, number: { value: 1, suffix: ` ${'A LONG UNIT '.repeat(20)}` } };
+  const asked = ask([image, number, label, caption], { scenes: [long] });
+  const error = await theirs(asked).then(() => assert.fail('the engine took it'), (e) => e);
+  assert.doesNotMatch((error.errores ?? [error]).map((e) => describe(e, { scenes: [long] }, asked)).join(), /countUp/);
+});
+
 test('the credit is the note of the scene, over a picture', async () => {
   const credited = ask([image, text, note, caption]);
   assert.deepEqual(credited.request.escenas[0].parametros, { imagen: 'image-1', modo: 'entera', titulo: 'in the shade', fuente: 'Illustration' });
@@ -157,6 +190,7 @@ test('what cannot be is refused, with the scene, the layer and the way out', () 
     [[image, number, label, caption], 'scene s1, layer number: the scene has no "number" in script.json', { ...bare, label: 'L' }],
     [[image, number, caption], 'scene s1, layer number: it needs a "label" layer'],
     [[number, label, caption], 'scene s1, layer number: it needs an "image" or a "clip" behind it'],
+    [[image, note, caption], 'scene s1, layer note: the scene has no "note" in script.json', { ...bare, note: undefined }],
     [[text, note, caption], 'scene s1, layer note: shorts-engine has no place for it on a card'],
     [[image, number, number, label, caption], 'scene s1, layer number: shorts-engine draws only one per scene'],
     [[image, { ...number, size: 90 }, label, caption], 'scene s1, layer number: shorts-engine has no "size" setting'],

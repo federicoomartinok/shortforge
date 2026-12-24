@@ -101,6 +101,10 @@ function includes(text, some) {
   return part !== '' && ` ${all} `.includes(` ${part} `);
 }
 
+const DECIMALS = 3; // the most it draws
+/** How many decimals a value has, or nothing when they are more than it draws. */
+const decimalsOf = (value) => Array.from({ length: DECIMALS + 1 }, (_, n) => n).find((n) => Number(value.toFixed(n)) === value);
+
 function readScene(scene, layers, problem) {
   const shot = { shots: [] };
   const seen = new Set();
@@ -125,6 +129,7 @@ function readScene(scene, layers, problem) {
   }
   if (number) {
     if (number.value === undefined) problem('number', 'the scene has no "number" in script.json');
+    else if (number.decimals === undefined && decimalsOf(number.value) === undefined) problem('number', `shorts-engine draws up to ${DECIMALS} decimals, and ${number.value} has more: write the "value" as it must be seen, or give "decimals" to round it`);
     if (!shot.label) problem('number', 'it needs a "label" layer, with the "label" text of the script, to say what it is');
     if (!shots.length) problem('number', 'it needs an "image" or a "clip" behind it');
   } else if (shots.length && shot.label) problem('label', 'shorts-engine has no place for it over a picture or a clip');
@@ -136,6 +141,7 @@ function readScene(scene, layers, problem) {
   if (shots.length && 'at' in shots[0]) problem(shots[0].type, 'the first one starts with the scene, so it takes no "at"');
   const timed = shots.slice(1).filter((s) => 'at' in s).length;
   if (timed && timed < shots.length - 1) problem(shots.slice(1).find((s) => !('at' in s)).type, 'give "at" to every picture and clip after the first, or to none');
+  if (shot.credited && !shot.note) problem('note', 'the scene has no "note" in script.json');
   if (!shots.length && shot.credited) problem('note', 'shorts-engine has no place for it on a card: it goes over an "image" or a "clip"');
   if (!shots.length && !shot.title && !number) problem('text', 'a scene with no picture is a card, which needs this layer and the "onScreen" text of the script');
   return shot;
@@ -147,7 +153,9 @@ const marked = (highlight) => (highlight === undefined ? {} : { destacado: highl
 function textsOf({ title, highlight, note, label, number }, countUp) {
   const credit = note ? { fuente: note } : {};
   if (!number) return { anim: 'imagen', texts: { ...(title ? { titulo: title } : {}), ...marked(highlight), ...credit } };
-  const { value, prefix, suffix, decimals, says, at } = number;
+  const { value, prefix, suffix, says, at } = number;
+  // Left out, the engine would round the value to a whole number and say nothing.
+  const decimals = number.decimals ?? (value === undefined ? undefined : decimalsOf(value) || undefined);
   const set = { prefijo: prefix, sufijo: suffix, decimales: decimals, dice: says, contar: countUp, detalle: title, ...(at === undefined ? {} : FRAMING.at(at)) };
   return { anim: 'dato', texts: { etiqueta: label, valor: value, ...Object.fromEntries(Object.entries(set).filter(([, v]) => v !== undefined)), ...credit } };
 }
@@ -255,15 +263,18 @@ const SAYS = {
 // The layer of the codes that come with no field.
 const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text', NUMERO_SIN_RECONOCER: 'number' };
 
+const COUNTING = ' While it counts up, a number can be wider than its final value: taking "countUp" out of render-plan.json may be enough.';
+
 /** An engine error or warning as a line: its scene and file here, its code and its English text. */
-export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {} } = {}) {
+export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {}, request } = {}) {
   const scene = escena ?? script.scenes.find((_, i) => takeOf(i) === toma)?.id;
   const film = clip ?? (imagen in clips ? imagen : undefined); // A region names a clip as "imagen" too.
   const layer = film ? 'clip' : imagen ? 'image' : /^parametros[/.]en$/.test(campo) ? 'number' : LAYER[codigo] ?? layerOf(id ?? campo?.split(/[/.]/).at(-1));
   const file = clips[film] ?? images[imagen];
   const where = codigo.startsWith('MUSICA_') ? 'music' : [scene && `scene ${scene}`, layer && `layer ${layer}${file ? ` (${file})` : ''}`].filter(Boolean).join(', ');
   const text = (SAYS[codigo] ?? []).reduce((said, [theirs, ours]) => said.replaceAll(theirs, ours), ingles);
-  return `${where ? `${where}: ` : ''}${codigo}: ${text}`;
+  const counts = codigo === 'TEXTO_DESBORDA' && layer === 'number' && request?.escenas.find((e) => e.id === scene)?.parametros.contar;
+  return `${where ? `${where}: ` : ''}${codigo}: ${text}${counts ? COUNTING : ''}`;
 }
 
 function failure(error, id, script, asked) {

@@ -133,15 +133,17 @@ The built-in engine has none of these settings and refuses the plan.
 
 A number belongs to the scene in `script.json`, as every text on screen:
 `"label": "THE SHIELD", "number": {"value": 930, "suffix": " °C"}`. `prefix`, `suffix`
-and `decimals` (0 to 3) are optional. It needs a fact, as any number. In
+and `decimals` (0 to 3) are optional. Without `decimals` the number shows the ones its value
+has, and a value with more than 3 is refused. It needs a fact, as any number. In
 `render-plan.json` give the scene a `number` layer and a `label` layer, over an
 `image` or a `clip`. It comes in at the start of the scene or at its
 `at` (`{"type": "number", "at": "@shield"}`), and the caption that says the same number
 is left out. With a unit on screen, such as `" °C"`, the voice must say the unit too. If
 the engine does not recognize how the narration says it, or finds it said twice, the
 caption stays and `render` warns: give those words, unit included, as in
-`"says": "nine hundred and thirty degrees"`, beside `value`. The number gets the thousands
-separators of the script's language: write a year in `onScreen`, not as a number.
+`"says": "nine hundred and thirty degrees"`, beside `value`. The number is written as
+in English (`12,500.5`) when the script is in English, and as in Spanish (`12.500,5`) in any
+other language. Write a year in `onScreen`, not as a number.
 
 The `note` of a scene is drawn small at the bottom, over a picture or a clip, in up to
 two lines: a credit, or a word such as "Illustration".
