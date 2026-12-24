@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24
+
+- **A look for the whole channel with shorts-engine:** `style` in
+  `shortforge.config.yaml` sets the font, size, colors and more for every video, and
+  the plan of a video can say otherwise ([the channel's style](render-plan.md#the-channels-style)).
+
 ## 2026-12-22
 
 - **A simple short can be drawn with shorts-engine**, the new engine:

@@ -22,10 +22,16 @@ State lives in files, so you can stop and resume at any step: read
    - voice: record themselves; the computer's own voice (you write
      `tts/<name>.mjs` to save it to a file; it often sounds flat and may lack
      their accent); or a voice of their own (`<shortforge>/docs/voice.md`);
-   - networks; length; number of videos; style of images.
+   - networks; length; number of videos; style of images;
+   - look of the texts: the usual one (white letters with a dark outline, and the
+     word being said in light blue), or their own font, colors and size (small,
+     normal, large). Suggest the usual one. It is asked once per channel, and
+     without a preference leave it: do not insist.
    Networks have no default: only what they name counts. If their answer leaves
    them out, ask again; never fill one in.
-   Save the answers in `channel/profile.md`.
+   Save the answers in `channel/profile.md`, and the look in `style` in
+   `shortforge.config.yaml` (`<shortforge>/docs/render-plan.md`, "The channel's
+   style"). Only shorts-engine draws it. Their font must be a file they may use.
 1. **Idea.** Pick an id (lowercase, hyphens), create `work/<id>/`, write
    `idea.json` and `state.json`.
 2. **Research.** Use the `research` skill (researcher subagent if available).
@@ -43,7 +49,7 @@ State lives in files, so you can stop and resume at any step: read
    When they asked for several videos, render the first one, show them one
    representative still of it (`out/cover.jpg` or a frame of `out/sheet.jpg`,
    with its full path) and wait for their yes before making the rest. That yes
-   is about the style; it approves no video.
+   is about the style, the look of the texts included; it approves no video.
    When they record their voice, ask in one message, with each video's narration
    as numbered lines, one per scene, and this one instruction: "Record each video
    in one take, with about a second of silence between lines and no long pause

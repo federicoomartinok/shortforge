@@ -57,7 +57,7 @@ export function loadRoles(root) {
   });
 }
 
-const readConfig = (root) => {
+export const readConfig = (root) => {
   const file = join(root, 'shortforge.config.yaml');
   return existsSync(file) ? parse(readFileSync(file, 'utf8')) ?? {} : {};
 };

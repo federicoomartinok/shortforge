@@ -43,7 +43,7 @@ const texts = [
 // Codes that name a field and that no plan of ShortForge can cause, with the reason.
 const NOT_HERE = {
   'ShortForge sends no fixed length for a scene': ['VENTANA_CORTA', 'VENTANA_FALTA', 'PAUSA_CON_VENTANA', 'RECORTE_SIN_VENTANA'],
-  'ShortForge sends no font or colors': ['LETRA_FALTA', 'COLOR_SIN_CONTRASTE', 'GLIFO_FALTA', 'CAMPO_DESCONOCIDO'],
+  'ShortForge sends only fields it knows': ['CAMPO_DESCONOCIDO'],
   'ShortForge writes that part of the request itself': ['ESTRUCTURA_INVALIDA', 'SUBTITULOS_SIN_VOZ', 'TRABAJO_FALTA', 'ZONA_FALTA', 'GRABACION_SIN_FRASES', 'GRABACION_SIN_USO', 'TOMA_DESCONOCIDA'],
   'ShortForge gives the times of the words only with one file per scene': ['TIEMPOS_SIN_ORIGEN'],
   'ShortForge refuses it first, with its own words': ['REGION_FALTA', 'MOVIMIENTO_SIN_LLENA', 'MOVIMIENTO_EN_CLIP'],
