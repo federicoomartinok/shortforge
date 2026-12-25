@@ -2,6 +2,8 @@
 
 ## 2026-12-25
 
+- **A video with 100 frames or more on its sheet renders, with shorts-engine.** A long
+  one failed at the last step, with the video already made.
 - **The guides ask for a calmer frame with shorts-engine:** a title in the first
   scene only, in the words the voice says; a number that comes in when the voice says
   it; full screen as the usual framing, without cropping a 1080p clip first; no slow
