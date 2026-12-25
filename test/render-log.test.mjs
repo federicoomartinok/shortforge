@@ -163,7 +163,9 @@ test('what was thrown is told whole, also when its message cannot be changed', a
   const p = project();
   await p.make();
   const frozen = Object.freeze(Object.assign(new Error('frozen cause'), { codigo: undefined, extra: 7 }));
-  const late = await new Promise((done) => { const signal = AbortSignal.timeout(1); signal.addEventListener('abort', () => done(signal.reason)); });
+  const signal = AbortSignal.timeout(1);
+  while (!signal.aborted) await wait(5); // its own timer does not keep Node running
+  const late = signal.reason;
   for (const [thrown, message] of [[late, late.message], [frozen, 'frozen cause'], ['only a text', 'only a text']]) {
     PROVIDERS.broken = { synthesize: () => { throw thrown; } };
     const error = await renderItem(p.root, 'glass-rain', { engine: 'shorts-engine', tts: 'broken', load: async () => engine() }).then(() => assert.fail('it was made'), (e) => e);
