@@ -2,6 +2,13 @@
 
 ## 2026-12-25
 
+- **`check` looks at how each frame is put together, with shorts-engine:** texts off
+  the middle, over the edge of a picture or too close, and two large texts at once
+  now fail, with the scene, the second, the measure and the limit. It also finds each
+  text in the finished video. It needs a shorts-engine that reports where things are:
+  a video made with an older one has to be rendered again to be approved. One already
+  approved or published stays as it is
+  ([how each frame is put together](getting-started.md#how-each-frame-is-put-together)).
 - **Each render keeps a log:** `out/render-log.json` has how long every stage took and
   what shorts-engine warned about, with the code and the scene. `render` ends with a
   short summary of it, with equal warnings together, and `check` shows the same. One that fails or is cut short leaves its times and its error in

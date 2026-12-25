@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { earlierOn, readActions } from './actions.mjs';
 import { binary, fingerprint, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
+import { COMPOSITION, NOT_MEASURED, readComposition, verdict } from './composition.mjs';
 import { attempts } from './external.mjs';
 import { sha256File } from './hash.mjs';
 import { selectProfile } from './platforms.mjs';
@@ -57,6 +58,7 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   const attempt = readLog(join(dir, 'out', ATTEMPT));
   if (attempt) note([outcome(attempt, `out/${ATTEMPT}`), ...(hasVideo ? ['out/video.mp4 is from an earlier render.'] : []), ...(attempt.error ? [attempt.error] : []), ...warningLines(attempt, `out/${ATTEMPT}`).map((line) => `${attempt.engine} warned: ${line}`)].join('\n'));
   if (hasVideo) checkLog({ dir, video, external, artifacts, projectDir, note });
+  if (hasVideo && external) checkComposition({ dir, video, artifacts, projectDir, validators, fail, note });
   if (!hasVideo && !existsSync(boxesFile)) return;
   const profile = selectProfile(projectDir, artifacts.idea);
 
@@ -129,6 +131,28 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   } else if (!(Math.abs(info.lufs - target) <= LUFS_TOLERANCE)) {
     bad(`loudness is ${info.lufs} LUFS, expected ${target} +/- ${LUFS_TOLERANCE}`);
   }
+}
+
+/**
+ * How the frames are put together, by what the engine reported and by what the
+ * finished video shows. With nothing to go by it is not taken as good. A video
+ * already approved or out there is only told: another render would lose that.
+ */
+function checkComposition({ dir, video, artifacts, projectDir, validators, fail, note }) {
+  const settled = approvedOrPublished(artifacts, projectDir, video);
+  const { composition, reason } = readComposition(join(dir, 'out'), validators.composition);
+  if (!composition) {
+    if (settled) note(`the composition of this video was not measured: ${reason}`);
+    else fail(`out/${COMPOSITION}`, `${NOT_MEASURED}: ${reason}. Render again, with a shorts-engine that reports it`);
+    return;
+  }
+  const { errors, notes } = verdict(composition);
+  if (settled) {
+    if (errors.length) note(`the composition of this video has ${errors.length} kind(s) of problem by today's limits`);
+    return;
+  }
+  for (const line of errors) fail(`out/${COMPOSITION}`, line);
+  for (const line of notes) note(line);
 }
 
 /** Shows what the engine warned about while it made this video, and no other. */

@@ -341,6 +341,7 @@ const ABOUT = {
   TITULO_CON_SUBTITULOS: 'the title and the captions are on screen at once',
   NUMERO_SIN_RECONOCER: 'nothing says which spoken words are the number, so their caption stays',
   DICE_REPETIDO: 'the words of the number are said more than once, so their caption stays',
+  NUMERO_CON_SUBTITULOS: 'the number and the captions are on screen at once',
   CUENTA_SIN_LUGAR: 'the voice says the number too soon for it to count up',
   ORDEN_SIN_VERIFICAR: (text) => `the image changes too little to know whether it froze ${partsOf(text)}`,
   RITMO_DUDOSO: 'the voice goes too fast or too slow for its text',
@@ -425,6 +426,35 @@ export function sourcesOf(plan) {
   return `the ${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
 }
 
+// The words of its report of where it drew everything.
+const KINDS = {
+  titulo: 'title', numero: 'number', etiqueta: 'label', detalle: 'detail', subtitulo: 'caption', credito: 'credit', marcador: 'marker', sello: 'stamp', texto: 'card',
+};
+const boxOf = ({ x, y, ancho, alto }) => ({ x, y, width: ancho, height: alto });
+
+/** Its report of a video, in ShortForge's names, or nothing from a version that gives none. */
+export function compositionOf(report, script, asked = {}) {
+  const { cuadro, zona, colores, escenas, avisos = [] } = report;
+  return {
+    frame: { width: cuadro.ancho, height: cuadro.alto, fps: cuadro.fps, frames: cuadro.cuadros },
+    safeArea: { left: zona.x0, top: zona.y0, right: zona.x1, bottom: zona.y1 },
+    colors: { text: colores.texto, highlight: colores.resaltado, outline: colores.contorno },
+    warnings: avisos.map((a) => ({ code: a.codigo, ...(a.escena === undefined ? {} : { scene: a.escena }), message: describe(a, script, asked) })),
+    scenes: escenas.map(({ id, desde, hasta, textos, imagenes }) => ({
+      id, start: desde, end: hasta,
+      texts: textos.map((t) => ({
+        id: t.id, kind: KINDS[t.clase] ?? t.clase, block: t.bloque === 'principal' ? 'main' : KINDS[t.bloque] ?? t.bloque, text: t.texto, start: t.desde, end: t.hasta, still: t.quieto,
+        size: t.letra, lines: t.renglones, outline: t.contorno, box: boxOf(t.caja),
+      })),
+      pictures: imagenes.map((p) => ({
+        source: asked.clips?.[p.fuente] ?? asked.images?.[p.fuente] ?? p.fuente, type: p.tipo === 'clip' ? 'clip' : 'image',
+        ...(p.modo === undefined ? {} : { fit: p.modo === 'llena' ? 'fill' : 'whole' }), start: p.desde, end: p.hasta,
+        ...(p.velocidad === undefined ? {} : { speed: p.velocidad }), band: p.relleno, box: boxOf(p.caja),
+      })),
+    })),
+  };
+}
+
 /** Loaded only when it is chosen, so the usual engine works without it. */
 export async function loadShortsEngine(load = () => import('shorts-engine')) {
   try {
@@ -479,7 +509,8 @@ function timesOf(words, scene) {
  * (a file per scene); "words" has, for the takes that came with them, when each
  * word is said. The engine works out the others. Returns the mp4, the engine's version and, in frames, where
  * each scene and caption ended up, and where a title leaves before its scene ends.
- * "log" gets the stages and the warnings as they come.
+ * "log" gets the stages and the warnings as they come. "composition" is where
+ * everything was drawn, when the engine says it.
  */
 export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, words = [], log }) {
   const { request } = asked;
@@ -492,6 +523,13 @@ export async function renderShorts(engine, asked, { id, script, projectDir, work
     else if (etapa === 'CODIFICADOR') encoding = true;
     else if (encoding) log?.stage('verify');
   };
+  const told = new Set();
+  const keyOf = (warning) => [warning.codigo, ...scenesOf(warning, script)].join(' ');
+  const warn = (warning) => {
+    const message = describe(warning, script, asked);
+    log?.warning({ code: warning.codigo, scenes: scenesOf(warning, script), ...brief(warning.codigo, message), message });
+    told.add(keyOf(warning));
+  };
   log?.stage('check');
   try {
     const { version, salidas: [output] } = await engine.renderizar(letter ? { ...request, estilo: { ...request.estilo, letra: letter } } : request, {
@@ -503,15 +541,15 @@ export async function renderShorts(engine, asked, { id, script, projectDir, work
       ...(Object.keys(times).length ? { palabras: times } : {}),
       ...tools(),
       alAvanzar: follow,
-      alAvisar: (warning) => {
-        const message = describe(warning, script, asked);
-        log?.warning({ code: warning.codigo, scenes: scenesOf(warning, script), ...brief(warning.codigo, message), message });
-      },
+      alAvisar: warn,
     });
     const line = JSON.parse(readFileSync(join(dirname(output.mp4), 'linea.json'), 'utf8'));
+    // It says these again with the composition: only the ones it had not said go in the log.
+    (output.informe?.composicion?.avisos ?? []).filter((warning) => !told.has(keyOf(warning))).forEach(warn);
     return {
       version,
       mp4: output.mp4,
+      ...(output.informe?.composicion ? { composition: compositionOf(output.informe.composicion, script, asked) } : {}),
       scenes: line.escenas.map((scene) => ({
         start: scene.inicio, end: scene.fin, ...(scene.parametros?.titulo && scene.tiempos ? { titleEnd: scene.tiempos.titulo } : {}), captions: scene.subtitulos.map((c) => ({ start: c.inicio, end: c.fin })),
       })),

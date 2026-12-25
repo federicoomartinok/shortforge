@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "composition",
+  "description": "Where shorts-engine drew every text and picture, and where the texts are in the finished video (out/composition.json). Times are frames of the whole video: \"start\" is the first one and \"end\" is the one after the last. Boxes are pixels of the frame, of each text once still and with its outline.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "id", "engine", "engineVersion", "videoSha256", "frame", "safeArea", "colors", "scenes", "measured"],
+  "$defs": {
+    "box": {
+      "type": "object",
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "frame": { "type": "integer", "minimum": 0 }
+  },
+  "properties": {
+    "version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
+    "engine": { "type": "string", "minLength": 1 },
+    "engineVersion": { "type": "string", "minLength": 1 },
+    "videoSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "frame": {
+      "type": "object",
+      "required": ["width", "height", "fps", "frames"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "fps": { "type": "number", "exclusiveMinimum": 0 },
+        "frames": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "safeArea": {
+      "type": "object",
+      "description": "The rectangle the texts have to stay in.",
+      "required": ["left", "top", "right", "bottom"],
+      "additionalProperties": { "type": "number" }
+    },
+    "colors": {
+      "type": "object",
+      "required": ["text", "highlight", "outline"],
+      "additionalProperties": { "$ref": "#/$defs/color" }
+    },
+    "warnings": {
+      "type": "array",
+      "description": "What the engine warned about while it placed everything.",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": { "code": { "type": "string" }, "scene": { "type": "string" }, "message": { "type": "string" } }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "start", "end", "texts", "pictures"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "start": { "$ref": "#/$defs/frame" },
+          "end": { "$ref": "#/$defs/frame" },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "kind", "block", "text", "start", "end", "still", "size", "lines", "outline", "box"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1 },
+                "kind": { "enum": ["title", "number", "label", "detail", "caption", "credit", "marker", "stamp", "card"] },
+                "block": { "type": "string", "minLength": 1, "description": "The texts of one block are read together, such as a number and its label." },
+                "text": { "type": "string" },
+                "start": { "$ref": "#/$defs/frame" },
+                "end": { "$ref": "#/$defs/frame" },
+                "still": { "$ref": "#/$defs/frame", "description": "The frame from which it no longer moves." },
+                "size": { "type": "number", "exclusiveMinimum": 0 },
+                "lines": { "type": "integer", "minimum": 1 },
+                "outline": { "type": "number", "minimum": 0 },
+                "box": { "$ref": "#/$defs/box" }
+              }
+            }
+          },
+          "pictures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["source", "type", "start", "end", "band", "box"],
+              "properties": {
+                "source": { "type": "string", "minLength": 1 },
+                "type": { "enum": ["image", "clip"] },
+                "fit": { "enum": ["fill", "whole"] },
+                "start": { "$ref": "#/$defs/frame" },
+                "end": { "$ref": "#/$defs/frame" },
+                "speed": { "type": "number", "exclusiveMinimum": 0 },
+                "band": { "type": "boolean", "description": "It does not fill the frame: a blurred copy goes around it." },
+                "box": { "$ref": "#/$defs/box" }
+              }
+            }
+          },
+          "measures": { "type": "object" }
+        }
+      }
+    },
+    "measured": {
+      "type": "object",
+      "description": "Each text in one frame of the finished video, or the reason why the video was not measured.",
+      "oneOf": [{ "required": ["texts"] }, { "required": ["reason"] }],
+      "properties": {
+        "reason": { "type": "string", "minLength": 1 },
+        "texts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["scene", "id", "kind", "text", "status"],
+            "properties": {
+              "status": { "enum": ["match", "off", "not-found", "not-measured"] },
+              "frame": { "$ref": "#/$defs/frame" },
+              "declared": { "$ref": "#/$defs/box" },
+              "measured": { "$ref": "#/$defs/box" },
+              "reason": { "type": "string" }
+            },
+            "allOf": [
+              { "if": { "properties": { "status": { "enum": ["match", "off"] } } }, "then": { "required": ["frame", "declared", "measured"] } },
+              { "if": { "properties": { "status": { "const": "not-found" } } }, "then": { "required": ["frame", "declared"] } }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

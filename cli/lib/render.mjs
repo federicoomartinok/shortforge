@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { binary, DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
+import { COMPOSITION, NOT_MEASURED, readComposition, verdict, writeComposition } from './composition.mjs';
 import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
 import { listen, sceneFrames, scenePauses } from './cuts.mjs';
@@ -18,7 +19,7 @@ import { cutStills } from './stills.mjs';
 const PAUSE = 0.3;
 // What a render makes. "qa-input" is not one: a new render only takes it away. Nor is
 // its log, which goes in after the video.
-const OUTPUTS = ['out/audio', 'out/video.mp4', 'out/sheet.jpg', 'out/cover.jpg', 'out/textBoxes.json', 'out/engine-report.json', 'render-plan.json'];
+const OUTPUTS = ['out/audio', 'out/video.mp4', 'out/sheet.jpg', 'out/cover.jpg', 'out/textBoxes.json', 'out/engine-report.json', `out/${COMPOSITION}`, 'render-plan.json'];
 
 /**
  * Moves what was built in "stage" over the item's files. The old ones are set
@@ -172,9 +173,17 @@ function mistyped(projectDir, workDir, { tts, voice, audio, engine }) {
 }
 
 /** What a render says at the end, in a few lines, whether or not its log could be written. */
-function summary({ log, kept }, path) {
+function summary({ log, kept }, path, more = []) {
   const file = kept ? path : null;
-  return [...warningLines(log, file).map((line) => `warning: ${line}`), outcome(log, file)];
+  return [...warningLines(log, file).map((line) => `warning: ${line}`), ...more, outcome(log, file)];
+}
+
+/** What "check" will say about how the frames are put together. */
+function compositionLines(workDir) {
+  const { composition, reason: why } = readComposition(join(workDir, 'out'), loadValidators().composition);
+  if (!composition) return [`problem: ${NOT_MEASURED}: ${why}`];
+  const { errors, notes } = verdict(composition);
+  return [...errors.map((line) => `problem: ${line}`), ...notes.map((line) => `note: ${line}`)];
 }
 
 /** An error with more to say. A new one, as some do not let their message be changed. */
@@ -229,7 +238,7 @@ export async function renderItem(projectDir, id, options = {}) {
   try {
     const built = await build(projectDir, id, workDir, options, job);
     rmSync(pending, { force: true });
-    options.onEnd?.(summary(job.ended, `work/${id}/out/${LOG}`));
+    options.onEnd?.(summary(job.ended, `work/${id}/out/${LOG}`, job.shorts ? compositionLines(workDir) : []));
     return built;
   } catch (error) {
     // Again: another render may have finished in between and taken it away.
@@ -318,6 +327,10 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
     safeArea,
     style: styleRecord(style, look, projectDir),
   }, null, 2)}\n`);
+  if (made.composition) {
+    log.stage('measure');
+    await writeComposition(join(stage, 'out'), { id, engine: SHORTS_ENGINE, engineVersion: made.version, composition: made.composition });
+  }
   // Last, so the hash in the report is of the files the video was made from.
   for (const [asset, hash] of hashFiles(files, projectDir)) {
     if (hash !== before.get(asset)) throw new Error(`${asset} changed while the video was being made: render again`);
