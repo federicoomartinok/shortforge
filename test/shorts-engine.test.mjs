@@ -219,6 +219,7 @@ test('the sheet has the first frame and one per caption, and the cover has no ca
   assert.equal(coverFrame(titled(45, [45, 60])), 44);
   // Captions beside the title: its last frame with none, once it has come in. Without one, as before.
   assert.equal(coverFrame(titled(45, [0, 20], [28, 60])), 27);
+  assert.equal(coverFrame(titled(45, [0, 27], [28, 60])), 27, 'one frame is enough');
   assert.equal(coverFrame(titled(45, [0, 28], [28, 60])), 44);
   assert.equal(coverFrame(titled(45, [10, 60])), 9);
   assert.equal(coverFrame(titled(45, [9, 60])), 44, 'it is still coming in');
