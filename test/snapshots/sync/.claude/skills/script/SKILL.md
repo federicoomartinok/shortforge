@@ -56,7 +56,9 @@ With shorts-engine, aim at one large text at a time:
   title (so no card after the hook, as a card needs one): the emphasis there is
   the highlighted word of the captions.
 - **Number:** it comes in when the voice says it, not when the scene starts: give
-  its layer `"at": "@word"`, a word of the narration.
+  its layer `"at": "@word"`, a word of the narration. If the figure is an
+  estimate, its `label` says so: the "about" the voice says may not show in the
+  captions.
 - **Full screen is the usual framing:** `"fit": "fill"` (write it: the default is
   `whole`), with `center` on what matters. Use `whole`, a band with the entire
   picture over a blurred copy, only when it has to be seen entire, and then as
