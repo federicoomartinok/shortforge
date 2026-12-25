@@ -9,13 +9,67 @@ import { sourceHash, sourcesOf } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { workItem } from './render.mjs';
 
+/** The questions a sheet with marks asks of every report, by the "id" of their check. */
+export const SHEET_QUESTIONS = ['centered', 'edges', 'one-large-text'];
+
+const hashOf = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
+const jsonOf = (file) => {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * What the record beside the sheet says: "old" with none (a sheet from before
+ * the marks), "changed" when it is not of this sheet, or "marked" with its fields.
+ */
+export function sheetRecord(workDir) {
+  const file = join(workDir, 'out', 'sheet.json');
+  if (!existsSync(file)) return { state: 'old' };
+  const record = jsonOf(file);
+  const sheet = join(workDir, 'out', 'sheet.jpg');
+  if (!record?.sheetSha256 || !existsSync(sheet) || hashOf(sheet) !== record.sheetSha256) return { state: 'changed' };
+  return { ...record, state: 'marked' };
+}
+
+export const SHEET_CHANGED = 'out/sheet.json is not of the out/sheet.jpg beside it: run "shortforge render" again';
+export const unanswered = (ids) => `qa-report.json lacks one answer per frame of the sheet for ${ids.join(', ')}: run "shortforge qa-prep" and blind QA again`;
+
+/**
+ * What a report of the video now in "workDir" says to the questions of its sheet.
+ * Nothing is asked of a sheet from before the marks, or about another video.
+ * "blocks" is decided here and not by the reviewer: a "no" stops a video of
+ * another engine, and is a note on one of the built-in engine.
+ */
+export function sheetAnswers(report, workDir, videoSha256) {
+  const none = { missing: [], no: [], blocks: false };
+  const video = join(workDir, 'out', 'video.mp4');
+  if (!existsSync(video) || hashOf(video) !== videoSha256) return none;
+  const sheet = sheetRecord(workDir);
+  if (sheet.state !== 'marked') return { ...none, changed: sheet.state === 'changed' };
+  const asked = SHEET_QUESTIONS.map((id) => ({ id, checks: report.checks.filter((c) => c.id === id) }));
+  return {
+    missing: asked.filter(({ checks }) => checks.length !== 1 || checks[0].frames?.length !== sheet.frames).map(({ id }) => id),
+    no: asked.flatMap(({ checks }) => checks).filter((c) => c.answer === 'no' || c.frames?.includes('no')),
+    blocks: Boolean(jsonOf(join(workDir, 'render-plan.json'))?.engine),
+  };
+}
+
 // Whether a qa-report backs this exact video: null when it does, otherwise
-// 'missing' (none, invalid or of another item), 'stale' (of another render) or
-// 'failed'. "approve", "publish-plan" and "schedule run" all ask here.
-export function blindQaProblem(report, id, videoSha256) {
+// 'missing' (none, invalid or of another item), 'stale' (of another render),
+// 'sheet' (the sheet's record is not of it), 'incomplete' (questions of the sheet
+// unanswered) or 'failed'. "approve", "publish-plan" and "schedule run" all ask here.
+export function blindQaProblem(report, id, videoSha256, workDir) {
   if (!report || !loadValidators()['qa-report'](report) || report.id !== id) return 'missing';
   if (report.videoSha256 !== videoSha256) return 'stale';
-  if (report.verdict !== 'pass' || report.checks.some((c) => c.blocking && c.answer === 'no')) return 'failed';
+  const sheet = sheetAnswers(report, workDir, videoSha256);
+  if (sheet.changed) return 'sheet';
+  // A review that did not pass says so before what else it lacks.
+  if (report.verdict !== 'pass' || report.checks.some((c) => !c.id && c.blocking && c.answer === 'no')) return 'failed';
+  if (sheet.missing.length) return 'incomplete';
+  if (sheet.blocks && sheet.no.length) return 'failed';
   return null;
 }
 
@@ -32,7 +86,9 @@ export function reportedBlind(qa) {
   return qa.blind ?? null;
 }
 
-export function prepareQa(projectDir, id) {
+const OLD_SHEET = 'this sheet was made by an earlier version and has no center line, so whether the texts are centered cannot be judged from it. Run "shortforge render" again to get one that has it';
+
+export function prepareQa(projectDir, id, { warn = console.warn } = {}) {
   const workDir = workItem(projectDir, id);
   const out = (name) => join(workDir, 'out', name);
   for (const name of ['video.mp4', 'sheet.jpg', 'cover.jpg']) {
@@ -45,6 +101,9 @@ export function prepareQa(projectDir, id) {
   if (record && plan && script && record.sourceSha256 !== sourceHash(plan, script, projectDir)) {
     throw new Error(`work/${id}/out/video.mp4 is out of date: ${sourcesOf(plan)} changed since this render. Run "shortforge render ${id}" first`);
   }
+  const sheet = sheetRecord(workDir);
+  if (sheet.state === 'changed') throw new Error(SHEET_CHANGED);
+  if (sheet.state === 'old') warn(`WARNING: ${OLD_SHEET}`);
   const target = join(workDir, 'qa-input');
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target);
@@ -66,6 +125,7 @@ export function prepareQa(projectDir, id) {
     targetLufs: loadLoudness(projectDir),
     platform: name,
     safeArea,
+    ...(sheet.state === 'marked' ? { sheetFrames: sheet.frames, sheetMarks: sheet.marks } : { sheetNote: OLD_SHEET }),
   }, null, 2)}\n`);
   return target;
 }

@@ -23,15 +23,16 @@ the review is not blind and set `blind` to `false` in the report. Set it to
 
 ## Reviewing
 
-Read only the files in `qa-input/`. Never play the video. The dashed rectangle on
-the sheet marks the safe area; it is not part of the video. Read numbers as they are
-written in the `language` of `video.json`: in Spanish, 1.025 is one thousand and
-twenty-five.
+Read only the files in `qa-input/`. Never play the video. The marks on the sheet
+are not part of the video, and `sheetMarks` in `video.json` says what they are: a
+dashed line down the center of each frame, and a darker band over what the apps of
+the platforms cover. Read numbers as they are written in the `language` of
+`video.json`: in Spanish, 1.025 is one thousand and twenty-five.
 
 Answer yes or no, with evidence (frame number and what you see):
 
 1. Is the topic clear from the first frame?
-2. Is all text inside the safe area?
+2. Is all text out of the shaded parts?
 3. Do captions and on-screen text, with their dark plates, leave clear the main
    thing in each picture (the face, the object or the figure being talked about)
    and other text? Covering any of it is a blocking "no" with `unit: "render"`,
@@ -43,6 +44,25 @@ Answer yes or no, with evidence (frame number and what you see):
    relation it explains (which one of several, which is bigger), must be visible,
    and a large number must carry its unit. Give the frame, the words and what is
    drawn; a "no" is blocking, with `unit: "render"`.
+
+Then three questions about each frame, not your impression of the whole video. Their
+checks carry an `id` and `frames`: one `yes`, `no` or `not-applicable` (no text, or
+no picture to compare it with) for each frame of the sheet, in order, as many as
+`sheetFrames` in `video.json`.
+
+- `centered`: Is every text centered on the frame, with as much room on each side
+  of the center line? Judge the text, not the darker plate behind it. A small
+  credit counts too.
+- `edges`: Is every text wholly inside or wholly outside each picture, neither
+  touching nor crossing its edge? A blurred copy around a picture is not the picture.
+- `one-large-text`: Is there at most one large text at a time? A title, a large
+  number with its label, and a caption are each one.
+
+`answer` is `no` when any frame is; name those frames in `evidence` and give the
+`unit` to redo (`render` or `text`). Give these three `"blocking": false` and leave
+them out of your `verdict`: ShortForge decides what a "no" there stops. With no
+`sheetFrames` in `video.json` the sheet has no center line: leave these three out,
+and say so in the evidence of question 2.
 
 List every factual claim you saw in `claimsSeen`.
 
@@ -56,7 +76,8 @@ fields), copying `id`, `video` and `videoSha256` from `video.json`:
   "verdict": "pass",
   "checks": [
     { "question": "...", "answer": "yes", "evidence": "Frame 1: ...", "blocking": true },
-    { "question": "...", "answer": "no", "evidence": "Frame 4: ...", "blocking": true, "unit": "text" }
+    { "question": "...", "answer": "no", "evidence": "Frame 4: ...", "blocking": true, "unit": "text" },
+    { "id": "centered", "question": "...", "answer": "no", "frames": ["yes", "no"], "evidence": "Frame 2: ...", "blocking": false, "unit": "render" }
   ],
   "claimsSeen": ["..."]
 }

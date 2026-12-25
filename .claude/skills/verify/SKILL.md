@@ -57,7 +57,7 @@ node cli/index.mjs qa-prep glass-rain --dir examples/demo-channel
 
 Read `examples/demo-channel/work/glass-rain/qa-input/sheet.jpg` and
 `cover.jpg` as images, and `video.json` for size, duration and loudness. Text
-must be complete and inside the dashed rectangle.
+must be complete and out of the shaded parts.
 
 ## Report
 

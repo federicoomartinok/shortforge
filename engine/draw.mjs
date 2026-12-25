@@ -1,5 +1,7 @@
 // Layout and drawing. All text is placed inside the safe area, and the exact
 // boxes used are returned so `check` can verify them independently.
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { fileURLToPath } from 'node:url';
 import { FONT_FILE } from './glyphs.mjs';
@@ -192,7 +194,49 @@ export function drawFrame(ctx, { color = '#0b1330', layers = [], image, blocks, 
   for (const block of blocks) drawText(ctx, block, time, safe);
 }
 
-/** Contact sheet: labelled thumbnails with the safe area outlined. */
+/**
+ * The marks on a frame of the contact sheet, drawn at x, y and "width" wide: a
+ * light shade over what the platforms cover, outside the safe area, and a thin
+ * dashed line down the middle of the frame. Both let the frame be seen through.
+ */
+export function markFrame(ctx, x, y, width, safe) {
+  const s = width / WIDTH;
+  const height = HEIGHT * s;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.rect(x, y, width, height);
+  ctx.rect(x + safe.x * s, y + safe.y * s, safe.width * s, safe.height * s);
+  ctx.fill('evenodd');
+  ctx.setLineDash([10, 8]);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(0,255,160,0.9)';
+  ctx.beginPath();
+  // On a whole pixel, so the line is two pixels wide and not three faint ones.
+  ctx.moveTo(x + width / 2, y);
+  ctx.lineTo(x + width / 2, y + height);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Said in qa-input/video.json, to whoever reads the sheet.
+const SHEET_MARKS = {
+  centerLine: 'the dashed green line down the middle of each frame: the center of the video',
+  shaded: 'the darker band around each frame: what the apps of the platforms cover',
+};
+
+/**
+ * Saves a sheet of "frames" frames, and beside it what it is: which marks it has
+ * and of which bytes. A sheet with no such record is one from before the marks.
+ */
+export function writeSheet(file, jpeg, frames) {
+  writeFileSync(file, jpeg);
+  writeFileSync(file.replace(/\.jpg$/, '.json'), `${JSON.stringify({
+    version: 1, marks: SHEET_MARKS, frames, sheetSha256: createHash('sha256').update(jpeg).digest('hex'),
+  }, null, 2)}\n`);
+}
+
+/** Contact sheet: labelled thumbnails with the marks of markFrame. */
 export function contactSheet(shots, safe) {
   const [w, h, gap, label, columns] = [360, 640, 16, 40, Math.min(4, shots.length)];
   const rows = Math.ceil(shots.length / columns);
@@ -206,11 +250,7 @@ export function contactSheet(shots, safe) {
     const x = gap + (i % columns) * (w + gap);
     const y = gap + Math.floor(i / columns) * (h + label + gap);
     ctx.drawImage(full, x, y, w, h);
-    const s = w / WIDTH;
-    ctx.setLineDash([8, 8]);
-    ctx.strokeStyle = 'rgba(0,255,160,0.8)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + safe.x * s, y + safe.y * s, safe.width * s, safe.height * s);
+    markFrame(ctx, x, y, w, safe);
     ctx.fillStyle = '#ffffff';
     ctx.font = `600 24px "${FONT}"`;
     ctx.textBaseline = 'top';

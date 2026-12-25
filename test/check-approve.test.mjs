@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { approve } from '../cli/lib/approve.mjs';
+import { sheetChecks } from './fixtures/blind-qa.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
 import { actionKey } from '../cli/lib/external.mjs';
 import { publishPacket } from '../cli/lib/publish-assist.mjs';
@@ -36,7 +37,7 @@ before(async () => {
 test('approve refuses without a passing blind QA of this video, and writes nothing', async () => {
   await renderItem(project, 'venus-day', { tts: 'tone' });
   for (const file of ['approval.json', 'qa-report.json']) rmSync(join(item, file), { force: true });
-  const passed = { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] };
+  const passed = { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }, ...sheetChecks(item)] };
   const run = () => approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
   const refused = (message) => {
     assert.throws(run, message);
@@ -62,9 +63,41 @@ test('approve refuses without a passing blind QA of this video, and writes nothi
   rmSync(join(item, 'approval.json'));
 });
 
+test('a new render asks the review for its sheet, and a "no" with the built-in engine is said, not refused', async () => {
+  await renderItem(project, 'venus-day', { tts: 'tone' });
+  for (const file of ['approval.json', 'qa-report.json']) rmSync(join(item, file), { force: true });
+  const video = () => JSON.parse(readFileSync(join(prepareQa(project, 'venus-day', { warn: (text) => warnings.push(text) }), 'video.json'), 'utf8'));
+  const warnings = [];
+  const marked = video();
+  assert.equal(marked.sheetFrames, JSON.parse(readFileSync(join(item, 'out', 'sheet.json'), 'utf8')).frames);
+  assert.match(marked.sheetMarks.centerLine, /center of the video/);
+  assert.deepEqual(warnings, []);
+  const report = (checks) => ({ id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }, ...checks] });
+  const approveIt = () => approve(project, 'venus-day', { by: 'test', platforms: ['youtube'], warn: (text) => warnings.push(text) });
+  save('qa-report.json', report([]));
+  assert.throws(approveIt, /leaves questions of the sheet unanswered/);
+  save('qa-report.json', report(sheetChecks(item, 'no')));
+  assert.ok(existsSync(approveIt()));
+  assert.equal(warnings.length, 3);
+  assert.match(warnings[0], /answered no to "centered"/);
+  rmSync(join(item, 'approval.json'));
+  // A sheet from an earlier version: said, and nothing more is asked of its review.
+  warnings.length = 0;
+  const record = readFileSync(join(item, 'out', 'sheet.json'));
+  rmSync(join(item, 'out', 'sheet.json'));
+  const old = video();
+  assert.match(warnings[0], /no center line.*shortforge render/);
+  assert.match(old.sheetNote, /no center line/);
+  assert.equal(old.sheetMarks, undefined);
+  save('qa-report.json', report([]));
+  assert.ok(existsSync(approveIt()));
+  rmSync(join(item, 'approval.json'));
+  writeFileSync(join(item, 'out', 'sheet.json'), record);
+});
+
 test('approve warns, without refusing, when the review says it was not blind', async () => {
   await renderItem(project, 'venus-day', { tts: 'tone' });
-  const report = { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] };
+  const report = { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }, ...sheetChecks(item)] };
   for (const [blind, said] of [[false, 1], [true, 0], [undefined, 0]]) {
     save('qa-report.json', { ...report, blind });
     const warnings = [];
@@ -79,7 +112,7 @@ test('the YouTube label is still to be set, without saying the video is realisti
   await renderItem(project, 'venus-day', { tts: 'tone' });
   save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] });
   prepareQa(project, 'venus-day');
-  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] });
+  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }, ...sheetChecks(item)] });
   approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
   const { aiLabel } = publishPacket(project, 'venus-day', 'youtube');
   assert.match(aiLabel, /"Altered content", answer Yes/);
@@ -97,7 +130,7 @@ test('an approved or published video is not asked to render again for its color 
   assert.match(colorNotes().join(), /no color mark for .*render again/);
   // The blind QA passes and the human approves this exact video.
   const sha = sha256('out/video.mp4');
-  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha, verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] });
+  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha, verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }, ...sheetChecks(item)] });
   approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
   assert.deepEqual(check().errors, []);
   assert.match(colorNotes().join(), /no color mark for/);

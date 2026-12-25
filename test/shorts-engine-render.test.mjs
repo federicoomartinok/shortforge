@@ -48,7 +48,7 @@ test('a short goes from render to approve with shorts-engine', async () => {
 
   const made = await renderItem(root, 'leaf', { engine: 'shorts-engine', audio: voice });
   for (const file of Object.values(made)) assert.ok(existsSync(file), file);
-  assert.deepEqual(readdirSync(join(item, 'out')).sort(), ['audio', 'cover.jpg', 'engine-report.json', 'sheet.jpg', 'video.mp4']);
+  assert.deepEqual(readdirSync(join(item, 'out')).sort(), ['audio', 'cover.jpg', 'engine-report.json', 'sheet.jpg', 'sheet.json', 'video.mp4']);
   const plan = read('render-plan.json');
   assert.equal(plan.engine, 'shorts-engine');
   assert.equal(plan.recordingSha256, sha256(readFileSync(voice)));

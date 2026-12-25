@@ -16,7 +16,7 @@ import { writeWav } from '../engine/audio.mjs';
 import { chunks } from '../engine/draw.mjs';
 import { probe } from '../engine/ffmpeg.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
-import { passBlindQa } from './fixtures/blind-qa.mjs';
+import { passBlindQa, sheetChecks } from './fixtures/blind-qa.mjs';
 
 const example = fileURLToPath(new URL('../examples/demo-channel', import.meta.url));
 const project = mkdtempSync(join(tmpdir(), 'sf-render-'));
@@ -168,7 +168,7 @@ test('a render that fails keeps the previous video, and nobody takes it for the 
   const videoSha256 = createHash('sha256').update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex');
   save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'private' }] });
   prepareQa(project, 'venus-day');
-  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256, verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] });
+  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256, verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }, ...sheetChecks(item)] });
   approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] });
   assert.deepEqual(checkWork(project).errors, []);
   publishPacket(project, 'venus-day', 'youtube');

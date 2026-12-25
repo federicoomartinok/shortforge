@@ -2,6 +2,13 @@
 
 ## 2026-12-25
 
+- **The blind review can see off-center texts.** The contact sheet no longer outlines
+  the safe area, which was off center itself: it has a dashed line down the middle of
+  each frame and a light shade over what the platforms cover. Three new questions, one
+  answer per frame: are the texts centered, does any cross the edge of a picture, is
+  there more than one large text? A "no" stops a video made with shorts-engine and is a
+  note with the built-in engine. Videos already rendered keep their sheet, their review
+  and their approval; a new render writes `out/sheet.json` and asks for the answers.
 - **The guides ask for a calmer frame with shorts-engine:** a title in the first
   scene only, in the words the voice says; a number that comes in when the voice says
   it; full screen as the usual framing, without cropping a 1080p clip first; no slow

@@ -6,7 +6,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkWork } from './check.mjs';
 import { sha1, sha256 } from './hash.mjs';
-import { blindQaProblem, reportedBlind } from './qa.mjs';
+import { blindQaProblem, reportedBlind, SHEET_CHANGED, sheetAnswers, unanswered } from './qa.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
 
@@ -28,6 +28,8 @@ function intendedPlatforms(dir, planBytes) {
 const NO_QA = {
   missing: (id) => `this video has no blind review yet. Ask your agent to run the blind QA of "${id}", then approve again`,
   stale: (id) => `the blind review is of another video, not this one. Ask your agent to run the blind QA of "${id}" again, then approve again`,
+  sheet: () => SHEET_CHANGED,
+  incomplete: (id) => `the blind review leaves questions of the sheet unanswered. Ask your agent to run the blind QA of "${id}" again, then approve again`,
   failed: (id) => `the blind review of this video did not pass. Ask your agent to fix what work/${id}/qa-report.json names, render and review again, then approve`,
 };
 
@@ -72,7 +74,7 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn } =
     throw new Error('not approved: a silent draft cannot be approved: render with a real voice');
   }
   const report = readReport(dir, id);
-  const unbacked = blindQaProblem(report, id, approval.videoSha256);
+  const unbacked = blindQaProblem(report, id, approval.videoSha256, dir);
   if (unbacked) throw new Error(`not approved: ${NO_QA[unbacked](id)}`);
 
   const file = join(dir, 'approval.json');
@@ -84,6 +86,8 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn } =
     else rmSync(file);
     throw new Error(`not approved, fix these first:\n${errors.join('\n')}`);
   }
+  // A "no" that does not block, on a video of the built-in engine: still said.
+  for (const { id: question, evidence } of sheetAnswers(report, dir, approval.videoSha256).no) warn(`NOTE: the blind review answered no to "${question}": ${evidence}`);
   // Said, not refused: a tool with no separate reviewer has no other way.
   if (reportedBlind(report) === false) warn('WARNING: review was not blind: the reviewer had already seen more than the video');
   return file;

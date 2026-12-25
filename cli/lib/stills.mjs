@@ -4,7 +4,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ffmpeg, HEIGHT, safeRect, WIDTH } from './engine.mjs';
+import { ffmpeg, HEIGHT, markFrame, safeRect, WIDTH, writeSheet } from './engine.mjs';
 
 const middle = ({ start, end }) => Math.floor((start + end) / 2);
 
@@ -42,11 +42,7 @@ function sheetOf(images, frames, fps, safe) {
     const x = gap + (i % columns) * (w + gap);
     const y = gap + Math.floor(i / columns) * (h + label + gap);
     ctx.drawImage(image, x, y, w, h);
-    const s = w / WIDTH;
-    ctx.setLineDash([8, 8]);
-    ctx.strokeStyle = 'rgba(0,255,160,0.8)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + safe.x * s, y + safe.y * s, safe.width * s, safe.height * s);
+    markFrame(ctx, x, y, w, safe);
     ctx.fillStyle = '#ffffff';
     ctx.font = '600 24px "ShortForge Inter"';
     ctx.textBaseline = 'top';
@@ -71,7 +67,7 @@ export async function cutStills(video, { scenes, fps, safeArea, sheet, cover }) 
     const open = (frame) => loadImage(readFileSync(join(folder, `${wanted.indexOf(frame) + 1}.png`)));
     const images = [];
     for (const frame of shown) images.push(await open(frame));
-    writeFileSync(sheet, await sheetOf(images, shown, fps, safeRect(safeArea)).encode('jpeg', 88));
+    writeSheet(sheet, await sheetOf(images, shown, fps, safeRect(safeArea)).encode('jpeg', 88), shown.length);
     const full = createCanvas(WIDTH, HEIGHT);
     full.getContext('2d').drawImage(await open(covered), 0, 0);
     writeFileSync(cover, await full.encode('jpeg', 92));
