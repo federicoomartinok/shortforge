@@ -215,7 +215,14 @@ test('the sheet has the first frame and one per caption, and the cover has no ca
   assert.deepEqual(sheetFrames(alone, 40), [0, 10, 30, 50, 70, 100]);
   assert.deepEqual(sheetFrames(alone, 41), [0, 30, 70, 100]);
   // A title that leaves is on the cover, whole: its last frame.
-  assert.equal(coverFrame([{ ...scenes[0], titleEnd: 45 }]), 44);
+  const titled = (titleEnd, ...captions) => [{ start: 0, end: 60, titleEnd, captions: captions.map(([from, to]) => ({ start: from, end: to })) }];
+  assert.equal(coverFrame(titled(45, [45, 60])), 44);
+  // Captions beside the title: its last frame with none, once it has come in. Without one, as before.
+  assert.equal(coverFrame(titled(45, [0, 20], [28, 60])), 27);
+  assert.equal(coverFrame(titled(45, [0, 28], [28, 60])), 44);
+  assert.equal(coverFrame(titled(45, [10, 60])), 9);
+  assert.equal(coverFrame(titled(45, [9, 60])), 44, 'it is still coming in');
+  assert.equal(coverFrame(titled(45, [10, 60]), 60), 44, 'and longer, in frames, at 60 a second');
   assert.equal(coverFrame([scenes[0], { ...scenes[1], titleEnd: 80 }]), 55, 'only the first scene counts');
   // A caption that stays to the end leaves no frame without one: the last of the scene, never past it.
   assert.equal(coverFrame([{ start: 0, end: 60, captions: [{ start: 0, end: 60 }] }]), 59);

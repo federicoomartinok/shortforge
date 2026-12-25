@@ -16,8 +16,20 @@ export const sheetFrames = (scenes, fps = 30) => [0, ...scenes.flatMap((s) => {
   return [...s.captions, ...alone].map(middle).sort((a, b) => a - b);
 })];
 
-/** With a title that leaves, its last frame, when it is whole and still. Otherwise late in the first scene, in the pause after its last caption has gone, or its last frame if that one stays to the end. */
-export const coverFrame = ([{ start, end, captions, titleEnd }]) => (titleEnd ? titleEnd - 1 : Math.min(middle({ start: captions.at(-1)?.end ?? start, end }), end - 1));
+const ENTRANCE = 0.3; // seconds a title takes to come in, in shorts-engine
+
+/**
+ * With a title that leaves, the last frame it has to itself, whole and still, or
+ * its last one if a caption is always there. Otherwise late in the first scene, in
+ * the pause after its last caption has gone, or its last frame if that one stays to the end.
+ */
+export function coverFrame([{ start, end, captions, titleEnd }], fps = 30) {
+  if (!titleEnd) return Math.min(middle({ start: captions.at(-1)?.end ?? start, end }), end - 1);
+  for (let frame = titleEnd - 1; frame >= start + ENTRANCE * fps; frame -= 1) {
+    if (!captions.some((c) => c.start <= frame && frame < c.end)) return frame;
+  }
+  return titleEnd - 1;
+}
 
 function sheetOf(images, frames, fps, safe) {
   const [w, h, gap, label, columns] = [360, 640, 16, 40, Math.min(4, images.length)];
@@ -46,7 +58,7 @@ function sheetOf(images, frames, fps, safe) {
 /** "scenes" says where each scene and caption starts and ends, in frames. */
 export async function cutStills(video, { scenes, fps, safeArea, sheet, cover }) {
   const shown = sheetFrames(scenes, fps);
-  const covered = coverFrame(scenes);
+  const covered = coverFrame(scenes, fps);
   const wanted = [...new Set([...shown, covered])].sort((a, b) => a - b);
   const folder = mkdtempSync(join(tmpdir(), 'sf-stills-'));
   try {
