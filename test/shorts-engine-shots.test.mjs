@@ -11,6 +11,7 @@ import { checkWork } from '../cli/lib/check.mjs';
 import { ffmpeg } from '../cli/lib/engine.mjs';
 import { sha256 } from '../cli/lib/hash.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
+import { loadValidators } from '../cli/lib/schemas.mjs';
 import { checkShots, locate, sourceHash, translate } from '../cli/lib/shorts-engine.mjs';
 import { loadStyle } from '../cli/lib/style.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
@@ -129,13 +130,15 @@ test('the captions the script skill gives leave a picture shown whole clear, whi
 
 test('check notes a picture that stays still for a whole scene, and only that', () => {
   const still = image(1080, 1920);
-  const moves = { fit: 'fill', center: {}, move: { type: 'in' } };
+  const moves = { fit: 'fill', center: { x: 0.5, y: 0.5 }, move: { type: 'in' } };
   save('script.json', script);
   const notes = (seconds, ...shots) => {
     const plan = { id: 'leaf', width: 1080, height: 1920, fps: 30, engine: 'shorts-engine', voice: { provider: 'mine' }, scenes: [{ scene: 's1', seconds, layers: [...shots, ...texts] }] };
     save('render-plan.json', plan);
     const safeArea = { top: 999, right: 999, bottom: 999, left: 999 };
     save('out/engine-report.json', { id: 'leaf', engine: 'shorts-engine', engineVersion: '1', sourceSha256: sourceHash(plan, script, root), videoSha256: sha256('x'), safeArea });
+    // A plan that is not valid gets no note either, and would prove nothing.
+    assert.ok(loadValidators()['render-plan'](plan), JSON.stringify(plan));
     return checkWork(root, { id: 'leaf' }).notes.filter((line) => /stays still/.test(line));
   };
   assert.match(notes(3.1, still).join(), /s1: 3\.1 s\): give it "move", which needs "fit": "fill", or show another picture/);
