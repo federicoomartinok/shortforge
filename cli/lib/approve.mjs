@@ -6,7 +6,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkWork } from './check.mjs';
 import { sha1, sha256 } from './hash.mjs';
-import { blindQaProblem, reportedBlind, SHEET_CHANGED, sheetAnswers, sheetLines, unanswered } from './qa.mjs';
+import { blindQaProblem, reportedBlind, SHEET_CHANGED, sheetAnswers, sheetLines, unrecorded } from './qa.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
 
@@ -78,6 +78,8 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn } =
   const said = () => sheetLines(sheetAnswers(report, dir, approval.videoSha256));
   if (unbacked) throw new Error([`not approved: ${NO_QA[unbacked](id)}`, ...(unbacked === 'failed' ? said() : [])].join('\n'));
 
+  // Asked before the approval is written: an approved video is told nothing.
+  const unasked = unrecorded(dir, id);
   const file = join(dir, 'approval.json');
   const previous = existsSync(file) ? readFileSync(file) : null;
   writeFileSync(file, `${JSON.stringify(approval, null, 2)}\n`);
@@ -87,6 +89,7 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn } =
     else rmSync(file);
     throw new Error(`not approved, fix these first:\n${errors.join('\n')}`);
   }
+  if (unasked) warn(`NOTE: ${unasked}`);
   // A "no" that does not block, on a video of the built-in engine: still said.
   for (const line of said()) warn(`NOTE: ${line}`);
   // Said, not refused: a tool with no separate reviewer has no other way.

@@ -50,9 +50,10 @@ Answer yes or no, with evidence (frame number and what you see):
    drawn; a "no" is blocking, with `unit: "render"`.
 
 Then three questions about each frame, not your impression of the whole video. Their
-checks carry an `id` and `frames`: one `yes`, `no` or `not-applicable` (no text, or
-no picture to compare it with) for each frame of the sheet, in order, as many as
-`sheetFrames` in `video.json`.
+checks carry an `id` and `frames`: one `yes`, `no` or `not-applicable` for each
+frame of the sheet, in order, as many as `sheetFrames` in `video.json`.
+`not-applicable` is only for a frame with no text at all: with no picture, no
+text touches one, so `edges` is `yes`.
 
 - `centered`: Is every text centered on the frame, with as much room on each side
   of the center line? Judge the text, not the darker plate behind it. A small
@@ -81,7 +82,9 @@ fields), copying `id`, `video` and `videoSha256` from `video.json`:
   "checks": [
     { "question": "...", "answer": "yes", "evidence": "Frame 1: ...", "blocking": true },
     { "question": "...", "answer": "no", "evidence": "Frame 4: ...", "blocking": true, "unit": "text" },
-    { "id": "centered", "question": "...", "answer": "no", "frames": ["yes", "no"], "evidence": "Frame 2: ...", "blocking": false, "unit": "render" }
+    { "id": "centered", "question": "...", "answer": "yes", "frames": ["yes", "yes", "yes"], "evidence": "Frames 1-3: ...", "blocking": false },
+    { "id": "edges", "question": "...", "answer": "no", "frames": ["yes", "no", "yes"], "evidence": "Frame 2: ...", "blocking": false, "unit": "render" },
+    { "id": "one-large-text", "question": "...", "answer": "no", "frames": ["no", "yes", "yes"], "evidence": "Frame 1: ...", "blocking": false, "unit": "text" }
   ],
   "claimsSeen": ["..."]
 }

@@ -85,6 +85,8 @@ test('a new render asks the review for its sheet, and a "no" with the built-in e
   warnings.length = 0;
   const record = readFileSync(join(item, 'out', 'sheet.json'));
   rmSync(join(item, 'out', 'sheet.json'));
+  rmSync(join(item, 'approval.json'), { force: true });
+  assert.match(check().notes.join('\n'), /no out\/sheet\.json.*run "shortforge render venus-day"/);
   const old = video();
   assert.match(warnings[0], /no center line.*shortforge render/);
   assert.match(old.sheetNote, /no center line/);

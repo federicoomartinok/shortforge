@@ -61,6 +61,22 @@ test('a marked sheet asks for the three questions, one answer per frame', () => 
   assert.deepEqual(found(sheetChecks(item)), { errors: '', notes: '' });
 });
 
+test('"not-applicable" in every frame does not answer for a video whose script has texts', () => {
+  const { item, problem, found } = setup('shorts-engine');
+  const none = sheetChecks(item, 'not-applicable');
+  // With no script there is nothing to tell that a frame has a text.
+  assert.equal(problem(none), null);
+  writeFileSync(join(item, 'script.json'), JSON.stringify({ scenes: [{ narration: 'A caption.' }] }));
+  for (const id of ['centered', 'edges', 'one-large-text']) {
+    const checks = sheetChecks(item).map((check) => (check.id === id ? none.find((n) => n.id === id) : check));
+    assert.equal(problem(checks), 'incomplete', id);
+    assert.match(found(checks).errors, new RegExp(`for ${id}, "not-applicable" being only for a frame with no text`));
+  }
+  // A frame with no text among others that have it.
+  const some = sheetChecks(item).map((check) => ({ ...check, frames: ['yes', 'not-applicable', 'yes'] }));
+  assert.equal(problem(some), null);
+});
+
 test('a "no" stops a video of shorts-engine, whatever the reviewer marked as blocking', () => {
   const { item, problem, found } = setup('shorts-engine');
   assert.equal(problem(offCenter(item)), 'failed');
@@ -95,7 +111,37 @@ test('a sheet from before its record asks for nothing new, and one that changed 
   assert.match(found(sheetChecks(item)).errors, /out\/sheet\.json is not of the out\/sheet\.jpg beside it: run "shortforge render" again/);
   rmSync(join(item, 'out', 'sheet.json'));
   assert.equal(problem([]), null);
-  assert.deepEqual(found([]), { errors: '', notes: '' });
+  // Not stopped, but said, with what to do.
+  const { errors, notes } = found([]);
+  assert.equal(errors, '');
+  assert.match(notes, /^work\/demo: no out\/sheet\.json, so the blind review is not asked whether the texts are centered: run "shortforge render demo" and the blind QA again/);
+});
+
+test('a video already approved or on a network is never stopped by its sheet, nor told about it', () => {
+  const at = '2026-01-01T10:00:00.000Z';
+  const approval = { id: 'demo', approvedBy: 'test', approvedAt: at, video: 'out/video.mp4', videoSha1: 'a'.repeat(40), videoSha256: sha(VIDEO), platforms: ['youtube'] };
+  const publication = { id: 'demo', results: [{ platform: 'youtube', status: 'published', at, videoSha256: sha(VIDEO) }] };
+  const breaks = {
+    'sheet.jpg deleted': (out) => rmSync(join(out, 'sheet.jpg')),
+    'another sheet.jpg': (out) => writeFileSync(join(out, 'sheet.jpg'), 'another sheet'),
+    'no record': (out) => rmSync(join(out, 'sheet.json')),
+  };
+  for (const [name, record] of [['approval.json', approval], ['publication.json', publication]]) {
+    for (const [what, damage] of Object.entries(breaks)) {
+      const { item, problem, found } = setup('shorts-engine');
+      writeFileSync(join(item, name), JSON.stringify(record));
+      damage(join(item, 'out'));
+      assert.equal(problem([]), null, `${name}, ${what}`);
+      const { errors, notes } = found([]);
+      assert.doesNotMatch(`${errors}\n${notes}`, /sheet\.json/, `${name}, ${what}`);
+    }
+  }
+  // Of an earlier video: this one is still to be approved.
+  const { item, problem, found } = setup('shorts-engine');
+  writeFileSync(join(item, 'approval.json'), JSON.stringify({ ...approval, videoSha256: sha('an earlier video') }));
+  rmSync(join(item, 'out', 'sheet.jpg'));
+  assert.equal(problem([]), 'sheet');
+  assert.match(found([]).errors, /out\/sheet\.json is not of the out\/sheet\.jpg/);
 });
 
 test('a render cut at any step leaves no sheet that passes for another one', () => {

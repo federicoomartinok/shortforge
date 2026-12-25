@@ -10,7 +10,9 @@
   note with the built-in engine. Videos already rendered keep their sheet, their review
   and their approval; a new render writes `out/sheet.json` and asks for the answers. The
   reviewer gets the sheet in pages of four frames, so none is shrunk when read, and
-  `check` and `approve` say one line for each question with a "no", with the frames.
+  `check` and `approve` say one line for each question with a "no", with the frames. They
+  also say when a video still to be approved has no `out/sheet.json`, so nothing about
+  centering is asked; a video already approved or published is never stopped by its sheet.
 - **A video with 100 to 376 frames on its sheet renders, with shorts-engine.** A long
   one failed at the last step, with the video already made. More than 376 frames, about
   six minutes of video, still fail there: the sheet is taller than a JPEG can be. Cutting

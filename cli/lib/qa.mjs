@@ -3,6 +3,7 @@ import { createCanvas, Image } from '@napi-rs/canvas';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { approvedOrPublished } from './check-render.mjs';
 import { probe, SHEET } from './engine.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -35,8 +36,27 @@ export function sheetRecord(workDir) {
   return { ...record, state: 'marked' };
 }
 
+/**
+ * Whether this video is already approved or on a network: nothing about its sheet
+ * stops it, or asks for a render that would leave the approval behind.
+ */
+export function settled(workDir) {
+  const artifacts = { approval: jsonOf(join(workDir, 'approval.json')), publication: jsonOf(join(workDir, 'publication.json')) };
+  const video = join(workDir, 'out', 'video.mp4');
+  return existsSync(video) && approvedOrPublished(artifacts, join(workDir, '..', '..'), video);
+}
+
+/** What to say of a video still to be approved whose sheet has no record, or null. */
+export const unrecorded = (workDir, id) => (sheetRecord(workDir).state === 'old' && !settled(workDir)
+  ? `no out/sheet.json, so the blind review is not asked whether the texts are centered: run "shortforge render ${id}" and the blind QA again to have it asked`
+  : null);
+
 export const SHEET_CHANGED = 'out/sheet.json is not of the out/sheet.jpg beside it: run "shortforge render" again';
-export const unanswered = (ids) => `qa-report.json lacks one answer per frame of the sheet for ${ids.join(', ')}: run "shortforge qa-prep" and blind QA again`;
+export const unanswered = (ids) => `qa-report.json lacks one answer per frame of the sheet for ${ids.join(', ')}, "not-applicable" being only for a frame with no text: run "shortforge qa-prep" and blind QA again`;
+
+// Which frames have text is not recorded, so what is told apart is an answer that
+// no frame has any, on a video whose script has texts.
+const written = (workDir) => Boolean(jsonOf(join(workDir, 'script.json'))?.scenes?.some((s) => s.narration || s.onScreen || s.note || s.label || s.number));
 
 /**
  * What a report of the video now in "workDir" says to the questions of its sheet.
@@ -49,10 +69,12 @@ export function sheetAnswers(report, workDir, videoSha256) {
   const video = join(workDir, 'out', 'video.mp4');
   if (!existsSync(video) || hashOf(video) !== videoSha256) return none;
   const sheet = sheetRecord(workDir);
-  if (sheet.state !== 'marked') return { ...none, changed: sheet.state === 'changed' };
+  if (sheet.state !== 'marked') return { ...none, changed: sheet.state === 'changed' && !settled(workDir) };
   const asked = SHEET_QUESTIONS.map((id) => ({ id, checks: report.checks.filter((c) => c.id === id) }));
+  const texts = written(workDir);
+  const answered = ({ frames }) => frames?.length === sheet.frames && !(texts && frames.every((a) => a === 'not-applicable'));
   return {
-    missing: asked.filter(({ checks }) => checks.length !== 1 || checks[0].frames?.length !== sheet.frames).map(({ id }) => id),
+    missing: asked.filter(({ checks }) => checks.length !== 1 || !answered(checks[0])).map(({ id }) => id),
     no: asked.flatMap(({ checks }) => checks).filter((c) => c.answer === 'no' || c.frames?.includes('no')),
     blocks: Boolean(jsonOf(join(workDir, 'render-plan.json'))?.engine),
   };

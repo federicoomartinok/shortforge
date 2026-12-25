@@ -1,8 +1,8 @@
 // Deterministic checks for work/<id>/ artifacts.
-import { SHEET_CHANGED, sheetAnswers, sheetLines, sheetRecord, unanswered } from './qa.mjs';
+import { settled, SHEET_CHANGED, sheetAnswers, sheetLines, sheetRecord, unanswered, unrecorded } from './qa.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
 import { estimatedCaptions, joined, undrawable } from './engine.mjs';
 import { INVISIBLE, looksLikeInstruction } from './comments.mjs';
@@ -129,7 +129,9 @@ function checkState(dir, state, fail) {
 function checkQa(dir, { 'qa-report': qa, approval }, fail, note) {
   const video = join(dir, 'out', 'video.mp4');
   const current = existsSync(video) ? createHash('sha256').update(readFileSync(video)).digest('hex') : null;
-  if (current && sheetRecord(dir).state === 'changed') fail('out/sheet.json', SHEET_CHANGED);
+  if (current && sheetRecord(dir).state === 'changed' && !settled(dir)) fail('out/sheet.json', SHEET_CHANGED);
+  const unasked = current && unrecorded(dir, basename(dir));
+  if (unasked) note(unasked);
   if (!qa) return;
   if (current && qa.videoSha256 === current) {
     const { missing, no, blocks } = sheetAnswers(qa, dir, current);
