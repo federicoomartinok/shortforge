@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- **Claude Code's deny rules also stop `git checkout` over files when words come
+  between:** `git checkout -q -- file`, `git checkout HEAD -- file` and the same
+  after `git -C folder`. A change of branch still passes. `git checkout file`,
+  without `--`, is still not stopped.
 - **The guides ask for a calmer frame with shorts-engine:** a title in the first
   scene only, in the words the voice says; a number that comes in when the voice says
   it; full screen as the usual framing, without cropping a 1080p clip first; no slow
