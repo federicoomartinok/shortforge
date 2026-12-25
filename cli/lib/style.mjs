@@ -51,7 +51,7 @@ export function loadStyle(root) {
     try {
       file = inside(root, style.font);
     } catch (error) {
-      throw new Error(`${CONFIG}: style.font: ${error.message}. Copy the font into the project`);
+      throw new Error(`${CONFIG}: style.font: ${error.message}. Copy the font into the project, to a real folder such as fonts/, and write that path`);
     }
     if (!statSync(file, { throwIfNoEntry: false })?.isFile()) throw new Error(`${CONFIG}: style.font: no such file: ${style.font}`);
   }

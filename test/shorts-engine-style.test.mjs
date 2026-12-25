@@ -262,6 +262,7 @@ test('a changed style only gives a note on the video made before, and the next r
   // The font is saved over while the engine works: here one that gives the video made before.
   const before = read('out/engine-report.json');
   const meddle = async () => ({
+    chequear: real.chequear,
     renderizar: async () => {
       copyFileSync(join(kept, 'video.mp4'), join(kept, 'again.mp4'));
       writeFileSync(join(root, 'fonts', 'mine.ttf'), 'another font');

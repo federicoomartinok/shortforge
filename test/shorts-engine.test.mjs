@@ -214,6 +214,9 @@ test('the sheet has the first frame and one per caption, and the cover has no ca
   const alone = [{ start: 0, end: 120, captions: [{ start: 20, end: 40 }, { start: 60, end: 80 }] }];
   assert.deepEqual(sheetFrames(alone, 40), [0, 10, 30, 50, 70, 100]);
   assert.deepEqual(sheetFrames(alone, 41), [0, 30, 70, 100]);
+  // A title that leaves is on the cover, whole: its last frame.
+  assert.equal(coverFrame([{ ...scenes[0], titleEnd: 45 }]), 44);
+  assert.equal(coverFrame([scenes[0], { ...scenes[1], titleEnd: 80 }]), 55, 'only the first scene counts');
   // A caption that stays to the end leaves no frame without one: the last of the scene, never past it.
   assert.equal(coverFrame([{ start: 0, end: 60, captions: [{ start: 0, end: 60 }] }]), 59);
 });
@@ -319,7 +322,7 @@ test('what is refused before starting leaves the previous video as it was', asyn
   const load = () => Promise.reject(Object.assign(new Error('x'), { code: 'ERR_MODULE_NOT_FOUND' }));
   for (const [change, options, message] of [
     [{ scenes: simple(plan) }, { engine: 'shorts-engine', load }, /shorts-engine is not installed/],
-    [{}, { tts: 'torn' }, /Unexpected token/],
+    [{}, { tts: 'torn' }, /voice "torn": its module, tts\/torn\.mjs, does not load: .*Unexpected token/],
     [{}, { tts: 'empty' }, /tts\/empty\.mjs must export synthesize/],
   ]) {
     writeFileSync(join(item, 'render-plan.json'), JSON.stringify({ ...plan, voice: { provider: 'unused' }, ...change }));
@@ -354,6 +357,7 @@ test('a file that changes while the video is being made fails the render', async
   ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=red:s=1080x1920:r=30:d=0.2', '-pix_fmt', 'yuv420p', film]);
   // An engine that is done with the files when "touch" changes one.
   const load = (touch) => async () => ({
+    chequear: async () => [], // these files are not real pictures
     async renderizar({ escenas }, { trabajo }) {
       mkdirSync(trabajo, { recursive: true });
       cpSync(film, join(trabajo, 'salida.mp4'));

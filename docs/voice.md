@@ -110,7 +110,8 @@ Captions change after the pause at each punctuation mark, so pause there too;
 explains. A pause is at least
 0.15 seconds of quiet, well under the level of the voice, so background noise or
 music can hide it. `render-plan.json` records
-`voice.provider: "file"`. To render again, pass `--audio` again (it is not
+`voice.provider: "file"`. A recording cannot bring the times of its words: they are
+worked out from the sound. To render again, pass `--audio` again (it is not
 silently replaced by a silent voice). Use `--audio` or `--tts`, not both.
 
 If a render with another voice, recording or engine fails, the video there is still the
@@ -128,7 +129,8 @@ export async function synthesize({ text, language, voice, projectDir }) {
 }
 ```
 
-Then `shortforge render <id> --tts mine [--voice <name>]`. It is called once per
+Then `shortforge render <id> --tts mine [--voice <name>]`. If you already have such a
+module, copy it to `tts/<name>.mjs` and use `--tts <name>`. It is called once per
 scene, so the timing follows the real audio. If your voice also knows when it says
 each word, return `words` beside `samples`: a list of `{ word, start, end }` with the
 words of `text` in order, in seconds from the start of that audio. shorts-engine uses

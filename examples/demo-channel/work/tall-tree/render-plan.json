@@ -40,6 +40,10 @@
             "width": 0.66,
             "height": 0.21
           },
+          "move": {
+            "type": "in",
+            "speed": 2
+          },
           "at": "@seed",
           "transition": "punch"
         },

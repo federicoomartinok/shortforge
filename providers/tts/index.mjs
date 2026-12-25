@@ -28,7 +28,12 @@ export async function loadProvider(name, projectDir) {
   const unknown = unknownVoice(name, projectDir);
   if (unknown) throw new Error(unknown);
   const file = ownFile(name, projectDir);
-  const provider = await import(pathToFileURL(file).href);
+  let provider;
+  try {
+    provider = await import(pathToFileURL(file).href);
+  } catch (error) {
+    throw new Error(`voice "${name}": its module, tts/${name}.mjs, does not load: ${error.message}`, { cause: error });
+  }
   if (typeof provider.synthesize !== 'function') throw new Error(`tts/${name}.mjs must export synthesize({ text, language, voice })`);
   return provider;
 }

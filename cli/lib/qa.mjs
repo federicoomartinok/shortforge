@@ -60,6 +60,7 @@ export function prepareQa(projectDir, id) {
     id,
     video: 'out/video.mp4',
     videoSha256: createHash('sha256').update(readFileSync(out('video.mp4'))).digest('hex'),
+    ...(script ? { language: script.language } : {}), // numbers are written its way
     ...info,
     lufs: Number.isFinite(info.lufs) ? info.lufs : null,
     targetLufs: loadLoudness(projectDir),

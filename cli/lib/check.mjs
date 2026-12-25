@@ -83,7 +83,7 @@ export function checkWork(projectDir, { env = process.env, id: only } = {}) {
     checkApproval(dir, artifacts, fail, env, policy);
     checkReplies(artifacts, fail);
     if (artifacts.insights && !artifacts.metrics) fail('insights.json', 'no valid metrics.json to back it');
-    checkAssets(projectDir, artifacts, fail);
+    checkAssets(projectDir, artifacts, fail, id);
     checkRender({ projectDir, dir, id, artifacts, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
   }
   for (const folder of only ? [`work/${only}`] : ['work', 'memory', 'channel']) {

@@ -88,7 +88,7 @@ enters when the word "leaf" is said:
 | `asset` | The file, inside the project, with its `<asset>.license.json`. A clip is MP4, MOV, M4V, WebM or MKV | required |
 | `fit` | `whole` shows all of it, over a blurred copy where it does not reach. `fill` cuts it to cover the frame | `whole` |
 | `center` | Only with `fill`: the point to keep in the middle: `x` and `y`, from 0 to 1. A picture with `fill` needs this or `protect` | 0.5 |
-| `protect` | The part that must be seen: `x`, `y`, `width` and `height`, in fractions. It is placed between the texts, and refused if it leaves the margins or a text covers it | none |
+| `protect` | The part that must be seen: `x`, `y`, `width` and `height`, in fractions. With `fill` it is placed between the texts; with `whole` the picture stays in the middle. Either way it is refused if it leaves the margins or a text covers it | none |
 | `crop` | The part to use: `x`, `y`, `width` and `height`, in fractions. For black bars, a logo or a caption | all of it |
 | `at` | When it starts: seconds from the start of the scene, `@word` or `end-1.5`. Never in the first one; in all the others or in none | equal parts |
 | `transition` | `punch`: it enters slightly enlarged and settles in 0.3 seconds | none |
@@ -96,6 +96,12 @@ enters when the word "leaf" is said:
 | `start` | Clip only: second of the file where it starts | 0 |
 | `speed` | Clip only: 0.1 to 4; 0.5 is half speed, and repeats frames | 1 |
 | `freeze` | Clip only: `true` holds the last frame when the clip is too short, instead of refusing it | `false` |
+
+A picture or a clip, after its `crop`, needs at least 540 × 960 pixels with `fill`, and
+540 of width or 960 of height with `whole`. `move` needs some more. The render checks
+it before making the voice. A file outside the project is refused: copy it to
+`work/<id>/assets/` with its license file. `check` gives a note when one picture stays
+still for a whole scene of more than 3 seconds.
 
 The sound of a clip is not used. The built-in engine has no clips and none of these
 settings (only `asset`, for an image), and refuses the plan. With your own recording,

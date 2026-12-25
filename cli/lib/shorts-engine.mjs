@@ -297,6 +297,8 @@ const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text', NUMERO
 
 const COUNTING = ' While it counts up, a number can be wider than its final value: taking "countUp" out of render-plan.json may be enough.';
 
+const shotsOf = (request, scene) => request?.escenas.filter((e) => e.id === scene).flatMap(({ parametros }) => parametros.planos ?? [parametros]) ?? [];
+
 /** An engine error or warning as a line: its scene and file here, its code and its English text. */
 export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {}, request, channel = {}, ownWords = [] } = {}) {
   const scene = escena ?? script.scenes.find((_, i) => takeOf(i) === toma)?.id;
@@ -308,8 +310,9 @@ export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip
   // Before the dash the engine names the place its own way: here it goes in "where".
   const said = ingles.replace(/^Field estilo\S+ — /, '').replace(/, Field estilo\S+ — /, ' — ');
   const text = swap(said, (SAYS[codigo] ?? []).map(([theirs, ours]) => [theirs, swap(ours, places)]));
+  const cropped = /^(IMAGEN_CHICA|CLIP_CHICO)$/.test(codigo) && shotsOf(request, scene).some((s) => s.recorte && (s.clip ?? s.imagen) === (film ?? imagen));
   const counts = codigo === 'TEXTO_DESBORDA' && layer === 'number' && request?.escenas.find((e) => e.id === scene)?.parametros.contar;
-  return `${where ? `${where}: ` : ''}${codigo}: ${text}${counts ? swap(COUNTING, places) : ''}`;
+  return `${where ? `${where}: ` : ''}${codigo}: ${text}${cropped ? ' That is the part "crop" keeps.' : ''}${counts ? swap(COUNTING, places) : ''}`;
 }
 
 function failure(error, id, script, asked) {
@@ -343,18 +346,34 @@ export function hashFiles({ scenes, music, font }, projectDir) {
   return new Map([...assets, ...(music ? [music.asset] : []), ...(font ? [font] : [])].map((asset) => [asset, hashOf(projectDir, asset)]));
 }
 
+/** The path of a picture, a clip or the music of a video. One outside the project is refused, saying where to put it. */
+export function assetFile(projectDir, asset, id) {
+  try {
+    return inside(projectDir, asset);
+  } catch (error) {
+    const home = `work/${id}/assets`;
+    let linked = false;
+    try {
+      inside(projectDir, `${home}/file`);
+    } catch {
+      linked = true; // a copy there would be outside as well
+    }
+    throw new Error(`${error.message}. ${linked ? `${home}/ is behind a link too: keep the real folder inside the project` : `Copy the file to ${home}/ with its .license.json, and write that path in render-plan.json`}`);
+  }
+}
+
 /** A file of the project that is there, with its license beside it. */
-export function licensed(projectDir, asset) {
-  const file = inside(projectDir, asset);
+export function licensed(projectDir, asset, id) {
+  const file = assetFile(projectDir, asset, id);
   if (!existsSync(`${file}.license.json`)) throw new Error(`no license file for ${asset} (expected ${asset}.license.json)`);
   if (!statSync(file, { throwIfNoEntry: false })?.isFile()) throw new Error(`no such file: ${asset}`);
   return file;
 }
 
 /** The files of a translation, by the engine's names. */
-export function locate({ images, clips, music, font }, projectDir) {
-  const all = (assets) => Object.fromEntries(Object.entries(assets).map(([name, asset]) => [name, licensed(projectDir, asset)]));
-  return { pictures: all(images), films: all(clips), track: music ? licensed(projectDir, music) : null, letter: font ? inside(projectDir, font) : null };
+export function locate({ images, clips, music, font }, projectDir, id) {
+  const all = (assets) => Object.fromEntries(Object.entries(assets).map(([name, asset]) => [name, licensed(projectDir, asset, id)]));
+  return { pictures: all(images), films: all(clips), track: music ? licensed(projectDir, music, id) : null, letter: font ? inside(projectDir, font) : null };
 }
 
 const clipsOf = (plan) => plan.scenes.flatMap((s) => s.layers.filter((l) => l.type === 'clip').map((l) => l.asset));
@@ -382,6 +401,31 @@ function tools() {
   return { ffmpeg, ffprobe: existsSync(ffprobe) ? ffprobe : 'ffprobe' };
 }
 
+/**
+ * Has the engine check the pictures and clips before any voice is made: that it
+ * can read them and that they are large enough. It gets them bare, for a moment
+ * each. The rest depends on the voice, so the render checks it.
+ */
+export async function checkShots(engine, asked, { id, script, projectDir }) {
+  const { version, fps, total, salidas, audio: { lufs }, escenas } = asked.request;
+  const bare = ({ clip, imagen, modo, recorte }) => ({
+    ...(clip ? { clip, final: 'congelar' } : { imagen }), modo, ...(recorte ? { recorte } : {}), ...(modo === 'llena' ? { centro: {} } : {}),
+  });
+  const scenes = escenas.filter((e) => e.anim !== 'tarjeta').map(({ id: scene, parametros, voz: [{ toma }] }) => ({
+    id: scene, anim: 'imagen', parametros: { planos: (parametros.planos ?? [parametros]).map(bare) }, voz: [{ toma, frase: 'a' }],
+  }));
+  if (!scenes.length) return;
+  const { pictures, films } = locate(asked, projectDir, id);
+  const words = Object.fromEntries(scenes.map(({ parametros, voz: [{ toma }] }) => [toma, [{ palabra: 'a', inicio: 0, fin: parametros.planos.length * RATE * 0.2 }]]));
+  try {
+    await engine.chequear({ version, fps, total, salidas, audio: { lufs }, escenas: scenes }, {
+      palabras: words, imagenes: pictures, ...(Object.keys(films).length ? { clips: films } : {}), ...tools(),
+    });
+  } catch (error) {
+    throw failure(error, id, script, asked);
+  }
+}
+
 /** The moments a voice module gives for the words of a scene, in seconds, as the engine takes them. */
 function timesOf(words, scene) {
   const fine = Array.isArray(words) && words.length && words.every((w) => typeof w?.word === 'string' && Number.isFinite(w.start) && Number.isFinite(w.end) && w.start >= 0 && w.end > w.start);
@@ -393,11 +437,11 @@ function timesOf(words, scene) {
  * Makes the video in "workDir". The voice is "recording" (one file) or "takes"
  * (a file per scene); "words" has, for the takes that came with them, when each
  * word is said. The engine works out the others. Returns the mp4, the engine's version and, in frames, where
- * each scene and caption ended up.
+ * each scene and caption ended up, and where a title leaves before its scene ends.
  */
 export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, words = [], warn = console.warn }) {
   const { request } = asked;
-  const { pictures, films, track, letter } = locate(asked, projectDir);
+  const { pictures, films, track, letter } = locate(asked, projectDir, id);
   const times = Object.fromEntries(script.scenes.flatMap((scene, i) => (words[i] === undefined ? [] : [[takeOf(i), timesOf(words[i], scene)]])));
   try {
     const { version, salidas: [output] } = await engine.renderizar(letter ? { ...request, estilo: { ...request.estilo, letra: letter } } : request, {
@@ -415,7 +459,7 @@ export async function renderShorts(engine, asked, { id, script, projectDir, work
       version,
       mp4: output.mp4,
       scenes: line.escenas.map((scene) => ({
-        start: scene.inicio, end: scene.fin, captions: scene.subtitulos.map((c) => ({ start: c.inicio, end: c.fin })),
+        start: scene.inicio, end: scene.fin, ...(scene.parametros?.titulo && scene.tiempos ? { titleEnd: scene.tiempos.titulo } : {}), captions: scene.subtitulos.map((c) => ({ start: c.inicio, end: c.fin })),
       })),
     };
   } catch (error) {

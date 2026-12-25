@@ -2,6 +2,11 @@
 
 ## 2026-12-24
 
+- **What a first video got stuck on, with shorts-engine:** a picture or a clip that is
+  too small is refused before the voice is made; the cover shows the title when the
+  first scene has one; a file outside the project, or a voice module that does not
+  load, says what to do; `check` notes a picture that stays still for a whole scene;
+  and the blind reviewer knows the language of the video.
 - **An example for shorts-engine:** `npm run demo:shorts` draws and renders
   `examples/demo-channel/work/tall-tree`. The skills now say when to use each engine,
   and that `maxRetries` counts failed rounds.

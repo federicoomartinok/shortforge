@@ -30,7 +30,8 @@ unless orbits are the topic.
 The picture shows what the sentence says and the relation it explains: every
 thing it names; when it is about one of several, that one highlighted (one heart
 of three); what is compared, side by side. A large number on screen always
-carries its unit.
+carries its unit. So each sentence names something a picture can show: an abstract
+one, such as "it is not light", fails the blind review.
 
 Choose the engine first; the plan keeps it:
 
@@ -49,8 +50,14 @@ A drawing of yours is a whole scene, 1080x1920: a background to the edges (sky,
 sea, floor), not one object on a flat color. Keep on-screen text to two lines and
 the main subject, large, clear of the texts: between y=630 and y=1180 with the
 built-in engine, and y=660 and y=1130 with shorts-engine (usual margins and size).
-There, give photos and clips `protect`, the part that must be seen: the engine
-places it clear of the texts, or refuses it.
+There, a photo or a clip with `"fit": "fill"` takes `protect`, the part that must be
+seen: the engine places it clear of the texts, or refuses it. With `whole`, the
+default, the picture stays in the middle and `protect` only refuses it. When the
+captions cover the subject, put them lower for the whole video, beside `scenes`:
+`"captions": {"position": 70, "lines": 1}`. That clears a 16:9 picture; in a taller
+one, keep the subject above y=1290.
+No photo stays still for more than about three seconds: give it `move`, which needs
+`fill`, or change to another picture or clip.
 
 For each scene, choose a drawing or one image. Never require the human to
 supply images. Use one they offer only with documented rights or saved

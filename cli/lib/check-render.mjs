@@ -3,11 +3,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { earlierOn, readActions } from './actions.mjs';
-import { binary, fingerprint, inside, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
+import { binary, fingerprint, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
 import { attempts } from './external.mjs';
 import { selectProfile } from './platforms.mjs';
 import { unfinished } from './render.mjs';
-import { lookOf, sourceHash, sourcesOf } from './shorts-engine.mjs';
+import { assetFile, lookOf, sourceHash, sourcesOf } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadStyle, styleChanges, styleRecord } from './style.mjs';
 
@@ -15,19 +15,20 @@ import { loadStyle, styleChanges, styleRecord } from './style.mjs';
 export const UNFINISHED = 'a render that asked for another voice, recording or engine did not finish';
 
 const LUFS_TOLERANCE = 1;
+const STILL = 3; // seconds one picture may stay without moving before a note
 
 // What the engine writes, so that players show the colors it drew.
 const COLOR = { range: 'tv', matrix: 'bt709', primaries: 'bt709', transfer: 'bt709' };
 
 /** Every image and clip used, and the music, needs a license file next to it. */
-export function checkAssets(projectDir, artifacts, fail) {
+export function checkAssets(projectDir, artifacts, fail, id) {
   const { scenes = [], music } = artifacts['render-plan'] ?? {};
   const used = scenes.flatMap((scene) => scene.layers.filter((l) => ['image', 'clip'].includes(l.type)).map((l) => [l.type, l.asset]));
   if (music) used.push(['music', music.asset]);
   for (const [kind, asset] of used) {
     let file;
     try {
-      file = inside(projectDir, asset);
+      file = assetFile(projectDir, asset, id);
     } catch (error) {
       fail('render-plan.json', error.message);
       continue;
@@ -151,6 +152,11 @@ function checkReport(file, { id, video, profile, projectDir, artifacts, fail, no
   const short = Object.keys(profile.safeArea).filter((side) => !(report.safeArea?.[side] >= profile.safeArea[side]));
   if (short.length) bad(`made with a smaller margin than ${profile.name} needs (${short.join(', ')}): render again`);
   if (plan.voice.provider === 'file') note(`${plan.engine} times the captions from the pauses of your recording: look at them before approving`);
+  const still = plan.scenes.filter(({ seconds, layers }) => {
+    const shots = layers.filter((l) => ['image', 'clip'].includes(l.type));
+    return seconds > STILL && shots.length === 1 && shots[0].type === 'image' && !shots[0].move;
+  });
+  if (still.length) note(`one picture stays still for a whole scene (${still.map((s) => `${s.scene}: ${s.seconds.toFixed(1)} s`).join(', ')}): give it "move", which needs "fit": "fill", or show another picture or clip in that scene, unless it is still on purpose`);
   // Only a note: the person approved the look they saw. A report from before styles has none.
   try {
     const changed = styleChanges(report.style ?? {}, styleRecord(loadStyle(projectDir), lookOf(plan), projectDir));
