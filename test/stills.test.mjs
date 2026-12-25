@@ -14,8 +14,8 @@ const BAND = HEIGHT / COLORS.length;
 // What JPEG may move a flat color. Luma and both chromas are each rounded to a
 // level (0.5) and to a step of at most 4/8 of a level at quality 88 (0.25), and
 // blue takes 1 of luma and 1.772 of chroma: 0.75 x 2.772 = 2.1. Rounding the
-// result adds 0.5, so 3 whole levels cover it.
-const TOLERANCE = 3;
+// result adds 0.5: 2.6, so 2 whole levels at most.
+const TOLERANCE = 2;
 const FRAMES = 60;
 const CHANGE = 30; // from this frame on, the colors are in the opposite order
 
