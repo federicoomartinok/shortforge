@@ -7,6 +7,10 @@
   `scheduledAt`, under `approve`. It names the network and the time. It asks
   nothing; in every other case it prints what it did before. The guides now name
   this exception to private uploads.
+- **A video with 100 to 376 frames on its sheet renders, with shorts-engine.** A long
+  one failed at the last step, with the video already made. More than 376 frames, about
+  six minutes of video, still fail there: the sheet is taller than a JPEG can be. Cutting
+  it takes much less memory too.
 - **The guides ask for a calmer frame with shorts-engine:** a title in the first
   scene only, in the words the voice says; a number that comes in when the voice says
   it; full screen as the usual framing, without cropping a 1080p clip first; no slow
