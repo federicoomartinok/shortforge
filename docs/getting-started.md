@@ -125,13 +125,17 @@ approval is for the exact video.
   pictures and clips), `voice`, `check` (it checks the whole video before drawing),
   `render`, `verify` (it reads the finished file back) and `stills` (the sheet and
   the cover). The built-in engine only has `voice` and `render`;
-- `warnings`: what shorts-engine warned about, each with its `code`, its `message`
-  and, when it is about one, its `scene`. `check` shows them as notes;
+- `warnings`: what shorts-engine warned about, one by one, each with its `code`, its
+  whole `message` and its `scene` or `scenes`;
 - `videoSha256`: the video it is about. `check` ignores the log of any other.
 
 A render still going, or that failed or was cut short, is in
 `out/render-attempt.json` instead: the last stage is where it stopped, and `error`
 says why, if it could. `check` shows it until a render finishes.
+
+`render` ends with a short summary of this file: the time in all and by stage, and
+a line for each kind of warning, with its scenes and what to do. `check` shows the
+same lines as notes. An error is always shown whole.
 
 ## Commands
 

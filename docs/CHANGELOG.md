@@ -3,10 +3,15 @@
 ## 2026-12-25
 
 - **Each render keeps a log:** `out/render-log.json` has how long every stage took and
-  what shorts-engine warned about, with the code and the scene, and `check` shows
-  those warnings. One that fails or is cut short leaves its times and its error in
+  what shorts-engine warned about, with the code and the scene. `render` ends with a
+  short summary of it, with equal warnings together, and `check` shows the same. One that fails or is cut short leaves its times and its error in
   `out/render-attempt.json`. Nothing to do; a video made before has no log
   ([the log of a render](getting-started.md#the-log-of-a-render)).
+- **The guides ask for a calmer frame with shorts-engine:** a title in the first
+  scene only, in the words the voice says; a number that comes in when the voice says
+  it; full screen as the usual framing, without cropping a 1080p clip first; no slow
+  motion under 0.5; `large` texts only when the person asks for them; and the label
+  of an estimated figure says it is one.
 - **The cover and the sheet have the colors of the video, with shorts-engine.** They
   came out darker. The ones already made change only when you render again.
 

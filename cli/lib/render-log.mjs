@@ -15,6 +15,8 @@ import { sha256File } from './hash.mjs';
 export const LOG = 'render-log.json';
 export const ATTEMPT = 'render-attempt.json';
 const BEAT = 5000; // milliseconds between two writes with nothing new
+const KINDS = 4; // lines of warnings in a summary, at most
+const SCENES = 8; // named in one line
 
 const round = (ms) => Math.round(ms / 100) / 10;
 
@@ -28,7 +30,7 @@ export function alive(pid) {
   }
 }
 
-/** Starts the log of a render. "stage" closes the stage before it. */
+/** Starts the log of a render. "stage" closes the stage before it, and can say the scene it is at. */
 export function startLog(workDir, { id, engine }) {
   const file = join(workDir, 'out', ATTEMPT);
   const run = randomUUID();
@@ -37,6 +39,7 @@ export function startLog(workDir, { id, engine }) {
   const stages = [];
   const warnings = [];
   let complained = false;
+  let at; // the scene the stage is at, when it goes one by one
   let open = null; // the stage going on, and when it began
 
   const timed = () => stages.map((s) => (s === open?.entry ? { ...s, seconds: round(performance.now() - open.since) } : s));
@@ -57,7 +60,7 @@ export function startLog(workDir, { id, engine }) {
       complained = true;
     }
   };
-  const save = () => write(file, { ...record('running'), pid: process.pid });
+  const save = () => write(file, { ...record('running', at === undefined ? {} : { scene: at }), pid: process.pid });
   const close = (status) => {
     if (open) Object.assign(open.entry, { seconds: round(performance.now() - open.since), status });
     open = null;
@@ -67,15 +70,21 @@ export function startLog(workDir, { id, engine }) {
   save();
 
   return {
-    stage(name) {
-      if (open?.entry.stage === name) return;
-      close('done');
-      open = { entry: { stage: name, seconds: 0, status: 'running' }, since: performance.now() };
-      stages.push(open.entry);
+    stage(name, scene) {
+      if (open?.entry.stage === name && scene === at) return;
+      at = scene;
+      if (open?.entry.stage !== name) {
+        close('done');
+        open = { entry: { stage: name, seconds: 0, status: 'running' }, since: performance.now() };
+        stages.push(open.entry);
+      }
       save();
     },
-    warning({ code, scene, message }) {
-      warnings.push({ code, ...(scene === undefined ? {} : { scene }), message: redact(message) });
+    /** "problem" and "todo" are its short version, for the summary. */
+    warning({ code, scenes = [], problem, todo, message }) {
+      warnings.push({
+        code, ...(scenes.length > 1 ? { scenes } : scenes.length ? { scene: scenes[0] } : {}), ...(problem ? { problem } : {}), todo: redact(todo), message: redact(message),
+      });
       save();
     },
     /** Writes the log of the video in "stage", still aside, to go in with it. */
@@ -95,7 +104,10 @@ export function startLog(workDir, { id, engine }) {
     fail(error) {
       clearInterval(beat);
       close('stopped');
-      write(file, record('failed', { error: redact(error.message) }));
+      const scene = error.scenes?.length ? error.scenes.join(', ') : at;
+      const failed = record('failed', { ...(scene === undefined ? {} : { scene }), error: redact(error.message) });
+      write(file, failed);
+      return failed;
     },
   };
 }
@@ -110,11 +122,28 @@ export function readLog(file) {
   }
 }
 
-/** One line about a render that left no video, for "check". */
-export function attemptLine({ status, pid, updatedAt, seconds, stages, error }) {
+const time = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`);
+const names = (scenes) => `${scenes.length > 1 ? `${scenes.length} scenes (` : 'scene '}${scenes.slice(0, SCENES).join(', ')}${scenes.length > SCENES ? ` and ${scenes.length - SCENES} more` : ''}${scenes.length > 1 ? ')' : ''}`;
+
+/** One line on how a render went: how long it took, in all and by stage, and where its log is. */
+export function outcome({ status, pid, seconds, scene, stages }, file) {
+  const times = stages.map((s) => `${s.stage} ${time(s.seconds)}`).join(', ');
   const last = stages.at(-1);
-  const times = stages.length > 1 ? ` (${stages.map((s) => `${s.stage} ${s.seconds} s`).join(', ')})` : '';
-  const where = last ? `in stage "${last.stage}", ${last.seconds} s into it and ${seconds} s in all${times}` : `after ${seconds} s`;
-  if (status === 'failed') return `the last render failed ${where}: ${String(error).split('\n').slice(0, 2).join(' ')}`;
-  return `${alive(pid) ? 'a render has not finished:' : 'the last render was cut short'} ${where}, last heard of at ${updatedAt}`;
+  const where = `${last ? ` in stage "${last.stage}"` : ''}${scene ? `, ${scene.includes(', ') ? 'scenes' : 'scene'} ${scene}` : ''}, after ${time(seconds)}${times ? ` (${times})` : ''}`;
+  if (status === 'finished') return `Rendered in ${time(seconds)}: ${times}. Full log: ${file}`;
+  if (status === 'failed') return `The render failed${where}. Full log: ${file}`;
+  return `${alive(pid) ? 'A render has not finished, and is' : 'The last render was cut short'}${where}. Full log: ${file}`;
+}
+
+/** A line for each kind of warning, with its scenes, what happens and what to do. The log has every one in full. */
+export function warningLines({ warnings }, file) {
+  const kinds = Map.groupBy(warnings, (w) => w.code);
+  const lines = [...kinds].map(([code, all]) => {
+    const scenes = [...new Set(all.flatMap((w) => w.scenes ?? (w.scene === undefined ? [] : [w.scene])))];
+    const [{ problem, todo }] = all;
+    return `${scenes.length ? `${names(scenes)}: ` : ''}${problem ? `${problem}. ` : ''}${todo} [${code}]`;
+  });
+  if (lines.length <= KINDS) return lines;
+  const rest = [...kinds.values()].slice(KINDS - 1).flat().length;
+  return [...lines.slice(0, KINDS - 1), `${rest} more warnings of ${lines.length - KINDS + 1} other kinds: see ${file}`];
 }

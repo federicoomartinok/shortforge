@@ -29,13 +29,13 @@ test('the example has every part it is there to show', () => {
   for (const type of ['clip', 'number', 'label', 'text', 'note', 'caption']) assert.ok(count(type), type);
 });
 
-test('the example renders as it is, and passes the checks', async (t) => {
+test('the example renders as it is, and passes the checks', async () => {
   cpSync(example, root, { recursive: true, filter: (path) => !/[\\/](out|qa-input)$|\.(png|mp4|wav)$/.test(path) });
   drawTallTree(root);
-  const said = t.mock.method(console, 'warn', () => {});
   const { mp4, cover } = await renderItem(root, 'tall-tree', {});
   // Those are about pictures that move slowly, which the skill explains, and the FFmpeg of this computer.
-  assert.deepEqual(said.mock.calls.map((c) => c.arguments[0]).filter((line) => !/ORDEN_SIN_VERIFICAR|VERSION_NO_PROBADA/.test(line)), []);
+  const { warnings } = JSON.parse(readFileSync(join(root, 'work/tall-tree/out/render-log.json'), 'utf8'));
+  assert.deepEqual(warnings.filter((w) => !/ORDEN_SIN_VERIFICAR|VERSION_NO_PROBADA/.test(w.code)), []);
   assert.deepEqual(planOf(root), planOf(example), 'the plan in the repository has the times of its render');
   const { errors, notes } = checkWork(root, { id: 'tall-tree' });
   assert.deepEqual([errors, notes.filter((line) => /stays still/.test(line))], [[], []]);

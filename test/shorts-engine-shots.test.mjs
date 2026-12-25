@@ -132,9 +132,8 @@ test('a file outside the project is told where to go, by what it is', () => {
   assert.throws(() => locate({ images: { a: 'work/leaf/assets/a.png' }, clips: {} }, linked, 'leaf'), (error) => /keep the real folder inside the project/.test(error.message) && !/Copy the file/.test(error.message));
 });
 
-test('the captions the script skill gives leave a picture shown whole clear, which "protect" alone does not', async () => {
-  const skill = doc('.agents/skills/script/SKILL.md');
-  const captions = JSON.parse(/`"captions": (\{"position".*?\})`/.exec(skill)[1]);
+test('captions moved down clear a 16:9 picture shown whole, which "protect" alone does not, down to y=1290', async () => {
+  const captions = { position: 70, lines: 1 };
   const words = { 'scene-1': scene.narration.split(' ').map((palabra, i) => ({ palabra, inicio: i * 24000, fin: i * 24000 + 20000 })) };
   const check = (look, shot = wide) => {
     const asked = ask([shot], { look });
@@ -145,8 +144,8 @@ test('the captions the script skill gives leave a picture shown whole clear, whi
   const before = await check({});
   assert.ok(before.length && before.every((line) => line.startsWith('REGION_TAPADA subtitulo')), before.join());
   assert.deepEqual(await check({ captions }), []);
-  // A taller one, down to the height the skill gives and past the captions.
-  const limit = Number(/keep the subject above y=(\d+)/.exec(skill)[1]);
+  // A taller one, down to where the captions start and past it.
+  const limit = 1290;
   const tall = (bottom) => image(1080, 1200, { protect: { x: 0.2, y: 0.4, width: 0.4, height: (bottom - 360) / 1200 - 0.4 } });
   assert.deepEqual(await check({ captions }, tall(limit)), []);
   assert.deepEqual(await check({ captions }, tall(limit + 40)), ['REGION_TAPADA subtitulo-0']);

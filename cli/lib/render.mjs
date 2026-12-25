@@ -8,7 +8,7 @@ import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
 import { listen, sceneFrames, scenePauses } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
-import { alive, LOG, startLog } from './render-log.mjs';
+import { alive, ATTEMPT, LOG, outcome, readLog, startLog, warningLines } from './render-log.mjs';
 import { BUILT_IN, checkShots, hashFiles, licensed, loadShortsEngine, locate, lookOf, refuseBuiltIn, renderShorts, SHORTS_ENGINE, sourceHash, translate } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -170,6 +170,20 @@ function mistyped(projectDir, workDir, { tts, voice, audio, engine }) {
     ? 'this video uses your own recording: pass --audio <file> again (--voice does not apply to it)' : null;
 }
 
+/** What a render that worked says at the end, in a few lines: its log has the rest. */
+export function renderSummary(projectDir, id) {
+  const file = `work/${id}/out/${LOG}`;
+  const log = readLog(join(projectDir, file));
+  return log ? [...warningLines(log, file).map((line) => `warning: ${line}`), outcome(log, file)] : [];
+}
+
+/** The same for one that failed, after its error, which is said once and whole. */
+function explain(error, log, id, previous) {
+  const file = `work/${id}/out/${ATTEMPT}`;
+  const failed = log.fail(error);
+  error.message = [error.message, ...warningLines(failed, file).map((line) => `warning: ${line}`), outcome(failed, file), ...(previous ? [`work/${id}/out/video.mp4 is still the previous video, not a new one.`] : [])].join('\n');
+}
+
 /** A failed render says that the video still there is not the one asked for. */
 export async function renderItem(projectDir, id, options = {}) {
   const workDir = workItem(projectDir, id);
@@ -193,8 +207,8 @@ export async function renderItem(projectDir, id, options = {}) {
       await checkShots(job.engine, job.asked, { id, script: job.script, projectDir });
     }
   } catch (error) {
-    log?.fail(error);
-    if (previous) error.message += still;
+    if (log) explain(error, log, id, previous);
+    else if (previous) error.message += still;
     throw error;
   }
   if (!job.shorts && Object.keys(job.style).length) console.warn('warning: the built-in engine does not use "style" of shortforge.config.yaml: this video comes out with its usual look');
@@ -211,13 +225,10 @@ export async function renderItem(projectDir, id, options = {}) {
     rmSync(pending, { force: true });
     return built;
   } catch (error) {
-    log.fail(error);
     // Again: another render may have finished in between and taken it away.
     if (another) leaveWord();
     // "keep": the swap itself failed halfway, so its own message stands.
-    if (!error.keep && existsSync(join(workDir, 'out', 'video.mp4'))) {
-      error.message += still;
-    }
+    explain(error, log, id, !error.keep && existsSync(join(workDir, 'out', 'video.mp4')));
     throw error;
   }
 }
@@ -263,8 +274,8 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
   const takes = [];
   const words = [];
   if (!recording) {
-    log.stage('voice');
     for (const [index, scene] of script.scenes.entries()) {
+      log.stage('voice', scene.id);
       const { samples, sampleRate, words: times } = await provider.synthesize({
         text: scene.narration, language: script.language, voice: voice.name, projectDir,
       });
@@ -386,6 +397,7 @@ async function build(projectDir, id, workDir, { audio }, job) {
     for (const [index, scene] of script.scenes.entries()) {
       let frames = own?.scenes[index].frames;
       if (!own) {
+        log.stage('voice', scene.id);
         const { samples, sampleRate } = await provider.synthesize({
           text: scene.narration, language: script.language, voice: voiceName, projectDir,
         });

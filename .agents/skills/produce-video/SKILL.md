@@ -25,8 +25,10 @@ State lives in files, so you can stop and resume at any step: read
    - networks; length; number of videos; style of images;
    - look of the texts: the usual one (white letters with a dark outline, and the
      word being said in light blue), or their own font, colors and size (small,
-     normal, large). Suggest the usual one. It is asked once per channel, and
-     without a preference leave it: do not insist.
+     normal, large). Suggest the usual one, with the normal size. `large` only if
+     they choose it, told its cost: fewer words fit in a line, so sentences break
+     into more captions. It is asked once per channel, and without a preference
+     leave it: do not insist.
    Networks have no default: only what they name counts. If their answer leaves
    them out, ask again; never fill one in.
    Save the answers in `channel/profile.md`, and the look in `style` in

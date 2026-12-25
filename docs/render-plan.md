@@ -75,6 +75,12 @@ which `npm run demo:shorts` draws and renders. What it takes:
   engine's version, the script, the plan, the images, the clips, the music and the margins, and
   `check` fails if any of them changed.
 
+What reads well with it, one large text at a time: a title in the first scene
+only, in the words the voice says then; a number that comes in when the voice says
+it; pictures that fill the screen (`"fit": "fill"`), with `whole` kept for one that
+has to be seen entire; and no clip slower than 0.5. The
+[script skill](../.agents/skills/script/SKILL.md) gives the rules in full.
+
 ### Pictures and clips
 
 A scene shows its `image` and `clip` layers one after another, in the order of the
@@ -94,14 +100,16 @@ enters when the word "leaf" is said:
 | `transition` | `punch`: it enters slightly enlarged and settles in 0.3 seconds | none |
 | `move` | Picture only, with `fill`: `type` is `in`, `out`, `left`, `right`, `up` or `down`, where the view goes, and `speed` is 1 to 10 percent per second (default 2) | still |
 | `start` | Clip only: second of the file where it starts | 0 |
-| `speed` | Clip only: 0.1 to 4; 0.5 is half speed, and repeats frames | 1 |
+| `speed` | Clip only: 0.1 to 4; 0.5 is half speed, and repeats frames. Below 0.5 the repeats show as jumps | 1 |
 | `freeze` | Clip only: `true` holds the last frame when the clip is too short, instead of refusing it | `false` |
 
 A picture or a clip, after its `crop`, needs at least 540 × 960 pixels with `fill`, and
 540 of width or 960 of height with `whole`. The render checks that before making the
 voice. A picture with `move` needs more, and that is only checked once the voice is made,
 as it grows with the seconds and the speed. For up to 12 seconds, 720 × 1280 is enough at
-the default speed, and 1080 × 1920 up to speed 5.
+the default speed, and 1080 × 1920 up to speed 5. So a 1080p clip (1920 × 1080)
+fills the screen as it is, and a `crop` that takes more than a little of its height
+is refused: choose what stays in view with `center`.
 
 A file outside the project is refused: copy it to `work/<id>/assets/` with its license
 file. `check` gives a note when one picture stays still for a whole scene of more than 3
@@ -146,7 +154,7 @@ All of it is optional: what you leave out is the engine's own.
 ```yaml
 style:
   font: fonts/MyFont.ttf
-  size: large
+  size: normal
   colors: { text: "#FFFFFF", outline: "#0E0F13", highlight: "#FFB000" }
   captions: { words: 4, lines: 1 }
 ```
@@ -154,7 +162,7 @@ style:
 | Field | What it does | Default |
 |---|---|---|
 | `font` | A `.ttf` or `.otf` file inside the project, up to 64 MB. Use one whose license lets you put it in your videos | Archivo SemiCondensed Black |
-| `size` | `small`, `normal` or `large` | `normal` |
+| `size` | `small`, `normal` or `large`. `large` is a choice for the person to make: fewer words fit in a line, so sentences break into more captions | `normal` |
 | `colors` | `text`, `outline`, `highlight` (the word being said, and `highlight` in a title) and `background` (cards, and around a picture shown whole), as `"#RRGGBB"`, in quotes | `#FFFFFF`, `#0E0F13`, `#4CC9FF`, `#16181D` |
 | `entrance` | How texts come in: `punch` or `soft` | `punch` |
 | `highlightSpoken` | `false` stops coloring the word being said | `true` |
@@ -185,7 +193,8 @@ the engine does not recognize how the narration says it, or finds it said twice,
 caption stays and `render` warns: give those words, unit included, as in
 `"says": "one hundred and twelve meters"`, beside `value`. The number is written as
 in English (`12,500.5`) when the script is in English, and as in Spanish (`12.500,5`) in any
-other language. Write a year in `onScreen`, not as a number.
+other language. Write a year in `onScreen`, not as a number; in the scenes after the
+first, which have no title, the captions carry it.
 
 The `note` of a scene is drawn small at the bottom, over a picture or a clip, in up to
 two lines: a credit, or a word such as "Illustration".

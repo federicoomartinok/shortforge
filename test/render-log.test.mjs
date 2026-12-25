@@ -12,8 +12,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
 import { ffmpeg } from '../cli/lib/engine.mjs';
 import { sha256 } from '../cli/lib/hash.mjs';
-import { readLog } from '../cli/lib/render-log.mjs';
-import { renderItem } from '../cli/lib/render.mjs';
+import { readLog, warningLines } from '../cli/lib/render-log.mjs';
+import { renderItem, renderSummary } from '../cli/lib/render.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
 
 const { aviso, conjunto, diagnostico } = await import(new URL('./errores.mjs', import.meta.resolve('shorts-engine')).href);
@@ -58,7 +58,7 @@ const engine = (play = () => {}) => ({
 });
 
 test('a render logs its stages and the warnings, with their scene, and check shows them', async (t) => {
-  t.mock.method(console, 'warn', () => {});
+  const said = t.mock.method(console, 'warn', () => {});
   const p = project();
   const [first, second] = p.scenes;
   const made = await p.make(async (warn) => {
@@ -76,9 +76,37 @@ test('a render logs its stages and the warnings, with their scene, and check sho
   assert.deepEqual(log.warnings.map((w) => [w.code, w.scene]), [['VOZ_SIN_SUBTITULO', second], ['NEW_CODE', first]]);
   assert.equal(p.attempt(), null, 'nothing is left of the attempt');
   const notes = p.notes();
-  assert.equal(notes.length, 2);
-  assert.match(notes[0], new RegExp(`shorts-engine warned: .*VOZ_SIN_SUBTITULO: .*Scene ${second} `));
-  assert.match(notes[1], new RegExp(`shorts-engine warned: scene ${first}: NEW_CODE: Something else\\.`));
+  const short = [
+    `scene ${second}: the title is on screen while the voice says other words, so the captions show too. To show only the title, write those words in "onScreen", or shorten "title.seconds". [VOZ_SIN_SUBTITULO]`,
+    `scene ${first}: Something else. [NEW_CODE]`,
+  ];
+  assert.deepEqual(notes, short.map((line) => `work/glass-rain: shorts-engine warned: ${line}`));
+  assert.match(log.warnings[0].message, /The voice says “some words” while the title is on screen/, 'the log has it whole');
+  // The render says the same, at the end and not as they come.
+  assert.deepEqual(said.mock.calls, []);
+  const summary = renderSummary(p.root, 'glass-rain');
+  assert.deepEqual(summary.slice(0, -1), short.map((line) => `warning: ${line}`));
+  assert.match(summary.at(-1), /^Rendered in [\d.]+ s: pictures [\d.]+ s, voice [\d.]+ s, check [\d.]+ s, render [\d.]+ s, verify [\d.]+ s, stills [\d.]+ s\. Full log: work\/glass-rain\/out\/render-log\.json$/);
+});
+
+test('equal warnings are one line, and the ones that do not fit are counted', async () => {
+  const p = project();
+  const scenes = p.scenes;
+  await p.make(async (warn) => {
+    for (const escena of scenes) for (const dicho of ['one', 'two']) await warn(aviso('VOZ_SIN_SUBTITULO', { salida: 'vertical', escena, dicho }));
+    await warn(aviso('ORDEN_SIN_VERIFICAR', { salida: 'vertical', ciegos: [], dudosos: [{ desde: 1, hasta: 2, tope: 0.5 }], total: 1, escenas: scenes.slice(0, 2) }));
+    for (const codigo of ['A_CODE', 'B_CODE']) await warn({ codigo, ingles: 'Once.' });
+  });
+  const log = p.log();
+  assert.equal(log.warnings.length, scenes.length * 2 + 3, 'none is lost');
+  assert.deepEqual(log.warnings.find((w) => w.code === 'ORDEN_SIN_VERIFICAR').scenes, scenes.slice(0, 2));
+  const lines = warningLines(log, 'the-log');
+  assert.equal(lines.length, 4);
+  assert.ok(lines[0].startsWith(`${scenes.length} scenes (${scenes.join(', ')}): the title is on screen`), lines[0]);
+  assert.ok(lines[1].endsWith('Watch those parts of the video before publishing it. [ORDEN_SIN_VERIFICAR]'), lines[1]);
+  const more = { warnings: [...log.warnings, { code: 'C_CODE', todo: 'x' }, { code: 'C_CODE', todo: 'x' }] };
+  assert.equal(warningLines(more, 'the-log').length, 4);
+  assert.equal(warningLines(more, 'the-log').at(-1), '3 more warnings of 2 other kinds: see the-log');
 });
 
 test('an approved video gets one line, with no advice to render again', async (t) => {
@@ -100,7 +128,7 @@ test('the log of another render is not taken for the one of this video', async (
   writeFileSync(made.mp4, Buffer.concat([readFileSync(made.mp4), Buffer.from('x')]));
   assert.deepEqual(p.notes(), ['work/glass-rain: out/render-log.json is of another render: its times and warnings are not of this video']);
   cpSync(film, made.mp4);
-  assert.match(p.notes().join(), /warned: NEW_CODE: Old news/);
+  assert.match(p.notes().join(), /warned: Old news\. \[NEW_CODE\]/);
   writeFileSync(file, own.subarray(0, 40));
   assert.deepEqual(p.notes(), ['work/glass-rain: out/render-log.json cannot be read, so what the engine warned about is not known']);
   rmSync(file);
@@ -115,16 +143,26 @@ test('a render that fails keeps its times and its error, naming the clip and the
   const scene = p.scenes[1];
   const broken = () => conjunto([diagnostico('PROCESO_FALLIDO', { programa: 'ffmpeg', paso: 'clip decoding', etapa: 'clip', escena: scene, clip: 'clip-1' }, 'x')]);
   await assert.rejects(p.make(async () => { await wait(150); throw broken(); }),
-    (error) => error.message.includes(`scene ${scene}, layer clip (art/rain.mp4): PROCESO_FALLIDO: `));
+    ({ message }) => {
+      assert.ok(message.includes(`scene ${scene}, layer clip (art/rain.mp4): PROCESO_FALLIDO: `), message);
+      assert.equal(message.split('PROCESO_FALLIDO').length, 2, 'the error is said once');
+      const [last, still] = message.split('\n').slice(-2);
+      assert.match(last, new RegExp(`^The render failed in stage "check", scene ${scene}, after [\\d.]+ s \\(pictures [\\d.]+ s, voice [\\d.]+ s, check [\\d.]+ s\\)\\. Full log: work/glass-rain/out/render-attempt\\.json$`));
+      assert.match(still, /video\.mp4 is still the previous video/);
+      return true;
+    });
   const attempt = p.attempt();
   assert.equal(attempt.status, 'failed');
   assert.deepEqual(attempt.stages.map((s) => [s.stage, s.status]), [['pictures', 'done'], ['voice', 'done'], ['check', 'stopped']]);
   assert.ok(attempt.stages[2].seconds >= 0.1);
   assert.match(attempt.error, /PROCESO_FALLIDO/);
+  assert.doesNotMatch(attempt.error, /Full log/);
+  assert.equal(attempt.scene, scene);
   assert.deepEqual(p.log(), good, 'the video there keeps its own log');
   const notes = p.notes();
   assert.equal(notes.length, 2);
-  assert.match(notes[0], /the last render failed in stage "check", [\d.]+ s into it and [\d.]+ s in all \(pictures [\d.]+ s, voice [\d.]+ s, check [\d.]+ s\): .*PROCESO_FALLIDO.* \(out\/render-attempt\.json\)\. out\/video\.mp4 is from an earlier render/);
+  assert.match(notes[0], /The render failed in stage "check", scene .*\nout\/video\.mp4 is from an earlier render\.\n/);
+  assert.ok(notes[0].endsWith(attempt.error), 'the whole error');
   assert.match(notes[1], /Of the good video/);
   // One that works takes the attempt away.
   await p.make();
@@ -135,7 +173,7 @@ test('a first render that fails is told by check, with no video there', async ()
   const p = project();
   PROVIDERS.mute = { synthesize: () => { throw new Error(`no voice today, token ya29.${'aB3_'.repeat(20)}`); } };
   await assert.rejects(renderItem(p.root, 'glass-rain', { engine: 'shorts-engine', tts: 'mute', load: async () => engine() }), /no voice today/);
-  assert.match(p.notes().join(), /the last render failed in stage "voice", .*no voice today/);
+  assert.match(p.notes().join(), new RegExp(`The render failed in stage "voice", scene ${p.scenes[0]}, after [\\s\\S]*no voice today`));
   assert.doesNotMatch(readFileSync(join(p.item, 'out', 'render-attempt.json'), 'utf8'), /aB3_aB3_/, 'a credential is not written');
 });
 
@@ -156,11 +194,11 @@ await renderItem(process.argv[2], 'glass-rain', { engine: 'shorts-engine', tts: 
       assert.equal(child.exitCode, null, 'the render is still going');
       await wait(100);
     }
-    assert.match(p.notes().join(), /a render has not finished: in stage "voice"/);
+    assert.match(p.notes().join(), /A render has not finished, and is in stage "voice", scene /);
   } finally {
     child.kill('SIGKILL');
     await once(child, 'exit');
   }
   assert.equal(p.attempt().status, 'running');
-  assert.match(p.notes().join(), /the last render was cut short in stage "voice", [\d.]+ s into it/);
+  assert.match(p.notes().join(), /The last render was cut short in stage "voice", scene .*, after [\d.]+ s/);
 });
