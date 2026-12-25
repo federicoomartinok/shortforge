@@ -118,9 +118,13 @@ shortforge schedule run
   with a future `scheduledAt`, the upload also gets `publishAt`: YouTube keeps it
   private and makes it public at that time. That is the only way a video becomes
   public without you touching it, and only under `approve`, never `auto`.
-  `shortforge approve` says so in capitals before you type the code. If the time
-  has passed (or is less than a minute away) when the upload starts, the video
-  is uploaded private without `publishAt`.
+  When you (or your agent, after your OK) run `shortforge approve`, it prints a
+  `PUBLIC BY ITSELF` line with the network and the time, also in UTC. It is a
+  notice, not a question: there is no code to type, and the approval is written
+  when the line appears. If you do not want the release, change the plan and
+  approve again before `shortforge schedule run`. If the time has passed (or is
+  less than a minute away) when the upload starts, the video is uploaded private
+  without `publishAt`.
   YouTube allows `publishAt` only on a private video that was never published,
   and a time in the past publishes at once, so ShortForge only sends a future one
   ([videos resource](https://developers.google.com/youtube/v3/docs/videos#status.publishAt)).

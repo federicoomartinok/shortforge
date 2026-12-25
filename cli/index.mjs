@@ -202,11 +202,14 @@ async function main() {
     case 'approve': {
       const platforms = (values.platforms ?? '').split(',').map((p) => p.trim()).filter(Boolean);
       if (values.platforms !== undefined && !platforms.length) throw new Error('provide a nonempty --platforms list');
-      const file = approve(root, id, { platforms, by: values.by });
+      // Printed last, so it is not lost above the other lines.
+      const releases = [];
+      const file = approve(root, id, { platforms, by: values.by, say: (line) => releases.push(line) });
       console.log(`wrote ${file}`);
       const { platforms: approved, publishPlanSha256 } = JSON.parse(readFileSync(file, 'utf8'));
       const source = publishPlanSha256 ? 'publish-plan.json' : 'idea.json';
       console.log(`approved for: ${approved.join(', ')}${platforms.length ? '' : ` (from ${source})`}`);
+      for (const line of releases) console.log(line);
       return;
     }
     case 'connect': {

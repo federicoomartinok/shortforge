@@ -2,6 +2,11 @@
 
 ## 2026-12-25
 
+- **`shortforge approve` says when a video will go public by itself:** a YouTube
+  post in the publish plan with `"visibility": "public"` and a future
+  `scheduledAt`, under `approve`. It names the network and the time. It asks
+  nothing; in every other case it prints what it did before. The guides now name
+  this exception to private uploads.
 - **The guides ask for a calmer frame with shorts-engine:** a title in the first
   scene only, in the words the voice says; a number that comes in when the voice says
   it; full screen as the usual framing, without cropping a 1080p clip first; no slow
