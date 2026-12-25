@@ -107,8 +107,10 @@ permission, and record its source, author and terms like any other image.
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
 relative to the project root. For a new plan use positive placeholder seconds.
 Render replaces timing from the voice and keeps your layers. Preserve existing
-voice settings when revising a plan. Both engines draw this one, but shorts-engine
-needs a real voice: add `--tts <voice>` or `--audio <file>`.
+voice settings when revising a plan.
+
+**This example is a plan for the built-in engine**, with a title in every scene.
+For shorts-engine do not copy it: start from the `tall-tree` example above.
 
 ```json
 {

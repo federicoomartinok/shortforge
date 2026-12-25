@@ -193,7 +193,8 @@ the engine does not recognize how the narration says it, or finds it said twice,
 caption stays and `render` warns: give those words, unit included, as in
 `"says": "one hundred and twelve meters"`, beside `value`. The number is written as
 in English (`12,500.5`) when the script is in English, and as in Spanish (`12.500,5`) in any
-other language. Write a year in `onScreen`, not as a number.
+other language. Write a year in `onScreen`, not as a number; in the scenes after the
+first, which have no title, the captions carry it.
 
 The `note` of a scene is drawn small at the bottom, over a picture or a clip, in up to
 two lines: a credit, or a word such as "Illustration".
