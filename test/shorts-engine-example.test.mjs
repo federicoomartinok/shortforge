@@ -24,6 +24,7 @@ test('the example has every part it is there to show', () => {
   const count = (type) => layers.filter((l) => l.type === type).length;
   assert.equal(engine, 'shorts-engine');
   assert.ok(music && scenes.some((s) => s.pauseAfter), 'music and a pause');
+  assert.ok(layers.every((l) => l.type !== 'image' || l.move), 'every picture moves');
   assert.ok(count('image') >= 2 && layers.some((l) => l.protect) && layers.some((l) => l.highlight));
   for (const type of ['clip', 'number', 'label', 'text', 'note', 'caption']) assert.ok(count(type), type);
 });
@@ -32,12 +33,20 @@ test('the example renders as it is, and passes the checks', async (t) => {
   cpSync(example, root, { recursive: true, filter: (path) => !/[\\/](out|qa-input)$|\.(png|mp4|wav)$/.test(path) });
   drawTallTree(root);
   const said = t.mock.method(console, 'warn', () => {});
-  const { mp4 } = await renderItem(root, 'tall-tree', {});
+  const { mp4, cover } = await renderItem(root, 'tall-tree', {});
   // Those are about pictures that move slowly, which the skill explains, and the FFmpeg of this computer.
   assert.deepEqual(said.mock.calls.map((c) => c.arguments[0]).filter((line) => !/ORDEN_SIN_VERIFICAR|VERSION_NO_PROBADA/.test(line)), []);
   assert.deepEqual(planOf(root), planOf(example), 'the plan in the repository has the times of its render');
-  assert.deepEqual(checkWork(root, { id: 'tall-tree' }).errors, []);
+  const { errors, notes } = checkWork(root, { id: 'tall-tree' });
+  assert.deepEqual([errors, notes.filter((line) => /stays still/.test(line))], [[], []]);
   prepareQa(root, 'tall-tree');
+
+  // The cover has the title: its highlighted word, in that color, where titles go.
+  const front = createCanvas(1080, 1920).getContext('2d');
+  front.drawImage(await loadImage(readFileSync(cover)), 0, 0);
+  const { data } = front.getImageData(0, 220, 1080, 400);
+  const blue = Array.from({ length: data.length / 4 }, (_, i) => data.subarray(i * 4, i * 4 + 3)).filter(([r, g, b]) => Math.abs(r - 0x4c) + Math.abs(g - 0xc9) + Math.abs(b - 0xff) < 40).length;
+  assert.ok(blue > 3000, `${blue} pixels of the title's color on the cover`);
 
   // One point of each picture that no text covers, when it is on.
   const colorAt = async (seconds, x, y) => {

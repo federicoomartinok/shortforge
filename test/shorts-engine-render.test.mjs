@@ -74,6 +74,7 @@ test('a short goes from render to approve with shorts-engine', async () => {
 
   const input = prepareQa(root, 'leaf');
   assert.deepEqual(readdirSync(input).sort(), ['cover.jpg', 'sheet.jpg', 'video.json']);
+  assert.equal(JSON.parse(readFileSync(join(input, 'video.json'), 'utf8')).language, 'en');
   assert.throws(() => approve(root, 'leaf', { by: 'owner', platforms: ['youtube'] }), /no blind review yet/);
   passBlindQa(root, 'leaf');
   assert.ok(existsSync(approve(root, 'leaf', { by: 'owner', platforms: ['youtube'] })));

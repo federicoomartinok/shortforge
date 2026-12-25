@@ -16,8 +16,8 @@ export const sheetFrames = (scenes, fps = 30) => [0, ...scenes.flatMap((s) => {
   return [...s.captions, ...alone].map(middle).sort((a, b) => a - b);
 })];
 
-/** Late in the first scene, in the pause after its last caption has gone, or its last frame if that one stays to the end. */
-export const coverFrame = ([{ start, end, captions }]) => Math.min(middle({ start: captions.at(-1)?.end ?? start, end }), end - 1);
+/** With a title that leaves, its last frame, when it is whole and still. Otherwise late in the first scene, in the pause after its last caption has gone, or its last frame if that one stays to the end. */
+export const coverFrame = ([{ start, end, captions, titleEnd }]) => (titleEnd ? titleEnd - 1 : Math.min(middle({ start: captions.at(-1)?.end ?? start, end }), end - 1));
 
 function sheetOf(images, frames, fps, safe) {
   const [w, h, gap, label, columns] = [360, 640, 16, 40, Math.min(4, images.length)];

@@ -25,7 +25,9 @@ the review is not blind and set `blind` to `false` in the report. Set it to
 ## Reviewing
 
 Read only the files in `qa-input/`. Never play the video. The dashed rectangle on
-the sheet marks the safe area; it is not part of the video.
+the sheet marks the safe area; it is not part of the video. Read numbers as they are
+written in the `language` of `video.json`: in Spanish, 1.025 is one thousand and
+twenty-five.
 
 Answer yes or no, with evidence (frame number and what you see):
 

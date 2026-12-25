@@ -8,7 +8,7 @@ import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
 import { listen, sceneFrames, scenePauses } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
-import { BUILT_IN, hashFiles, licensed, loadShortsEngine, locate, lookOf, refuseBuiltIn, renderShorts, SHORTS_ENGINE, sourceHash, translate } from './shorts-engine.mjs';
+import { BUILT_IN, checkShots, hashFiles, licensed, loadShortsEngine, locate, lookOf, refuseBuiltIn, renderShorts, SHORTS_ENGINE, sourceHash, translate } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
 import { loadStyle, styleRecord } from './style.mjs';
@@ -183,6 +183,8 @@ export async function renderItem(projectDir, id, options = {}) {
     // Also what it runs with: one that does not load is a render that never began.
     if (job.shorts) job.engine = await loadShortsEngine(options.load);
     if (!options.audio) job.provider = await loadProvider(job.providerName, projectDir);
+    // Before the voice, which can take minutes.
+    if (job.shorts) await checkShots(job.engine, job.asked, { id, script: job.script, projectDir });
   } catch (error) {
     if (previous) error.message += still;
     throw error;
@@ -341,12 +343,12 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
   let asked = null;
   if (shorts) {
     asked = translate({ id, script, layers: script.scenes.map(layersOf), fps, safeArea, lufs, voice: providerName, music: previous?.music, look: lookOf(previous), style, pauses });
-    locate(asked, projectDir);
+    locate(asked, projectDir, id);
   } else {
     // The built-in engine draws the first picture of each scene.
     for (const scene of script.scenes) {
       const picture = layersOf(scene).find((l) => l.type === 'image');
-      if (picture) licensed(projectDir, picture.asset);
+      if (picture) licensed(projectDir, picture.asset, id);
     }
   }
   return { lufs, style, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, pauses, safeArea, asked };
