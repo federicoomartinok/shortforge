@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
 import { ffmpeg } from '../cli/lib/engine.mjs';
 import { sha256 } from '../cli/lib/hash.mjs';
-import { readLog, warningLines } from '../cli/lib/render-log.mjs';
+import { outcome, readLog, warningLines } from '../cli/lib/render-log.mjs';
 import { renderItem, renderSummary } from '../cli/lib/render.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
 
@@ -87,6 +87,11 @@ test('a render logs its stages and the warnings, with their scene, and check sho
   const summary = renderSummary(p.root, 'glass-rain');
   assert.deepEqual(summary.slice(0, -1), short.map((line) => `warning: ${line}`));
   assert.match(summary.at(-1), /^Rendered in [\d.]+ s: pictures [\d.]+ s, voice [\d.]+ s, check [\d.]+ s, render [\d.]+ s, verify [\d.]+ s, stills [\d.]+ s\. Full log: work\/glass-rain\/out\/render-log\.json$/);
+});
+
+test('a time is rounded before it is split into minutes', () => {
+  const said = (seconds) => /^Rendered in (.*?): /.exec(outcome({ status: 'finished', seconds, stages: [] }, 'log'))[1];
+  assert.deepEqual([0, 59.9, 59.95, 60, 119.4, 119.7, 120, 125].map(said), ['0 s', '59.9 s', '1 min 0 s', '1 min 0 s', '1 min 59 s', '2 min 0 s', '2 min 0 s', '2 min 5 s']);
 });
 
 test('equal warnings are one line, and the ones that do not fit are counted', async () => {

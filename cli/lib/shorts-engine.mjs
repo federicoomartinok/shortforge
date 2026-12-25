@@ -99,8 +99,8 @@ export function refuseBuiltIn(plan) {
   if (lines.length) throw new Error(`${lines.join('\n')}: render with --engine ${SHORTS_ENGINE}, or take ${quoted(names)} out of the plan`);
 }
 
-const quoted = (names) => names.map((name) => `"${name}"`).join(' and ');
-const wayOut = (id, names) => `To draw it as it is, use the usual engine: shortforge render ${id} --engine ${BUILT_IN}${names.length ? ` (it has no ${names.join(' or ')}: take ${quoted(names)} out of render-plan.json first)` : ''}`;
+const quoted = (names) => names.map((name) => `"${name}"`).join(', ').replace(/, (?=[^,]*$)/, ' and ');
+const wayOut = (id, names) => `To draw it as it is, use the usual engine: shortforge render ${id} --engine ${BUILT_IN}${names.length ? ` (it does not have ${quoted(names)}: take ${names.length > 1 ? 'them' : 'it'} out of render-plan.json first)` : ''}`;
 const takeOf = (index) => `scene-${index + 1}`;
 /** The engine's name for a file: the scene and the shot that use it first. */
 const nameOf = (type, scene, shot) => `${type}-${scene + 1}${shot ? `-${shot + 1}` : ''}`;

@@ -122,7 +122,12 @@ export function readLog(file) {
   }
 }
 
-const time = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`);
+/** Rounded before it is split, or 119.7 would be "1 min 60 s". */
+function time(seconds) {
+  const tenths = Math.round(seconds * 10) / 10;
+  const whole = Math.round(seconds);
+  return tenths < 60 ? `${tenths} s` : `${Math.floor(whole / 60)} min ${whole % 60} s`;
+}
 const names = (scenes) => `${scenes.length > 1 ? `${scenes.length} scenes (` : 'scene '}${scenes.slice(0, SCENES).join(', ')}${scenes.length > SCENES ? ` and ${scenes.length - SCENES} more` : ''}${scenes.length > 1 ? ')' : ''}`;
 
 /** One line on how a render went: how long it took, in all and by stage, and where its log is. */
