@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-25
+
+- **The cover and the sheet have the colors of the video, with shorts-engine.** They
+  came out darker. The ones already made change only when you render again.
+
 ## 2026-12-24
 
 - **What a first video got stuck on, with shorts-engine:** a picture or a clip that is
