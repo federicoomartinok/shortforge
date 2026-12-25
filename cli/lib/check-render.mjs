@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { earlierOn, readActions } from './actions.mjs';
 import { binary, fingerprint, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
 import { attempts } from './external.mjs';
+import { sha256File } from './hash.mjs';
 import { selectProfile } from './platforms.mjs';
+import { ATTEMPT, attemptLine, LOG, readLog } from './render-log.mjs';
 import { unfinished } from './render.mjs';
 import { assetFile, lookOf, sourceHash, sourcesOf } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
@@ -52,6 +54,9 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   const external = Boolean(artifacts['render-plan']?.engine);
   const boxesFile = join(dir, 'out', external ? 'engine-report.json' : 'textBoxes.json');
   const hasVideo = existsSync(video);
+  const attempt = readLog(join(dir, 'out', ATTEMPT));
+  if (attempt) note(`${attemptLine(attempt)} (out/${ATTEMPT})${hasVideo ? '. out/video.mp4 is from an earlier render' : ''}`);
+  if (hasVideo) checkLog({ dir, video, external, artifacts, projectDir, note });
   if (!hasVideo && !existsSync(boxesFile)) return;
   const profile = selectProfile(projectDir, artifacts.idea);
 
@@ -124,6 +129,20 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   } else if (!(Math.abs(info.lufs - target) <= LUFS_TOLERANCE)) {
     bad(`loudness is ${info.lufs} LUFS, expected ${target} +/- ${LUFS_TOLERANCE}`);
   }
+}
+
+/** Shows what the engine warned about while it made this video, and no other. */
+function checkLog({ dir, video, external, artifacts, projectDir, note }) {
+  const file = join(dir, 'out', LOG);
+  const log = readLog(file);
+  if (!log && existsSync(file)) note(`out/${LOG} cannot be read, so what the engine warned about is not known`);
+  else if (!log) {
+    if (external && !approvedOrPublished(artifacts, projectDir, video)) note(`there is no out/${LOG}, so what the engine warned about is not known: this video was made before renders kept one`);
+  } else if (log.videoSha256 !== sha256File(video)) note(`out/${LOG} is of another render: its times and warnings are not of this video`);
+  else if (log.warnings.length && approvedOrPublished(artifacts, projectDir, video)) {
+    // Following the advice needs another render, which would lose the approval.
+    note(`${log.engine} gave ${log.warnings.length} warning(s) for this video: see out/${LOG}`);
+  } else for (const { message } of log.warnings) note(`${log.engine} warned: ${message}`);
 }
 
 /**

@@ -2,6 +2,11 @@
 
 ## 2026-12-25
 
+- **Each render keeps a log:** `out/render-log.json` has how long every stage took and
+  what shorts-engine warned about, with the code and the scene, and `check` shows
+  those warnings. One that fails or is cut short leaves its times and its error in
+  `out/render-attempt.json`. Nothing to do; a video made before has no log
+  ([the log of a render](getting-started.md#the-log-of-a-render)).
 - **The cover and the sheet have the colors of the video, with shorts-engine.** They
   came out darker. The ones already made change only when you render again.
 

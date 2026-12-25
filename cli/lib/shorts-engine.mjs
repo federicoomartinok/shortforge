@@ -319,6 +319,12 @@ export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip
   return `${where ? `${where}: ` : ''}${codigo}: ${text}${cropped ? CROPPED : ''}${counts ? swap(COUNTING, places) : ''}`;
 }
 
+/** The scene a warning is about. Version 0.2.0 only names it in its text: "Output vertical, Scene s2 — ...". */
+export function sceneOf({ escena, toma, ingles = '' }, script) {
+  const places = ingles.split(' — ')[0].split(', ');
+  return escena ?? script.scenes.find((s, i) => takeOf(i) === toma || places.includes(`Scene ${s.id}`))?.id;
+}
+
 function failure(error, id, script, asked) {
   if (!error.codigo) return error;
   const errors = error.errores ?? [error];
@@ -445,11 +451,20 @@ function timesOf(words, scene) {
  * (a file per scene); "words" has, for the takes that came with them, when each
  * word is said. The engine works out the others. Returns the mp4, the engine's version and, in frames, where
  * each scene and caption ended up, and where a title leaves before its scene ends.
+ * "log" gets the stages and the warnings as they come.
  */
-export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, words = [], warn = console.warn }) {
+export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, words = [], warn = console.warn, log }) {
   const { request } = asked;
   const { pictures, films, track, letter } = locate(asked, projectDir, id);
   const times = Object.fromEntries(script.scenes.flatMap((scene, i) => (words[i] === undefined ? [] : [[takeOf(i), timesOf(words[i], scene)]])));
+  // The engine checks everything, draws while it encodes, and then reads the file back.
+  let encoding = false;
+  const follow = ({ etapa }) => {
+    if (etapa === 'salida') log?.stage('render');
+    else if (etapa === 'CODIFICADOR') encoding = true;
+    else if (encoding) log?.stage('verify');
+  };
+  log?.stage('check');
   try {
     const { version, salidas: [output] } = await engine.renderizar(letter ? { ...request, estilo: { ...request.estilo, letra: letter } } : request, {
       trabajo: workDir,
@@ -459,7 +474,12 @@ export async function renderShorts(engine, asked, { id, script, projectDir, work
       ...(recording ? { grabacion: recording } : { voces: Object.fromEntries(takes.map((file, i) => [takeOf(i), file])) }),
       ...(Object.keys(times).length ? { palabras: times } : {}),
       ...tools(),
-      alAvisar: (warning) => warn(`warning: shorts-engine: ${describe(warning, script, asked)}`),
+      alAvanzar: follow,
+      alAvisar: (warning) => {
+        const message = describe(warning, script, asked);
+        log?.warning({ code: warning.codigo, scene: sceneOf(warning, script), message });
+        warn(`warning: shorts-engine: ${message}`);
+      },
     });
     const line = JSON.parse(readFileSync(join(dirname(output.mp4), 'linea.json'), 'utf8'));
     return {

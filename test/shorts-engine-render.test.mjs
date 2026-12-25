@@ -48,7 +48,12 @@ test('a short goes from render to approve with shorts-engine', async () => {
 
   const made = await renderItem(root, 'leaf', { engine: 'shorts-engine', audio: voice });
   for (const file of Object.values(made)) assert.ok(existsSync(file), file);
-  assert.deepEqual(readdirSync(join(item, 'out')).sort(), ['audio', 'cover.jpg', 'engine-report.json', 'sheet.jpg', 'video.mp4']);
+  assert.deepEqual(readdirSync(join(item, 'out')).sort(), ['audio', 'cover.jpg', 'engine-report.json', 'render-log.json', 'sheet.jpg', 'video.mp4']);
+  // The stages as the real engine announces them. A recording needs no voice stage.
+  const log = read('out/render-log.json');
+  assert.deepEqual(log.stages.map((s) => [s.stage, s.status]), ['pictures', 'check', 'render', 'verify', 'stills'].map((stage) => [stage, 'done']));
+  assert.ok(log.stages.every((s) => s.seconds > 0) && log.seconds >= log.stages[2].seconds);
+  assert.equal(log.videoSha256, sha256(readFileSync(made.mp4)));
   const plan = read('render-plan.json');
   assert.equal(plan.engine, 'shorts-engine');
   assert.equal(plan.recordingSha256, sha256(readFileSync(voice)));

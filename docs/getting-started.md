@@ -117,6 +117,22 @@ and so does one with smaller text. Both block `shortforge approve` and
 `schedule run`: run `shortforge render` again, then approve again, because the
 approval is for the exact video.
 
+### The log of a render
+
+`work/<id>/out/render-log.json` says how the video that is there was made:
+
+- `stages`, with the seconds each one took: `pictures` (shorts-engine tries the
+  pictures and clips), `voice`, `check` (it checks the whole video before drawing),
+  `render`, `verify` (it reads the finished file back) and `stills` (the sheet and
+  the cover). The built-in engine only has `voice` and `render`;
+- `warnings`: what shorts-engine warned about, each with its `code`, its `message`
+  and, when it is about one, its `scene`. `check` shows them as notes;
+- `videoSha256`: the video it is about. `check` ignores the log of any other.
+
+A render still going, or that failed or was cut short, is in
+`out/render-attempt.json` instead: the last stage is where it stopped, and `error`
+says why, if it could. `check` shows it until a render finishes.
+
 ## Commands
 
 | Command | What it does |
