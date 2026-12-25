@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- **`check` fails when two texts on screen at the same time are drawn over each
+  other**, with the built-in engine: a long, large title could cover its label. It
+  names the scene, the texts and the pixels. A video already approved or published
+  only gets a note. Drawing is unchanged.
 - **A video with 100 to 376 frames on its sheet renders, with shorts-engine.** A long
   one failed at the last step, with the video already made. More than 376 frames, about
   six minutes of video, still fail there: the sheet is taller than a JPEG can be. Cutting

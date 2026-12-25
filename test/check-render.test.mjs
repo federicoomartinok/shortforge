@@ -187,3 +187,44 @@ test('audio.lufs takes -30 to -8 and nothing quieter or louder', () => {
   }
   rmSync(join(project, 'shortforge.config.yaml'));
 });
+
+test('two texts drawn over each other are rejected, unless the video was already approved', () => {
+  video({ marks: MARKS });
+  const boxes = json('out/textBoxes.json');
+  // The label and the title as the engine placed them, then the label pushed into the title.
+  const title = boxes.boxes.find((b) => b.kind === 'text');
+  const label = { ...title, kind: 'label', text: 'WIND', size: 36, y: title.y - 24, height: 44 };
+  const withLabel = (change) => save('out/textBoxes.json', { ...boxes, boxes: [...boxes.boxes, { ...label, ...change }] });
+  const overlaps = () => {
+    const { errors, notes } = check();
+    return [errors, notes].map((list) => list.filter((line) => line.includes('drawn over each other')));
+  };
+  try {
+    withLabel({});
+    const [errors, notes] = overlaps();
+    assert.equal(errors.length, 1, errors.join('\n'));
+    assert.match(errors[0], new RegExp(`scene ${title.scene}: text ".+" and label "WIND" are drawn over each other, \\d+ px across and 20 px down`));
+    assert.deepEqual(notes, []);
+
+    // Touching is not over, and neither is a text that comes after the other left.
+    withLabel({ y: title.y - 44 });
+    assert.deepEqual(overlaps(), [[], []]);
+    withLabel({ start: seconds, end: seconds + 1 });
+    assert.deepEqual(overlaps(), [[], []]);
+
+    withLabel({});
+    save('approval.json', {
+      id: 'venus-day', approvedBy: 'test', approvedAt: '2027-01-01T00:00:00Z', video: 'out/video.mp4',
+      videoSha1: createHash('sha1').update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex'),
+      videoSha256: sha256('out/video.mp4'), platforms: ['youtube'],
+    });
+    const [spared, told] = overlaps();
+    assert.deepEqual(spared, []);
+    assert.equal(told.length, 1);
+    // What "approve" asks while it writes a first approval.
+    assert.ok(checkWork(project, { id: 'venus-day', approvalBefore: null }).errors.some((line) => line.includes('drawn over each other')));
+  } finally {
+    rmSync(join(item, 'approval.json'), { force: true });
+    save('out/textBoxes.json', boxes);
+  }
+});

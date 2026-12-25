@@ -47,7 +47,7 @@ export function checkAssets(projectDir, artifacts, fail, id) {
   }
 }
 
-export function checkRender({ projectDir, dir, id, artifacts, validators, fail, note, reported }) {
+export function checkRender({ projectDir, dir, id, artifacts, approvalBefore = artifacts.approval, validators, fail, note, reported }) {
   const video = join(dir, 'out', 'video.mp4');
   const external = Boolean(artifacts['render-plan']?.engine);
   const boxesFile = join(dir, 'out', external ? 'engine-report.json' : 'textBoxes.json');
@@ -69,6 +69,7 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   if (boxes) {
     checkBoxes(boxes, id, profile, artifacts, fail);
     checkSources(boxes, projectDir, artifacts, fail);
+    checkOverlaps(boxes, { ...artifacts, approval: approvalBefore }, projectDir, hasVideo ? video : null, fail, note);
   }
   if (!hasVideo) return;
   if (existsSync(unfinished(projectDir, id))) {
@@ -225,6 +226,27 @@ function checkSources(boxes, projectDir, artifacts, fail) {
       if (flat(shown) !== flat(expected)) report(`scene ${scene.id}: the ${kind} shown does not match the script`);
     }
   }
+}
+
+/**
+ * Two texts on screen at the same time may not be drawn over each other. A video
+ * already approved or out there is only told: another render would lose that.
+ */
+function checkOverlaps(boxes, artifacts, projectDir, video, fail, note) {
+  const found = [];
+  boxes.boxes.forEach((a, i) => {
+    for (const b of boxes.boxes.slice(i + 1)) {
+      // Times that only touch are one text taking the place of another.
+      if (!(a.start < b.end && b.start < a.end)) continue;
+      const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+      const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+      if (across <= 0 || down <= 0) continue;
+      found.push(`scene ${a.scene}: ${a.kind} "${a.text}" and ${b.kind} "${b.text}" are drawn over each other, ${across} px across and ${down} px down`);
+    }
+  });
+  if (!found.length) return;
+  if (video && approvedOrPublished(artifacts, projectDir, video)) found.forEach((line) => note(line));
+  else found.forEach((line) => fail('out/textBoxes.json', `${line}: shorten one of them or lower the title's "size", then render again`));
 }
 
 function checkBoxes(boxes, id, profile, artifacts, fail) {
