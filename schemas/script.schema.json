@@ -80,7 +80,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["value"],
-            "description": "A large number on screen, for example 930 with the suffix \" °C\". Shown by a number layer, only with shorts-engine. Needs a fact, as any number.",
+            "description": "A large number on screen, for example 112 with the suffix \" m\". Shown by a number layer, only with shorts-engine. Needs a fact, as any number.",
             "properties": {
               "value": { "type": "number", "minimum": -1000000000000, "maximum": 1000000000000 },
               "prefix": { "type": "string", "minLength": 1 },

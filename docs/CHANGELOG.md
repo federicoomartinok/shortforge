@@ -2,6 +2,12 @@
 
 ## 2026-12-24
 
+- **An example for shorts-engine:** `npm run demo:shorts` draws and renders
+  `examples/demo-channel/work/tall-tree`. The skills now say when to use each engine,
+  and that `maxRetries` counts failed rounds.
+- **A file that leaves the project through a linked folder is now refused**, with
+  either engine, also when the whole `work/` is a link to another folder or disk.
+  Keep the real folder inside the project. A project that is itself a link still works.
 - **A look for the whole channel with shorts-engine:** `style` in
   `shortforge.config.yaml` sets the font, size, colors and more for every video, and
   the plan of a video can say otherwise ([the channel's style](render-plan.md#the-channels-style)).

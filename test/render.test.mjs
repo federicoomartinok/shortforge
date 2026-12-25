@@ -107,7 +107,7 @@ test('--audio: your own recording is cut into the scenes and used as the voice',
 });
 
 test('a voice of your own: tts/<name>.mjs in the project plugs in; an unknown voice says how', async () => {
-  mkdirSync(join(project, 'tts'));
+  mkdirSync(join(project, 'tts'), { recursive: true });
   writeFileSync(join(project, 'tts', 'mine.mjs'), 'export async function synthesize() { return { samples: new Float32Array(12000), sampleRate: 24000 }; }');
   await renderItem(project, 'venus-day', { tts: 'mine' });
   assert.equal(json('render-plan.json').voice.provider, 'mine');

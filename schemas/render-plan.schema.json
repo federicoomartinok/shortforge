@@ -93,7 +93,7 @@
     },
     "countUp": {
       "type": "boolean",
-      "description": "Only with shorts-engine: true makes the numbers of the video count up, from the first one with as many digits: 930 starts at 100. Without it they come in with their final value."
+      "description": "Only with shorts-engine: true makes the numbers of the video count up, from the first one with as many digits: 640 starts at 100. Without it they come in with their final value."
     },
     "scenes": {
       "type": "array",

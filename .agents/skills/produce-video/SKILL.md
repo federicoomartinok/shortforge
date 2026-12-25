@@ -42,10 +42,10 @@ State lives in files, so you can stop and resume at any step: read
    offers only if cleared. Never ask for images to proceed. Before downloading,
    ask once for all of them (AGENTS.md rule 11). If they say no, or a search or
    rights check fails, use the built-in layers and continue to render.
-5. **Render.** Run `shortforge render <id>`. The default voice is silent (a
-   draft that cannot be approved). For a real voice use `--audio <file>` or
-   `--tts <name>` (your own text-to-speech in `tts/<name>.mjs`); see
-   `<shortforge>/docs/voice.md`.
+5. **Render.** Run `shortforge render <id>`, adding `--engine shorts-engine` if
+   you chose it. The default voice is silent (a draft that cannot be approved).
+   For a real one use `--audio <file>` or `--tts <name>` (your own text-to-speech
+   in `tts/<name>.mjs`); see `<shortforge>/docs/voice.md`.
    When they asked for several videos, render the first one, show them one
    representative still of it (`out/cover.jpg` or a frame of `out/sheet.jpg`,
    with its full path) and wait for their yes before making the rest. That yes
@@ -59,7 +59,9 @@ State lives in files, so you can stop and resume at any step: read
    it to yourself with the email or chat you already use and save it in that
    folder." Write the real full path and file names, and offer no other place.
    Then render with `--audio recordings/<id>.m4a`.
-6. **Check and blind QA.** Run `shortforge check`. If it notes that a scene
+6. **Check and blind QA.** If `render` warned with `ORDEN_SIN_VERIFICAR`, cut
+   frames at the seconds it names (`ffmpeg -ss`), see that the picture moves on,
+   and give the person those seconds to watch before approving. Run `shortforge check`. If it notes that a scene
    "starts at an estimate", the picture can change mid-sentence, and the blind
    review cannot hear it: ask them to record again, with about a second of silence
    between scenes. Then run `shortforge qa-prep <id>`
@@ -103,8 +105,10 @@ When you hand a step to a subagent, give it the brief in `roles/orchestrator.md`
 evidence yourself before you record it.
 
 Limits are in `shortforge.config.yaml` under `limits`: `maxTurns` automatic
-steps in a row before you save state and ask the human, `maxRetries` failed
-review or blind QA rounds per item, and `maxCostUsd` per item.
+steps in a row before you save state and ask the human, `maxCostUsd` per item, and
+`maxRetries`, the failed rounds of review or blind QA per item: with 2, stop at
+the second one that fails. Then show the person what failed, with its frame, and
+offer to go on. Only they can give more rounds.
 
 When you start or resume a run, delete `outcome` and clear `blocked`. When you
 stop, set both together: `outcome` to how the run ended, and never call it done

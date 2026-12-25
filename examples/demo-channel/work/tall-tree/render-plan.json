@@ -1,0 +1,100 @@
+{
+  "id": "tall-tree",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "engine": "shorts-engine",
+  "voice": {
+    "provider": "tones"
+  },
+  "music": {
+    "asset": "work/tall-tree/assets/music.wav",
+    "volume": -14
+  },
+  "scenes": [
+    {
+      "scene": "seed",
+      "seconds": 4.6,
+      "audio": "out/audio/1.wav",
+      "layers": [
+        {
+          "type": "image",
+          "asset": "work/tall-tree/assets/forest.png",
+          "fit": "fill",
+          "center": {
+            "x": 0.45,
+            "y": 0.6
+          },
+          "move": {
+            "type": "in",
+            "speed": 3
+          }
+        },
+        {
+          "type": "image",
+          "asset": "work/tall-tree/assets/seeds.png",
+          "fit": "fill",
+          "protect": {
+            "x": 0.13,
+            "y": 0.36,
+            "width": 0.66,
+            "height": 0.21
+          },
+          "at": "@seed",
+          "transition": "punch"
+        },
+        {
+          "type": "text",
+          "highlight": "tiny"
+        },
+        {
+          "type": "note"
+        },
+        {
+          "type": "caption"
+        }
+      ]
+    },
+    {
+      "scene": "height",
+      "seconds": 5.9667,
+      "audio": "out/audio/2.wav",
+      "pauseAfter": 2,
+      "layers": [
+        {
+          "type": "clip",
+          "asset": "work/tall-tree/assets/climb.mp4",
+          "fit": "fill"
+        },
+        {
+          "type": "image",
+          "asset": "work/tall-tree/assets/forest.png",
+          "fit": "fill",
+          "center": {
+            "x": 0.45,
+            "y": 0.6
+          },
+          "move": {
+            "type": "out",
+            "speed": 2
+          },
+          "at": "@one",
+          "transition": "punch"
+        },
+        {
+          "type": "number",
+          "at": "@one"
+        },
+        {
+          "type": "label"
+        },
+        {
+          "type": "note"
+        },
+        {
+          "type": "caption"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "tall-tree",
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "A coast redwood grows from a seed no bigger than one from a tomato, and may grow to a height of 367 feet (112 m).",
+      "status": "verified",
+      "sources": [
+        {
+          "url": "https://www.nps.gov/redw/learn/nature/about-the-trees.htm",
+          "title": "About the Trees (Redwood National and State Parks, National Park Service)",
+          "accessed": "2026-12-24"
+        }
+      ]
+    }
+  ]
+}

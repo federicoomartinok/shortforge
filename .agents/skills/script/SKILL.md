@@ -32,18 +32,33 @@ thing it names; when it is about one of several, that one highlighted (one heart
 of three); what is compared, side by side. A large number on screen always
 carries its unit.
 
+Choose the engine first; the plan keeps it:
+
+- **shorts-engine**, for photos, clips, music or a large number, always with a real
+  voice, and whenever the channel has its own look (`style` in
+  `shortforge.config.yaml`: font, colors), which the built-in engine ignores:
+  `shortforge render <id> --engine shorts-engine`. Start from
+  `<shortforge>/examples/demo-channel/work/tall-tree/render-plan.json` and the
+  `script.json` beside it. It has no space layers and no `color`.
+- **The built-in engine**, the default, for silent drafts, flat backgrounds with
+  `color` and space layers.
+
+What each layer takes is in `<shortforge>/docs/render-plan.md`.
+
 A drawing of yours is a whole scene, 1080x1920: a background to the edges (sky,
-sea, floor), not one object on a flat color. Text and captions sit over it on
-dark plates, so keep the main subject, large, between y=630 and y=1180, and
-on-screen text to two lines.
+sea, floor), not one object on a flat color. Keep on-screen text to two lines and
+the main subject, large, clear of the texts: between y=630 and y=1180 with the
+built-in engine, and y=660 and y=1130 with shorts-engine (usual margins and size).
+There, give photos and clips `protect`, the part that must be seen: the engine
+places it clear of the texts, or refuses it.
 
 For each scene, choose a drawing or one image. Never require the human to
 supply images. Use one they offer only with documented rights or saved
 permission, and record its source, author and terms like any other image.
 
-- **Draw.** Use `background`, `text` and `caption` for any topic. For example,
-  show the stages of germination as a sequence of short labels on changing
-  backgrounds. A scene with no image or space layer (`stars`, `nebula`,
+- **Draw.** With the built-in engine, use `background`, `text` and `caption` for
+  any topic. For example, show the stages of germination as a sequence of short
+  labels on changing backgrounds. A scene with no image or space layer (`stars`, `nebula`,
   `planet`, `orbit`, `logo`) also gets the orbit motif and a progress bar.
 - **Find an image.** Search Wikimedia Commons, NASA or an open collection
   yourself, or use the researcher's help. Open the file page and license
@@ -62,24 +77,19 @@ permission, and record its source, author and terms like any other image.
   draw the scene and continue without asking for files.
 
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
-relative to the project root. Here the first scene uses a photo and the
-second works offline. Replace the sample IDs and file. For a new plan use
-positive placeholder seconds. Render replaces timing from the voice and
-keeps your layers. Preserve existing voice settings when revising a plan.
+relative to the project root. For a new plan use positive placeholder seconds.
+Render replaces timing from the voice and keeps your layers. Preserve existing
+voice settings when revising a plan. Both engines draw this one, but shorts-engine
+needs a real voice: add `--tts <voice>` or `--audio <file>`.
 
 ```json
 {
-  "id": "seedling", "width": 1080, "height": 1920, "fps": 30,
-  "voice": { "provider": "silent" },
+  "id": "seedling", "width": 1080, "height": 1920, "fps": 30, "voice": { "provider": "silent" },
   "scenes": [
     { "scene": "leaf", "seconds": 1, "layers": [
-      { "type": "image", "asset": "work/seedling/assets/leaf.png" },
-      { "type": "text" }, { "type": "caption" }, { "type": "note" }
+      { "type": "image", "asset": "work/seedling/assets/leaf.png" }, { "type": "text" }, { "type": "caption" }, { "type": "note" }
     ] },
-    { "scene": "growth", "seconds": 1, "layers": [
-      { "type": "background", "color": "#163a29" },
-      { "type": "text" }, { "type": "caption" }
-    ] }
+    { "scene": "growth", "seconds": 1, "layers": [{ "type": "background" }, { "type": "text" }, { "type": "caption" }] }
   ]
 }
 ```

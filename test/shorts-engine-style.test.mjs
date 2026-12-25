@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createCanvas } from '@napi-rs/canvas';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chequear } from 'shorts-engine';
 import { parse } from 'yaml';
@@ -36,7 +36,7 @@ before(() => {
   writeFileSync(join(root, 'fonts', 'Brand.woff2'), 'x');
 });
 
-const scene = { id: 's1', narration: 'It takes nine hundred days.', label: 'IT TAKES', onScreen: 'in the shade', number: { value: 930 }, visual: 'v' };
+const scene = { id: 's1', narration: 'It takes six hundred days.', label: 'IT TAKES', onScreen: 'in the shade', number: { value: 640 }, visual: 'v' };
 const image = { type: 'image', asset: 'leaf.png' };
 const [number, label, text, caption] = ['number', 'label', 'text', 'caption'].map((type) => ({ type }));
 const ask = (style, { layers = [image, text, caption], look, scenes = [scene] } = {}) => translate({
@@ -216,7 +216,7 @@ test('the record of a style knows what changed, and a font only by what is in it
   assert.deepEqual(record({ countUp: true }, { countUp: false }), {}, 'what the plan says is not the channel\'s');
 });
 
-test('a changed style only gives a note on the video made before, and the next render takes it', async () => {
+test('a changed style only gives a note on the video made before, and the next render takes it', async (t) => {
   const dir = join(root, 'work', 'leaf');
   mkdirSync(dir, { recursive: true });
   const save = (name, data) => writeFileSync(join(dir, name), JSON.stringify(data));
@@ -237,8 +237,19 @@ test('a changed style only gives a note on the video made before, and the next r
   // The real engine, keeping what it is sent.
   const real = await import('shorts-engine');
   const requests = [];
-  const load = async () => ({ ...real, renderizar: (request, options) => { requests.push(request); return real.renderizar(request, options); } });
-  const make = () => renderItem(root, 'leaf', { engine: 'shorts-engine', audio: voice, load });
+  const kept = join(root, 'kept');
+  mkdirSync(kept);
+  const load = async () => ({
+    ...real,
+    renderizar: async (request, options) => {
+      requests.push(request);
+      const made = await real.renderizar(request, options);
+      for (const [from, to] of [[made.salidas[0].mp4, 'video.mp4'], [join(dirname(made.salidas[0].mp4), 'linea.json'), 'linea.json']]) copyFileSync(from, join(kept, to));
+      return made;
+    },
+  });
+  const make = (how = load) => renderItem(root, 'leaf', { engine: 'shorts-engine', audio: voice, load: how });
+  const said = t.mock.method(console, 'warn', () => {});
 
   styled({ size: 'large', font: 'fonts/mine.ttf', captions: { lines: 2, position: 60 } });
   await make();
@@ -246,6 +257,20 @@ test('a changed style only gives a note on the video made before, and the next r
   assert.deepEqual(read('out/engine-report.json').style, { font: 'fonts/mine.ttf', size: 'large', captions: { position: 60 }, fontSha256: sha256(readFileSync(FONT)) });
   assert.deepEqual(read('render-plan.json').captions, { lines: 1 }, 'the plan keeps only what is its own');
   assert.deepEqual(notes(), []);
+  assert.deepEqual(said.mock.calls.map((c) => c.arguments[0]).filter((line) => /built-in engine does not use/.test(line)), [], 'this engine does use it');
+
+  // The font is saved over while the engine works: here one that gives the video made before.
+  const before = read('out/engine-report.json');
+  const meddle = async () => ({
+    renderizar: async () => {
+      copyFileSync(join(kept, 'video.mp4'), join(kept, 'again.mp4'));
+      writeFileSync(join(root, 'fonts', 'mine.ttf'), 'another font');
+      return { version: 'x', salidas: [{ mp4: join(kept, 'again.mp4') }] };
+    },
+  });
+  await assert.rejects(make(meddle), /fonts\/mine\.ttf changed while the video was being made: render again/);
+  assert.deepEqual(read('out/engine-report.json'), before, 'the video there is still the previous one');
+  copyFileSync(FONT, join(root, 'fonts', 'mine.ttf'));
 
   // The font's file, then a setting, then a style that cannot be read.
   writeFileSync(join(root, 'fonts', 'mine.ttf'), Buffer.concat([readFileSync(FONT), Buffer.from([0])]));
