@@ -19,8 +19,9 @@ metadata:
    `targetSeconds`. Do not set timing: it comes from the voice at render time.
 4. Put fact ids in `facts` on every scene that states one. Unverified facts stay
    out; if one is essential, word it as unconfirmed and set `hedged: true`.
-5. `onScreen` is short enough to read at a glance. `visual` describes material
-   that is original or freely licensed.
+5. `onScreen` is short enough to read at a glance; with shorts-engine it goes in
+   the hook alone (below). `visual` describes material that is original or freely
+   licensed.
 
 ## Prepare visuals before rendering
 
@@ -47,16 +48,34 @@ Choose the engine first; the plan keeps it:
 
 What each layer takes is in `<shortforge>/docs/render-plan.md`.
 
+With shorts-engine, aim at one large text at a time:
+
+- **Title:** `onScreen` goes in the first scene only, the hook, and says the words
+  the voice says then: the ones its narration opens with, in the same order, so
+  the title takes the place of those captions. No other scene has an `onScreen`
+  title (so no card after the hook, as a card needs one): the emphasis there is
+  the highlighted word of the captions.
+- **Number:** it comes in when the voice says it, not when the scene starts: give
+  its layer `"at": "@word"`, a word of the narration.
+- **Full screen is the usual framing:** `"fit": "fill"` (write it: the default is
+  `whole`), with `center` on what matters. Use `whole`, a band with the entire
+  picture over a blurred copy, only when it has to be seen entire, and then as
+  large as it can be: `crop` away the sides or edges that show nothing.
+- **Do not crop a 1080p clip to fill the screen:** what is used must be at least
+  960 px tall, and a clip 1080 px tall can lose hardly any of that, so the render
+  refuses it. Move `center` instead.
+- **Slow motion:** `speed` 0.5 at the slowest. Below that the repeated frames show
+  as jumps.
+
 A drawing of yours is a whole scene, 1080x1920: a background to the edges (sky,
 sea, floor), not one object on a flat color. Keep on-screen text to two lines and
 the main subject, large, clear of the texts: between y=630 and y=1180 with the
 built-in engine, and y=660 and y=1130 with shorts-engine (usual margins and size).
 There, a photo or a clip with `"fit": "fill"` takes `protect`, the part that must be
 seen: the engine places it clear of the texts, or refuses it. With `whole`, the
-default, the picture stays in the middle and `protect` only refuses it. When the
-captions cover the subject, put them lower for the whole video, beside `scenes`:
-`"captions": {"position": 70, "lines": 1}`. That clears a 16:9 picture; in a taller
-one, keep the subject above y=1290.
+default, the picture stays in the middle and `protect` only refuses it. Leave the
+captions where the engine puts them; move them (`captions.position`) only for a
+reason.
 No photo stays still for more than about three seconds: give it `move`, which needs
 `fill`, or change to another picture or clip.
 
