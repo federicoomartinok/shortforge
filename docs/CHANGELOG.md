@@ -8,7 +8,9 @@
   answer per frame: are the texts centered, does any cross the edge of a picture, is
   there more than one large text? A "no" stops a video made with shorts-engine and is a
   note with the built-in engine. Videos already rendered keep their sheet, their review
-  and their approval; a new render writes `out/sheet.json` and asks for the answers.
+  and their approval; a new render writes `out/sheet.json` and asks for the answers. The reviewer gets the sheet
+  in pages of four frames, so none is shrunk when read, and `check` and `approve` say one
+  line for each question with a "no", with the frames.
 - **The guides ask for a calmer frame with shorts-engine:** a title in the first
   scene only, in the words the voice says; a number that comes in when the voice says
   it; full screen as the usual framing, without cropping a 1080p clip first; no slow

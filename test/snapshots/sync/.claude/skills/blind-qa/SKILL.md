@@ -15,7 +15,8 @@ see only what a viewer sees.
 ## Preparing (the caller, not the reviewer)
 
 Run `shortforge qa-prep <id>`. It builds `work/<id>/qa-input/` with
-`sheet.jpg`, `cover.jpg` and `video.json`. Start a reviewer with a fresh context
+the contact sheet in pages (`sheet-01.jpg`, `sheet-02.jpg`, …), `cover.jpg`
+and `video.json`. Start a reviewer with a fresh context
 and tell it only that folder's path: no topic, no title, no hints.
 
 If you have already seen the script and cannot start a fresh reviewer, say that
@@ -24,7 +25,9 @@ the review is not blind and set `blind` to `false` in the report. Set it to
 
 ## Reviewing
 
-Read only the files in `qa-input/`. Never play the video. The marks on the sheet
+Read only the files in `qa-input/`. Open every page in `sheetPages` of
+`video.json`, in order, one by one: the frames are numbered across the pages, and
+what a page shows says nothing about the next. Never play the video. The marks on the sheet
 are not part of the video, and `sheetMarks` in `video.json` says what they are: a
 dashed line down the center of each frame, and a darker band over what the apps of
 the platforms cover. Read numbers as they are written in the `language` of

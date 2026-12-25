@@ -219,6 +219,9 @@ export function markFrame(ctx, x, y, width, safe) {
   ctx.restore();
 }
 
+/** The grid of a contact sheet: thumbnails, the gap around them and the line for their label. */
+export const SHEET = { width: 360, height: 640, gap: 16, label: 40, columns: 4 };
+
 // Said in qa-input/video.json, to whoever reads the sheet.
 const SHEET_MARKS = {
   centerLine: 'the dashed green line down the middle of each frame: the center of the video',
@@ -238,7 +241,8 @@ export function writeSheet(file, jpeg, frames) {
 
 /** Contact sheet: labelled thumbnails with the marks of markFrame. */
 export function contactSheet(shots, safe) {
-  const [w, h, gap, label, columns] = [360, 640, 16, 40, Math.min(4, shots.length)];
+  const { width: w, height: h, gap, label } = SHEET;
+  const columns = Math.min(SHEET.columns, shots.length);
   const rows = Math.ceil(shots.length / columns);
   const sheet = createCanvas(columns * (w + gap) + gap, rows * (h + label + gap) + gap);
   const ctx = sheet.getContext('2d');

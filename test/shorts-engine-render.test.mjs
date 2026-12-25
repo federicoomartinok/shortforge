@@ -73,7 +73,8 @@ test('a short goes from render to approve with shorts-engine', async () => {
   assert.ok(count >= 2, `${count} frames of the sheet show the picture`);
 
   const input = prepareQa(root, 'leaf');
-  assert.deepEqual(readdirSync(input).sort(), ['cover.jpg', 'sheet.jpg', 'video.json']);
+  const { sheetPages } = JSON.parse(readFileSync(join(input, 'video.json'), 'utf8'));
+  assert.deepEqual(readdirSync(input).sort(), ['cover.jpg', ...sheetPages.map((page) => page.file), 'video.json']);
   assert.equal(JSON.parse(readFileSync(join(input, 'video.json'), 'utf8')).language, 'en');
   assert.throws(() => approve(root, 'leaf', { by: 'owner', platforms: ['youtube'] }), /no blind review yet/);
   passBlindQa(root, 'leaf');

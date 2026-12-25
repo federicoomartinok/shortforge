@@ -6,7 +6,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkWork } from './check.mjs';
 import { sha1, sha256 } from './hash.mjs';
-import { blindQaProblem, reportedBlind, SHEET_CHANGED, sheetAnswers, unanswered } from './qa.mjs';
+import { blindQaProblem, reportedBlind, SHEET_CHANGED, sheetAnswers, sheetLines, unanswered } from './qa.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
 
@@ -75,7 +75,8 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn } =
   }
   const report = readReport(dir, id);
   const unbacked = blindQaProblem(report, id, approval.videoSha256, dir);
-  if (unbacked) throw new Error(`not approved: ${NO_QA[unbacked](id)}`);
+  const said = () => sheetLines(sheetAnswers(report, dir, approval.videoSha256));
+  if (unbacked) throw new Error([`not approved: ${NO_QA[unbacked](id)}`, ...(unbacked === 'failed' ? said() : [])].join('\n'));
 
   const file = join(dir, 'approval.json');
   const previous = existsSync(file) ? readFileSync(file) : null;
@@ -87,7 +88,7 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn } =
     throw new Error(`not approved, fix these first:\n${errors.join('\n')}`);
   }
   // A "no" that does not block, on a video of the built-in engine: still said.
-  for (const { id: question, evidence } of sheetAnswers(report, dir, approval.videoSha256).no) warn(`NOTE: the blind review answered no to "${question}": ${evidence}`);
+  for (const line of said()) warn(`NOTE: ${line}`);
   // Said, not refused: a tool with no separate reviewer has no other way.
   if (reportedBlind(report) === false) warn('WARNING: review was not blind: the reviewer had already seen more than the video');
   return file;

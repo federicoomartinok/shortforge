@@ -1,14 +1,14 @@
 // The marks on the contact sheet, and the three questions a marked sheet asks of a blind review.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkWork } from '../cli/lib/check.mjs';
-import { markFrame, safeRect, writeSheet } from '../cli/lib/engine.mjs';
-import { blindQaProblem, sheetRecord } from '../cli/lib/qa.mjs';
+import { markFrame, safeRect, SHEET, writeSheet } from '../cli/lib/engine.mjs';
+import { blindQaProblem, sheetLines, sheetPages, sheetRecord } from '../cli/lib/qa.mjs';
 import { swapIn } from '../cli/lib/render.mjs';
 import { sheetChecks } from './fixtures/blind-qa.mjs';
 
@@ -66,7 +66,7 @@ test('a "no" stops a video of shorts-engine, whatever the reviewer marked as blo
   assert.equal(problem(offCenter(item)), 'failed');
   // In a frame alone, with the answer left "yes".
   assert.equal(problem(offCenter(item, { answer: 'yes' })), 'failed');
-  assert.match(found(offCenter(item)).notes, /answered no to "centered", which this video cannot be approved with: Frame 2/);
+  assert.match(found(offCenter(item)).notes, /^[^\n]*blind review: texts off center in frame 2$/);
   assert.match(found(offCenter(item, { unit: undefined })).errors, /"centered" fails but names no unit/);
 });
 
@@ -77,7 +77,15 @@ test('with the built-in engine a "no" is a note, shown by check', () => {
   assert.equal(problem(offCenter(item, { blocking: true, unit: undefined })), null);
   const { errors, notes } = found(offCenter(item, { blocking: true, unit: undefined }));
   assert.equal(errors, '');
-  assert.match(notes, /answered no to "centered" \(a note with the built-in engine\): Frame 2/);
+  assert.match(notes, /blind review: texts off center in frame 2 \(a note: it does not stop a video of the built-in engine\)$/);
+});
+
+test('a question answered no is one line, with its frames in ranges', () => {
+  const frames = Array.from({ length: 12 }, (_, i) => ([2, 3, 8, 10, 11, 12].includes(i + 1) ? 'no' : 'yes'));
+  assert.deepEqual(sheetLines({ blocks: true, no: [{ id: 'one-large-text', frames }, { id: 'edges' }] }), [
+    'blind review: two large texts at once in frames 2-3, 8, 10-12',
+    'blind review: text on the edge of a picture',
+  ]);
 });
 
 test('a sheet from before its record asks for nothing new, and one that changed asks for a render', () => {
@@ -126,6 +134,48 @@ test('a render cut at any step leaves no sheet that passes for another one', () 
         if (sheet === 'new sheet') assert.equal(sheetRecord(work).state, 'marked', what);
         if (record?.includes(sha('new sheet')) && sheet !== 'new sheet') assert.equal(sheetRecord(work).state, 'changed', what);
         if (record?.includes(sha('old sheet'))) assert.notEqual(sheet, 'new sheet', what);
+      }
+    }
+  }
+});
+
+test('the reviewer gets the sheet a row to a page, small enough not to be scaled down, with every frame once', async () => {
+  const { width, height, gap, label, columns } = SHEET;
+  // Ten frames, each with its own red, and a label under it: two full rows and two frames.
+  const sheet = createCanvas(columns * (width + gap) + gap, 3 * (height + label + gap) + gap);
+  const ctx = sheet.getContext('2d');
+  ctx.fillStyle = '#777777';
+  ctx.fillRect(0, 0, sheet.width, sheet.height);
+  const red = (i) => 20 * i + 10;
+  const x = (i) => gap + (i % columns) * (width + gap);
+  for (let i = 0; i < 10; i += 1) {
+    const y = gap + Math.floor(i / columns) * (height + label + gap);
+    ctx.fillStyle = `rgb(${red(i)},0,0)`;
+    ctx.fillRect(x(i), y, width, height);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '600 24px "ShortForge Inter"';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`${i + 1} · 0.0s`, x(i), y + height + 8);
+  }
+  const dir = temp();
+  writeFileSync(join(dir, 'sheet.jpg'), sheet.toBuffer('image/jpeg', 88));
+  const pages = sheetPages(join(dir, 'sheet.jpg'), dir);
+  assert.deepEqual(pages, [
+    { file: 'sheet-01.jpg', frames: [1, 2, 3, 4] },
+    { file: 'sheet-02.jpg', frames: [5, 6, 7, 8] },
+    { file: 'sheet-03.jpg', frames: [9, 10] },
+  ]);
+  for (const { file, frames } of pages) {
+    const image = await loadImage(readFileSync(join(dir, file)));
+    // What the least of the models takes as it is: 1568 px a side and 1568 tokens of 28 x 28 px.
+    assert.ok(Math.max(image.width, image.height) <= 1568, file);
+    assert.ok(Math.ceil(image.width / 28) * Math.ceil(image.height / 28) <= 1568, file);
+    const page = createCanvas(image.width, image.height).getContext('2d');
+    page.drawImage(image, 0, 0);
+    // Each frame whole and at its size: its first and last lines are its own.
+    for (const n of frames) {
+      for (const y of [gap + 4, gap + height - 4]) {
+        assert.ok(Math.abs(page.getImageData(x(n - 1) + 100, y, 1, 1).data[0] - red(n - 1)) <= 3, `frame ${n} in ${file}`);
       }
     }
   }

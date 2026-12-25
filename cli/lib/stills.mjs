@@ -4,7 +4,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ffmpeg, HEIGHT, markFrame, safeRect, WIDTH, writeSheet } from './engine.mjs';
+import { ffmpeg, HEIGHT, markFrame, safeRect, SHEET, WIDTH, writeSheet } from './engine.mjs';
 
 const middle = ({ start, end }) => Math.floor((start + end) / 2);
 
@@ -32,7 +32,8 @@ export function coverFrame([{ start, end, captions, titleEnd }], fps = 30) {
 }
 
 function sheetOf(images, frames, fps, safe) {
-  const [w, h, gap, label, columns] = [360, 640, 16, 40, Math.min(4, images.length)];
+  const { width: w, height: h, gap, label } = SHEET;
+  const columns = Math.min(SHEET.columns, images.length);
   const rows = Math.ceil(images.length / columns);
   const sheet = createCanvas(columns * (w + gap) + gap, rows * (h + label + gap) + gap);
   const ctx = sheet.getContext('2d');

@@ -79,7 +79,7 @@ test('a new render asks the review for its sheet, and a "no" with the built-in e
   save('qa-report.json', report(sheetChecks(item, 'no')));
   assert.ok(existsSync(approveIt()));
   assert.equal(warnings.length, 3);
-  assert.match(warnings[0], /answered no to "centered"/);
+  assert.match(warnings[0], /^NOTE: blind review: texts off center in frames 1-\d+ \(a note/);
   rmSync(join(item, 'approval.json'));
   // A sheet from an earlier version: said, and nothing more is asked of its review.
   warnings.length = 0;

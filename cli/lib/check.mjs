@@ -1,5 +1,5 @@
 // Deterministic checks for work/<id>/ artifacts.
-import { SHEET_CHANGED, sheetAnswers, sheetRecord, unanswered } from './qa.mjs';
+import { SHEET_CHANGED, sheetAnswers, sheetLines, sheetRecord, unanswered } from './qa.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
@@ -134,10 +134,10 @@ function checkQa(dir, { 'qa-report': qa, approval }, fail, note) {
   if (current && qa.videoSha256 === current) {
     const { missing, no, blocks } = sheetAnswers(qa, dir, current);
     if (missing.length) fail('qa-report.json', unanswered(missing));
-    for (const { id, unit, evidence } of no) {
+    for (const { id, unit } of no) {
       if (blocks && !unit) fail('qa-report.json', `"${id}" fails but names no unit to redo (script, voice, render or text)`);
-      note(`the blind review answered no to "${id}"${blocks ? ', which this video cannot be approved with' : ' (a note with the built-in engine)'}: ${evidence}`);
     }
+    for (const line of sheetLines({ no, blocks })) note(line);
   }
   const noes = qa.checks.filter((c) => !c.id && c.answer === 'no' && c.blocking);
   for (const c of noes) if (!c.unit) fail('qa-report.json', `"${c.question}" fails but names no unit to redo (script, voice, render or text)`);

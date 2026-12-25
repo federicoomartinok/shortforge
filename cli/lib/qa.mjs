@@ -1,8 +1,9 @@
 // Prepares the only folder the blind reviewer may read.
+import { createCanvas, Image } from '@napi-rs/canvas';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { probe } from './engine.mjs';
+import { probe, SHEET } from './engine.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadValidators } from './schemas.mjs';
 import { sourceHash, sourcesOf } from './shorts-engine.mjs';
@@ -57,6 +58,25 @@ export function sheetAnswers(report, workDir, videoSha256) {
   };
 }
 
+const WRONG = { centered: 'texts off center', edges: 'text on the edge of a picture', 'one-large-text': 'two large texts at once' };
+
+/** Numbers in order, as "2-3, 8". */
+const ranges = (numbers) => numbers
+  .reduce((runs, n) => {
+    if (n === runs.at(-1)?.[1] + 1) runs.at(-1)[1] = n;
+    else runs.push([n, n]);
+    return runs;
+  }, [])
+  .map(([from, to]) => (from === to ? from : `${from}-${to}`))
+  .join(', ');
+
+/** A line for each question of the sheet answered "no", with its frames. */
+export const sheetLines = ({ no, blocks }) => no.map(({ id, frames = [] }) => {
+  const at = frames.flatMap((answer, i) => (answer === 'no' ? [i + 1] : []));
+  const where = at.length ? ` in frame${at.length > 1 ? 's' : ''} ${ranges(at)}` : '';
+  return `blind review: ${WRONG[id]}${where}${blocks ? '' : ' (a note: it does not stop a video of the built-in engine)'}`;
+});
+
 // Whether a qa-report backs this exact video: null when it does, otherwise
 // 'missing' (none, invalid or of another item), 'stale' (of another render),
 // 'sheet' (the sheet's record is not of it), 'incomplete' (questions of the sheet
@@ -88,6 +108,32 @@ export function reportedBlind(qa) {
 
 const OLD_SHEET = 'this sheet was made by an earlier version and has no center line, so whether the texts are centered cannot be judged from it. Run "shortforge render" again to get one that has it';
 
+/**
+ * Cuts the sheet into a page per row, into "target": a long sheet is scaled down
+ * to be read, and its texts and edges are lost with it. A row is 1520 x 712,
+ * within 1568 px and 1568 tokens of 28 x 28 px, the least Claude models take
+ * without scaling. Returns each page's file and the numbers of its frames.
+ */
+export function sheetPages(sheet, target) {
+  const image = new Image();
+  image.src = readFileSync(sheet);
+  const { width, height, gap, label } = SHEET;
+  const [across, down] = [width + gap, height + label + gap];
+  const columns = Math.round((image.width - gap) / across);
+  const rows = Math.round((image.height - gap) / down);
+  return Array.from({ length: rows }, (_, row) => {
+    const page = createCanvas(image.width, down + gap);
+    const ctx = page.getContext('2d');
+    ctx.drawImage(image, 0, -row * down);
+    // The last row may not be full: a cell with a frame has white in its label.
+    const used = Array.from({ length: columns }, (__, i) => i)
+      .filter((i) => ctx.getImageData(gap + i * across, gap + height, width, label).data.some((v, k) => k % 4 !== 3 && v > 220));
+    const file = `sheet-${String(row + 1).padStart(2, '0')}.jpg`;
+    writeFileSync(join(target, file), page.toBuffer('image/jpeg', 92));
+    return { file, frames: used.map((i) => row * columns + i + 1) };
+  });
+}
+
 export function prepareQa(projectDir, id, { warn = console.warn } = {}) {
   const workDir = workItem(projectDir, id);
   const out = (name) => join(workDir, 'out', name);
@@ -107,7 +153,7 @@ export function prepareQa(projectDir, id, { warn = console.warn } = {}) {
   const target = join(workDir, 'qa-input');
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target);
-  copyFileSync(out('sheet.jpg'), join(target, 'sheet.jpg'));
+  const pages = sheetPages(out('sheet.jpg'), target);
   copyFileSync(out('cover.jpg'), join(target, 'cover.jpg'));
 
   // Technical facts only: no title, brief or script text.
@@ -125,6 +171,7 @@ export function prepareQa(projectDir, id, { warn = console.warn } = {}) {
     targetLufs: loadLoudness(projectDir),
     platform: name,
     safeArea,
+    sheetPages: pages,
     ...(sheet.state === 'marked' ? { sheetFrames: sheet.frames, sheetMarks: sheet.marks } : { sheetNote: OLD_SHEET }),
   }, null, 2)}\n`);
   return target;
