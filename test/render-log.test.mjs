@@ -242,6 +242,18 @@ test('a render that fails keeps its times and its error, naming the clip and the
   assert.deepEqual([p.attempt(), p.notes()], [null, []]);
 });
 
+test('a render cut between its video and its log is not told as an earlier one', async () => {
+  const p = project();
+  await p.make();
+  const cut = { ...p.log(), status: 'running', pid: 0 };
+  writeFileSync(join(p.item, 'out', 'render-attempt.json'), JSON.stringify(cut));
+  assert.match(p.notes()[0], /The last render was cut short.*\nout\/video\.mp4 is from an earlier render\./, 'the video there has its own log');
+  // The log there is still the one of the video before.
+  writeFileSync(join(p.item, 'out', 'render-log.json'), JSON.stringify({ ...p.log(), videoSha256: '0'.repeat(64) }));
+  assert.match(p.notes()[0], /The last render was cut short/);
+  assert.doesNotMatch(p.notes()[0], /earlier render/);
+});
+
 test('a first render that fails is told by check, with no video there', async () => {
   const p = project();
   PROVIDERS.mute = { synthesize: () => { throw new Error(`no voice today, token ya29.${'aB3_'.repeat(20)}`); } };

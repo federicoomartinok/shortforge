@@ -56,7 +56,9 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   const boxesFile = join(dir, 'out', external ? 'engine-report.json' : 'textBoxes.json');
   const hasVideo = existsSync(video);
   const attempt = readLog(join(dir, 'out', ATTEMPT));
-  if (attempt) note([outcome(attempt, `out/${ATTEMPT}`), ...(hasVideo ? ['out/video.mp4 is from an earlier render.'] : []), ...(attempt.error ? [attempt.error] : []), ...warningLines(attempt, `out/${ATTEMPT}`).map((line) => `${attempt.engine} warned: ${line}`)].join('\n'));
+  // One cut right after its video went in has no log of it yet: then nothing says whose the video is.
+  const earlier = attempt && hasVideo && (attempt.status === 'failed' || readLog(join(dir, 'out', LOG))?.videoSha256 === sha256File(video));
+  if (attempt) note([outcome(attempt, `out/${ATTEMPT}`), ...(earlier ? ['out/video.mp4 is from an earlier render.'] : []), ...(attempt.error ? [attempt.error] : []), ...warningLines(attempt, `out/${ATTEMPT}`).map((line) => `${attempt.engine} warned: ${line}`)].join('\n'));
   if (hasVideo) checkLog({ dir, video, external, artifacts, projectDir, note });
   if (hasVideo && external) checkComposition({ dir, video, artifacts, projectDir, validators, fail, note });
   if (!hasVideo && !existsSync(boxesFile)) return;
