@@ -5,5 +5,5 @@
 - **Audience:** curious adults with 30 seconds.
 - **Tone:** calm, concrete, no hype words.
 - **Length:** 20 to 35 seconds.
-- **Look:** dark navy background, warm yellow highlights, large captions.
+- **Look:** dark navy background, warm yellow highlights, clear captions.
 - **Never:** state a number without a source, use third-party footage, give medical or financial advice.

@@ -2,6 +2,11 @@
 
 ## 2026-12-25
 
+- **The guides ask for a calmer frame with shorts-engine:** a title in the first
+  scene only, in the words the voice says; a number that comes in when the voice says
+  it; full screen as the usual framing, without cropping a 1080p clip first; no slow
+  motion under 0.5; `large` texts only when the person asks for them; and the label
+  of an estimated figure says it is one.
 - **The cover and the sheet have the colors of the video, with shorts-engine.** They
   came out darker. The ones already made change only when you render again.
 
