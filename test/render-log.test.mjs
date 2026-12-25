@@ -150,7 +150,9 @@ await renderItem(process.argv[2], 'glass-rain', { engine: 'shorts-engine', tts: 
   const child = spawn(process.execPath, [script, p.root], { stdio: 'ignore', windowsHide: true });
   try {
     // Until the first beat: the time of the stage is kept with nothing new to tell.
+    const limit = Date.now() + 25000;
     while (!(p.attempt()?.stages.at(-1)?.seconds > 1)) {
+      assert.ok(Date.now() < limit, 'the time of a stage going on is never written');
       assert.equal(child.exitCode, null, 'the render is still going');
       await wait(100);
     }
