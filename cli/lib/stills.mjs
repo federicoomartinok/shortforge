@@ -31,28 +31,29 @@ export function coverFrame([{ start, end, captions, titleEnd }], fps = 30) {
   return titleEnd - 1;
 }
 
-function sheetOf(images, frames, fps, safe) {
+// One frame at a time: a long video has hundreds, too many to hold open at full size.
+async function sheetOf(frames, open, fps, safe) {
   const { width: w, height: h, gap, label } = SHEET;
-  const columns = Math.min(SHEET.columns, images.length);
-  const rows = Math.ceil(images.length / columns);
+  const columns = Math.min(SHEET.columns, frames.length);
+  const rows = Math.ceil(frames.length / columns);
   const sheet = createCanvas(columns * (w + gap) + gap, rows * (h + label + gap) + gap);
   const ctx = sheet.getContext('2d');
   ctx.fillStyle = '#777777';
   ctx.fillRect(0, 0, sheet.width, sheet.height);
-  images.forEach((image, i) => {
+  for (const [i, frame] of frames.entries()) {
     const x = gap + (i % columns) * (w + gap);
     const y = gap + Math.floor(i / columns) * (h + label + gap);
-    ctx.drawImage(image, x, y, w, h);
+    ctx.drawImage(await open(frame), x, y, w, h);
     markFrame(ctx, x, y, w, safe);
     ctx.fillStyle = '#ffffff';
     ctx.font = '600 24px "ShortForge Inter"';
     ctx.textBaseline = 'top';
-    ctx.fillText(`${i + 1} · ${(frames[i] / fps).toFixed(1)}s`, x, y + h + 8);
-  });
+    ctx.fillText(`${i + 1} · ${(frame / fps).toFixed(1)}s`, x, y + h + 8);
+  }
   return sheet;
 }
 
-// FFmpeg cannot read a sum of 100 terms in a row, which a video of a minute or two
+// FFmpeg 9.1 reads a sum of 100 terms in a row and fails with 101, which a video of a minute or two
 // reaches. Added two by two, it goes only as deep as the logarithm of the frames.
 const sum = (terms) => (terms.length < 2 ? terms.join('')
   : `(${sum(terms.slice(0, terms.length >> 1))}+${sum(terms.slice(terms.length >> 1))})`);
@@ -71,9 +72,7 @@ export async function cutStills(video, { scenes, fps, safeArea, sheet, cover }) 
         + 'setparams=color_primaries=unknown:color_trc=unknown',
       '-fps_mode', 'passthrough', join(folder, '%d.png')]);
     const open = (frame) => loadImage(readFileSync(join(folder, `${wanted.indexOf(frame) + 1}.png`)));
-    const images = [];
-    for (const frame of shown) images.push(await open(frame));
-    writeSheet(sheet, await sheetOf(images, shown, fps, safeRect(safeArea)).encode('jpeg', 88), shown.length);
+    writeSheet(sheet, await (await sheetOf(shown, open, fps, safeRect(safeArea))).encode('jpeg', 88), shown.length);
     const full = createCanvas(WIDTH, HEIGHT);
     full.getContext('2d').drawImage(await open(covered), 0, 0);
     writeFileSync(cover, await full.encode('jpeg', 92));

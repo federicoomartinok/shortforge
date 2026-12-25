@@ -8,11 +8,14 @@
   answer per frame: are the texts centered, does any cross the edge of a picture, is
   there more than one large text? A "no" stops a video made with shorts-engine and is a
   note with the built-in engine. Videos already rendered keep their sheet, their review
-  and their approval; a new render writes `out/sheet.json` and asks for the answers. The reviewer gets the sheet
+  and their approval; a new render writes `out/sheet.json` and asks for the answers. The
+  reviewer gets the sheet
   in pages of four frames, so none is shrunk when read, and `check` and `approve` say one
   line for each question with a "no", with the frames.
-- **A video with 100 frames or more on its sheet renders, with shorts-engine.** A long
-  one failed at the last step, with the video already made.
+- **A video with 100 to 376 frames on its sheet renders, with shorts-engine.** A long
+  one failed at the last step, with the video already made. More than 376 frames, about
+  six minutes of video, still fail there: the sheet is taller than a JPEG can be. Cutting
+  it takes much less memory too.
 - **The guides ask for a calmer frame with shorts-engine:** a title in the first
   scene only, in the words the voice says; a number that comes in when the voice says
   it; full screen as the usual framing, without cropping a 1080p clip first; no slow
