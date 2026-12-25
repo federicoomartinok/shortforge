@@ -327,6 +327,14 @@ export function scenesOf({ escena, toma, ingles = '' }, script) {
   return script.scenes.filter((s, i) => takeOf(i) === toma || named.includes(s.id)).map((s) => s.id);
 }
 
+/** The seconds a warning names, in order, and how many more parts it only counts. */
+function partsOf(text) {
+  const parts = [...text.matchAll(/from ([\d.]+) s to ([\d.]+) s/g)].sort((a, b) => a[1] - b[1]).map(([part]) => part);
+  const more = [...text.matchAll(/and others: (\d+)/g)].reduce((sum, [, n]) => sum + Number(n), 0);
+  if (!parts.length) return 'in some parts';
+  return `${parts.join(', ')}${more ? ` and in ${more} more part${more > 1 ? 's' : ''}` : ''}`;
+}
+
 // What each warning a plan can cause is about, in a few words. One that is not here says it itself.
 const ABOUT = {
   VOZ_SIN_SUBTITULO: 'the title is on screen while the voice says other words, so the captions show too',
@@ -334,14 +342,15 @@ const ABOUT = {
   NUMERO_SIN_RECONOCER: 'nothing says which spoken words are the number, so their caption stays',
   DICE_REPETIDO: 'the words of the number are said more than once, so their caption stays',
   CUENTA_SIN_LUGAR: 'the voice says the number too soon for it to count up',
-  ORDEN_SIN_VERIFICAR: 'the image changes too little in some parts to know whether it froze',
+  ORDEN_SIN_VERIFICAR: (text) => `the image changes too little to know whether it froze ${partsOf(text)}`,
   RITMO_DUDOSO: 'the voice goes too fast or too slow for its text',
   VERSION_NO_PROBADA: 'shorts-engine is not tested with this version of FFmpeg',
 };
 /** The short version of a warning. The last sentence of the ones above is what to do. */
 function brief(code, message) {
   const text = message.slice(message.indexOf(`${code}: `) + code.length + 2).replace(/^Output [^—]* — /, '');
-  return ABOUT[code] ? { problem: ABOUT[code], todo: text.split(/(?<=[.!?]) (?=\p{Lu})/u).at(-1) } : { todo: text };
+  const about = ABOUT[code];
+  return about ? { problem: typeof about === 'function' ? about(text) : about, todo: text.split(/(?<=[.!?]) (?=\p{Lu})/u).at(-1) } : { todo: text };
 }
 
 function failure(error, id, script, asked) {

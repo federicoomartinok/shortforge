@@ -19,7 +19,7 @@ import { MIN_STOP_RATE, newCaseFromLesson, runOfflineEvals, stopRate } from './l
 import { init } from './lib/init.mjs';
 import { prepareQa } from './lib/qa.mjs';
 import { formatPacket, logAssist, publishPacket } from './lib/publish-assist.mjs';
-import { renderItem, renderSummary } from './lib/render.mjs';
+import { renderItem } from './lib/render.mjs';
 import { status } from './lib/status.mjs';
 import { sync, TOOLS } from './lib/sync.mjs';
 
@@ -195,9 +195,10 @@ async function main() {
       return;
     }
     case 'render': {
-      const result = await renderItem(root, id, { tts: values.tts, voice: values.voice, audio: values.audio, engine: values.engine });
+      let summary = [];
+      const result = await renderItem(root, id, { tts: values.tts, voice: values.voice, audio: values.audio, engine: values.engine, onEnd: (lines) => { summary = lines; } });
       for (const path of Object.values(result)) console.log(`wrote ${path}`);
-      for (const line of renderSummary(root, id)) console.log(line);
+      for (const line of summary) console.log(line);
       return;
     }
     case 'approve': {

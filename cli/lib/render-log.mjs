@@ -18,6 +18,9 @@ const BEAT = 5000; // milliseconds between two writes with nothing new
 const KINDS = 4; // lines of warnings in a summary, at most
 const SCENES = 8; // named in one line
 
+/** What went wrong, also when what was thrown is not an error. */
+export const reason = (error) => error?.message ?? String(error);
+
 const round = (ms) => Math.round(ms / 100) / 10;
 
 export function alive(pid) {
@@ -41,6 +44,7 @@ export function startLog(workDir, { id, engine }) {
   let complained = false;
   let at; // the scene the stage is at, when it goes one by one
   let open = null; // the stage going on, and when it began
+  let finished = null; // the log of the video, until it is in place
 
   const timed = () => stages.map((s) => (s === open?.entry ? { ...s, seconds: round(performance.now() - open.since) } : s));
   const record = (status, more = {}) => ({
@@ -52,12 +56,14 @@ export function startLog(workDir, { id, engine }) {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(part, `${JSON.stringify(data, null, 2)}\n`);
       renameSync(part, path);
+      return true;
     } catch (error) {
       try {
         rmSync(part, { force: true });
       } catch { /* the warning below names the folder */ }
       if (!complained) console.warn(`warning: could not write ${path} (${error.code ?? error.message}): the times of this render may not be kept`);
       complained = true;
+      return false;
     }
   };
   const save = () => write(file, { ...record('running', at === undefined ? {} : { scene: at }), pid: process.pid });
@@ -87,27 +93,32 @@ export function startLog(workDir, { id, engine }) {
       });
       save();
     },
-    /** Writes the log of the video in "stage", still aside, to go in with it. */
+    /** The video is made, still aside in "stage": its log waits for it. */
     finish(stage, engineVersion) {
       close('done');
-      write(join(stage, 'out', LOG), record('finished', { ...(engineVersion ? { engineVersion } : {}), videoSha256: sha256File(join(stage, 'out', 'video.mp4')) }));
+      finished = record('finished', { ...(engineVersion ? { engineVersion } : {}), videoSha256: sha256File(join(stage, 'out', 'video.mp4')) });
     },
-    /** The video is in place. What another render left meanwhile stays. */
+    /**
+     * The video is in place, and its log goes next to it. Not together with the
+     * video, or a program with the old log open would cost a good one. What another
+     * render left meanwhile stays.
+     */
     end() {
       clearInterval(beat);
+      const kept = write(join(workDir, 'out', LOG), finished);
       try {
         if (readLog(file)?.run === run) rmSync(file, { force: true });
       } catch (error) {
         console.warn(`warning: could not remove ${file} (${error.code ?? error.message}); delete it by hand`);
       }
+      return { log: finished, kept };
     },
     fail(error) {
       clearInterval(beat);
       close('stopped');
-      const scene = error.scenes?.length ? error.scenes.join(', ') : at;
-      const failed = record('failed', { ...(scene === undefined ? {} : { scene }), error: redact(error.message) });
-      write(file, failed);
-      return failed;
+      const scene = error?.scenes?.length ? error.scenes.join(', ') : at;
+      const failed = record('failed', { ...(scene === undefined ? {} : { scene }), error: redact(reason(error)) });
+      return { log: failed, kept: write(file, failed) };
     },
   };
 }
@@ -130,25 +141,29 @@ function time(seconds) {
 }
 const names = (scenes) => `${scenes.length > 1 ? `${scenes.length} scenes (` : 'scene '}${scenes.slice(0, SCENES).join(', ')}${scenes.length > SCENES ? ` and ${scenes.length - SCENES} more` : ''}${scenes.length > 1 ? ')' : ''}`;
 
-/** One line on how a render went: how long it took, in all and by stage, and where its log is. */
+/** One line on how a render went: how long it took, in all and by stage, and where its log is, if it has one. */
 export function outcome({ status, pid, seconds, scene, stages }, file) {
   const times = stages.map((s) => `${s.stage} ${time(s.seconds)}`).join(', ');
   const last = stages.at(-1);
   const where = `${last ? ` in stage "${last.stage}"` : ''}${scene ? `, ${scene.includes(', ') ? 'scenes' : 'scene'} ${scene}` : ''}, after ${time(seconds)}${times ? ` (${times})` : ''}`;
-  if (status === 'finished') return `Rendered in ${time(seconds)}: ${times}. Full log: ${file}`;
-  if (status === 'failed') return `The render failed${where}. Full log: ${file}`;
-  return `${alive(pid) ? 'A render has not finished, and is' : 'The last render was cut short'}${where}. Full log: ${file}`;
+  const rest = file ? `Full log: ${file}` : 'Its log could not be written.';
+  if (status === 'finished') return `Rendered in ${time(seconds)}: ${times}. ${rest}`;
+  if (status === 'failed') return `The render failed${where}. ${rest}`;
+  return `${alive(pid) ? 'A render has not finished, and is' : 'The last render was cut short'}${where}. ${rest}`;
 }
 
-/** A line for each kind of warning, with its scenes, what happens and what to do. The log has every one in full. */
+/**
+ * A line for each kind of warning, with its scenes, what happens and what to do.
+ * The log has every one in full: with no file to send to, no line is left out.
+ */
 export function warningLines({ warnings }, file) {
-  const kinds = Map.groupBy(warnings, (w) => w.code);
-  const lines = [...kinds].map(([code, all]) => {
+  const kinds = Map.groupBy(warnings, (w) => JSON.stringify([w.code, w.problem, w.todo]));
+  const lines = [...kinds.values()].map((all) => {
     const scenes = [...new Set(all.flatMap((w) => w.scenes ?? (w.scene === undefined ? [] : [w.scene])))];
-    const [{ problem, todo }] = all;
+    const [{ code, problem, todo }] = all;
     return `${scenes.length ? `${names(scenes)}: ` : ''}${problem ? `${problem}. ` : ''}${todo} [${code}]`;
   });
-  if (lines.length <= KINDS) return lines;
+  if (lines.length <= KINDS || !file) return lines;
   const rest = [...kinds.values()].slice(KINDS - 1).flat().length;
   return [...lines.slice(0, KINDS - 1), `${rest} more warnings of ${lines.length - KINDS + 1} other kinds: see ${file}`];
 }

@@ -13,7 +13,7 @@ import { checkWork } from '../cli/lib/check.mjs';
 import { ffmpeg } from '../cli/lib/engine.mjs';
 import { sha256 } from '../cli/lib/hash.mjs';
 import { outcome, readLog, warningLines } from '../cli/lib/render-log.mjs';
-import { renderItem, renderSummary } from '../cli/lib/render.mjs';
+import { renderItem } from '../cli/lib/render.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
 
 const { aviso, conjunto, diagnostico } = await import(new URL('./errores.mjs', import.meta.resolve('shorts-engine')).href);
@@ -34,12 +34,13 @@ function project() {
   writeFileSync(join(root, 'art', 'rain.mp4.license.json'), '{"license":"CC0-1.0","source":"drawn by this test"}');
   writeFileSync(join(item, 'render-plan.json'), JSON.stringify({ ...plan, scenes: plan.scenes.map((s) => ({ ...s, layers: [{ type: 'clip', asset: 'art/rain.mp4' }, { type: 'caption' }] })) }));
   const scenes = plan.scenes.map((s) => s.scene);
+  const said = []; // the summary of the last render that worked
   return {
-    root, item, scenes,
+    root, item, scenes, said,
     log: () => readLog(join(item, 'out', 'render-log.json')),
     attempt: () => readLog(join(item, 'out', 'render-attempt.json')),
     notes: () => checkWork(root, { id: 'glass-rain' }).notes.filter((n) => /render-log|render-attempt|warned/.test(n)),
-    make: (play) => renderItem(root, 'glass-rain', { engine: 'shorts-engine', tts: 'tone', load: async () => engine(play) }),
+    make: (play) => renderItem(root, 'glass-rain', { engine: 'shorts-engine', tts: 'tone', load: async () => engine(play), onEnd: (lines) => said.splice(0, said.length, ...lines) }),
   };
 }
 
@@ -84,9 +85,8 @@ test('a render logs its stages and the warnings, with their scene, and check sho
   assert.match(log.warnings[0].message, /The voice says “some words” while the title is on screen/, 'the log has it whole');
   // The render says the same, at the end and not as they come.
   assert.deepEqual(said.mock.calls, []);
-  const summary = renderSummary(p.root, 'glass-rain');
-  assert.deepEqual(summary.slice(0, -1), short.map((line) => `warning: ${line}`));
-  assert.match(summary.at(-1), /^Rendered in [\d.]+ s: pictures [\d.]+ s, voice [\d.]+ s, check [\d.]+ s, render [\d.]+ s, verify [\d.]+ s, stills [\d.]+ s\. Full log: work\/glass-rain\/out\/render-log\.json$/);
+  assert.deepEqual(p.said.slice(0, -1), short.map((line) => `warning: ${line}`));
+  assert.match(p.said.at(-1), /^Rendered in [\d.]+ s: pictures [\d.]+ s, voice [\d.]+ s, check [\d.]+ s, render [\d.]+ s, verify [\d.]+ s, stills [\d.]+ s\. Full log: work\/glass-rain\/out\/render-log\.json$/);
 });
 
 test('a time is rounded before it is split into minutes', () => {
@@ -108,10 +108,72 @@ test('equal warnings are one line, and the ones that do not fit are counted', as
   const lines = warningLines(log, 'the-log');
   assert.equal(lines.length, 4);
   assert.ok(lines[0].startsWith(`${scenes.length} scenes (${scenes.join(', ')}): the title is on screen`), lines[0]);
-  assert.ok(lines[1].endsWith('Watch those parts of the video before publishing it. [ORDEN_SIN_VERIFICAR]'), lines[1]);
+  assert.equal(lines[1], `2 scenes (${scenes.slice(0, 2).join(', ')}): the image changes too little to know whether it froze from 1.00 s to 2.00 s. Watch those parts of the video before publishing it. [ORDEN_SIN_VERIFICAR]`);
   const more = { warnings: [...log.warnings, { code: 'C_CODE', todo: 'x' }, { code: 'C_CODE', todo: 'x' }] };
   assert.equal(warningLines(more, 'the-log').length, 4);
   assert.equal(warningLines(more, 'the-log').at(-1), '3 more warnings of 2 other kinds: see the-log');
+  assert.equal(warningLines(more).length, 5, 'with no log to send to, all of them');
+  // The same code with other advice is another line.
+  const two = { warnings: [{ code: 'A_CODE', scene: 'a', todo: 'Cut it.' }, { code: 'A_CODE', scene: 'b', todo: 'Move it.' }, { code: 'A_CODE', scene: 'c', todo: 'Cut it.' }] };
+  assert.deepEqual(warningLines(two, 'the-log'), ['2 scenes (a, c): Cut it. [A_CODE]', 'scene b: Move it. [A_CODE]']);
+});
+
+test('the summary has the seconds to watch, in order, and how many parts it leaves out', async () => {
+  const p = project();
+  const part = (desde) => ({ desde, hasta: desde + 0.5, mas: true, segundos: 1 });
+  await p.make((warn) => warn(aviso('ORDEN_SIN_VERIFICAR', { salida: 'vertical', ciegos: [part(9)], dudosos: [1, 3, 5, 7, 8].map(part), total: 3, escenas: p.scenes.slice(0, 1) })));
+  assert.equal(p.said[0], `warning: scene ${p.scenes[0]}: the image changes too little to know whether it froze from 1.00 s to 1.50 s, from 3.00 s to 3.50 s, from 5.00 s to 5.50 s, from 9.00 s to 9.50 s and in 2 more parts. Watch those parts of the video before publishing it. [ORDEN_SIN_VERIFICAR]`);
+});
+
+test('a log that cannot be replaced does not cost the video, and the summary is said all the same', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const p = project();
+  await p.make();
+  const file = join(p.item, 'out', 'render-log.json');
+  const old = readFileSync(file, 'utf8');
+  // On Windows, another program has it open. Elsewhere that stops nothing, so there is a folder in its place.
+  let release = () => {};
+  if (process.platform === 'win32') {
+    const holder = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'Read'); 'open'; [Console]::In.ReadLine(); $f.Close()`], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+    await once(holder.stdout, 'data');
+    release = async () => {
+      holder.stdin.end('\n');
+      await once(holder, 'close');
+    };
+  } else {
+    rmSync(file);
+    mkdirSync(join(file, 'x'), { recursive: true });
+  }
+  let made;
+  try {
+    made = await p.make((warn) => warn({ codigo: 'NEW_CODE', ingles: 'Look at this.' }));
+  } finally {
+    await release();
+  }
+  const { videoSha256 } = JSON.parse(readFileSync(join(p.item, 'out', 'engine-report.json'), 'utf8'));
+  assert.equal(sha256(readFileSync(made.mp4)), videoSha256, 'the new video is in place');
+  assert.equal(p.said[0], 'warning: Look at this. [NEW_CODE]');
+  assert.match(p.said.at(-1), /^Rendered in .*\. Its log could not be written\.$/);
+  assert.equal(p.attempt(), null);
+  assert.ok(console.warn.mock.calls.some(({ arguments: [line] }) => /could not write .*render-log\.json/.test(line)));
+  if (process.platform === 'win32') assert.equal(readFileSync(file, 'utf8'), old);
+});
+
+test('what was thrown is told whole, also when its message cannot be changed', async () => {
+  const p = project();
+  await p.make();
+  const frozen = Object.freeze(Object.assign(new Error('frozen cause'), { codigo: undefined, extra: 7 }));
+  const late = await new Promise((done) => { const signal = AbortSignal.timeout(1); signal.addEventListener('abort', () => done(signal.reason)); });
+  for (const [thrown, message] of [[late, late.message], [frozen, 'frozen cause'], ['only a text', 'only a text']]) {
+    PROVIDERS.broken = { synthesize: () => { throw thrown; } };
+    const error = await renderItem(p.root, 'glass-rain', { engine: 'shorts-engine', tts: 'broken', load: async () => engine() }).then(() => assert.fail('it was made'), (e) => e);
+    assert.ok(error instanceof Error);
+    assert.equal(error.message.split('\n')[0], message);
+    assert.match(error.message, /\nThe render failed in stage "voice", scene .*\n.*still the previous video/);
+    assert.equal(error.cause, thrown);
+    assert.equal(p.attempt().error, message);
+    if (thrown === frozen) assert.equal(error.extra, 7, 'what others read of it is kept');
+  }
 });
 
 test('an approved video gets one line, with no advice to render again', async (t) => {
@@ -147,8 +209,10 @@ test('a render that fails keeps its times and its error, naming the clip and the
   const good = p.log();
   const scene = p.scenes[1];
   const broken = () => conjunto([diagnostico('PROCESO_FALLIDO', { programa: 'ffmpeg', paso: 'clip decoding', etapa: 'clip', escena: scene, clip: 'clip-1' }, 'x')]);
-  await assert.rejects(p.make(async () => { await wait(150); throw broken(); }),
-    ({ message }) => {
+  await assert.rejects(p.make(async (warn) => { await warn({ codigo: 'LATE_CODE', ingles: 'Before it failed.' }); await wait(150); throw broken(); }),
+    ({ message, scenes }) => {
+      assert.deepEqual(scenes, [scene]);
+      assert.match(message, /\nwarning: Before it failed\. \[LATE_CODE\]\n/);
       assert.ok(message.includes(`scene ${scene}, layer clip (art/rain.mp4): PROCESO_FALLIDO: `), message);
       assert.equal(message.split('PROCESO_FALLIDO').length, 2, 'the error is said once');
       const [last, still] = message.split('\n').slice(-2);
@@ -167,7 +231,7 @@ test('a render that fails keeps its times and its error, naming the clip and the
   const notes = p.notes();
   assert.equal(notes.length, 2);
   assert.match(notes[0], /The render failed in stage "check", scene .*\nout\/video\.mp4 is from an earlier render\.\n/);
-  assert.ok(notes[0].endsWith(attempt.error), 'the whole error');
+  assert.ok(notes[0].endsWith(`${attempt.error}\nshorts-engine warned: Before it failed. [LATE_CODE]`), 'the whole error, and what the engine warned before it');
   assert.match(notes[1], /Of the good video/);
   // One that works takes the attempt away.
   await p.make();

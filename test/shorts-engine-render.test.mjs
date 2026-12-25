@@ -52,7 +52,10 @@ test('a short goes from render to approve with shorts-engine', async () => {
   // The stages as the real engine announces them. A recording needs no voice stage.
   const log = read('out/render-log.json');
   assert.deepEqual(log.stages.map((s) => [s.stage, s.status]), ['pictures', 'check', 'render', 'verify', 'stills'].map((stage) => [stage, 'done']));
-  assert.ok(log.stages.every((s) => s.seconds > 0) && log.seconds >= log.stages[2].seconds);
+  // In tenths, a short stage can be 0. These two start FFmpeg and draw a video, and all of them fit in the total.
+  const seconds = Object.fromEntries(log.stages.map((s) => [s.stage, s.seconds]));
+  assert.ok(seconds.check > 0 && seconds.render > 0 && log.stages.every((s) => s.seconds >= 0), JSON.stringify(seconds));
+  assert.ok(log.stages.reduce((sum, s) => sum + s.seconds, 0) <= log.seconds + 0.05 * (log.stages.length + 1) + 1e-9);
   assert.equal(log.videoSha256, sha256(readFileSync(made.mp4)));
   const plan = read('render-plan.json');
   assert.equal(plan.engine, 'shorts-engine');
