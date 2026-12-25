@@ -4,9 +4,14 @@
 
 - **Each render keeps a log:** `out/render-log.json` has how long every stage took and
   what shorts-engine warned about, with the code and the scene. `render` ends with a
-  short summary of it, with equal warnings together, and `check` shows the same. One that fails or is cut short leaves its times and its error in
+  short summary of it, with equal warnings together, and `check` shows the same. One
+  that fails or is cut short leaves its times and its error in
   `out/render-attempt.json`. Nothing to do; a video made before has no log
   ([the log of a render](getting-started.md#the-log-of-a-render)).
+- **A video with 100 to 376 frames on its sheet renders, with shorts-engine.** A long
+  one failed at the last step, with the video already made. More than 376 frames, about
+  six minutes of video, still fail there: the sheet is taller than a JPEG can be. Cutting
+  it takes much less memory too.
 - **The guides ask for a calmer frame with shorts-engine:** a title in the first
   scene only, in the words the voice says; a number that comes in when the voice says
   it; full screen as the usual framing, without cropping a 1080p clip first; no slow
