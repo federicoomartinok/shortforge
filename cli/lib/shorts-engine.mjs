@@ -297,6 +297,10 @@ const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text', NUMERO
 
 const COUNTING = ' While it counts up, a number can be wider than its final value: taking "countUp" out of render-plan.json may be enough.';
 
+// A picture or a clip that is too small.
+const SMALL = ['IMAGEN_CHICA', 'CLIP_CHICO'];
+const CROPPED = ' That is the part "crop" keeps.';
+
 const shotsOf = (request, scene) => request?.escenas.filter((e) => e.id === scene).flatMap(({ parametros }) => parametros.planos ?? [parametros]) ?? [];
 
 /** An engine error or warning as a line: its scene and file here, its code and its English text. */
@@ -310,16 +314,19 @@ export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip
   // Before the dash the engine names the place its own way: here it goes in "where".
   const said = ingles.replace(/^Field estilo\S+ — /, '').replace(/, Field estilo\S+ — /, ' — ');
   const text = swap(said, (SAYS[codigo] ?? []).map(([theirs, ours]) => [theirs, swap(ours, places)]));
-  const cropped = /^(IMAGEN_CHICA|CLIP_CHICO)$/.test(codigo) && shotsOf(request, scene).some((s) => s.recorte && (s.clip ?? s.imagen) === (film ?? imagen));
+  const cropped = SMALL.includes(codigo) && shotsOf(request, scene).some((s) => s.recorte && (s.clip ?? s.imagen) === (film ?? imagen));
   const counts = codigo === 'TEXTO_DESBORDA' && layer === 'number' && request?.escenas.find((e) => e.id === scene)?.parametros.contar;
-  return `${where ? `${where}: ` : ''}${codigo}: ${text}${cropped ? ' That is the part "crop" keeps.' : ''}${counts ? swap(COUNTING, places) : ''}`;
+  return `${where ? `${where}: ` : ''}${codigo}: ${text}${cropped ? CROPPED : ''}${counts ? swap(COUNTING, places) : ''}`;
 }
 
 function failure(error, id, script, asked) {
   if (!error.codigo) return error;
-  const lines = (error.errores ?? [error]).map((e) => describe(e, script, asked));
+  const errors = error.errores ?? [error];
+  const lines = errors.map((e) => describe(e, script, asked));
+  const advice = errors.some((e) => SMALL.includes(e.codigo))
+    ? `Use a larger picture or clip${lines.some((line) => line.endsWith(CROPPED)) ? ', or a "crop" that keeps more of it' : ''}.` : wayOut(id, asked.onlyHere);
   const detail = error.detalle ? `\n${error.detalle}` : '';
-  return Object.assign(new Error(`shorts-engine could not make the video:\n${lines.join('\n')}${detail}\n${wayOut(id, asked.onlyHere)}`), { cause: error });
+  return Object.assign(new Error(`shorts-engine could not make the video:\n${lines.join('\n')}${detail}\n${advice}`), { cause: error });
 }
 
 /**

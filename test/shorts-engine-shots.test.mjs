@@ -64,8 +64,32 @@ test('a picture or a clip is measured by the engine before the voice, at the siz
   put(join(root, film), '');
   ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=red:s=320x240:r=25:d=0.4', '-pix_fmt', 'yuv420p', join(root, film)]);
   assert.match(await verdict({ type: 'clip', asset: film }), /layer clip \(work\/leaf\/assets\/film\.mp4\): CLIP_CHICO: .*Clip is 320 × 240\./);
+  // The other engine is no way out of this; a larger file is, or less crop when there is one.
+  assert.match(said, /\nUse a larger picture or clip, or a "crop" that keeps more of it\.$/);
+  const small = await verdict(image(200, 200));
+  assert.match(small, /\nUse a larger picture or clip\.$/);
+  assert.doesNotMatch(said + small, /usual engine/);
+  const wrong = await verdict(image(1080, 1920, { crop: { x: 0.5, y: 0, width: 0.6, height: 1 } }));
+  assert.match(wrong, /RECORTE_INVALIDO: [\s\S]*\nTo draw it as it is, use the usual engine: /);
   // What depends on the voice waits for it: this clip is shorter than its scene and starts late.
   assert.equal(await verdict({ type: 'clip', asset: film, start: 9, crop: { x: 0, y: 0, width: 1, height: 1 } }).then((line) => /CLIP_CORTO/.test(line)), false);
+});
+
+test('with "move", the sizes of the guide are enough for the scenes it says', async () => {
+  const [, w, h, seconds, w2, h2, fast] = /(\d+) × (\d+) is enough at the default speed for\s+up to (\d+) seconds, and (\d+) × (\d+) up to speed (\d+)/.exec(doc('docs/render-plan.md')).map(Number);
+  // A small picture makes the engine say the least it takes.
+  const least = async (type, speed) => {
+    const asked = ask([image(270, 480, { fit: 'fill', center: {}, move: { type, ...(speed ? { speed } : {}) } })]);
+    const step = (seconds * 48000) / 4;
+    const words = { 'scene-1': scene.narration.split(' ').map((palabra, i) => ({ palabra, inicio: i * step, fin: (i + 1) * step - 100 })) };
+    const error = await real.chequear(asked.request, { palabras: words, imagenes: locate(asked, root, 'leaf').pictures }).then(() => assert.fail('it was taken'), (e) => e);
+    return /at least (\d+) × (\d+)/.exec(error.errores.find((e) => e.codigo === 'IMAGEN_CHICA').ingles).slice(1).map(Number);
+  };
+  for (const type of ['in', 'out', 'left', 'up']) {
+    const [normal, quick] = [await least(type), await least(type, fast)];
+    assert.ok(normal[0] > 540 && normal[0] <= w && normal[1] <= h, `${type}: ${normal}`);
+    assert.ok(quick[0] > w && quick[0] <= w2 && quick[1] <= h2, `${type}, speed ${fast}: ${quick}`);
+  }
 });
 
 test('a picture that is too small asks for no voice and leaves the previous video', async () => {
@@ -141,6 +165,13 @@ test('check notes a picture that stays still for a whole scene, and only that', 
     assert.ok(loadValidators()['render-plan'](plan), JSON.stringify(plan));
     return checkWork(root, { id: 'leaf' }).notes.filter((line) => /stays still/.test(line));
   };
+  // A video already approved is not asked to change; the approval of another render does not count.
+  const approval = (videoSha256) => save('approval.json', { id: 'leaf', approvedBy: 'owner', approvedAt: '2026-01-15T12:00:00Z', video: 'out/video.mp4', videoSha1: '0'.repeat(40), videoSha256, platforms: ['youtube'] });
+  approval(sha256(readFileSync(join(item, 'out', 'video.mp4'))));
+  assert.deepEqual(notes(6, still), []);
+  approval('0'.repeat(64));
+  assert.equal(notes(6, still).length, 1);
+  rmSync(join(item, 'approval.json'));
   assert.match(notes(3.1, still).join(), /s1: 3\.1 s\): give it "move", which needs "fit": "fill", or show another picture/);
   for (const [seconds, ...shots] of [[3, still], [6, { ...still, ...moves }], [6, still, still], [6, { type: 'clip', asset: 'work/leaf/assets/film.mp4' }], [6, { type: 'background' }]]) {
     assert.deepEqual(notes(seconds, ...shots), [], JSON.stringify([seconds, shots]));

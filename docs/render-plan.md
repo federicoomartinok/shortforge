@@ -98,10 +98,14 @@ enters when the word "leaf" is said:
 | `freeze` | Clip only: `true` holds the last frame when the clip is too short, instead of refusing it | `false` |
 
 A picture or a clip, after its `crop`, needs at least 540 × 960 pixels with `fill`, and
-540 of width or 960 of height with `whole`. `move` needs some more. The render checks
-it before making the voice. A file outside the project is refused: copy it to
-`work/<id>/assets/` with its license file. `check` gives a note when one picture stays
-still for a whole scene of more than 3 seconds.
+540 of width or 960 of height with `whole`. The render checks that before making the
+voice. A picture with `move` needs more, and that is only checked once the voice is made,
+as it grows with the seconds and the speed: 720 × 1280 is enough at the default speed for
+up to 12 seconds, and 1080 × 1920 up to speed 5.
+
+A file outside the project is refused: copy it to `work/<id>/assets/` with its license
+file. `check` gives a note when one picture stays still for a whole scene of more than 3
+seconds.
 
 The sound of a clip is not used. The built-in engine has no clips and none of these
 settings (only `asset`, for an image), and refuses the plan. With your own recording,

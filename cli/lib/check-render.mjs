@@ -156,7 +156,8 @@ function checkReport(file, { id, video, profile, projectDir, artifacts, fail, no
     const shots = layers.filter((l) => ['image', 'clip'].includes(l.type));
     return seconds > STILL && shots.length === 1 && shots[0].type === 'image' && !shots[0].move;
   });
-  if (still.length) note(`one picture stays still for a whole scene (${still.map((s) => `${s.scene}: ${s.seconds.toFixed(1)} s`).join(', ')}): give it "move", which needs "fit": "fill", or show another picture or clip in that scene, unless it is still on purpose`);
+  // Another render would lose the approval, so a video already approved or out there is not asked for one.
+  if (still.length && !(video && approvedOrPublished(artifacts, projectDir, video))) note(`one picture stays still for a whole scene (${still.map((s) => `${s.scene}: ${s.seconds.toFixed(1)} s`).join(', ')}): give it "move", which needs "fit": "fill", or show another picture or clip in that scene, unless it is still on purpose`);
   // Only a note: the person approved the look they saw. A report from before styles has none.
   try {
     const changed = styleChanges(report.style ?? {}, styleRecord(loadStyle(projectDir), lookOf(plan), projectDir));
