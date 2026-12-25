@@ -52,6 +52,11 @@ function sheetOf(images, frames, fps, safe) {
   return sheet;
 }
 
+// FFmpeg cannot read a sum of 100 terms in a row, which a video of a minute or two
+// reaches. Added two by two, it goes only as deep as the logarithm of the frames.
+const sum = (terms) => (terms.length < 2 ? terms.join('')
+  : `(${sum(terms.slice(0, terms.length >> 1))}+${sum(terms.slice(terms.length >> 1))})`);
+
 /** "scenes" says where each scene and caption starts and ends, in frames. */
 export async function cutStills(video, { scenes, fps, safeArea, sheet, cover }) {
   const shown = sheetFrames(scenes, fps);
@@ -62,7 +67,7 @@ export async function cutStills(video, { scenes, fps, safeArea, sheet, cover }) 
     // A PNG marked with the video's BT.709 curve is converted when canvas opens it, and
     // comes out darker than the video. With no mark its levels are used as they are.
     ffmpeg(['-i', video, '-map', '0:v:0', '-vf',
-      `select='${wanted.map((n) => `eq(n,${n})`).join('+')}',scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24,`
+      `select='${sum(wanted.map((n) => `eq(n,${n})`))}',scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24,`
         + 'setparams=color_primaries=unknown:color_trc=unknown',
       '-fps_mode', 'passthrough', join(folder, '%d.png')]);
     const open = (frame) => loadImage(readFileSync(join(folder, `${wanted.indexOf(frame) + 1}.png`)));
