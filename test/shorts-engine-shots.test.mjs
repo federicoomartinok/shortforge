@@ -76,7 +76,7 @@ test('a picture or a clip is measured by the engine before the voice, at the siz
 });
 
 test('with "move", the sizes of the guide are enough for the scenes it says', async () => {
-  const [, w, h, seconds, w2, h2, fast] = /(\d+) × (\d+) is enough at the default speed for\s+up to (\d+) seconds, and (\d+) × (\d+) up to speed (\d+)/.exec(doc('docs/render-plan.md')).map(Number);
+  const [, seconds, w, h, w2, h2, fast] = /For up to (\d+) seconds, (\d+) × (\d+) is enough at\s+the default speed, and (\d+) × (\d+) up to speed (\d+)/.exec(doc('docs/render-plan.md')).map(Number);
   // A small picture makes the engine say the least it takes.
   const least = async (type, speed) => {
     const asked = ask([image(270, 480, { fit: 'fill', center: {}, move: { type, ...(speed ? { speed } : {}) } })]);

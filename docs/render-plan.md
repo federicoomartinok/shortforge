@@ -100,8 +100,8 @@ enters when the word "leaf" is said:
 A picture or a clip, after its `crop`, needs at least 540 × 960 pixels with `fill`, and
 540 of width or 960 of height with `whole`. The render checks that before making the
 voice. A picture with `move` needs more, and that is only checked once the voice is made,
-as it grows with the seconds and the speed: 720 × 1280 is enough at the default speed for
-up to 12 seconds, and 1080 × 1920 up to speed 5.
+as it grows with the seconds and the speed. For up to 12 seconds, 720 × 1280 is enough at
+the default speed, and 1080 × 1920 up to speed 5.
 
 A file outside the project is refused: copy it to `work/<id>/assets/` with its license
 file. `check` gives a note when one picture stays still for a whole scene of more than 3
