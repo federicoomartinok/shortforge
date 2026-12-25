@@ -13,7 +13,8 @@ Make short vertical videos with AI agents, and keep the final say.
 [Leer en español](README.es.md)
 
 ShortForge lets an AI agent research, script and build a short video for you.
-You pick the idea. Nothing is published until you say OK.
+You pick the idea. Nothing is published until you say OK, unless you set an
+action to [`auto`](docs/how-it-works.md#approving-a-video) yourself.
 
 <p align="center">
   <img src="assets/demo/planet-short.gif" alt="The demo video: a blue planet on a dark background under the figure 5,400 mph" width="300">
@@ -36,8 +37,9 @@ Open the folder in your AI tool, such as Claude Code or Codex, and say:
 
 > I have this idea and want to make these shorts: …
 
-The agent sets up your channel and asks what it needs. It shows you a first frame
-before it makes the rest. It asks before it installs anything.
+The agent sets up your channel and asks what it needs. When you ask for several
+videos, it shows you a frame of the first one before it makes the rest. It asks
+before it installs anything.
 For photos, clips, music or a large number, it draws with
 [shorts-engine](docs/render-plan.md#the-other-engine-shorts-engine).
 

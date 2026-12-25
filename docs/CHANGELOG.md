@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- **[Record yourself](voice.md#record-yourself-with-your-phone) now makes a project**
+  with `shortforge init`, where `doctor` and your AI tool work; a plain copy of the
+  demo was not one. The README says the first frame is shown when you ask for
+  several videos, and names `auto` next to "until you say OK".
 - **A video with 100 to 376 frames on its sheet renders, with shorts-engine.** A long
   one failed at the last step, with the video already made. More than 376 frames, about
   six minutes of video, still fail there: the sheet is taller than a JPEG can be. Cutting
