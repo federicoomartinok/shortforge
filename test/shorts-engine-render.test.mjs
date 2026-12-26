@@ -22,7 +22,7 @@ const read = (name) => JSON.parse(readFileSync(join(item, name), 'utf8'));
 
 const scenes = [
   { id: 's1', narration: 'Seeds sleep until spring.', onScreen: 'Seeds sleep', visual: 'A card.' },
-  { id: 's2', narration: 'Then the first leaf opens.', onScreen: 'First leaf', visual: 'A leaf.' },
+  { id: 's2', narration: 'Then the first leaf opens.', onScreen: 'Then the first leaf', visual: 'A leaf.' },
 ];
 
 test('a short goes from render to approve with shorts-engine', async () => {
@@ -51,7 +51,7 @@ test('a short goes from render to approve with shorts-engine', async () => {
   assert.deepEqual(readdirSync(join(item, 'out')).sort(), ['audio', 'composition.json', 'cover.jpg', 'engine-report.json', 'render-log.json', 'sheet.jpg', 'video.mp4']);
   // The stages as the real engine announces them. A recording needs no voice stage.
   const log = read('out/render-log.json');
-  assert.deepEqual(log.stages.map((s) => [s.stage, s.status]), ['pictures', 'check', 'render', 'verify', 'stills'].map((stage) => [stage, 'done']));
+  assert.deepEqual(log.stages.map((s) => [s.stage, s.status]), ['pictures', 'check', 'render', 'verify', 'stills', 'measure'].map((stage) => [stage, 'done']));
   // In tenths, a short stage can be 0. These two start FFmpeg and draw a video, and all of them fit in the total.
   const seconds = Object.fromEntries(log.stages.map((s) => [s.stage, s.seconds]));
   assert.ok(seconds.check > 0 && seconds.render > 0 && log.stages.every((s) => s.seconds >= 0), JSON.stringify(seconds));
