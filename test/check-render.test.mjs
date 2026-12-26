@@ -187,3 +187,66 @@ test('audio.lufs takes -30 to -8 and nothing quieter or louder', () => {
   }
   rmSync(join(project, 'shortforge.config.yaml'));
 });
+
+test('two texts that cover each other are rejected, unless the video was already approved', () => {
+  video({ marks: MARKS });
+  const boxes = json('out/textBoxes.json');
+  const plan = json('render-plan.json');
+  // The label and the title as the engine placed them, then the label pushed into the title.
+  const title = boxes.boxes.find((b) => b.kind === 'text');
+  const label = { ...title, kind: 'label', text: 'WIND', size: 36, y: title.y - 24, height: 44 };
+  // Listed before the title: that is the order they are drawn in.
+  const withLabel = (change, others = boxes.boxes) => save('out/textBoxes.json', { ...boxes, boxes: [{ ...label, ...change }, ...others] });
+  const picture = (on) => save('render-plan.json', on ? { ...plan, scenes: plan.scenes.map((s) => ({ ...s, layers: [{ type: 'image', asset: 'work/venus-day/assets/p.png' }, ...s.layers] })) } : plan);
+  const overlaps = () => {
+    const { errors, notes } = check();
+    return [errors, notes].map((list) => list.filter((line) => /drawn over each other|boxes of .* cross/.test(line)));
+  };
+  try {
+    // 20 px into the title's box, above its letters, with nothing behind them.
+    withLabel({});
+    let [errors, notes] = overlaps();
+    assert.deepEqual(errors, []);
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /the boxes of label "WIND" and text ".+" cross, \d+ px across and 20 px down, but neither covers the other/);
+
+    // Over a picture the title has a plate, and it covers those letters.
+    picture(true);
+    [errors, notes] = overlaps();
+    assert.equal(errors.length, 1, errors.join('\n'));
+    assert.match(errors[0], new RegExp(`scene ${title.scene}: label "WIND" and text ".+" are drawn over each other, \\d+ px across and 20 px down: .*title's "size"`));
+    assert.deepEqual(notes, []);
+    picture(false);
+
+    // Lower down, letters fall on letters, picture or not.
+    withLabel({ y: title.y + 40 });
+    assert.equal(overlaps()[0].length, 1);
+    // The title's size is advised only when one of the two is the title.
+    withLabel({ y: title.y + 40 }, [{ ...label, text: 'MORE', y: title.y + 44 }]);
+    [errors] = overlaps();
+    assert.equal(errors.length, 1);
+    assert.doesNotMatch(errors[0], /title/);
+
+    // Touching is not over, and neither is a text that comes after the other left.
+    withLabel({ y: title.y - 44 });
+    assert.deepEqual(overlaps(), [[], []]);
+    withLabel({ y: title.y + 40, start: seconds, end: seconds + 1 });
+    assert.deepEqual(overlaps(), [[], []]);
+
+    withLabel({ y: title.y + 40 });
+    save('approval.json', {
+      id: 'venus-day', approvedBy: 'test', approvedAt: '2027-01-01T00:00:00Z', video: 'out/video.mp4',
+      videoSha1: createHash('sha1').update(readFileSync(join(item, 'out', 'video.mp4'))).digest('hex'),
+      videoSha256: sha256('out/video.mp4'), platforms: ['youtube'],
+    });
+    const [spared, told] = overlaps();
+    assert.deepEqual(spared, []);
+    assert.equal(told.length, 1);
+    // What "approve" asks while it writes a first approval.
+    assert.ok(checkWork(project, { id: 'venus-day', approvalBefore: null }).errors.some((line) => line.includes('drawn over each other')));
+  } finally {
+    rmSync(join(item, 'approval.json'), { force: true });
+    save('out/textBoxes.json', boxes);
+    save('render-plan.json', plan);
+  }
+});

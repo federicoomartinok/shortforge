@@ -99,8 +99,8 @@ export function refuseBuiltIn(plan) {
   if (lines.length) throw new Error(`${lines.join('\n')}: render with --engine ${SHORTS_ENGINE}, or take ${quoted(names)} out of the plan`);
 }
 
-const quoted = (names) => names.map((name) => `"${name}"`).join(' and ');
-const wayOut = (id, names) => `To draw it as it is, use the usual engine: shortforge render ${id} --engine ${BUILT_IN}${names.length ? ` (it has no ${names.join(' or ')}: take ${quoted(names)} out of render-plan.json first)` : ''}`;
+const quoted = (names) => names.map((name) => `"${name}"`).join(', ').replace(/, (?=[^,]*$)/, ' and ');
+const wayOut = (id, names) => `To draw it as it is, use the usual engine: shortforge render ${id} --engine ${BUILT_IN}${names.length ? ` (it does not have ${quoted(names)}: take ${names.length > 1 ? 'them' : 'it'} out of render-plan.json first)` : ''}`;
 const takeOf = (index) => `scene-${index + 1}`;
 /** The engine's name for a file: the scene and the shot that use it first. */
 const nameOf = (type, scene, shot) => `${type}-${scene + 1}${shot ? `-${shot + 1}` : ''}`;
@@ -319,6 +319,40 @@ export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip
   return `${where ? `${where}: ` : ''}${codigo}: ${text}${cropped ? CROPPED : ''}${counts ? swap(COUNTING, places) : ''}`;
 }
 
+/** The scenes a warning is about. Version 0.2.0 only names them in its text: "Output vertical, Scene s2 — ...", "in scenes s1, s2.". */
+export function scenesOf({ escena, toma, ingles = '' }, script) {
+  if (escena !== undefined) return [escena];
+  const [place, ...rest] = ingles.split(' — ');
+  const named = [...place.split(', ').filter((p) => p.startsWith('Scene ')).map((p) => p.slice(6)), ...(rest.join(' — ').match(/\bin scenes? ([^.]+)\./)?.[1].split(', ') ?? [])];
+  return script.scenes.filter((s, i) => takeOf(i) === toma || named.includes(s.id)).map((s) => s.id);
+}
+
+/** The seconds a warning names, in order, and how many more parts it only counts. */
+function partsOf(text) {
+  const parts = [...text.matchAll(/from ([\d.]+) s to ([\d.]+) s/g)].sort((a, b) => a[1] - b[1]).map(([part]) => part);
+  const more = [...text.matchAll(/and others: (\d+)/g)].reduce((sum, [, n]) => sum + Number(n), 0);
+  if (!parts.length) return 'in some parts';
+  return `${parts.join(', ')}${more ? ` and in ${more} more part${more > 1 ? 's' : ''}` : ''}`;
+}
+
+// What each warning a plan can cause is about, in a few words. One that is not here says it itself.
+const ABOUT = {
+  VOZ_SIN_SUBTITULO: 'the title is on screen while the voice says other words, so the captions show too',
+  TITULO_CON_SUBTITULOS: 'the title and the captions are on screen at once',
+  NUMERO_SIN_RECONOCER: 'nothing says which spoken words are the number, so their caption stays',
+  DICE_REPETIDO: 'the words of the number are said more than once, so their caption stays',
+  CUENTA_SIN_LUGAR: 'the voice says the number too soon for it to count up',
+  ORDEN_SIN_VERIFICAR: (text) => `the image changes too little to know whether it froze ${partsOf(text)}`,
+  RITMO_DUDOSO: 'the voice goes too fast or too slow for its text',
+  VERSION_NO_PROBADA: 'shorts-engine is not tested with this version of FFmpeg',
+};
+/** The short version of a warning. The last sentence of the ones above is what to do. */
+function brief(code, message) {
+  const text = message.slice(message.indexOf(`${code}: `) + code.length + 2).replace(/^Output [^—]* — /, '');
+  const about = ABOUT[code];
+  return about ? { problem: typeof about === 'function' ? about(text) : about, todo: text.split(/(?<=[.!?]) (?=\p{Lu})/u).at(-1) } : { todo: text };
+}
+
 function failure(error, id, script, asked) {
   if (!error.codigo) return error;
   const errors = error.errores ?? [error];
@@ -326,7 +360,7 @@ function failure(error, id, script, asked) {
   const advice = errors.some((e) => SMALL.includes(e.codigo))
     ? `Use a larger picture or clip${lines.some((line) => line.endsWith(CROPPED)) ? ', or a "crop" that keeps more of it' : ''}.` : wayOut(id, asked.onlyHere);
   const detail = error.detalle ? `\n${error.detalle}` : '';
-  return Object.assign(new Error(`shorts-engine could not make the video:\n${lines.join('\n')}${detail}\n${advice}`), { cause: error });
+  return Object.assign(new Error(`shorts-engine could not make the video:\n${lines.join('\n')}${detail}\n${advice}`), { cause: error, scenes: [...new Set(errors.flatMap((e) => scenesOf(e, script)))] });
 }
 
 /**
@@ -445,11 +479,20 @@ function timesOf(words, scene) {
  * (a file per scene); "words" has, for the takes that came with them, when each
  * word is said. The engine works out the others. Returns the mp4, the engine's version and, in frames, where
  * each scene and caption ended up, and where a title leaves before its scene ends.
+ * "log" gets the stages and the warnings as they come.
  */
-export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, words = [], warn = console.warn }) {
+export async function renderShorts(engine, asked, { id, script, projectDir, workDir, recording, takes, words = [], log }) {
   const { request } = asked;
   const { pictures, films, track, letter } = locate(asked, projectDir, id);
   const times = Object.fromEntries(script.scenes.flatMap((scene, i) => (words[i] === undefined ? [] : [[takeOf(i), timesOf(words[i], scene)]])));
+  // The engine checks everything, draws while it encodes, and then reads the file back.
+  let encoding = false;
+  const follow = ({ etapa }) => {
+    if (etapa === 'salida') log?.stage('render');
+    else if (etapa === 'CODIFICADOR') encoding = true;
+    else if (encoding) log?.stage('verify');
+  };
+  log?.stage('check');
   try {
     const { version, salidas: [output] } = await engine.renderizar(letter ? { ...request, estilo: { ...request.estilo, letra: letter } } : request, {
       trabajo: workDir,
@@ -459,7 +502,11 @@ export async function renderShorts(engine, asked, { id, script, projectDir, work
       ...(recording ? { grabacion: recording } : { voces: Object.fromEntries(takes.map((file, i) => [takeOf(i), file])) }),
       ...(Object.keys(times).length ? { palabras: times } : {}),
       ...tools(),
-      alAvisar: (warning) => warn(`warning: shorts-engine: ${describe(warning, script, asked)}`),
+      alAvanzar: follow,
+      alAvisar: (warning) => {
+        const message = describe(warning, script, asked);
+        log?.warning({ code: warning.codigo, scenes: scenesOf(warning, script), ...brief(warning.codigo, message), message });
+      },
     });
     const line = JSON.parse(readFileSync(join(dirname(output.mp4), 'linea.json'), 'utf8'));
     return {
