@@ -88,8 +88,11 @@ State lives in files, so you can stop and resume at any step: read
    Run `shortforge check`.
 8. **Gate: the human approves.** Ask once, when blind QA has passed and the posts
    are written, for every video in the same message: the full path of its
-   `video.mp4`, its networks and post texts, and what the blind review found. Ask
-   for no OK to a video before that message has all three. Only after they say OK
+   `video.mp4`, its networks and post texts, each post's `visibility` and
+   `scheduledAt` with its time zone, and what the blind review found. Ask for no
+   OK to a video before that message has all of it. For a YouTube post that is
+   `public` with a time, say that it goes public by itself then: this message is
+   the only notice before they approve. Only after they say OK
    in this conversation, run
    `shortforge approve <id> --by <name>` with their name. Never write
    `approval.json` by hand. Changes to the video or plan need fresh approval.

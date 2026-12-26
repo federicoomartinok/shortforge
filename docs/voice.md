@@ -26,14 +26,18 @@ is where the picture changes.
 3. Its year lasts just 2.2 days.
 4. Follow Pocket Orbit for more.
 
-**2. Make your own copy of the demo.** From the `shortforge` folder:
+**2. Make a project for it, with the demo video.** From the `shortforge` folder:
 
 ```sh
-cp -r examples/demo-channel ../voice-try
+shortforge init --dir ../voice-try --tool claude
+cp examples/demo-channel/channel/profile.md ../voice-try/channel/
+cp -r examples/demo-channel/work/glass-rain ../voice-try/work/
 ```
 
-`../voice-try` sits next to `shortforge` and must not exist yet. Copy your
-recording into it and name it `my-voice.m4a`. Most phone recorders save `.m4a`;
+`../voice-try` sits next to `shortforge` and must not exist yet. Write your own AI
+tool in `--tool` (`codex`, for Codex;
+[the others](getting-started.md#install)). Copy your recording into that folder and
+name it `my-voice.m4a`. Most phone recorders save `.m4a`;
 if yours saves `.mp3` or `.wav`, keep that ending and use it in the next command.
 Keeping it there, outside the `shortforge` folder, means your voice cannot end up
 in a commit of the repository.
@@ -51,10 +55,11 @@ not show where scenes change: record again, or keep it only after looking at
 every change.
 
 **4. Have it reviewed.** Nothing can be approved before a blind review: a reader
-who has not seen the script looks at still frames. Open your AI tool in the
-`shortforge` folder and ask:
+who has not seen the script looks at still frames. Open the `voice-try` folder
+in your AI tool (with Codex, first type `/hooks` and trust the ShortForge hooks)
+and ask:
 
-> Run the blind QA of glass-rain in ../voice-try.
+> Run the blind QA of glass-rain.
 
 **5. Watch the video. If it is what you want, approve it:**
 
@@ -69,10 +74,11 @@ Nothing is published. If you render again, approve again.
 
 Without a voice, `render` makes a silent draft to look at the pictures and the
 timing. It is not a video to publish, so `approve` refuses it. To see that, use a
-second copy, so the video you approved stays as it is:
+second project, so the video you approved stays as it is:
 
 ```sh
-cp -r examples/demo-channel ../silent-try
+shortforge init --dir ../silent-try
+cp -r examples/demo-channel/work/glass-rain ../silent-try/work/
 shortforge render glass-rain --dir ../silent-try --tts silent
 shortforge approve glass-rain --by "Your Name" --dir ../silent-try
 ```

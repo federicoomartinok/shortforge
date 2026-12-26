@@ -229,6 +229,19 @@ test('sync writes the deny rules for both shells, and no rule on "gh api"', () =
   assert.equal(new Set(deny).size, deny.length);
 });
 
+test('the deny rules stop a checkout over files with words between, and not a change of branch', () => {
+  // As the rules are read: "*" stands for any text, the rest is literal.
+  const patterns = (shell) => rules(synced('claude')).filter((rule) => rule.startsWith(`${shell}(`))
+    .map((rule) => new RegExp(`^${rule.slice(shell.length + 1, -1).split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`));
+  for (const shell of ['Bash', 'PowerShell']) {
+    const deny = patterns(shell);
+    const stopped = (command) => deny.some((pattern) => pattern.test(command));
+    for (const command of ['git checkout -q -- notes.md', 'git checkout HEAD -- notes.md',
+      'git -C folder checkout -- notes.md', 'git -C folder checkout -q -- notes.md']) assert.ok(stopped(command), `${shell}: ${command}`);
+    for (const command of ['git checkout main', 'git checkout -b new', 'git -C folder checkout main']) assert.ok(!stopped(command), `${shell}: ${command}`);
+  }
+});
+
 test('permissions of your own in the generated settings are kept, and no rule is doubled', () => {
   const root = synced('claude');
   const ours = rules(root);

@@ -89,7 +89,10 @@ background: run `shortforge schedule run` yourself, or from your system's timer
   passed it;
 - the same video was not already sent there.
 
-Videos are sent as **private**. Making one public is your step on the network.
+Videos are sent as **private**. Making one public is your step on the network,
+with one exception: a YouTube post that you approved with
+`"visibility": "public"` and a future `scheduledAt` is made public by YouTube at
+that time, with no further step ([YouTube](youtube.md#publishing)).
 
 An entry that cannot be sent yet stays `pending` and says why. A `failed` one is
 not retried by itself: schedule it again.

@@ -4,10 +4,13 @@
 // with no passing blind QA of its own cannot be approved.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PROVIDERS as NETWORKS } from '../../providers/social/index.mjs';
 import { checkWork } from './check.mjs';
 import { sha1, sha256 } from './hash.mjs';
+import { loadPolicy } from './policy.mjs';
 import { blindQaProblem, reportedBlind } from './qa.mjs';
 import { workItem } from './render.mjs';
+import { releaseTime } from './schedule.mjs';
 import { loadValidators } from './schemas.mjs';
 
 export const ALL_PLATFORMS = ['youtube', 'tiktok', 'instagram', 'facebook'];
@@ -23,6 +26,36 @@ function intendedPlatforms(dir, planBytes) {
     if (platforms?.length) return [...new Set(platforms)];
   }
   throw new Error('approve needs --platforms <list> when neither the publish plan nor the idea names a network');
+}
+
+// An unreadable policy stops "schedule run"; once fixed it may well be "approve".
+function isAuto(projectDir, network) {
+  try {
+    return loadPolicy(projectDir)(network, 'publish') === 'auto';
+  } catch {
+    return false;
+  }
+}
+
+// What "schedule run" will do with this approval that needs no further step: a
+// public release at a set time. Under "auto" the approval is not read and every
+// upload stays private, but the approval stays: back under "approve" it is read.
+function publicReleases(projectDir, networks, planBytes, now) {
+  if (!planBytes) return [];
+  const { posts } = JSON.parse(planBytes.toString('utf8'));
+  return NETWORKS.filter((n) => n.requires?.plan && networks.includes(n.name)).flatMap((n) => {
+    const post = posts.find((p) => p.platform === n.name);
+    // Less than a minute ahead, the upload would stay private.
+    const utc = post && releaseTime(post, new Date(now.getTime() + 60_000));
+    if (!utc) return [];
+    const when = `${n.name} will make this video public at ${post.scheduledAt} (${utc} UTC), with no further step from you, `
+      + 'if "shortforge schedule run" uploads it before then. ';
+    const start = isAuto(projectDir, n.name)
+      ? `PUBLIC BY ITSELF only if channel/policy.yaml goes back to "approve" (${n.name} publishing is "auto" now, which keeps it private): then, with this same approval, `
+      : 'PUBLIC BY ITSELF: ';
+    return [start + when
+      + 'If you do not want that, set its "visibility" to "private" in publish-plan.json and approve again.'];
+  });
 }
 
 const NO_QA = {
@@ -50,7 +83,7 @@ function readReport(dir, id) {
   return report;
 }
 
-export function approve(projectDir, id, { platforms, by, warn = console.warn } = {}) {
+export function approve(projectDir, id, { platforms, by, warn = console.warn, say = console.log, now = new Date() } = {}) {
   const dir = workItem(projectDir, id);
   const video = join(dir, 'out', 'video.mp4');
   if (!existsSync(video)) throw new Error(`work/${id}/out/video.mp4 is missing: run "shortforge render ${id}" first`);
@@ -91,5 +124,6 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn } =
   }
   // Said, not refused: a tool with no separate reviewer has no other way.
   if (reportedBlind(report) === false) warn('WARNING: review was not blind: the reviewer had already seen more than the video');
+  for (const line of publicReleases(projectDir, networks, planBytes, now)) say(line);
   return file;
 }
