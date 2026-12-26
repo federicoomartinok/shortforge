@@ -80,9 +80,13 @@ test(`the commands as written render an .m4a recording and approve it, not the s
   // video renders: two renders, the slow part, at once. Its last line, the
   // refused approval, still runs after the voiced one is approved.
   const draftLines = silent.trim().split('\n');
-  assert.equal(draftLines.length, 3, 'copy, render and the refused approve');
+  assert.equal(draftLines.length, 4, 'project, demo video, render and the refused approve');
   const copied = await run(copy);
   assert.equal(copied.status, 0, copied.stdout + copied.stderr);
+  // What the guide makes is a project: "doctor" accepts it, and the AI tool finds its skills there.
+  const doctor = await run('shortforge doctor --dir ../voice-try');
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+  assert.match(doctor.stdout, /installation: ready/);
   ffmpeg(['-y', '-i', join(temp, 'take.wav'), '-c:a', 'aac', join(temp, 'voice-try', 'my-voice.m4a')]);
   const [made, drafted] = await Promise.all([run(make), run(draftLines.slice(0, -1).join('\n'))]);
   assert.equal(made.status, 0, made.stdout + made.stderr);

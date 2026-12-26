@@ -2,6 +2,10 @@
 
 ## 2026-12-25
 
+- **[Record yourself](voice.md#record-yourself-with-your-phone) now makes a project**
+  with `shortforge init`, where `doctor` and your AI tool work; a plain copy of the
+  demo was not one. The README says the first frame is shown when you ask for
+  several videos, and names `auto` next to "until you say OK".
 - **Claude Code's deny rules also stop `git checkout` over files when words come
   between:** `git checkout -q -- file`, `git checkout HEAD -- file` and the same
   after `git -C folder`. A change of branch still passes. Known gaps, not stopped:
