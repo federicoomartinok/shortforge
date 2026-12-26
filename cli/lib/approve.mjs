@@ -38,18 +38,22 @@ function isAuto(projectDir, network) {
 }
 
 // What "schedule run" will do with this approval that needs no further step: a
-// public release at a set time. Under "auto" the approval is not read, and every
-// upload stays private.
+// public release at a set time. Under "auto" the approval is not read and every
+// upload stays private, but the approval stays: back under "approve" it is read.
 function publicReleases(projectDir, networks, planBytes, now) {
   if (!planBytes) return [];
   const { posts } = JSON.parse(planBytes.toString('utf8'));
-  return NETWORKS.filter((n) => n.requires?.plan && networks.includes(n.name) && !isAuto(projectDir, n.name)).flatMap((n) => {
+  return NETWORKS.filter((n) => n.requires?.plan && networks.includes(n.name)).flatMap((n) => {
     const post = posts.find((p) => p.platform === n.name);
     // Less than a minute ahead, the upload would stay private.
     const utc = post && releaseTime(post, new Date(now.getTime() + 60_000));
     if (!utc) return [];
-    return [`PUBLIC BY ITSELF: ${n.name} will make this video public at ${post.scheduledAt} (${utc} UTC), with no further step from you, `
-      + 'if "shortforge schedule run" uploads it before then. '
+    const when = `${n.name} will make this video public at ${post.scheduledAt} (${utc} UTC), with no further step from you, `
+      + 'if "shortforge schedule run" uploads it before then. ';
+    const start = isAuto(projectDir, n.name)
+      ? `PUBLIC BY ITSELF only if channel/policy.yaml goes back to "approve" (${n.name} publishing is "auto" now, which keeps it private): then, with this same approval, `
+      : 'PUBLIC BY ITSELF: ';
+    return [start + when
       + 'If you do not want that, set its "visibility" to "private" in publish-plan.json and approve again.'];
   });
 }

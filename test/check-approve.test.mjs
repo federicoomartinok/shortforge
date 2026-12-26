@@ -105,7 +105,11 @@ test('approve says when the video will go public by itself, and only then', asyn
     assert.deepEqual(said({ platform: 'tiktok' }, { platforms: ['tiktok'] }), [], 'no connector releases it');
     // Refused before there is anything to announce.
     assert.throws(() => said({}, { platforms: ['tiktok'] }), /public, but not a platform the human approved/);
-    assert.deepEqual(said({}, { auto: true }), [], '"auto" never releases');
+    // "auto" keeps it private, and the approval is read again once "auto" goes.
+    const [later, ...rest] = said({}, { auto: true });
+    assert.equal(rest.length, 0);
+    assert.match(later, /^PUBLIC BY ITSELF only if channel\/policy\.yaml goes back to "approve" .*2027-01-31T21:00:00\.000Z UTC/);
+    assert.deepEqual(said({ visibility: 'private' }, { auto: true }), []);
 
     // The same line reaches whoever runs the command.
     save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'public', scheduledAt: '2099-01-31T18:00:00Z' }] });

@@ -122,7 +122,9 @@ shortforge schedule run
   `PUBLIC BY ITSELF` line with the network and the time, also in UTC. It is a
   notice, not a question: there is no code to type, and the approval is written
   when the line appears. If you do not want the release, change the plan and
-  approve again before `shortforge schedule run`. If the time has passed (or is
+  approve again before `shortforge schedule run`. Under `auto` the line appears
+  too, and says that it holds if the policy goes back to `approve`: the approval
+  stays, and is read again then. If the time has passed (or is
   less than a minute away) when the upload starts, the video is uploaded private
   without `publishAt`.
   YouTube allows `publishAt` only on a private video that was never published,

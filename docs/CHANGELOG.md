@@ -4,9 +4,11 @@
 
 - **`shortforge approve` says when a video will go public by itself:** a YouTube
   post in the publish plan with `"visibility": "public"` and a future
-  `scheduledAt`, under `approve`. It names the network and the time. It asks
-  nothing; in every other case it prints what it did before. The guides now name
-  this exception to private uploads.
+  `scheduledAt`. It names the network and the time, and under `auto` says that it
+  holds if the policy goes back to `approve`. It asks nothing; in every other case
+  it prints what it did before. The guides now name this exception to private
+  uploads, and the message that asks for your OK names each post's visibility and
+  time.
 - **A video with 100 to 376 frames on its sheet renders, with shorts-engine.** A long
   one failed at the last step, with the video already made. More than 376 frames, about
   six minutes of video, still fail there: the sheet is taller than a JPEG can be. Cutting
