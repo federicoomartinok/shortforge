@@ -13,6 +13,11 @@ const valid = {
   script: { title: 't', language: 'en', scenes: [{ id: 's1', narration: 'n', visual: 'v', seconds: 3 }] },
   'render-plan': { width: 1080, height: 1920, fps: 30, voice: { provider: 'silent' }, scenes: [{ scene: 's1', seconds: 3, layers: [{ type: 'background' }] }] },
   'text-boxes': { videoSha256: hash, sourceSha256: hash, width: 1080, height: 1920, boxes: [] },
+  composition: {
+    version: 1, engine: 'shorts-engine', engineVersion: '9.9.9', videoSha256: hash, frame: { width: 1080, height: 1920, fps: 30, frames: 30 },
+    safeArea: { left: 60, top: 250, right: 900, bottom: 1480 }, colors: { text: '#FFFFFF', highlight: '#4CC9FF', outline: '#0E0F13' },
+    scenes: [{ id: 's1', start: 0, end: 30, texts: [], pictures: [] }], measured: { texts: [] },
+  },
   'qa-report': { video: 'out/a.mp4', verdict: 'pass', checks: [{ question: 'q', answer: 'yes', evidence: 'e' }] },
   approval: { approvedBy: 'owner', approvedAt: at, video: 'out/a.mp4', videoSha1: hash.slice(0, 40), videoSha256: hash, platforms: ['tiktok'] },
   'publish-plan': { posts: [{ platform: 'youtube', title: 't', visibility: 'private' }] },

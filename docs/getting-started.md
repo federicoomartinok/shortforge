@@ -137,6 +137,34 @@ says why, if it could. `check` shows it until a render finishes.
 a line for each kind of warning, with its scenes and what to do. `check` shows the
 same lines as notes. An error is always shown whole.
 
+### How each frame is put together
+
+With shorts-engine, `work/<id>/out/composition.json` has where every text and
+picture is in each scene, and where each text was found in the finished video. It
+needs a shorts-engine that reports it; with an older one, `check` fails and says
+that the composition was not measured. `render` ends with what is wrong, and
+`check` says the same.
+
+`check` fails when:
+
+- the middle of a text is more than 8 pixels off the middle of the frame, or off the
+  middle of the safe area when the platforms leave it far to one side (while a number
+  counts up, only its last value);
+- a text goes over the edge of a picture shown in a band, or is less than 30 pixels
+  from it;
+- two texts are less than 30 pixels apart, or 28 when they are read together, such
+  as a number and its label;
+- two of the large texts (the title, the number and the captions) are on screen at
+  once for more than half a second;
+- a text is not in the video where the engine says it is, by more than 6 pixels, or
+  is not there at all;
+- none of the texts could be measured, as over a picture full of light shapes.
+
+It only notes a gap of less than 60 pixels, a band that takes less than 45% of the
+frame, a clip under half its speed, and a text that could not be measured when
+others could, with the reason. A video already approved or published is not failed for
+any of this.
+
 ## Commands
 
 | Command | What it does |

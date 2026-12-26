@@ -2,6 +2,13 @@
 
 ## 2026-12-25
 
+- **`check` looks at how each frame is put together, with shorts-engine:** texts off
+  the middle, over the edge of a picture or too close, and two large texts at once
+  now fail, with the scene, the second, the measure and the limit. It also finds each
+  text in the finished video. It needs a shorts-engine that reports where things are:
+  a video made with an older one has to be rendered again to be approved. One already
+  approved or published stays as it is
+  ([how each frame is put together](getting-started.md#how-each-frame-is-put-together)).
 - **[Record yourself](voice.md#record-yourself-with-your-phone) now makes a project**
   with `shortforge init`, where `doctor` and your AI tool work; a plain copy of the
   demo was not one. The README says the first frame is shown when you ask for

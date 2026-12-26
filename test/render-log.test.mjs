@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
+import { NOT_MEASURED } from '../cli/lib/composition.mjs';
 import { ffmpeg } from '../cli/lib/engine.mjs';
 import { sha256 } from '../cli/lib/hash.mjs';
 import { outcome, readLog, warningLines } from '../cli/lib/render-log.mjs';
@@ -85,7 +86,8 @@ test('a render logs its stages and the warnings, with their scene, and check sho
   assert.match(log.warnings[0].message, /The voice says “some words” while the title is on screen/, 'the log has it whole');
   // The render says the same, at the end and not as they come.
   assert.deepEqual(said.mock.calls, []);
-  assert.deepEqual(p.said.slice(0, -1), short.map((line) => `warning: ${line}`));
+  // This engine does not report where things are: see composition.test.mjs.
+  assert.deepEqual(p.said.slice(0, -1), [...short.map((line) => `warning: ${line}`), `problem: ${NOT_MEASURED}: the shorts-engine that made it does not report it, or not in a way this version of ShortForge reads`]);
   assert.match(p.said.at(-1), /^Rendered in [\d.]+ s: pictures [\d.]+ s, voice [\d.]+ s, check [\d.]+ s, render [\d.]+ s, verify [\d.]+ s, stills [\d.]+ s\. Full log: work\/glass-rain\/out\/render-log\.json$/);
 });
 
