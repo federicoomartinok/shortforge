@@ -2,6 +2,13 @@
 
 ## 2026-12-25
 
+- **`shortforge approve` says when a video will go public by itself:** a YouTube
+  post in the publish plan with `"visibility": "public"` and a future
+  `scheduledAt`. It names the network and the time, and under `auto` says that it
+  holds if the policy goes back to `approve`. It asks nothing; in every other case
+  it prints what it did before. The guides now name this exception to private
+  uploads, and the message that asks for your OK names each post's visibility and
+  time.
 - **`check` fails when a text covers another one on screen at the same time**, with
   the built-in engine: a long, large title over a picture could cover its label. It
   names the scene, the texts and the pixels. Boxes that only cross where they are
