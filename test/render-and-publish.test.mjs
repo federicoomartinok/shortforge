@@ -60,15 +60,22 @@ test('a render that fails at any step leaves the previous files as they were', a
   for (const path of ['out/video.mp4', 'out/sheet.jpg', 'out/cover.jpg', 'out/textBoxes.json', 'render-plan.json']) assert.ok(before[path], path);
   assert.ok(Object.keys(before).some((path) => path.startsWith('qa-input/')));
 
+  // The only file a failed render adds is the word of what it did.
+  const left = () => {
+    const { 'out/render-attempt.json': attempt, ...rest } = snapshot();
+    assert.ok(attempt);
+    assert.equal(json('out/render-attempt.json').status, 'failed');
+    return rest;
+  };
   // The voice, on its second scene.
   await assert.rejects(renderItem(project, 'venus-day', { tts: 'breaks' }), /out of memory/);
-  assert.deepEqual(snapshot(), before);
+  assert.deepEqual(left(), before);
 
   // Your own recording that cannot be read.
   const broken = join(project, 'broken.wav');
   writeFileSync(broken, 'not audio');
   await assert.rejects(renderItem(project, 'venus-day', { audio: broken }));
-  assert.deepEqual(snapshot(), before);
+  assert.deepEqual(left(), before);
 
   // The video step, after the voice worked.
   const plan = json('render-plan.json');
@@ -95,6 +102,8 @@ test('a render that works replaces everything, and the old approval no longer ho
   assert.deepEqual(Object.keys(after).filter((path) => path.startsWith('qa-input/') || path.includes('.staging')), []);
   assert.deepEqual(readdirSync(join(item, 'out')).filter((name) => name.startsWith('.')), []);
   assert.equal(json('out/textBoxes.json').videoSha256, after['out/video.mp4']);
+  const log = json('out/render-log.json');
+  assert.deepEqual([log.engine, log.videoSha256, log.stages.map((s) => s.stage)], ['built-in', after['out/video.mp4'], ['voice', 'render']]);
   assert.match(checkWork(project).errors.join('\n'), /approval\.json: video changed after approval/);
 });
 

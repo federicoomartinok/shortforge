@@ -195,8 +195,10 @@ async function main() {
       return;
     }
     case 'render': {
-      const result = await renderItem(root, id, { tts: values.tts, voice: values.voice, audio: values.audio, engine: values.engine });
+      let summary = [];
+      const result = await renderItem(root, id, { tts: values.tts, voice: values.voice, audio: values.audio, engine: values.engine, onEnd: (lines) => { summary = lines; } });
       for (const path of Object.values(result)) console.log(`wrote ${path}`);
+      for (const line of summary) console.log(line);
       return;
     }
     case 'approve': {
