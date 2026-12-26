@@ -214,7 +214,7 @@ const ON_NETWORK = ['uploaded', 'scheduled', 'published', 'unknown'];
 const SENT = ['submitted', 'confirmed', 'unknown'];
 
 // This exact video is already approved by the human, or already on a network.
-function approvedOrPublished(artifacts, projectDir, video) {
+export function approvedOrPublished(artifacts, projectDir, video) {
   const sha = createHash('sha256').update(readFileSync(video)).digest('hex');
   if (artifacts.approval?.videoSha256 === sha) return true;
   if ((artifacts.publication?.results ?? []).some((r) => ON_NETWORK.includes(r.status) && r.videoSha256 === sha)) return true;

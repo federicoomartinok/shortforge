@@ -2,6 +2,19 @@
 
 ## 2026-12-25
 
+- **The blind review can see off-center texts.** The contact sheet no longer outlines
+  the safe area, which was off center itself: it has a dashed line down the middle of
+  each frame and a light shade over what the platforms cover. Three new questions, one
+  answer per frame: are the texts centered, does any cross the edge of a picture, is
+  there more than one large text? A "no" stops a video made with shorts-engine and is a
+  note with the built-in engine. Videos already rendered keep their sheet, their review
+  and their approval; a new render writes `out/sheet.json` and asks for the answers. The
+  reviewer gets the sheet in pages of four frames, so none is shrunk when read, and
+  `check` and `approve` say one line for each question with a "no", with the frames. They
+  also say when a video still to be approved has no `out/sheet.json`, so nothing about
+  centering is asked; a video already approved or published is never stopped by its sheet.
+- **The Spanish README says what the English one does** about the first frame, shown
+  when you ask for several videos, and about `auto`, the exception to "until you say OK".
 - **[Record yourself](voice.md#record-yourself-with-your-phone) now makes a project**
   with `shortforge init`, where `doctor` and your AI tool work; a plain copy of the
   demo was not one. The README says the first frame is shown when you ask for

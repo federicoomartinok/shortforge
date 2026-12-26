@@ -48,7 +48,7 @@ test('a short goes from render to approve with shorts-engine', async () => {
 
   const made = await renderItem(root, 'leaf', { engine: 'shorts-engine', audio: voice });
   for (const file of Object.values(made)) assert.ok(existsSync(file), file);
-  assert.deepEqual(readdirSync(join(item, 'out')).sort(), ['audio', 'cover.jpg', 'engine-report.json', 'render-log.json', 'sheet.jpg', 'video.mp4']);
+  assert.deepEqual(readdirSync(join(item, 'out')).sort(), ['audio', 'cover.jpg', 'engine-report.json', 'render-log.json', 'sheet.jpg', 'sheet.json', 'video.mp4']);
   // The stages as the real engine announces them. A recording needs no voice stage.
   const log = read('out/render-log.json');
   assert.deepEqual(log.stages.map((s) => [s.stage, s.status]), ['pictures', 'check', 'render', 'verify', 'stills'].map((stage) => [stage, 'done']));
@@ -81,7 +81,8 @@ test('a short goes from render to approve with shorts-engine', async () => {
   assert.ok(count >= 2, `${count} frames of the sheet show the picture`);
 
   const input = prepareQa(root, 'leaf');
-  assert.deepEqual(readdirSync(input).sort(), ['cover.jpg', 'sheet.jpg', 'video.json']);
+  const { sheetPages } = JSON.parse(readFileSync(join(input, 'video.json'), 'utf8'));
+  assert.deepEqual(readdirSync(input).sort(), ['cover.jpg', ...sheetPages.map((page) => page.file), 'video.json']);
   assert.equal(JSON.parse(readFileSync(join(input, 'video.json'), 'utf8')).language, 'en');
   assert.throws(() => approve(root, 'leaf', { by: 'owner', platforms: ['youtube'] }), /no blind review yet/);
   passBlindQa(root, 'leaf');

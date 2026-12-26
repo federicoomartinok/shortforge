@@ -18,7 +18,7 @@ import { cutStills } from './stills.mjs';
 const PAUSE = 0.3;
 // What a render makes. "qa-input" is not one: a new render only takes it away. Nor is
 // its log, which goes in after the video.
-const OUTPUTS = ['out/audio', 'out/video.mp4', 'out/sheet.jpg', 'out/cover.jpg', 'out/textBoxes.json', 'out/engine-report.json', 'render-plan.json'];
+const OUTPUTS = ['out/audio', 'out/video.mp4', 'out/sheet.json', 'out/sheet.jpg', 'out/cover.jpg', 'out/textBoxes.json', 'out/engine-report.json', 'render-plan.json'];
 
 /**
  * Moves what was built in "stage" over the item's files. The old ones are set

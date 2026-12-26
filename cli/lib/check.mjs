@@ -1,7 +1,8 @@
 // Deterministic checks for work/<id>/ artifacts.
+import { settled, SHEET_CHANGED, sheetAnswers, sheetLines, sheetRecord, unanswered, unrecorded } from './qa.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { checkAssets, checkRender } from './check-render.mjs';
 import { estimatedCaptions, joined, undrawable } from './engine.mjs';
 import { INVISIBLE, looksLikeInstruction } from './comments.mjs';
@@ -126,13 +127,24 @@ function checkState(dir, state, fail) {
 
 // A failed blind QA names what to redo; a QA of another video backs nothing.
 function checkQa(dir, { 'qa-report': qa, approval }, fail, note) {
+  const video = join(dir, 'out', 'video.mp4');
+  const current = existsSync(video) ? createHash('sha256').update(readFileSync(video)).digest('hex') : null;
+  if (current && sheetRecord(dir).state === 'changed' && !settled(dir)) fail('out/sheet.json', SHEET_CHANGED);
+  const unasked = current && unrecorded(dir, basename(dir));
+  if (unasked) note(unasked);
   if (!qa) return;
-  const noes = qa.checks.filter((c) => c.answer === 'no' && c.blocking);
+  if (current && qa.videoSha256 === current) {
+    const { missing, no, blocks } = sheetAnswers(qa, dir, current);
+    if (missing.length) fail('qa-report.json', unanswered(missing));
+    for (const { id, unit } of no) {
+      if (blocks && !unit) fail('qa-report.json', `"${id}" fails but names no unit to redo (script, voice, render or text)`);
+    }
+    for (const line of sheetLines({ no, blocks })) note(line);
+  }
+  const noes = qa.checks.filter((c) => !c.id && c.answer === 'no' && c.blocking);
   for (const c of noes) if (!c.unit) fail('qa-report.json', `"${c.question}" fails but names no unit to redo (script, voice, render or text)`);
   if (qa.verdict === 'fail' && !qa.checks.some((c) => c.unit)) fail('qa-report.json', 'verdict "fail" names no unit to redo (script, voice, render or text)');
   const stale = 'run "shortforge qa-prep" and blind QA again';
-  const video = join(dir, 'out', 'video.mp4');
-  const current = existsSync(video) ? createHash('sha256').update(readFileSync(video)).digest('hex') : null;
   if (approval && qa.videoSha256 !== approval.videoSha256) {
     // QA of the current render and an approval of an earlier one: the approval is stale.
     if (current && qa.videoSha256 === current) fail('qa-report.json', 'blind QA is about the current render, the approval about an earlier one: approve again');
