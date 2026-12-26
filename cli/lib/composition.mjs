@@ -53,17 +53,21 @@ function work({ start, end, texts, pictures }, frame) {
     .map((b) => ({ texts: [a.id, b.id], pixels: Math.round(apart(a.box, b.box)), sameBlock: a.block === b.block })));
   const edges = pictures.flatMap((picture, i) => (picture.band ? texts.filter((t) => meet(t, picture) > 0) : [])
     .map((t) => ({ text: t.id, picture: i, pixels: Math.round(fromEdge(t.box, picture.box, frame)) })).filter((e) => Number.isFinite(e.pixels)));
-  const together = { frames: 0, kinds: [] };
+  const together = new Map(); // which large texts are at once, from when and for how many frames
   for (let n = start; n < end; n += 1) {
-    const large = [...new Set(texts.filter((t) => t.start <= n && n < t.end).map((t) => LARGE[t.kind]).filter(Boolean))];
-    if (large.length < 2) continue;
-    if (!together.frames) Object.assign(together, { from: n, kinds: large.sort((a) => (a === 'captions' ? 1 : -1)) });
-    together.frames += 1;
+    const now = new Set(texts.filter((t) => t.start <= n && n < t.end).map((t) => LARGE[t.kind]));
+    const kinds = Object.values(LARGE).filter((kind) => now.has(kind));
+    if (kinds.length < 2) continue;
+    const which = together.get(kinds.join()) ?? { kinds, from: n, frames: 0 };
+    which.frames += 1;
+    together.set(kinds.join(), which);
   }
+  const lasts = (frames) => Math.round((frames / frame.fps) * 100) / 100;
+  const at = [...together.values()];
   return {
     centers: Object.fromEntries(texts.map((t) => [t.id, Math.round(middle(t.box))])),
     gaps, edges,
-    twoLargeTexts: { seconds: Math.round((together.frames / frame.fps) * 100) / 100, ...(together.frames ? { from: together.from, kinds: together.kinds } : {}) },
+    twoLargeTexts: { seconds: lasts(at.reduce((sum, { frames }) => sum + frames, 0)), which: at.map(({ kinds, from, frames }) => ({ kinds, from, seconds: lasts(frames) })) },
     pictureShare: pictures.map((p) => share(p.box, frame)),
   };
 }
@@ -142,16 +146,19 @@ export function verdict({ frame, scenes, warnings = [], measured }) {
   say(errors, gaps.filter((c) => !c.sameBlock && c.pixels < GAP), between(`limit ${GAP}`));
   say(notes, gaps.filter((c) => !c.sameBlock && c.pixels >= GAP && c.pixels < ROOM), between(`${ROOM} is better`));
 
-  // One line for each cause, as each has its own way out.
-  const both = cases((scene, { twoLargeTexts: { seconds: long, from, kinds } }) => (long > TOGETHER ? [{
-    frame: from, long, kinds: kinds.join(' and the '),
-    why: !kinds.includes('captions') ? 'show one of them at a time'
-      : kinds.includes('number') ? numberWithCaptions(scene, warnings) : 'the voice says other words than the title: write in "onScreen" the words it says, or leave the title out of the scene',
+  // One line for each cause, as each has its own way out. The limit is for the whole
+  // scene: with more than one pair in it, the line names them all.
+  const cause = (kinds, scene) => (!kinds.includes('captions') ? 'show one of them at a time'
+    : kinds.includes('number') ? numberWithCaptions(scene, warnings) : 'the voice says other words than the title: write in "onScreen" the words it says, or leave the title out of the scene');
+  const both = cases((scene, { twoLargeTexts: { seconds: long, which } }) => (long > TOGETHER ? [{
+    frame: which[0].from, long, pairs: which.map(({ kinds, seconds: part }) => ({ kinds: `the ${kinds.join(' and the ')}`, part })),
+    why: [...new Set(which.map(({ kinds }) => cause(kinds, scene)))].join('; and '),
   }] : []));
   for (const all of Map.groupBy(both, (c) => c.why).values()) {
     say(errors, all, {
       what: 'times',
-      one: (c) => `the ${c.kinds} are on screen together for ${c.long} s (limit ${TOGETHER}). In this case ${c.why}`,
+      one: (c) => `${c.pairs.length === 1 ? `${c.pairs[0].kinds} are on screen together for ${c.long} s`
+        : `two large texts are on screen together for ${c.long} s in all, ${c.pairs.map(({ kinds, part }) => `${kinds} for ${part} s`).join(' and ')}`} (limit ${TOGETHER}). In this case ${c.why}`,
       many: (list) => `two large texts are on screen together, for ${range(list.map((c) => c.long))} s`,
     });
   }
@@ -208,7 +215,7 @@ export async function writeComposition(out, { id, engine, engineVersion, composi
 /** The composition of a video, or the reason why there is none to go by. */
 export function readComposition(out, valid) {
   const file = join(out, COMPOSITION);
-  if (!existsSync(file)) return { reason: 'the shorts-engine that made it does not report it' };
+  if (!existsSync(file)) return { reason: 'the shorts-engine that made it does not report it, or not in a way this version of ShortForge reads' };
   let composition;
   try {
     composition = JSON.parse(readFileSync(file, 'utf8'));

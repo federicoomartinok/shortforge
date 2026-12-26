@@ -434,6 +434,7 @@ const boxOf = ({ x, y, ancho, alto }) => ({ x, y, width: ancho, height: alto });
 
 /** Its report of a video, in ShortForge's names, or nothing from a version that gives none. */
 export function compositionOf(report, script, asked = {}) {
+  if (report.version !== 1) throw new Error(`version ${report.version} of the report is not known`);
   const { cuadro, zona, colores, escenas, avisos = [] } = report;
   return {
     frame: { width: cuadro.ancho, height: cuadro.alto, fps: cuadro.fps, frames: cuadro.cuadros },
@@ -544,12 +545,20 @@ export async function renderShorts(engine, asked, { id, script, projectDir, work
       alAvisar: warn,
     });
     const line = JSON.parse(readFileSync(join(dirname(output.mp4), 'linea.json'), 'utf8'));
-    // It says these again with the composition: only the ones it had not said go in the log.
-    (output.informe?.composicion?.avisos ?? []).filter((warning) => !told.has(keyOf(warning))).forEach(warn);
+    // The video is made: a report that cannot be read is as good as none, and does not cost it.
+    const report = output.informe?.composicion;
+    let composition;
+    try {
+      composition = report && compositionOf(report, script, asked);
+      // It says these again here: only the ones it had not said go in the log.
+      (report?.avisos ?? []).filter((warning) => !told.has(keyOf(warning))).forEach(warn);
+    } catch (error) {
+      console.warn(`warning: could not read what shorts-engine reports of the composition (${error.message})`);
+    }
     return {
       version,
       mp4: output.mp4,
-      ...(output.informe?.composicion ? { composition: compositionOf(output.informe.composicion, script, asked) } : {}),
+      ...(composition ? { composition } : {}),
       scenes: line.escenas.map((scene) => ({
         start: scene.inicio, end: scene.fin, ...(scene.parametros?.titulo && scene.tiempos ? { titleEnd: scene.tiempos.titulo } : {}), captions: scene.subtitulos.map((c) => ({ start: c.inicio, end: c.fin })),
       })),

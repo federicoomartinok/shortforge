@@ -4,14 +4,16 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas } from '@napi-rs/canvas';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
+import { approve } from '../cli/lib/approve.mjs';
 import { NOT_MEASURED, readComposition, verdict, writeComposition } from '../cli/lib/composition.mjs';
 import { ffmpeg } from '../cli/lib/engine.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
+import { passBlindQa } from './fixtures/blind-qa.mjs';
 import { loadValidators } from '../cli/lib/schemas.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
 
@@ -118,7 +120,7 @@ const caption = (more) => drawn('caption-0', 'caption', 'until spring', { y: 120
 test('a frame that is well put together has nothing to say, over a dark photo and a light one', async () => {
   const read = await says(film([title(), caption()]), []);
   assert.deepEqual(read.measured.texts.map((t) => t.status), ['match', 'match']);
-  assert.deepEqual(read.scenes[0].measures, { centers: { title: 540, 'caption-0': 540 }, gaps: [], edges: [], twoLargeTexts: { seconds: 0 }, pictureShare: [1] });
+  assert.deepEqual(read.scenes[0].measures, { centers: { title: 540, 'caption-0': 540 }, gaps: [], edges: [], twoLargeTexts: { seconds: 0, which: [] }, pictureShare: [1] });
   await says(film([title(), caption()], { light: true }), []);
 });
 
@@ -166,6 +168,16 @@ test('two large texts at once fail after half a second, with the cause and what 
   }
 });
 
+test('different pairs of large texts in a scene count together, and each is named', async () => {
+  // The title and a caption for 10 frames, and later the number and a caption for 9.
+  const texts = (last) => [
+    title({ end: 10 }), caption({ start: 0, end: 10 }),
+    drawn('number', 'number', '930', { y: 500, size: 200, start: 30, end: 40 }), drawn('caption-1', 'caption', 'of them', { y: 1200, start: 40 - last, end: 60 }),
+  ];
+  await says(film(texts(9)), ['scene s1, 0.0 s: two large texts are on screen together for 0.63 s in all, the title and the captions for 0.33 s and the number and the captions for 0.3 s (limit 0.5). In this case the voice says other words than the title: write in "onScreen" the words it says, or leave the title out of the scene; and the number comes in before the voice says it: set its "at" to the word of the number']);
+  await says(film(texts(5)), []);
+});
+
 test('a small band and a slow clip are noted, and do not fail', async () => {
   const small = { ...BAND, box: { x: 0, y: 600, width: 1080, height: 480 } };
   await says(film([title(), caption({ y: 1200 })], { pictures: [small] }), [], ['scene s1, 0.0 s: photo.png is in a band that takes 25% of the frame (45% is better): "fit": "fill" shows it full screen']);
@@ -208,7 +220,7 @@ PROVIDERS.tone = { synthesize: () => ({ samples: new Float32Array(2400), sampleR
 const KIND = { title: 'titulo', number: 'numero', label: 'etiqueta', caption: 'subtitulo', credit: 'credito' };
 
 /** An engine that hands over a video and reports it as the real one does, or not at all. */
-const engine = ({ out, composition }, { silent = false } = {}) => ({
+const engine = ({ out, composition }, { silent = false, report = (whole) => whole } = {}) => ({
   chequear: async () => [],
   async renderizar({ escenas }, { trabajo, alAvanzar }) {
     for (const etapa of ['chequeo', 'salida', 'CODIFICADOR', 'firmas']) await alAvanzar({ etapa });
@@ -226,7 +238,7 @@ const engine = ({ out, composition }, { silent = false } = {}) => ({
         imagenes: s.pictures.map((p) => ({ fuente: 'clip-1', tipo: 'clip', modo: 'llena', desde: p.start, hasta: p.end, velocidad: 1, relleno: p.band, caja: box(p.box) })),
       })),
     };
-    return { version: '9.9.9', salidas: [{ mp4: join(trabajo, 'salida.mp4'), informe: silent ? {} : { composicion } }] };
+    return { version: '9.9.9', salidas: [{ mp4: join(trabajo, 'salida.mp4'), informe: silent ? {} : { composicion: report(composicion) } }] };
   },
 });
 
@@ -242,8 +254,8 @@ function project() {
   const said = [];
   const about = (lines) => lines.filter((line) => /composition|centered/.test(line));
   return {
-    item, scene: plan.scenes[0].scene,
-    make: (made, more) => renderItem(root, 'glass-rain', { engine: 'shorts-engine', tts: 'tone', load: async () => engine(made, more), onEnd: (lines) => said.splice(0, said.length, ...lines) }),
+    root, item, scene: plan.scenes[0].scene,
+    make: (made, more, onEnd = (lines) => said.splice(0, said.length, ...lines)) => renderItem(root, 'glass-rain', { engine: 'shorts-engine', tts: 'tone', load: async () => engine(made, more), onEnd }),
     said,
     check: () => { const { errors, notes } = checkWork(root, { id: 'glass-rain' }); return { errors: about(errors), notes: about(notes) }; },
   };
@@ -279,9 +291,56 @@ test('an engine that does not report the composition is not taken as good, nor i
 
   // The record of the video before does not stay behind.
   await p.make(made, { silent: true });
-  const reason = `${NOT_MEASURED}: the shorts-engine that made it does not report it`;
+  const reason = `${NOT_MEASURED}: the shorts-engine that made it does not report it, or not in a way this version of ShortForge reads`;
   assert.deepEqual(p.check(), { errors: [`work/glass-rain/out/composition.json: ${reason}. Render again, with a shorts-engine that reports it`], notes: [] });
   assert.equal(p.said[0], `problem: ${reason}`);
   publish(hash());
-  assert.deepEqual(p.check(), { errors: [], notes: ['work/glass-rain: the composition of this video was not measured: the shorts-engine that made it does not report it'] });
+  assert.deepEqual(p.check(), { errors: [], notes: ['work/glass-rain: the composition of this video was not measured: the shorts-engine that made it does not report it, or not in a way this version of ShortForge reads'] });
+});
+
+test('approve refuses a video whose composition fails or was not measured', async () => {
+  const p = project();
+  const refused = () => {
+    passBlindQa(p.root, 'glass-rain');
+    const error = (() => { try { approve(p.root, 'glass-rain', { by: 'owner', platforms: ['youtube'], warn: () => {} }); return ''; } catch ({ message }) { return message; } })();
+    return error.split('\n').filter((line) => line.includes('composition.json'));
+  };
+  const approval = join(p.item, 'approval.json');
+  const bad = film([title(), caption({ x: 480 })], { id: p.scene });
+  await p.make(bad);
+  const fault = `work/glass-rain/out/composition.json: scene ${p.scene}, 1.0 s: "until spring" is centered at x=480, the frame at 540 (limit 8)`;
+  assert.deepEqual(refused(), [fault]);
+  assert.equal(existsSync(approval), false);
+  assert.deepEqual(p.check().errors, [fault], 'trying to approve does not settle it');
+
+  await p.make(bad, { silent: true });
+  assert.equal(refused().length, 1);
+  assert.match(refused()[0], /the composition was not measured/);
+  assert.equal(existsSync(approval), false);
+
+  // One that is right has nothing of this against it.
+  await p.make(film([title(), caption()], { id: p.scene }));
+  assert.deepEqual(refused(), []);
+
+  // One approved before this control can be approved again, as when its publish plan changes.
+  await p.make(bad);
+  const { videoSha256 } = JSON.parse(readFileSync(join(p.item, 'out', 'composition.json'), 'utf8'));
+  writeFileSync(approval, JSON.stringify({ id: 'glass-rain', approvedBy: 'owner', approvedAt: '2026-01-15T12:00:00Z', video: 'out/video.mp4', videoSha1: '0'.repeat(40), videoSha256, platforms: ['youtube'] }));
+  assert.deepEqual(refused(), []);
+});
+
+test('a report of another shape, or lines that cannot be said, do not lose the video', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const p = project();
+  const made = film([title(), caption()], { id: p.scene });
+  for (const report of [({ cuadro, ...rest }) => rest, (whole) => ({ ...whole, version: 2 }), (whole) => ({ ...whole, avisos: 7 }), (whole) => ({ ...whole, escenas: [{ id: 'x' }] }), (whole) => ({ ...whole, colores: {} })]) {
+    const { mp4 } = await p.make(made, { report });
+    assert.ok(existsSync(mp4));
+    assert.match(p.said[0], /^problem: the composition was not measured/, String(report));
+    assert.match(p.said.at(-1), /^Rendered in /);
+    assert.match(p.check().errors.join('\n'), /the composition was not measured/, String(report));
+  }
+  const error = await p.make(made, {}, () => { throw new Error('no screen'); }).then(() => assert.fail('it said them'), (e) => e);
+  assert.equal(error.message, 'no screen', 'not "the render failed", as it did not');
+  assert.deepEqual(p.check().errors, []);
 });

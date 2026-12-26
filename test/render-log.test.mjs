@@ -87,7 +87,7 @@ test('a render logs its stages and the warnings, with their scene, and check sho
   // The render says the same, at the end and not as they come.
   assert.deepEqual(said.mock.calls, []);
   // This engine does not report where things are: see composition.test.mjs.
-  assert.deepEqual(p.said.slice(0, -1), [...short.map((line) => `warning: ${line}`), `problem: ${NOT_MEASURED}: the shorts-engine that made it does not report it`]);
+  assert.deepEqual(p.said.slice(0, -1), [...short.map((line) => `warning: ${line}`), `problem: ${NOT_MEASURED}: the shorts-engine that made it does not report it, or not in a way this version of ShortForge reads`]);
   assert.match(p.said.at(-1), /^Rendered in [\d.]+ s: pictures [\d.]+ s, voice [\d.]+ s, check [\d.]+ s, render [\d.]+ s, verify [\d.]+ s, stills [\d.]+ s\. Full log: work\/glass-rain\/out\/render-log\.json$/);
 });
 

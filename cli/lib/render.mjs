@@ -180,10 +180,14 @@ function summary({ log, kept }, path, more = []) {
 
 /** What "check" will say about how the frames are put together. */
 function compositionLines(workDir) {
-  const { composition, reason: why } = readComposition(join(workDir, 'out'), loadValidators().composition);
-  if (!composition) return [`problem: ${NOT_MEASURED}: ${why}`];
-  const { errors, notes } = verdict(composition);
-  return [...errors.map((line) => `problem: ${line}`), ...notes.map((line) => `note: ${line}`)];
+  try {
+    const { composition, reason: why } = readComposition(join(workDir, 'out'), loadValidators().composition);
+    if (!composition) return [`problem: ${NOT_MEASURED}: ${why}`];
+    const { errors, notes } = verdict(composition);
+    return [...errors.map((line) => `problem: ${line}`), ...notes.map((line) => `note: ${line}`)];
+  } catch (error) {
+    return [`problem: what is wrong with the composition could not be read now (${error.message}): run "shortforge check"`];
+  }
 }
 
 /** An error with more to say. A new one, as some do not let their message be changed. */
@@ -235,17 +239,19 @@ export async function renderItem(projectDir, id, options = {}) {
     writeFileSync(pending, `${JSON.stringify({ id })}\n`);
   };
   if (another) leaveWord();
+  let built;
   try {
-    const built = await build(projectDir, id, workDir, options, job);
+    built = await build(projectDir, id, workDir, options, job);
     rmSync(pending, { force: true });
-    options.onEnd?.(summary(job.ended, `work/${id}/out/${LOG}`, job.shorts ? compositionLines(workDir) : []));
-    return built;
   } catch (error) {
     // Again: another render may have finished in between and taken it away.
     if (another) leaveWord();
     // "keep": the swap itself failed halfway, so its own message stands.
     throw explained(error, log, id, !error?.keep && existsSync(join(workDir, 'out', 'video.mp4')));
   }
+  // Out of the "try": the video is in place, and nothing here may say the render failed.
+  options.onEnd?.(summary(job.ended, `work/${id}/out/${LOG}`, job.shorts ? compositionLines(workDir) : []));
+  return built;
 }
 
 /** Removing a leftover never fails a render: it says so and goes on. */
@@ -329,7 +335,11 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
   }, null, 2)}\n`);
   if (made.composition) {
     log.stage('measure');
-    await writeComposition(join(stage, 'out'), { id, engine: SHORTS_ENGINE, engineVersion: made.version, composition: made.composition });
+    try {
+      await writeComposition(join(stage, 'out'), { id, engine: SHORTS_ENGINE, engineVersion: made.version, composition: made.composition });
+    } catch (error) {
+      console.warn(`warning: could not measure the composition of the video (${error.message})`); // "check" does not take it as good
+    }
   }
   // Last, so the hash in the report is of the files the video was made from.
   for (const [asset, hash] of hashFiles(files, projectDir)) {
