@@ -60,6 +60,9 @@ are guardrails, not a security boundary.
    and uploads default to private or draft. A public mistake cannot be undone.
    The one exception: an action the human set to `auto` in `channel/policy.yaml`;
    it still needs a passing blind QA of that video.
+   Private by default has one exception, under `approve` only: a YouTube post
+   approved with `visibility: public` and a future `scheduledAt` goes public at
+   that time by itself. Say so, with the time, before asking for that OK.
    Never edit that file or an `actions.log`; `connect`, `disconnect` and
    `schedule run` are theirs.
    Control: hook `protect-files`, check `approval`, which does not cover `auto`.

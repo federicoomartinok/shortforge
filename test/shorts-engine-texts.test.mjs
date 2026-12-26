@@ -200,7 +200,7 @@ test('what cannot be is refused, with the scene, the layer and the way out', () 
   ]) {
     assert.throws(() => ask(layers, { scenes: [one] }), (error) => error.message.includes(message) && error.message.includes('--engine built-in'), message);
   }
-  assert.throws(() => ask([image, number, caption], { pauses: [2] }), /\(it has no pauseAfter or number: take "pauseAfter" and "number" out of render-plan\.json first\)/);
+  assert.throws(() => ask([image, number, caption], { pauses: [2] }), /\(it does not have "pauseAfter" and "number": take them out of render-plan\.json first\)/);
 });
 
 test('an engine error names the layer of a number and of a credit', async () => {
