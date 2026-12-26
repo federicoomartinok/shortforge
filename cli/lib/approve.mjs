@@ -111,7 +111,12 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn, sa
   const file = join(dir, 'approval.json');
   const previous = existsSync(file) ? readFileSync(file) : null;
   writeFileSync(file, `${JSON.stringify(approval, null, 2)}\n`);
-  const errors = checkWork(projectDir, { id }).errors.filter((error) => error.startsWith(`work/${id}/`));
+  // Some findings spare a video approved before. This approval does not count as that.
+  let approvalBefore = null;
+  try {
+    approvalBefore = JSON.parse(previous);
+  } catch { /* none, or one that says nothing */ }
+  const errors = checkWork(projectDir, { id, approvalBefore }).errors.filter((error) => error.startsWith(`work/${id}/`));
   if (errors.length) {
     if (previous) writeFileSync(file, previous);
     else rmSync(file);
