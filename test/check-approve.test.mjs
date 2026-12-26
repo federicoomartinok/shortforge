@@ -114,7 +114,7 @@ test('approve warns, without refusing, when the review says it was not blind', a
 
 test('approve says when the video will go public by itself, and only then', async () => {
   await renderItem(project, 'venus-day', { tts: 'tone' });
-  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] });
+  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }, ...sheetChecks(item)] });
   const policy = join(project, 'channel', 'policy.yaml');
   const before = existsSync(policy) ? readFileSync(policy) : null;
   const now = new Date('2027-01-31T00:00:00Z');
