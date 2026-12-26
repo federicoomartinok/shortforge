@@ -148,7 +148,8 @@ that the composition was not measured. `render` ends with what is wrong, and
 `check` fails when:
 
 - the middle of a text is more than 8 pixels off the middle of the frame, or off the
-  middle of the safe area when the platforms leave it far to one side;
+  middle of the safe area when the platforms leave it far to one side (while a number
+  counts up, only its last value);
 - a text goes over the edge of a picture shown in a band, or is less than 30 pixels
   from it;
 - two texts are less than 30 pixels apart, or 28 when they are read together, such
@@ -156,11 +157,13 @@ that the composition was not measured. `render` ends with what is wrong, and
 - two of the large texts (the title, the number and the captions) are on screen at
   once for more than half a second;
 - a text is not in the video where the engine says it is, by more than 6 pixels, or
-  is not there at all.
+  is not there at all;
+- none of the texts could be measured, as over a picture full of light shapes.
 
 It only notes a gap of less than 60 pixels, a band that takes less than 45% of the
-frame, a clip under half its speed, and a text that could not be measured, with the
-reason. A video already approved or published is not failed for any of this.
+frame, a clip under half its speed, and a text that could not be measured when
+others could, with the reason. A video already approved or published is not failed for
+any of this.
 
 ## Commands
 

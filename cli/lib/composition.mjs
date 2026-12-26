@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sha256File } from './hash.mjs';
-import { measure } from './measure.mjs';
+import { measure, NEVER_STILL } from './measure.mjs';
 
 export const COMPOSITION = 'composition.json';
 
@@ -132,8 +132,11 @@ export function verdict({ frame, safeArea, scenes, warnings = [], measured }) {
   const inVideo = (scene, t) => seen.get(`${scene.id} ${t.id}`);
   const { x: center, of } = axisOf(frame, safeArea);
 
-  // Where the engine says it is, or where the video shows it when that is worse.
-  say(errors, cases((scene) => scene.texts.map((t) => {
+  // Where the engine says it is, or where the video shows it when that is worse. While a
+  // number counts up, its values keep the right side of the last one, so the digits stay
+  // still: only the last one goes on the middle.
+  const passing = (t, { texts }) => t.kind === 'number' && texts.some((next) => next.kind === 'number' && next.start >= t.end);
+  say(errors, cases((scene) => scene.texts.filter((t) => !passing(t, scene)).map((t) => {
     const m = inVideo(scene, t);
     return { frame: t.start, words: t.text, x: Math.round([middle(t.box), ...(m?.status === 'match' ? [middle(m.measured)] : [])].sort((a, b) => Math.abs(b - center) - Math.abs(a - center))[0]) };
   }).filter(({ x }) => Math.abs(x - center) > CENTER)), {
@@ -190,7 +193,13 @@ export function verdict({ frame, safeArea, scenes, warnings = [], measured }) {
     one: (c) => `${quote(c.words)} is not seen in the video: declared ${place(c.declared)}, nothing like it there`,
     many: () => 'are not seen in the video',
   });
-  say(notes, results('not-measured'), {
+  const unknown = results('not-measured');
+  if (unknown.length && unknown.length === scenes.reduce((sum, { texts }) => sum + texts.length, 0)) {
+    // Nothing in the video backs what the engine says, so that is not taken as good.
+    const [first] = unknown;
+    errors.push(`the composition was not measured: no text could be found in the video for sure, so nothing backs what shorts-engine says. The first, scene ${first.scene}, ${seconds(first.frame)} s: ${quote(first.words)}${first.reason ? `: ${first.reason}` : ''}. ${first.reason === NEVER_STILL
+      ? 'Leave the texts on screen for longer, with more words in "narration", and render again' : 'Use another picture behind the texts, or a "crop" of it with fewer light shapes, and render again'}`);
+  } else say(notes, unknown, {
     one: (c) => `${quote(c.words)} could not be measured in the video${c.reason ? `: ${c.reason}` : ''}`,
     many: () => 'could not be measured in the video',
   });

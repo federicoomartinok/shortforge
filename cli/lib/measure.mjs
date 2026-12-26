@@ -20,10 +20,12 @@ const FLAT = 0.12; // how far from the letter's own color its inside can be
 const STILL = 0.8; // of a letter, what must be there in the other frames too
 const SAME = 0.6; // of a piece, what must be there without the text to be of the picture
 const EDGED = 0.5; // of the outline of a piece, what must be dark without the text to be of the picture
+const WHOLE = 0.97; // of a piece and its outline, what must be there without the text to be the same piece
 const DRIFT = 5; // pixels a picture that moves slowly can go meanwhile
 /** The credit is drawn a little darker than the other texts. */
 const CREDIT = 0.83;
 
+export const NEVER_STILL = 'it is never still';
 export const TOLERANCE = 6; // pixels between a side as declared and as measured
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -203,27 +205,29 @@ export async function measure(video, { frame, colors, scenes }) {
           const spot = boundsOf(own, width);
           if (!beside.texts.some(({ box, room }) => over({ ...spot, x: x + spot.x, y: y + spot.y }, box, room))) spread(own, DRIFT, job.window, map);
         }
-        job.there.push({ map, dark: spread(marked(view.dark), DRIFT, job.window) });
+        job.there.push({ map, light: view.light, near: spread(marked(view.light), DRIFT, job.window), dark: spread(marked(view.dark), DRIFT, job.window) });
       } else job.views.push(view);
     }
   });
   return jobs.map((job) => {
     const { scene, text: t, window, views, there } = job;
     const base = { scene: scene.id, id: t.id, kind: t.kind, text: t.text };
-    if (!views.length) return { ...base, status: 'not-measured', reason: 'it is never still' };
+    if (!views.length) return { ...base, status: 'not-measured', reason: NEVER_STILL };
     const { found } = views.at(-1);
     const share = (own, map) => own.filter((i) => map[i]).length / own.length;
+    const ringOf = (own) => {
+      const body = new Set(own);
+      return marked(spread(own, RING, window)).filter((i) => !body.has(i));
+    };
     // A piece of the picture was there without the text, and had its dark edge. A
     // letter over something light has a new one.
     const ofPicture = (own) => {
       const alike = there.filter(({ map }) => share(own, map) >= SAME);
-      if (!alike.length) return false;
-      const body = new Set(own);
-      const ring = marked(spread(own, RING, window)).filter((i) => !body.has(i));
-      return alike.some(({ dark: before }) => share(ring, before) >= EDGED);
+      return alike.length > 0 && alike.some(({ dark: before }) => share(ringOf(own), before) >= EDGED);
     };
-    const kept = found.filter((own) => views.every(({ light }) => share(own, light) >= STILL) && !ofPicture(own));
-    if (!kept.length) return { ...base, status: 'not-found', frame: job.frames.at(-1), declared: t.box };
+    // The very same piece without the text: not a letter that fell on one.
+    const unchanged = (own) => there.some(({ near, dark: before }) => share(own, near) >= WHOLE && share(ringOf(own), before) >= WHOLE);
+    const wasLight = (own) => there.some(({ light }) => share(own, light) >= SAME);
     const o = t.outline;
     const boxOf = (pieces) => {
       const ink = boundsOf(pieces.flat(), window.width);
@@ -231,12 +235,24 @@ export async function measure(video, { frame, colors, scenes }) {
     };
     const sides = (b) => [b.x, b.y, b.x + b.width, b.y + b.height];
     const fits = (box) => sides(box).every((side, i) => Math.abs(side - sides(t.box)[i]) <= TOLERANCE);
-    const box = boxOf(kept);
-    if (!fits(box) && !there.length) {
+    const inPlace = (own) => sides(boxOf([own])).every((side, i) => (i < 2 ? sides(t.box)[i] - side : side - sides(t.box)[i]) <= TOLERANCE);
+
+    const still = found.filter((own) => views.every(({ light }) => share(own, light) >= STILL));
+    const kept = still.filter((own) => !ofPicture(own));
+    const box = kept.length ? boxOf(kept) : null;
+    if (box && fits(box)) return { ...base, status: 'match', frame: job.frames.at(-1), declared: t.box, measured: box };
+    if (!there.length) {
       // With no frame without the text, nothing tells a letter from a piece of the picture next to it.
-      const inside = kept.filter((own) => sides(boxOf([own])).every((side, i) => (i < 2 ? sides(t.box)[i] - side : side - sides(t.box)[i]) <= TOLERANCE));
+      const inside = kept.filter(inPlace);
       if (inside.length && inside.length < kept.length && fits(boxOf(inside))) return { ...base, status: 'not-measured', reason: 'the picture has something like a letter next to it, and the text is there for the whole scene' };
+    } else {
+      // With one, a piece out of place that was already light can be of the picture, and
+      // one taken for the picture can be a letter. Only when that explains it all, and
+      // not when what is seen has the size of the text: that is the text, elsewhere.
+      const elsewhere = box && Math.abs(box.width - t.box.width) <= TOLERANCE && Math.abs(box.height - t.box.height) <= TOLERANCE;
+      const likely = still.filter((own) => inPlace(own) && (kept.includes(own) || !unchanged(own)));
+      if (!elsewhere && kept.every((own) => inPlace(own) || wasLight(own)) && likely.length && fits(boxOf(likely))) return { ...base, status: 'not-measured', reason: 'the picture has light shapes like letters behind it or next to it' };
     }
-    return { ...base, status: fits(box) ? 'match' : 'off', frame: job.frames.at(-1), declared: t.box, measured: box };
+    return box ? { ...base, status: 'off', frame: job.frames.at(-1), declared: t.box, measured: box } : { ...base, status: 'not-found', frame: job.frames.at(-1), declared: t.box };
   });
 }

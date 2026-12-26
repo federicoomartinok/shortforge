@@ -65,7 +65,7 @@ function drawn(id, kind, text, { x = 540, y, size = 90, start = 0, end = 60, sti
 }
 
 /** A photo with light and dark parts and some detail, so a letter is not the only light thing. */
-function photo(file, light, spots) {
+function photo(file, light, spots, shapes) {
   const canvas = createCanvas(FRAME.width, FRAME.height);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = light ? '#f4f4f2' : '#31506b';
@@ -73,6 +73,17 @@ function photo(file, light, spots) {
   for (let i = 0; i < 400; i += 1) {
     ctx.fillStyle = light ? ['#ffffff', '#c9c9c4', '#8f9aa0'][i % 3] : ['#5f86a8', '#1d2f3f', '#e8edf0'][i % 3];
     ctx.fillRect((i * 389) % 1080, (i * 701) % 1920, 20 + ((i * 37) % 90), 6 + ((i * 53) % 60));
+  }
+  // Nothing but light shapes over something dark, which letters fall on and cut.
+  if (shapes) {
+    ctx.fillStyle = '#10131a';
+    ctx.fillRect(0, 0, FRAME.width, FRAME.height);
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < shapes; i += 1) {
+      ctx.beginPath();
+      ctx.ellipse((i * 389) % 1080, (i * 701) % 1920, 8 + ((i * 37) % 32), 8 + ((i * 53) % 32), 0, 0, 7);
+      ctx.fill();
+    }
   }
   // White with a black edge, as a letter is.
   for (const [x, y, width, height] of spots) {
@@ -85,9 +96,9 @@ function photo(file, light, spots) {
 }
 
 /** A video with these texts, and what the engine would say of it. */
-function film(texts, { pictures = [FULL], light = false, safeArea = { left: 60, top: 250, right: 900, bottom: 1480 }, spots = [], warnings = [], id = 's1' } = {}) {
+function film(texts, { pictures = [FULL], light = false, safeArea = { left: 60, top: 250, right: 900, bottom: 1480 }, spots = [], shapes = 0, warnings = [], id = 's1' } = {}) {
   const out = temp('film');
-  photo(join(out, 'photo.png'), light, spots);
+  photo(join(out, 'photo.png'), light, spots, shapes);
   texts.forEach(({ png }, i) => writeFileSync(join(out, `${i}.png`), png));
   const chain = texts.map(({ text }, i) => `[${i ? `v${i}` : '0:v'}][${i + 1}:v]overlay=0:0:format=rgb:enable='between(n,${text.start},${text.end - 1})'[v${i + 1}]`);
   ffmpeg(['-y', '-loop', '1', '-framerate', '30', '-i', join(out, 'photo.png'), ...texts.flatMap((_, i) => ['-i', join(out, `${i}.png`)]),
@@ -129,6 +140,33 @@ test('texts off the center fail in one line, with the first place they are seen'
   await says(film([title(), caption({ x: 480 })]), ['scene s1, 1.0 s: "until spring" is centered at x=480, the frame at 540 (limit 8)']);
   await says(film([title({ x: 480 }), caption({ x: 480 })]), ['2 texts in 1 scene are centered at x=480, the frame at 540 (limit 8). The first, scene s1, 0.0 s: "Seeds sleep" is centered at x=480, the frame at 540 (limit 8)']);
   await says(film([title(), caption({ x: 533 })]), []);
+});
+
+test('while a number counts up only its last value goes on the middle', async () => {
+  // The values before keep the right side of the last one.
+  const count = (x, { gap = 0 } = {}) => {
+    const last = drawn('number', 'number', '930', { x, y: 500, size: 200, block: 'main', start: 15, end: 30 });
+    const edge = last.text.box.x + last.text.box.width;
+    const at = (id, value, start, end) => {
+      const { width } = drawn(id, 'number', value, { y: 500, size: 200 }).text.box;
+      return drawn(id, 'number', value, { x: Math.round(edge - width / 2), y: 500, size: 200, block: 'main', start, end });
+    };
+    return film([at('number-0', '7', 0, 7), at('number-1', '185', 7, 15), last, caption(), ...(gap ? [drawn('label', 'label', 'DAYS', { y: 500 - gap - 49, size: 56, block: 'main', end: 7 })] : [])]);
+  };
+  const right = count(540);
+  const [first] = right.composition.scenes[0].texts;
+  assert.ok(first.box.x + first.box.width / 2 > 600, 'it is off the middle');
+  await says(right, []);
+  await says(count(500), ['scene s1, 0.5 s: "930" is centered at x=500, the frame at 540 (limit 8)']);
+  // The rest is still asked of the values before.
+  const close = await judged(count(540, { gap: 10 }));
+  assert.equal(close.errors.length, 1, close.errors.join('\n'));
+  assert.match(close.errors[0], /"7" and "DAYS" are \d+ px apart \(limit 28\)/);
+  const moved = count(540);
+  moved.composition.scenes[0].texts[1].box.x += 20;
+  const { errors } = await judged(moved);
+  assert.equal(errors.length, 1, errors.join('\n'));
+  assert.match(errors[0], /^scene s1, 0\.2 s: "185" is not where the engine says/);
 });
 
 test('texts go on the middle of the frame, or of a safe area far to one side', async () => {
@@ -232,8 +270,50 @@ test('something in the picture that looks like a letter is not taken for one', a
   const spots = [[x - 34, y + 20, 16, 50], [x + 4, y - 20, 90, height + 40]];
   await says(film([title(), caption()], { spots }), []);
   // With no such frame nothing tells them apart, and it says so.
-  const whole = film([caption({ start: 0 })], { spots: [spots[0]] });
+  const whole = film([title({ end: 14 }), caption({ start: 0 })], { spots: [spots[0]] });
   await says(whole, [], ['scene s1, 0.0 s: "until spring" could not be measured in the video: the picture has something like a letter next to it, and the text is there for the whole scene']);
+});
+
+// Light shapes all over: the title falls on some and cuts others, and comes and goes in the scene.
+const CROWDED = { shapes: 250 };
+const LIKE_LETTERS = 'the picture has light shapes like letters behind it or next to it';
+
+test('over a picture full of light shapes a right text is not measured, and one elsewhere or missing still fails', async () => {
+  const texts = () => [title(), caption({ y: 1000, end: 50 })];
+  await says(film(texts(), CROWDED), [], [`scene s1, 0.0 s: "Seeds sleep" could not be measured in the video: ${LIKE_LETTERS}`]);
+  const status = async (change, options) => {
+    const made = film(texts(), options);
+    change(made.composition.scenes[0].texts);
+    return (await judged(made)).read.measured.texts.map((t) => t.status);
+  };
+  for (const [x, y] of [[25, 0], [-25, 0], [0, 25], [0, -25]]) {
+    const move = (all) => { for (const t of all) t.box = { ...t.box, x: t.box.x + x, y: t.box.y + y }; };
+    assert.deepEqual(await status(move, CROWDED), ['off', 'off'], `${x}, ${y}`);
+  }
+  // Where there is no text, the shapes are not taken for one.
+  const away = (all) => { for (const t of all) t.box = { ...t.box, y: t.box.y + 250 }; };
+  assert.deepEqual(await status(away, CROWDED), ['not-found', 'not-found']);
+
+  // A text with a piece missing is not completed by a shape that was there before.
+  const lacking = film([title({ y: 350, start: 10, end: 50 }), caption({ y: 1000, end: 50 })], CROWDED);
+  const [first] = lacking.composition.scenes[0].texts;
+  first.box = { ...first.box, x: first.box.x - 40, width: first.box.width + 40 };
+  assert.equal((await judged(lacking)).read.measured.texts[0].status, 'off');
+
+  // Nor is one that is whole, with its last letter over something light and a shape where it should start.
+  const tall = drawn('caption-0', 'caption', 'a tall hill', { y: 1000, start: 30, end: 50 });
+  const { x: left, y: top, width, height } = tall.text.box;
+  const by = 24; // the last letter and its space
+  const spots = [[left - by + 7, top + 30, by + 4, 40], [left + width - 34, top - 14, 48, height + 28]];
+  const moved = film([title(), tall], { spots });
+  moved.composition.scenes[0].texts[1].box.x -= by;
+  assert.equal((await judged(moved)).read.measured.texts[1].status, 'off');
+});
+
+test('a video in which no text could be measured fails, with the reason and what to change', async () => {
+  const none = (first, reason, change) => [`the composition was not measured: no text could be found in the video for sure, so nothing backs what shorts-engine says. The first, scene s1, 0.0 s: "${first}": ${reason}. ${change}, and render again`];
+  await says(film([title(), caption({ end: 50 })], CROWDED), none('Seeds sleep', LIKE_LETTERS, 'Use another picture behind the texts, or a "crop" of it with fewer light shapes'));
+  await says(film([title({ still: 30 }), caption({ still: 60 })]), none('Seeds sleep', 'it is never still', 'Leave the texts on screen for longer, with more words in "narration"'));
 });
 
 PROVIDERS.tone = { synthesize: () => ({ samples: new Float32Array(2400), sampleRate: 24000 }) };
@@ -318,6 +398,12 @@ test('an engine that does not report the composition is not taken as good, nor i
   assert.deepEqual(p.check(), { errors: [], notes: ['work/glass-rain: the composition of this video has 1 kind(s) of problem by today\'s limits'] });
   rmSync(join(p.item, 'publication.json'));
 
+  // Nor when none of its texts could be measured.
+  await p.make(film([title(), caption({ end: 50 })], { ...CROWDED, id: p.scene }));
+  publish(hash());
+  assert.deepEqual(p.check(), { errors: [], notes: ['work/glass-rain: the composition of this video has 1 kind(s) of problem by today\'s limits'] });
+  rmSync(join(p.item, 'publication.json'));
+
   // The record of the video before does not stay behind.
   await p.make(made, { silent: true });
   const reason = `${NOT_MEASURED}: the shorts-engine that made it does not report it, or not in a way this version of ShortForge reads`;
@@ -345,6 +431,12 @@ test('approve refuses a video whose composition fails or was not measured', asyn
   await p.make(bad, { silent: true });
   assert.equal(refused().length, 1);
   assert.match(refused()[0], /the composition was not measured/);
+  assert.equal(existsSync(approval), false);
+
+  // The engine says it is right, and nothing in the video backs it.
+  await p.make(film([title(), caption({ end: 50 })], { ...CROWDED, id: p.scene }));
+  assert.equal(refused().length, 1);
+  assert.match(refused()[0], /the composition was not measured: no text could be found/);
   assert.equal(existsSync(approval), false);
 
   // One that is right has nothing of this against it.
