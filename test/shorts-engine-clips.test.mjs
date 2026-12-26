@@ -146,7 +146,9 @@ test('what cannot be is refused before rendering, with the scene, the layer and 
     assert.throws(() => ask(shots, { script: { language: 'en', scenes: [{ ...scene, label: 'GARDEN' }] } }), (error) => error.message.includes(message) && error.message.includes('shortforge render leaf --engine built-in'), message);
   }
   // The way out says what else it takes, or it would be refused too.
-  assert.throws(() => ask([clip, { ...image, speed: 2 }], { music: { asset: 'calm.wav' } }), /\(it has no music or clip or speed: take "music" and "clip" and "speed" out of render-plan\.json first\)/);
+  assert.throws(() => ask([clip, { ...image, speed: 2 }], { music: { asset: 'calm.wav' } }), /\(it does not have "music", "clip" and "speed": take them out of render-plan\.json first\)/);
+  // With nothing to take out, it says only the command.
+  assert.throws(() => ask([image, { type: 'label' }], { script: { language: 'en', scenes: [{ ...scene, label: 'GARDEN' }] } }), /\nTo draw it as it is, use the usual engine: shortforge render leaf --engine built-in$/);
 });
 
 test('an engine error names the file and the fields of the plan', async () => {
