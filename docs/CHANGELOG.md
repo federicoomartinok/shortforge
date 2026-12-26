@@ -13,6 +13,8 @@
   `check` and `approve` say one line for each question with a "no", with the frames. They
   also say when a video still to be approved has no `out/sheet.json`, so nothing about
   centering is asked; a video already approved or published is never stopped by its sheet.
+- **The Spanish README says what the English one does** about the first frame, shown
+  when you ask for several videos, and about `auto`, the exception to "until you say OK".
 - **[Record yourself](voice.md#record-yourself-with-your-phone) now makes a project**
   with `shortforge init`, where `doctor` and your AI tool work; a plain copy of the
   demo was not one. The README says the first frame is shown when you ask for
