@@ -70,6 +70,7 @@ const DENIED_COMMANDS = [
   'git reset --hard*', 'git -C * reset --hard*', // throws away uncommitted work
   'git clean *', 'git -C * clean *', // deletes files git never saved
   'git checkout .', 'git checkout -- *', 'git restore *', // discards edits
+  'git checkout * -- *', 'git -C * checkout -- *', 'git -C * checkout * -- *', // the same, with a folder, options or a name between
   'git stash drop*', 'git stash clear*', // loses work set aside, maybe another session's
   'git push *--force*', 'git push * -f*', 'git push -f*', // rewrites history others hold
   'gh pr merge *', // merging is the owner's decision

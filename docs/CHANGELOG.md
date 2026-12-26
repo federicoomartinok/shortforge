@@ -2,6 +2,12 @@
 
 ## 2026-12-25
 
+- **Claude Code's deny rules also stop `git checkout` over files when words come
+  between:** `git checkout -q -- file`, `git checkout HEAD -- file` and the same
+  after `git -C folder`. A change of branch still passes. Known gaps, not stopped:
+  `git checkout file` without `--`, and a dot for the whole folder with options, a
+  ref or another folder before it (`git checkout -q .`, `git checkout HEAD .`,
+  `git -C folder checkout .`).
 - **`shortforge approve` says when a video will go public by itself:** a YouTube
   post in the publish plan with `"visibility": "public"` and a future
   `scheduledAt`. It names the network and the time, and under `auto` says that it
