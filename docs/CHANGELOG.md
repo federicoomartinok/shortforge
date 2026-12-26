@@ -4,8 +4,10 @@
 
 - **Claude Code's deny rules also stop `git checkout` over files when words come
   between:** `git checkout -q -- file`, `git checkout HEAD -- file` and the same
-  after `git -C folder`. A change of branch still passes. `git checkout file`,
-  without `--`, is still not stopped.
+  after `git -C folder`. A change of branch still passes. Known gaps, not stopped:
+  `git checkout file` without `--`, and a dot for the whole folder with options, a
+  ref or another folder before it (`git checkout -q .`, `git checkout HEAD .`,
+  `git -C folder checkout .`).
 - **A video with 100 to 376 frames on its sheet renders, with shorts-engine.** A long
   one failed at the last step, with the video already made. More than 376 frames, about
   six minutes of video, still fail there: the sheet is taller than a JPEG can be. Cutting
