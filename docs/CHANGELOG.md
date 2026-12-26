@@ -13,6 +13,34 @@
   `check` and `approve` say one line for each question with a "no", with the frames. They
   also say when a video still to be approved has no `out/sheet.json`, so nothing about
   centering is asked; a video already approved or published is never stopped by its sheet.
+- **[Record yourself](voice.md#record-yourself-with-your-phone) now makes a project**
+  with `shortforge init`, where `doctor` and your AI tool work; a plain copy of the
+  demo was not one. The README says the first frame is shown when you ask for
+  several videos, and names `auto` next to "until you say OK".
+- **Claude Code's deny rules also stop `git checkout` over files when words come
+  between:** `git checkout -q -- file`, `git checkout HEAD -- file` and the same
+  after `git -C folder`. A change of branch still passes. Known gaps, not stopped:
+  `git checkout file` without `--`, and a dot for the whole folder with options, a
+  ref or another folder before it (`git checkout -q .`, `git checkout HEAD .`,
+  `git -C folder checkout .`).
+- **`shortforge approve` says when a video will go public by itself:** a YouTube
+  post in the publish plan with `"visibility": "public"` and a future
+  `scheduledAt`. It names the network and the time, and under `auto` says that it
+  holds if the policy goes back to `approve`. It asks nothing; in every other case
+  it prints what it did before. The guides now name this exception to private
+  uploads, and the message that asks for your OK names each post's visibility and
+  time.
+- **`check` fails when a text covers another one on screen at the same time**, with
+  the built-in engine: a long, large title over a picture could cover its label. It
+  names the scene, the texts and the pixels. Boxes that only cross where they are
+  empty, and a video already approved or published, get a note. Drawing is
+  unchanged.
+- **Each render keeps a log:** `out/render-log.json` has how long every stage took and
+  what shorts-engine warned about, with the code and the scene. `render` ends with a
+  short summary of it, with equal warnings together, and `check` shows the same. One
+  that fails or is cut short leaves its times and its error in
+  `out/render-attempt.json`. Nothing to do; a video made before has no log
+  ([the log of a render](getting-started.md#the-log-of-a-render)).
 - **A video with 100 to 376 frames on its sheet renders, with shorts-engine.** A long
   one failed at the last step, with the video already made. More than 376 frames, about
   six minutes of video, still fail there: the sheet is taller than a JPEG can be. Cutting

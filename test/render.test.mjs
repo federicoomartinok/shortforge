@@ -185,14 +185,18 @@ test('a render that fails keeps the previous video, and nobody takes it for the 
     .map((file) => `${file} ${createHash('sha256').update(readFileSync(file)).digest('hex')}`);
   const before = snapshot();
   await assert.rejects(renderItem(project, 'venus-day', { tts: 'tone' }), /does not fit[\s\S]*video\.mp4 is still the previous video/);
-  assert.deepEqual(snapshot(), before);
+  // The only file a failed render adds is the word of what it did.
+  const attempt = (line) => line.startsWith(join(item, 'out', 'render-attempt.json'));
+  const left = snapshot();
+  assert.equal(left.filter(attempt).length, 1);
+  assert.deepEqual(left.filter((line) => !attempt(line)), before);
 
   const stale = /the script, plan or images changed since this render/;
   assert.match(checkWork(project).errors.join('\n'), stale);
   assert.throws(() => approve(project, 'venus-day', { by: 'test', platforms: ['youtube'] }), stale);
   assert.throws(() => prepareQa(project, 'venus-day'), /video\.mp4 is out of date/);
   assert.throws(() => publishPacket(project, 'venus-day', 'youtube'), stale);
-  assert.deepEqual(snapshot(), before);
+  assert.deepEqual(snapshot(), left);
 
   // With the script back as it was, the video and its approval hold again.
   writeFileSync(join(item, 'script.json'), original);

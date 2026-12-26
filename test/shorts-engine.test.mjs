@@ -195,7 +195,7 @@ test('the music needs its license, goes as a file, and its errors use the names 
   await assert.rejects(renderShorts(engine, asked, context), (error) => {
     assert.match(error.message, /\nmusic: MUSICA_CORTA: Leave at least 1 s: lower "start" or use a longer file\./);
     // The way out would be refused too, so it says what else it takes.
-    assert.match(error.message, /--engine built-in \(it has no music: take "music" out of render-plan\.json first\)/);
+    assert.match(error.message, /--engine built-in \(it does not have "music": take it out of render-plan\.json first\)/);
     return true;
   });
   assert.deepEqual(calls, [join(projectDir, 'calm.wav')]);

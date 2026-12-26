@@ -89,6 +89,27 @@ export function layout(ctx, text, kind, safe, { max, look = kind } = {}) {
   throw new Error(`text does not fit the safe area, shorten it: "${text}"`);
 }
 
+/**
+ * What a drawn text box really paints, for "check": the rows its letters reach
+ * ("ink"), which leave out the empty part of each line, and the plate behind it,
+ * or null. "image" says the scene has a picture, "plain" a caption with no plate.
+ * The same geometry as drawText.
+ */
+export function painted({ kind, text, size, x, y, width, height }, { image = false, plain = false } = {}) {
+  const line = plain && kind === 'caption';
+  const style = STYLE[line ? 'line' : kind];
+  const padding = style.padding ?? 0;
+  const ctx = createCanvas(8, 8).getContext('2d');
+  ctx.font = `${style.weight} ${size}px "${FONT}"`;
+  ctx.textBaseline = 'middle';
+  const { actualBoundingBoxAscent: above, actualBoundingBoxDescent: below } = ctx.measureText(text);
+  // From an edge of the box to the middle of the line next to it.
+  const middle = padding + Math.round(size * 1.22) / 2;
+  const ink = { x: x + padding, y: y + middle - above, width: width - 2 * padding, height: height - 2 * middle + above + below };
+  if (style.plate) return { ink, plate: { x, y, width, height } };
+  return { ink, plate: image && !line ? { x: x - 24, y: y - 2, width: width + 48, height: height + 4 } : null };
+}
+
 function drawText(ctx, block, time, safe) {
   const style = STYLE[block.look];
   ctx.save();

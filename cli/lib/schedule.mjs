@@ -112,6 +112,15 @@ function record(root, { id, network, key, videoSha256 }, { state, remoteId, url 
 }
 
 /**
+ * When the network will make this post public by itself, or undefined: only for
+ * a public post with a time after "now". The caller checks the approval.
+ */
+export function releaseTime(post, now) {
+  const at = post.scheduledAt && Date.parse(post.scheduledAt);
+  return post.visibility === 'public' && at > now.getTime() ? new Date(at).toISOString() : undefined;
+}
+
+/**
  * Why this item may not be published now, or what to publish. The video is read
  * once: the bytes that were verified are the bytes that are sent.
  */
@@ -182,8 +191,7 @@ function gate(root, id, network, { policy, env, check, validators, provider = {}
       return { wait: `publish-plan.json changed after approval, or the approval does not cover it: shortforge approve ${id} --by <your name>` };
     }
     // A scheduled public release only with your approval of the plan that says so.
-    const at = post.scheduledAt && Date.parse(post.scheduledAt);
-    const publishAt = approval && post.visibility === 'public' && at > now.getTime() ? new Date(at).toISOString() : undefined;
+    const publishAt = approval ? releaseTime(post, now) : undefined;
     try {
       provider.metadata(post, { key, publishAt });
     } catch (error) {

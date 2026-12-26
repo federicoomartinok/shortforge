@@ -2,9 +2,11 @@
 // a video is approved or published.
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { approve } from '../cli/lib/approve.mjs';
 import { sheetChecks } from './fixtures/blind-qa.mjs';
 import { checkWork } from '../cli/lib/check.mjs';
@@ -107,6 +109,55 @@ test('approve warns, without refusing, when the review says it was not blind', a
     assert.equal(warnings.length, said, String(blind));
     if (said) assert.match(warnings[0], /review was not blind/);
     rmSync(join(item, 'approval.json'));
+  }
+});
+
+test('approve says when the video will go public by itself, and only then', async () => {
+  await renderItem(project, 'venus-day', { tts: 'tone' });
+  save('qa-report.json', { id: 'venus-day', video: 'out/video.mp4', videoSha256: sha256('out/video.mp4'), verdict: 'pass', checks: [{ question: 'Does it read?', answer: 'yes', evidence: 'sheet', blocking: true }] });
+  const policy = join(project, 'channel', 'policy.yaml');
+  const before = existsSync(policy) ? readFileSync(policy) : null;
+  const now = new Date('2027-01-31T00:00:00Z');
+  const at = '2027-01-31T18:00:00-03:00';
+  const said = (post, { platforms = ['youtube'], auto = false } = {}) => {
+    save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'public', scheduledAt: at, ...post }] });
+    writeFileSync(policy, auto ? 'networks:\n  youtube:\n    publish: auto\n' : 'networks: {}\n');
+    const lines = [];
+    approve(project, 'venus-day', { by: 'test', platforms, now, say: (line) => lines.push(line) });
+    rmSync(join(item, 'approval.json'));
+    return lines;
+  };
+  try {
+    const [line, ...more] = said({});
+    assert.equal(more.length, 0);
+    assert.match(line, /^PUBLIC BY ITSELF: youtube will make this video public at 2027-01-31T18:00:00-03:00 \(2027-01-31T21:00:00\.000Z UTC\)/);
+    assert.equal(said({}, { platforms: ['youtube', 'tiktok'] }).length, 1);
+    assert.deepEqual(said({ visibility: 'private' }), []);
+    assert.deepEqual(said({ visibility: 'unlisted' }), []);
+    assert.deepEqual(said({ scheduledAt: undefined }), []);
+    assert.deepEqual(said({ scheduledAt: '2027-01-30T18:00:00Z' }), [], 'a time that has passed');
+    assert.deepEqual(said({ scheduledAt: '2027-01-31T00:00:30Z' }), [], 'too close: the upload stays private');
+    assert.deepEqual(said({ platform: 'tiktok' }, { platforms: ['tiktok'] }), [], 'no connector releases it');
+    // Refused before there is anything to announce.
+    assert.throws(() => said({}, { platforms: ['tiktok'] }), /public, but not a platform the human approved/);
+    // "auto" keeps it private, and the approval is read again once "auto" goes.
+    const [later, ...rest] = said({}, { auto: true });
+    assert.equal(rest.length, 0);
+    assert.match(later, /^PUBLIC BY ITSELF only if channel\/policy\.yaml goes back to "approve" .*2027-01-31T21:00:00\.000Z UTC/);
+    assert.deepEqual(said({ visibility: 'private' }, { auto: true }), []);
+
+    // The same line reaches whoever runs the command.
+    save('publish-plan.json', { id: 'venus-day', posts: [{ platform: 'youtube', title: 'Venus', visibility: 'public', scheduledAt: '2099-01-31T18:00:00Z' }] });
+    writeFileSync(policy, 'networks: {}\n');
+    const cli = fileURLToPath(new URL('../cli/index.mjs', import.meta.url));
+    const run = spawnSync(process.execPath, [cli, 'approve', 'venus-day', '--by', 'test', '--dir', project], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout.trim().split('\n').at(-1), /^PUBLIC BY ITSELF: youtube .*2099-01-31T18:00:00\.000Z UTC/);
+  } finally {
+    rmSync(join(item, 'approval.json'), { force: true });
+    rmSync(join(item, 'publish-plan.json'), { force: true });
+    if (before) writeFileSync(policy, before);
+    else rmSync(policy, { force: true });
   }
 });
 

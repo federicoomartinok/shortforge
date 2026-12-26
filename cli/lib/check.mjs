@@ -32,7 +32,7 @@ function itemLog(dir) {
 }
 
 /** With "id", only that work item is read; without it, the whole project. */
-export function checkWork(projectDir, { env = process.env, id: only } = {}) {
+export function checkWork(projectDir, { env = process.env, id: only, approvalBefore } = {}) {
   const workDir = join(projectDir, 'work');
   const errors = [];
   const notes = [];
@@ -85,7 +85,7 @@ export function checkWork(projectDir, { env = process.env, id: only } = {}) {
     checkReplies(artifacts, fail);
     if (artifacts.insights && !artifacts.metrics) fail('insights.json', 'no valid metrics.json to back it');
     checkAssets(projectDir, artifacts, fail, id);
-    checkRender({ projectDir, dir, id, artifacts, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
+    checkRender({ projectDir, dir, id, artifacts, approvalBefore, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
   }
   for (const folder of only ? [`work/${only}`] : ['work', 'memory', 'channel']) {
     checkCredentials(projectDir, folder, (file, message) => errors.push(`${file}: ${message}`));

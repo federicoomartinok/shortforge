@@ -3,9 +3,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { earlierOn, readActions } from './actions.mjs';
-import { binary, fingerprint, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
+import { binary, fingerprint, MIN_TEXT, painted, probe, SILENCE_LUFS } from './engine.mjs';
 import { attempts } from './external.mjs';
+import { sha256File } from './hash.mjs';
 import { selectProfile } from './platforms.mjs';
+import { ATTEMPT, LOG, outcome, readLog, warningLines } from './render-log.mjs';
 import { unfinished } from './render.mjs';
 import { assetFile, lookOf, sourceHash, sourcesOf } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
@@ -47,11 +49,16 @@ export function checkAssets(projectDir, artifacts, fail, id) {
   }
 }
 
-export function checkRender({ projectDir, dir, id, artifacts, validators, fail, note, reported }) {
+export function checkRender({ projectDir, dir, id, artifacts, approvalBefore = artifacts.approval, validators, fail, note, reported }) {
   const video = join(dir, 'out', 'video.mp4');
   const external = Boolean(artifacts['render-plan']?.engine);
   const boxesFile = join(dir, 'out', external ? 'engine-report.json' : 'textBoxes.json');
   const hasVideo = existsSync(video);
+  const attempt = readLog(join(dir, 'out', ATTEMPT));
+  // One cut right after its video went in has no log of it yet: then nothing says whose the video is.
+  const earlier = attempt && hasVideo && (attempt.status === 'failed' || readLog(join(dir, 'out', LOG))?.videoSha256 === sha256File(video));
+  if (attempt) note([outcome(attempt, `out/${ATTEMPT}`), ...(earlier ? ['out/video.mp4 is from an earlier render.'] : []), ...(attempt.error ? [attempt.error] : []), ...warningLines(attempt, `out/${ATTEMPT}`).map((line) => `${attempt.engine} warned: ${line}`)].join('\n'));
+  if (hasVideo) checkLog({ dir, video, external, artifacts, projectDir, note });
   if (!hasVideo && !existsSync(boxesFile)) return;
   const profile = selectProfile(projectDir, artifacts.idea);
 
@@ -69,6 +76,7 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   if (boxes) {
     checkBoxes(boxes, id, profile, artifacts, fail);
     checkSources(boxes, projectDir, artifacts, fail);
+    checkOverlaps(boxes, { ...artifacts, approval: approvalBefore }, projectDir, hasVideo ? video : null, fail, note);
   }
   if (!hasVideo) return;
   if (existsSync(unfinished(projectDir, id))) {
@@ -124,6 +132,20 @@ export function checkRender({ projectDir, dir, id, artifacts, validators, fail, 
   } else if (!(Math.abs(info.lufs - target) <= LUFS_TOLERANCE)) {
     bad(`loudness is ${info.lufs} LUFS, expected ${target} +/- ${LUFS_TOLERANCE}`);
   }
+}
+
+/** Shows what the engine warned about while it made this video, and no other. */
+function checkLog({ dir, video, external, artifacts, projectDir, note }) {
+  const file = join(dir, 'out', LOG);
+  const log = readLog(file);
+  if (!log && existsSync(file)) note(`out/${LOG} cannot be read, so what the engine warned about is not known`);
+  else if (!log) {
+    if (external && !approvedOrPublished(artifacts, projectDir, video)) note(`there is no out/${LOG}, so what the engine warned about is not known: this video was made before renders kept one`);
+  } else if (log.videoSha256 !== sha256File(video)) note(`out/${LOG} is of another render: its times and warnings are not of this video`);
+  else if (log.warnings.length && approvedOrPublished(artifacts, projectDir, video)) {
+    // Following the advice needs another render, which would lose the approval.
+    note(`${log.engine} gave ${log.warnings.length} warning(s) for this video: see out/${LOG}`);
+  } else for (const line of warningLines(log, `out/${LOG}`)) note(`${log.engine} warned: ${line}`);
 }
 
 /**
@@ -224,6 +246,49 @@ function checkSources(boxes, projectDir, artifacts, fail) {
       const shown = boxes.boxes.filter((b) => b.scene === scene.id && b.kind === kind).map((b) => b.text).join(' ');
       if (flat(shown) !== flat(expected)) report(`scene ${scene.id}: the ${kind} shown does not match the script`);
     }
+  }
+}
+
+/**
+ * Two texts on screen at the same time may not cover each other: letters on
+ * letters, or the plate of the one drawn later over the letters of the other.
+ * Boxes that cross only in their empty part are a note. A video already approved
+ * or out there is only told: another render would lose that.
+ */
+function checkOverlaps(boxes, artifacts, projectDir, video, fail, note) {
+  const crossing = (a, b) => Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x)
+    && Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y);
+  const paint = (box) => {
+    // With no size, nothing says where the letters are: the whole box counts.
+    if (!box.size) return { ink: box, plate: null };
+    const layers = artifacts['render-plan']?.scenes.find((s) => s.scene === box.scene)?.layers ?? [];
+    return painted(box, {
+      image: layers.some((l) => l.type === 'image'),
+      plain: layers.some((l) => l.type === 'caption' && l.plate === false),
+    });
+  };
+  const found = [];
+  boxes.boxes.forEach((a, i) => {
+    // The boxes are listed in the order they are drawn: "b" goes over "a".
+    for (const b of boxes.boxes.slice(i + 1)) {
+      // Times that only touch are one text taking the place of another.
+      if (!(a.start < b.end && b.start < a.end) || !crossing(a, b)) continue;
+      const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+      const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+      const under = paint(a).ink;
+      const { ink, plate } = paint(b);
+      const texts = `${a.kind} "${a.text}" and ${b.kind} "${b.text}"`;
+      const size = `${across} px across and ${down} px down`;
+      const title = [a.kind, b.kind].includes('text');
+      found.push(crossing(under, ink) || (plate && crossing(under, plate))
+        ? { covered: true, title, line: `scene ${a.scene}: ${texts} are drawn over each other, ${size}` }
+        : { covered: false, line: `scene ${a.scene}: the boxes of ${texts} cross, ${size}, but neither covers the other: look at it before approving` });
+    }
+  });
+  const spared = found.some((f) => f.covered) && video && approvedOrPublished(artifacts, projectDir, video);
+  for (const { covered, title, line } of found) {
+    if (!covered || spared) note(line);
+    else fail('out/textBoxes.json', `${line}: shorten one of them${title ? ' or lower the title\'s "size"' : ''}, then render again`);
   }
 }
 

@@ -8,6 +8,7 @@ import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
 import { listen, sceneFrames, scenePauses } from './cuts.mjs';
 import { selectProfile } from './platforms.mjs';
+import { alive, ATTEMPT, LOG, outcome, reason, startLog, warningLines } from './render-log.mjs';
 import { BUILT_IN, checkShots, hashFiles, licensed, loadShortsEngine, locate, lookOf, refuseBuiltIn, renderShorts, SHORTS_ENGINE, sourceHash, translate } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -15,7 +16,8 @@ import { loadStyle, styleRecord } from './style.mjs';
 import { cutStills } from './stills.mjs';
 
 const PAUSE = 0.3;
-// What a render makes. "qa-input" is not one: a new render only takes it away.
+// What a render makes. "qa-input" is not one: a new render only takes it away. Nor is
+// its log, which goes in after the video.
 const OUTPUTS = ['out/audio', 'out/video.mp4', 'out/sheet.json', 'out/sheet.jpg', 'out/cover.jpg', 'out/textBoxes.json', 'out/engine-report.json', 'render-plan.json'];
 
 /**
@@ -169,7 +171,27 @@ function mistyped(projectDir, workDir, { tts, voice, audio, engine }) {
     ? 'this video uses your own recording: pass --audio <file> again (--voice does not apply to it)' : null;
 }
 
-/** A failed render says that the video still there is not the one asked for. */
+/** What a render says at the end, in a few lines, whether or not its log could be written. */
+function summary({ log, kept }, path) {
+  const file = kept ? path : null;
+  return [...warningLines(log, file).map((line) => `warning: ${line}`), outcome(log, file)];
+}
+
+/** An error with more to say. A new one, as some do not let their message be changed. */
+function saying(error, message) {
+  const { message: _, stack: __, cause: ___, ...fields } = Object(error) === error ? error : {};
+  return Object.assign(new Error(message, { cause: error }), fields);
+}
+
+/** The error of a render that failed, whole and once, and then the summary. */
+function explained(error, log, id, previous) {
+  return saying(error, [reason(error), ...summary(log.fail(error), `work/${id}/out/${ATTEMPT}`), ...(previous ? [`work/${id}/out/video.mp4 is still the previous video, not a new one.`] : [])].join('\n'));
+}
+
+/**
+ * Makes the video. "onEnd" gets the lines to say at the end. A failed render says
+ * that the video still there is not the one asked for.
+ */
 export async function renderItem(projectDir, id, options = {}) {
   const workDir = workItem(projectDir, id);
   const previous = existsSync(join(workDir, 'out', 'video.mp4'));
@@ -178,16 +200,22 @@ export async function renderItem(projectDir, id, options = {}) {
   const typo = mistyped(projectDir, workDir, options);
   if (typo) throw new Error(previous ? typo + still : typo);
   let job;
+  let log;
   try {
     job = prepare(projectDir, id, workDir, options);
+    log = startLog(workDir, { id, engine: job.shorts ? SHORTS_ENGINE : BUILT_IN });
+    job.log = log;
     // Also what it runs with: one that does not load is a render that never began.
     if (job.shorts) job.engine = await loadShortsEngine(options.load);
     if (!options.audio) job.provider = await loadProvider(job.providerName, projectDir);
     // Before the voice, which can take minutes.
-    if (job.shorts) await checkShots(job.engine, job.asked, { id, script: job.script, projectDir });
+    if (job.shorts) {
+      log.stage('pictures');
+      await checkShots(job.engine, job.asked, { id, script: job.script, projectDir });
+    }
   } catch (error) {
-    if (previous) error.message += still;
-    throw error;
+    if (log) throw explained(error, log, id, previous);
+    throw previous ? saying(error, reason(error) + still) : error;
   }
   if (!job.shorts && Object.keys(job.style).length) console.warn('warning: the built-in engine does not use "style" of shortforge.config.yaml: this video comes out with its usual look');
   const another = asksForAnother(workDir, options);
@@ -201,15 +229,13 @@ export async function renderItem(projectDir, id, options = {}) {
   try {
     const built = await build(projectDir, id, workDir, options, job);
     rmSync(pending, { force: true });
+    options.onEnd?.(summary(job.ended, `work/${id}/out/${LOG}`));
     return built;
   } catch (error) {
     // Again: another render may have finished in between and taken it away.
     if (another) leaveWord();
     // "keep": the swap itself failed halfway, so its own message stands.
-    if (!error.keep && existsSync(join(workDir, 'out', 'video.mp4'))) {
-      error.message += still;
-    }
-    throw error;
+    throw explained(error, log, id, !error?.keep && existsSync(join(workDir, 'out', 'video.mp4')));
   }
 }
 
@@ -219,16 +245,6 @@ function discard(path) {
     rmSync(path, { recursive: true, force: true });
   } catch (error) {
     console.warn(`warning: could not remove ${path} (${error.code ?? error.message}); delete it by hand`);
-  }
-}
-
-function alive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
   }
 }
 
@@ -257,7 +273,7 @@ function keepRecording(file, audioDir) {
 }
 
 /** What build() does with shorts-engine, which times the scenes itself. */
-async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, pauses, fps, safeArea, provider, voice, audio, music, look, style, engine }) {
+async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, pauses, fps, safeArea, provider, voice, audio, music, look, style, engine, log }) {
   const files = { scenes: layers.map((l) => ({ layers: l })), music, font: asked.font };
   const before = hashFiles(files, projectDir);
   const recording = audio ? keepRecording(resolve(audio), audioDir) : null;
@@ -265,6 +281,7 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
   const words = [];
   if (!recording) {
     for (const [index, scene] of script.scenes.entries()) {
+      log.stage('voice', scene.id);
       const { samples, sampleRate, words: times } = await provider.synthesize({
         text: scene.narration, language: script.language, voice: voice.name, projectDir,
       });
@@ -273,7 +290,7 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
       writeWav(takes[index], samples, sampleRate);
     }
   }
-  const made = await renderShorts(engine, asked, { id, script, projectDir, workDir: join(stage, 'engine'), recording: recording?.file, takes, words });
+  const made = await renderShorts(engine, asked, { id, script, projectDir, workDir: join(stage, 'engine'), recording: recording?.file, takes, words, log });
   const plan = {
     id, width: 1080, height: 1920, fps, engine: SHORTS_ENGINE, voice,
     ...(recording ? { recordingSha256: recording.sha256 } : {}),
@@ -290,6 +307,7 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
   writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
   const [mp4, sheet, cover, report] = ['video.mp4', 'sheet.jpg', 'cover.jpg', 'engine-report.json'].map((name) => join(stage, 'out', name));
   renameSync(made.mp4, mp4);
+  log.stage('stills');
   await cutStills(mp4, { scenes: made.scenes, fps, safeArea, sheet, cover });
   writeFileSync(report, `${JSON.stringify({
     id,
@@ -304,6 +322,7 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
   for (const [asset, hash] of hashFiles(files, projectDir)) {
     if (hash !== before.get(asset)) throw new Error(`${asset} changed while the video was being made: render again`);
   }
+  log.finish(stage, made.version);
   return { mp4, sheet, cover, report };
 }
 
@@ -355,7 +374,7 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
 }
 
 async function build(projectDir, id, workDir, { audio }, job) {
-  const { lufs, style, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, pauses, safeArea, asked, engine, provider } = job;
+  const { lufs, style, script, previous, shorts, fps, providerName, voiceName, voicePlan, layersOf, pauses, safeArea, asked, engine, provider, log } = job;
 
   // Everything is built aside and swapped in at the end, so a render that fails
   // leaves the previous video, its files and its QA folder as they were.
@@ -368,20 +387,23 @@ async function build(projectDir, id, workDir, { audio }, job) {
   const finish = (built) => {
     swapIn(workDir, stage);
     // The new video is in place: nothing from here on may say the render failed.
+    job.ended = log.end();
     clearLeftovers(join(workDir, 'out'), stage);
     return Object.fromEntries(Object.entries(built).map(([key, file]) => [key, join(workDir, 'out', basename(file))]));
   };
   try {
     if (shorts) {
       return finish(await buildShorts({
-        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), pauses, fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, look: lookOf(previous), style, engine,
+        projectDir, id, stage, audioDir, script, asked, layers: script.scenes.map(layersOf), pauses, fps, safeArea, provider, voice: voicePlan, audio, music: previous?.music, look: lookOf(previous), style, engine, log,
       }));
     }
+    log.stage('voice');
     const scenes = [];
     const own = audio ? ownTrack(resolve(audio), script, fps, audioDir) : null;
     for (const [index, scene] of script.scenes.entries()) {
       let frames = own?.scenes[index].frames;
       if (!own) {
+        log.stage('voice', scene.id);
         const { samples, sampleRate } = await provider.synthesize({
           text: scene.narration, language: script.language, voice: voiceName, projectDir,
         });
@@ -406,9 +428,12 @@ async function build(projectDir, id, workDir, { audio }, job) {
       scenes,
     };
     writeFileSync(join(stage, 'render-plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
-    return finish(await render(plan, { script, safeArea, projectDir, workDir: stage, lufs }));
+    log.stage('render'); // the sheet and the cover too
+    const built = await render(plan, { script, safeArea, projectDir, workDir: stage, lufs });
+    log.finish(stage);
+    return finish(built);
   } catch (error) {
-    keep = Boolean(error.keep);
+    keep = Boolean(error?.keep);
     throw error;
   } finally {
     if (!keep) discard(stage);
