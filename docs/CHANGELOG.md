@@ -9,16 +9,17 @@
   a video made with an older one has to be rendered again to be approved. One already
   approved or published stays as it is
   ([how each frame is put together](getting-started.md#how-each-frame-is-put-together)).
+- **`check` fails when a text covers another one on screen at the same time**, with
+  the built-in engine: a long, large title over a picture could cover its label. It
+  names the scene, the texts and the pixels. Boxes that only cross where they are
+  empty, and a video already approved or published, get a note. Drawing is
+  unchanged.
 - **Each render keeps a log:** `out/render-log.json` has how long every stage took and
   what shorts-engine warned about, with the code and the scene. `render` ends with a
   short summary of it, with equal warnings together, and `check` shows the same. One
   that fails or is cut short leaves its times and its error in
   `out/render-attempt.json`. Nothing to do; a video made before has no log
   ([the log of a render](getting-started.md#the-log-of-a-render)).
-- **`check` fails when two texts on screen at the same time are drawn over each
-  other**, with the built-in engine: a long, large title could cover its label. It
-  names the scene, the texts and the pixels. A video already approved or published
-  only gets a note. Drawing is unchanged.
 - **A video with 100 to 376 frames on its sheet renders, with shorts-engine.** A long
   one failed at the last step, with the video already made. More than 376 frames, about
   six minutes of video, still fail there: the sheet is taller than a JPEG can be. Cutting

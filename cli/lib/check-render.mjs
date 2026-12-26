@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { earlierOn, readActions } from './actions.mjs';
-import { binary, fingerprint, MIN_TEXT, probe, SILENCE_LUFS } from './engine.mjs';
+import { binary, fingerprint, MIN_TEXT, painted, probe, SILENCE_LUFS } from './engine.mjs';
 import { COMPOSITION, NOT_MEASURED, readComposition, verdict } from './composition.mjs';
 import { attempts } from './external.mjs';
 import { sha256File } from './hash.mjs';
@@ -274,24 +274,46 @@ function checkSources(boxes, projectDir, artifacts, fail) {
 }
 
 /**
- * Two texts on screen at the same time may not be drawn over each other. A video
- * already approved or out there is only told: another render would lose that.
+ * Two texts on screen at the same time may not cover each other: letters on
+ * letters, or the plate of the one drawn later over the letters of the other.
+ * Boxes that cross only in their empty part are a note. A video already approved
+ * or out there is only told: another render would lose that.
  */
 function checkOverlaps(boxes, artifacts, projectDir, video, fail, note) {
+  const crossing = (a, b) => Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x)
+    && Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y);
+  const paint = (box) => {
+    // With no size, nothing says where the letters are: the whole box counts.
+    if (!box.size) return { ink: box, plate: null };
+    const layers = artifacts['render-plan']?.scenes.find((s) => s.scene === box.scene)?.layers ?? [];
+    return painted(box, {
+      image: layers.some((l) => l.type === 'image'),
+      plain: layers.some((l) => l.type === 'caption' && l.plate === false),
+    });
+  };
   const found = [];
   boxes.boxes.forEach((a, i) => {
+    // The boxes are listed in the order they are drawn: "b" goes over "a".
     for (const b of boxes.boxes.slice(i + 1)) {
       // Times that only touch are one text taking the place of another.
-      if (!(a.start < b.end && b.start < a.end)) continue;
+      if (!(a.start < b.end && b.start < a.end) || !crossing(a, b)) continue;
       const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
       const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
-      if (across <= 0 || down <= 0) continue;
-      found.push(`scene ${a.scene}: ${a.kind} "${a.text}" and ${b.kind} "${b.text}" are drawn over each other, ${across} px across and ${down} px down`);
+      const under = paint(a).ink;
+      const { ink, plate } = paint(b);
+      const texts = `${a.kind} "${a.text}" and ${b.kind} "${b.text}"`;
+      const size = `${across} px across and ${down} px down`;
+      const title = [a.kind, b.kind].includes('text');
+      found.push(crossing(under, ink) || (plate && crossing(under, plate))
+        ? { covered: true, title, line: `scene ${a.scene}: ${texts} are drawn over each other, ${size}` }
+        : { covered: false, line: `scene ${a.scene}: the boxes of ${texts} cross, ${size}, but neither covers the other: look at it before approving` });
     }
   });
-  if (!found.length) return;
-  if (video && approvedOrPublished(artifacts, projectDir, video)) found.forEach((line) => note(line));
-  else found.forEach((line) => fail('out/textBoxes.json', `${line}: shorten one of them or lower the title's "size", then render again`));
+  const spared = found.some((f) => f.covered) && video && approvedOrPublished(artifacts, projectDir, video);
+  for (const { covered, title, line } of found) {
+    if (!covered || spared) note(line);
+    else fail('out/textBoxes.json', `${line}: shorten one of them${title ? ' or lower the title\'s "size"' : ''}, then render again`);
+  }
 }
 
 function checkBoxes(boxes, id, profile, artifacts, fail) {
