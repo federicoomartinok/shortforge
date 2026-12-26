@@ -11,7 +11,8 @@ import { measure } from './measure.mjs';
 
 export const COMPOSITION = 'composition.json';
 
-const CENTER = 8; // pixels the middle of a text can be off the middle of the frame
+const CENTER = 8; // pixels the middle of a text can be off the line it goes on: see axisOf()
+const USABLE = 0.75; // of the safe area's width, the least left for texts in the middle of the frame
 const GAP = 30; // pixels between two blocks, and between a text and the edge of a band
 const ROOM = 60; // what the engine leaves there when it can
 const INSIDE = 28; // pixels between the texts of one block, such as a number and its label
@@ -82,12 +83,28 @@ const range = (numbers) => {
   return least === most ? `${least}` : `${least} to ${most}`;
 };
 
+/**
+ * Where the middle of every text goes: the middle of the frame. When the safe area is
+ * so far to one side that this would leave less than USABLE of its width, the middle
+ * of the area. The engine has the same rule.
+ */
+export function axisOf({ width }, { left, right: edge }) {
+  const half = width / 2;
+  return 2 * Math.min(half - left, edge - half) >= USABLE * (edge - left) ? { x: half, of: 'the frame' } : { x: Math.round((left + edge) / 2), of: 'the safe area' };
+}
+
 /** Why a number and the captions are up together, and what to change. */
 function numberWithCaptions(scene, warnings) {
-  if (warnings.some((w) => w.scene === scene.id && UNKNOWN_NUMBER.includes(w.code))) {
+  const warned = (codes) => warnings.some((w) => w.scene === scene.id && codes.includes(w.code));
+  if (warned(['NUMERO_CON_SUBTITULOS'])) return 'the voice goes on before the number can be read: give the number its own sentence in "narration", or say something longer with it';
+  if (warned(UNKNOWN_NUMBER)) {
     return 'the engine does not know which words say the number, so it stays to the end: write those words in "says" of the number, as the narration has them';
   }
-  return 'the number comes in before the voice says it: set its "at" to the word of the number';
+  const numbers = scene.texts.filter((t) => t.kind === 'number');
+  // Each value it goes through is a text of its own.
+  if (numbers.length > 1) return 'the number comes in before the voice says it, to count up: take "countUp" out';
+  if (numbers.every((t) => t.end >= scene.end)) return 'the number stays to the end of the scene, as the voice does not say it or goes on with it there: write in "says" of the number the words that say it, and set its "at" to them or take "at" out';
+  return 'the number comes in before the voice says it: set its "at" to the word of the number, or take "at" out';
 }
 
 /**
@@ -95,7 +112,7 @@ function numberWithCaptions(scene, warnings) {
  * line for each kind of problem: where it is seen first, what was measured and
  * the limit, and how many texts have it.
  */
-export function verdict({ frame, scenes, warnings = [], measured }) {
+export function verdict({ frame, safeArea, scenes, warnings = [], measured }) {
   const found = { errors: [], notes: [] };
   const works = scenes.map((scene) => work(scene, frame));
   const seconds = (n) => (n / frame.fps).toFixed(1);
@@ -113,15 +130,15 @@ export function verdict({ frame, scenes, warnings = [], measured }) {
   const { errors, notes } = found;
   const seen = new Map((measured.texts ?? []).map((m) => [`${m.scene} ${m.id}`, m]));
   const inVideo = (scene, t) => seen.get(`${scene.id} ${t.id}`);
-  const center = frame.width / 2;
+  const { x: center, of } = axisOf(frame, safeArea);
 
   // Where the engine says it is, or where the video shows it when that is worse.
   say(errors, cases((scene) => scene.texts.map((t) => {
     const m = inVideo(scene, t);
     return { frame: t.start, words: t.text, x: Math.round([middle(t.box), ...(m?.status === 'match' ? [middle(m.measured)] : [])].sort((a, b) => Math.abs(b - center) - Math.abs(a - center))[0]) };
   }).filter(({ x }) => Math.abs(x - center) > CENTER)), {
-    one: (c) => `${quote(c.words)} is centered at x=${c.x}, the frame at ${center} (limit ${CENTER})`,
-    many: (all) => `are centered at x=${range(all.map((c) => c.x))}, the frame at ${center} (limit ${CENTER})`,
+    one: (c) => `${quote(c.words)} is centered at x=${c.x}, ${of} at ${center} (limit ${CENTER})`,
+    many: (all) => `are centered at x=${range(all.map((c) => c.x))}, ${of} at ${center} (limit ${CENTER})`,
   });
 
   const edges = cases((scene, { edges: near }, text) => near.map((e) => ({ frame: Math.max(text[e.text].start, scene.pictures[e.picture].start), words: text[e.text].text, pixels: e.pixels })));

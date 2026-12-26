@@ -147,7 +147,8 @@ that the composition was not measured. `render` ends with what is wrong, and
 
 `check` fails when:
 
-- the middle of a text is more than 8 pixels off the middle of the frame;
+- the middle of a text is more than 8 pixels off the middle of the frame, or off the
+  middle of the safe area when the platforms leave it far to one side;
 - a text goes over the edge of a picture shown in a band, or is less than 30 pixels
   from it;
 - two texts are less than 30 pixels apart, or 28 when they are read together, such

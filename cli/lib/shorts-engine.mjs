@@ -270,8 +270,11 @@ const SAYS = {
   DICE_NO_ENCONTRADO: [['Copy the words exactly as they appear in frase, or move en earlier', 'Copy the words into "says" exactly as they appear in "narration", or move "at" earlier']],
   VOZ_SIN_SUBTITULO: [['Write those words in titulo, or shorten estilo.titulo.dura', 'To show only the title, write those words in "onScreen", or shorten "title.seconds"']],
   TITULO_CON_SUBTITULOS: [['remove estilo.titulo to let', 'remove "title" from render-plan.json to let']],
+  DECIMALES_DE_MAS: [['Round valor, or set decimales (0 to 3)', 'Round "value", or set "decimals" (0 to 3)']],
   DICE_REPETIDO: [['say it into dice, such', 'say it into "says", such']],
   NUMERO_SIN_RECONOCER: [['Copy those words into dice, for example', 'Copy those words into "says", for example']],
+  NUMERO_CON_SUBTITULOS: [['Check that both can be read, or give the number its own sentence', 'Give the number its own sentence in "narration"']],
+  TEXTO_SOBRE_BORDE: [['Let the picture fill the frame (modo llena), crop it with recorte so it is taller, or move the text with lugar or estilo.lugar', 'Give the picture "fit": "fill", or a "crop" that leaves it taller, or move the captions with "captions.position"']],
   CUENTA_SIN_LUGAR: [['Move en earlier or remove contar', 'Move "at" earlier or remove "countUp"']],
   IMAGEN_DETALLE: [['another velocidad, another tipo of movimiento', 'another "speed" or "type" of "move"']],
   BLOQUE_NO_ENTRA: [['Lower subtitulos.palabras.', 'Lower "words".']],
@@ -293,7 +296,7 @@ const swap = (text, pairs) => pairs.reduce((said, [from, to]) => said.replaceAll
 const IN_STYLE = { 'estilo/letra': 'font', ...Object.fromEntries(Object.entries(COLORS).map(([ours, theirs]) => [`estilo/colores/${theirs}`, `colors.${ours}`])) };
 
 // The layer of the codes that come with no field.
-const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text', NUMERO_SIN_RECONOCER: 'number' };
+const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text', NUMERO_SIN_RECONOCER: 'number', NUMERO_CON_SUBTITULOS: 'number' };
 
 const COUNTING = ' While it counts up, a number can be wider than its final value: taking "countUp" out of render-plan.json may be enough.';
 
@@ -341,7 +344,7 @@ const ABOUT = {
   TITULO_CON_SUBTITULOS: 'the title and the captions are on screen at once',
   NUMERO_SIN_RECONOCER: 'nothing says which spoken words are the number, so their caption stays',
   DICE_REPETIDO: 'the words of the number are said more than once, so their caption stays',
-  NUMERO_CON_SUBTITULOS: 'the number and the captions are on screen at once',
+  NUMERO_CON_SUBTITULOS: 'the voice goes on before the number can be read, so the captions show too',
   CUENTA_SIN_LUGAR: 'the voice says the number too soon for it to count up',
   ORDEN_SIN_VERIFICAR: (text) => `the image changes too little to know whether it froze ${partsOf(text)}`,
   RITMO_DUDOSO: 'the voice goes too fast or too slow for its text',

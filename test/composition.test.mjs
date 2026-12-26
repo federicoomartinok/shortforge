@@ -10,10 +10,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkWork } from '../cli/lib/check.mjs';
 import { approve } from '../cli/lib/approve.mjs';
-import { NOT_MEASURED, readComposition, verdict, writeComposition } from '../cli/lib/composition.mjs';
+import { axisOf, NOT_MEASURED, readComposition, verdict, writeComposition } from '../cli/lib/composition.mjs';
 import { ffmpeg } from '../cli/lib/engine.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { passBlindQa } from './fixtures/blind-qa.mjs';
+import { describe } from '../cli/lib/shorts-engine.mjs';
 import { loadValidators } from '../cli/lib/schemas.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
 
@@ -84,7 +85,7 @@ function photo(file, light, spots) {
 }
 
 /** A video with these texts, and what the engine would say of it. */
-function film(texts, { pictures = [FULL], light = false, spots = [], warnings = [], id = 's1' } = {}) {
+function film(texts, { pictures = [FULL], light = false, safeArea = { left: 60, top: 250, right: 900, bottom: 1480 }, spots = [], warnings = [], id = 's1' } = {}) {
   const out = temp('film');
   photo(join(out, 'photo.png'), light, spots);
   texts.forEach(({ png }, i) => writeFileSync(join(out, `${i}.png`), png));
@@ -95,7 +96,7 @@ function film(texts, { pictures = [FULL], light = false, spots = [], warnings = 
   return {
     out,
     composition: {
-      frame: FRAME, safeArea: { left: 60, top: 250, right: 900, bottom: 1480 }, colors: COLORS, warnings,
+      frame: FRAME, safeArea, colors: COLORS, warnings,
       scenes: [{ id, start: 0, end: 60, texts: texts.map((t) => t.text), pictures }],
     },
   };
@@ -130,6 +131,17 @@ test('texts off the center fail in one line, with the first place they are seen'
   await says(film([title(), caption({ x: 533 })]), []);
 });
 
+test('texts go on the middle of the frame, or of a safe area far to one side', async () => {
+  const at = (left, right) => axisOf(FRAME, { left, right });
+  assert.deepEqual([at(60, 900), at(100, 980), at(0, 1080)], Array(3).fill({ x: 540, of: 'the frame' }));
+  // With the left at 60, the middle of the frame leaves three quarters of the width up to 828.
+  assert.deepEqual([at(60, 828), at(60, 827)], [{ x: 540, of: 'the frame' }, { x: 444, of: 'the safe area' }]);
+  assert.deepEqual([at(252, 1020), at(253, 1020)], [{ x: 540, of: 'the frame' }, { x: 637, of: 'the safe area' }]);
+  const safeArea = { left: 60, top: 250, right: 800, bottom: 1480 };
+  await says(film([title({ x: 430, size: 90 }), caption({ x: 430 })], { safeArea }), []);
+  await says(film([title({ x: 430, size: 90 }), caption()], { safeArea }), ['scene s1, 1.0 s: "until spring" is centered at x=541, the safe area at 430 (limit 8)']);
+});
+
 test('a text over the edge of a band fails, and one near it is noted', async () => {
   const at = (y) => film([title(), caption({ y })], { pictures: [BAND] }); // the band ends at 1400
   const over = await judged(at(1360));
@@ -161,7 +173,15 @@ test('two large texts at once fail after half a second, with the cause and what 
   const number = (more) => [drawn('number', 'number', '930', { y: 500, size: 200, block: 'main', ...more }), drawn('label', 'label', 'DEGREES', { y: 300, size: 56, block: 'main', ...more })];
   await says(film([...number({ end: 30 }), caption()]), []);
   const line = (cause) => `scene s1, 0.0 s: the number and the captions are on screen together for 2 s (limit 0.5). In this case ${cause}`;
-  await says(film([...number(), caption({ start: 0 })]), [line('the number comes in before the voice says it: set its "at" to the word of the number')]);
+  const stays = line('the number stays to the end of the scene, as the voice does not say it or goes on with it there: write in "says" of the number the words that say it, and set its "at" to them or take "at" out');
+  await says(film([...number(), caption({ start: 0 })]), [stays]);
+  const early = 'the number comes in before the voice says it';
+  const before = (cause) => `scene s1, 0.0 s: the number and the captions are on screen together for 1 s (limit 0.5). In this case ${cause}`;
+  await says(film([...number({ end: 45 }), caption({ start: 0, end: 30 })]), [before(`${early}: set its "at" to the word of the number, or take "at" out`)]);
+  // Counting up, it goes through other values first.
+  await says(film([drawn('number-0', 'number', '185', { y: 500, size: 200, block: 'main', end: 15 }), ...number({ start: 15, end: 45 }), caption({ start: 0, end: 30 })]), [before(`${early}, to count up: take "countUp" out`)]);
+  const goesOn = line('the voice goes on before the number can be read: give the number its own sentence in "narration", or say something longer with it');
+  await says(film([...number(), caption({ start: 0 })], { warnings: [{ code: 'NUMERO_CON_SUBTITULOS', scene: 's1', message: 'x' }] }), [goesOn]);
   for (const code of ['NUMERO_SIN_RECONOCER', 'DICE_REPETIDO']) {
     const unknown = line('the engine does not know which words say the number, so it stays to the end: write those words in "says" of the number, as the narration has them');
     await says(film([...number(), caption({ start: 0 })], { warnings: [{ code, scene: 's1', message: 'x' }] }), [unknown]);
@@ -174,7 +194,7 @@ test('different pairs of large texts in a scene count together, and each is name
     title({ end: 10 }), caption({ start: 0, end: 10 }),
     drawn('number', 'number', '930', { y: 500, size: 200, start: 30, end: 40 }), drawn('caption-1', 'caption', 'of them', { y: 1200, start: 40 - last, end: 60 }),
   ];
-  await says(film(texts(9)), ['scene s1, 0.0 s: two large texts are on screen together for 0.63 s in all, the title and the captions for 0.33 s and the number and the captions for 0.3 s (limit 0.5). In this case the voice says other words than the title: write in "onScreen" the words it says, or leave the title out of the scene; and the number comes in before the voice says it: set its "at" to the word of the number']);
+  await says(film(texts(9)), ['scene s1, 0.0 s: two large texts are on screen together for 0.63 s in all, the title and the captions for 0.33 s and the number and the captions for 0.3 s (limit 0.5). In this case the voice says other words than the title: write in "onScreen" the words it says, or leave the title out of the scene; and the number comes in before the voice says it: set its "at" to the word of the number, or take "at" out']);
   await says(film(texts(5)), []);
 });
 
@@ -277,6 +297,15 @@ test('render and check say the same, from what the engine reports in its own wor
   const video = join(p.item, 'out', 'video.mp4');
   writeFileSync(video, Buffer.concat([readFileSync(video), Buffer.from('x')]));
   assert.deepEqual(p.check().errors, [`work/glass-rain/out/composition.json: ${NOT_MEASURED}: out/composition.json is of another video. Render again, with a shorts-engine that reports it`]);
+});
+
+test('what the new engine says of a number and of an edge comes with the names of the plan', async () => {
+  const p = project();
+  const message = 'Output vertical, Scene s, Value 7 — The number 7 shares the screen with captions of other words, because the voice goes on before it has been up long enough to read. Check that both can be read, or give the number its own sentence.';
+  await p.make(film([title(), caption()], { id: p.scene, warnings: [{ code: 'NUMERO_CON_SUBTITULOS', scene: p.scene, message }] }));
+  assert.equal(p.said[0], `warning: scene ${p.scene}: the voice goes on before the number can be read, so the captions show too. Give the number its own sentence in "narration". [NUMERO_CON_SUBTITULOS]`);
+  const edge = { codigo: 'TEXTO_SOBRE_BORDE', escena: 's1', id: 'subtitulo-0', imagen: 'image-1', ingles: 'Output vertical, Scene s1, Image image-1 — Text sits on the edge of the picture image-1, which does not fill the height of the frame, so half of it is over the picture and half over the blurred fill. Let the picture fill the frame (modo llena), crop it with recorte so it is taller, or move the text with lugar or estilo.lugar.' };
+  assert.match(describe(edge, { scenes: [{ id: 's1' }] }, { images: { 'image-1': 'art/wide.png' } }), /^scene s1, layer image \(art\/wide\.png\): TEXTO_SOBRE_BORDE: .* Give the picture "fit": "fill", or a "crop" that leaves it taller, or move the captions with "captions\.position"\.$/);
 });
 
 test('an engine that does not report the composition is not taken as good, nor its video rejected once published', async () => {

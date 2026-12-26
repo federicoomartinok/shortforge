@@ -348,7 +348,7 @@ test('a number over a picture, with the words and the pause of the project', asy
   const save = (name, data) => writeFileSync(join(item, name), JSON.stringify(data));
   save('state.json', { id: 'leaf', step: 'scripted', owner: null, blocked: null, updatedAt: '2026-01-15T12:00:00Z', evidence: { step: 'scripted', kind: 'check', ref: 'none' } });
   save('research.json', { id: 'leaf', facts: [{ id: 'f1', claim: 'c', status: 'unverified' }] });
-  save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ ...scene, facts: ['f1'], hedged: true }] });
+  save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ ...scene, number: { ...scene.number, says: 'six hundred days' }, facts: ['f1'], hedged: true }] });
   const layers = [{ type: 'image', asset: 'work/leaf/assets/leaf.png' }, { ...number, at: '@six' }, label, text, note, { ...caption, lines: 1 }];
   const captions = { words: 2 };
   save('render-plan.json', { ...plan(layers, { pauseAfter: 1 }), captions, engine: 'shorts-engine', voice: { provider: 'silent' } });
