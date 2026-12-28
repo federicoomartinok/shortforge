@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
-import { binary, DEFAULT_LAYERS, ffmpeg, RATE, render, undrawable, writePcm, writeWav } from './engine.mjs';
+import { binary, DEFAULT_LAYERS, ffmpeg, RATE, render, standInOf, undrawable, writePcm, writeWav } from './engine.mjs';
 import { COMPOSITION, NOT_MEASURED, readComposition, verdict, writeComposition } from './composition.mjs';
 import { loadProvider, unknownVoice } from '../../providers/tts/index.mjs';
 import { sha256 } from './hash.mjs';
@@ -90,13 +90,14 @@ function ownTrack(file, script, fps, audioDir) {
   const data = readFileSync(raw);
   rmSync(raw);
   if (!data.length) throw new Error(`the audio file ${file} is empty: it has no sound in it, so record it again`);
-  writePcm(join(audioDir, 'recording.wav'), data, RATE);
+  const standIn = standInOf(bytes);
+  writePcm(join(audioDir, 'recording.wav'), data, RATE, standIn);
   const samples = new Int16Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
   const heard = listen(samples, RATE);
   const total = samples.length / RATE;
   const scenes = sceneFrames(script, heard, total, fps);
   const pauses = scenePauses(scenes.map((s) => s.frames), heard, total, fps);
-  return { sha256: sha256(bytes), scenes: scenes.map((s, i) => ({ ...s, pauses: pauses[i] })) };
+  return { sha256: sha256(bytes), standIn, scenes: scenes.map((s, i) => ({ ...s, pauses: pauses[i] })) };
 }
 
 // Where a render that asks for another voice or engine leaves word that it has not
@@ -284,8 +285,12 @@ function keepRecording(file, audioDir) {
   const bytes = readFileSync(file);
   const copy = join(audioDir, `recording${extname(file)}`);
   writeFileSync(copy, bytes);
-  return { file: copy, sha256: sha256(bytes) };
+  return { file: copy, sha256: sha256(bytes), standIn: standInOf(bytes) };
 }
+
+// The voice as the plan keeps it. A video is tied to its plan, so with "standIn"
+// there, the video is known for what it is without asking the voice module again.
+const voiceOf = (voice, { standIn }) => ({ ...voice, ...(standIn ? { standIn } : {}) });
 
 /** What build() does with shorts-engine, which times the scenes itself. */
 async function buildShorts({ projectDir, id, stage, audioDir, script, asked, layers, pauses, fps, safeArea, provider, voice, audio, music, look, style, engine, log }) {
@@ -302,12 +307,12 @@ async function buildShorts({ projectDir, id, stage, audioDir, script, asked, lay
       });
       words.push(times);
       takes.push(join(audioDir, `${index + 1}.wav`));
-      writeWav(takes[index], samples, sampleRate);
+      writeWav(takes[index], samples, sampleRate, provider.standIn);
     }
   }
   const made = await renderShorts(engine, asked, { id, script, projectDir, workDir: join(stage, 'engine'), recording: recording?.file, takes, words, log });
   const plan = {
-    id, width: 1080, height: 1920, fps, engine: SHORTS_ENGINE, voice,
+    id, width: 1080, height: 1920, fps, engine: SHORTS_ENGINE, voice: voiceOf(voice, recording ?? provider),
     ...(recording ? { recordingSha256: recording.sha256 } : {}),
     ...(music ? { music } : {}),
     ...look,
@@ -430,7 +435,7 @@ async function build(projectDir, id, workDir, { audio }, job) {
         const { samples, sampleRate } = await provider.synthesize({
           text: scene.narration, language: script.language, voice: voiceName, projectDir,
         });
-        writeWav(join(audioDir, `${index + 1}.wav`), samples, sampleRate);
+        writeWav(join(audioDir, `${index + 1}.wav`), samples, sampleRate, provider.standIn);
         // A separate take per scene, with a short pause after each.
         frames = Math.ceil((samples.length / sampleRate + PAUSE) * fps);
       }
@@ -446,7 +451,7 @@ async function build(projectDir, id, workDir, { audio }, job) {
     }
     const plan = {
       id, width: 1080, height: 1920, fps,
-      voice: voicePlan,
+      voice: voiceOf(voicePlan, own ?? provider),
       ...(own ? { track: 'out/audio/recording.wav', recordingSha256: own.sha256 } : {}),
       scenes,
     };

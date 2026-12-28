@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PROVIDERS as NETWORKS } from '../../providers/social/index.mjs';
+import { voiceless } from './check-render.mjs';
 import { checkWork } from './check.mjs';
 import { sha1, sha256 } from './hash.mjs';
 import { loadPolicy } from './policy.mjs';
@@ -102,10 +103,9 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn, sa
   // The publish plan (titles, texts, release time) is approved with the video.
   if (planBytes) approval.publishPlanSha256 = sha256(planBytes);
   if (!loadValidators().approval(approval)) throw new Error('invalid platform: use youtube, tiktok, instagram or facebook');
-  // A silent draft needs a voice before a review is worth asking for.
-  if (checkWork(projectDir, { id }).notes.some((note) => note.startsWith(`work/${id}: silent draft`))) {
-    throw new Error('not approved: a silent draft cannot be approved: render with a real voice');
-  }
+  // It needs a voice before a review is worth asking for.
+  const mute = voiceless(checkWork(projectDir, { id }).notes, id);
+  if (mute) throw new Error(`not approved: ${mute.why ?? 'a silent draft cannot be approved: render with a real voice'}`);
   const report = readReport(dir, id);
   const unbacked = blindQaProblem(report, id, approval.videoSha256, dir);
   const said = () => sheetLines(sheetAnswers(report, dir, approval.videoSha256));

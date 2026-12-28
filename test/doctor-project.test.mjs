@@ -76,6 +76,10 @@ test('a video made with your own recording counts as a voice; a silent one does 
   init(root);
   write(root, 'work/a/render-plan.json', JSON.stringify({ voice: { provider: 'silent' } }));
   assert.equal(found(root, 'voice').level, 'warn');
+  // Nor do the tones of the examples, or a video made with them.
+  write(root, 'tts/tones.mjs', readFileSync(new URL('../examples/demo-channel/tts/tones.mjs', import.meta.url), 'utf8'));
+  write(root, 'work/c/render-plan.json', JSON.stringify({ voice: { provider: 'tones', standIn: 'tones' } }));
+  assert.equal(found(root, 'voice').level, 'warn');
   write(root, 'work/b/render-plan.json', JSON.stringify({ voice: { provider: 'file', name: 'own.wav' } }));
   assert.equal(found(root, 'voice').level, 'ok');
 });

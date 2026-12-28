@@ -8,6 +8,7 @@ import { redact } from '../../providers/redact.mjs';
 import { socialProvider } from '../../providers/social/index.mjs';
 import { tokenStore } from '../../providers/social/store.mjs';
 import { cleanUrl, logAction } from './actions.mjs';
+import { voiceless } from './check-render.mjs';
 import { checkWork } from './check.mjs';
 import { actionKey, attempts, MAX_ATTEMPTS, reconcile, submit, tooSoon, transition, unresolved } from './external.mjs';
 import { sha1 } from './hash.mjs';
@@ -137,7 +138,8 @@ function gate(root, id, network, { policy, env, check, validators, provider = {}
   const { errors, notes } = check(root, { env, id });
   const failed = errors.find((e) => e.startsWith(`work/${id}/`));
   if (failed) return { wait: `"shortforge check" fails: ${failed}` };
-  if (notes.some((n) => n.startsWith(`work/${id}: silent draft`))) return { wait: 'a silent draft is never published' };
+  const mute = voiceless(notes, id);
+  if (mute) return { wait: mute.why ?? 'a silent draft is never published' };
   // check read the file again: a render in between would have it check other bytes.
   if (digest(file) !== sha) return { wait: 'the video changed while it was being checked' };
 

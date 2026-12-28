@@ -17,6 +17,18 @@ import { loadStyle, styleChanges, styleRecord } from './style.mjs';
 // It stops approving and publishing, not the record of what already happened.
 export const UNFINISHED = 'a render that asked for another voice, recording or engine did not finish';
 
+// How the notes start that say a video has no voice: it is not to be approved or published.
+const SILENT = 'silent draft';
+const DEMONSTRATION = 'demonstration';
+
+/** Why the notes of "check" say this video has no real voice, or undefined. */
+export function voiceless(notes, id) {
+  const said = (kind) => notes.find((note) => note.startsWith(`work/${id}: ${kind}`));
+  if (said(SILENT)) return { silent: true };
+  const why = said(DEMONSTRATION);
+  return why && { why: why.slice(`work/${id}: `.length) };
+}
+
 const LUFS_TOLERANCE = 1;
 const STILL = 3; // seconds one picture may stay without moving before a note
 
@@ -81,6 +93,13 @@ export function checkRender({ projectDir, dir, id, artifacts, approvalBefore = a
     checkOverlaps(boxes, { ...artifacts, approval: approvalBefore }, projectDir, hasVideo ? video : null, fail, note);
   }
   if (!hasVideo) return;
+  // What the voice module or the take declared. One that declared nothing is a voice.
+  const standIn = artifacts['render-plan']?.voice.standIn;
+  if (standIn) {
+    const next = `Choose a voice and render again: shortforge render ${id} --tts <name>, or --audio <file>`;
+    note(`${DEMONSTRATION}: it has ${standIn} in place of a voice, so it cannot be approved. ${next}`);
+    if (artifacts.approval) fail('approval.json', `a demonstration cannot be approved: it has ${standIn} in place of a voice. ${next}`);
+  }
   if (existsSync(unfinished(projectDir, id))) {
     fail('out/video.mp4', `${UNFINISHED}, so this is still the previous video: run that render again, or render with the previous voice and engine (shortforge render ${id} --tts <name> or --audio <file>)`);
   }
@@ -129,7 +148,7 @@ export function checkRender({ projectDir, dir, id, artifacts, approvalBefore = a
   }
   const silentDraft = artifacts['render-plan']?.voice.provider === 'silent' && info.lufs <= SILENCE_LUFS;
   if (silentDraft) {
-    note('silent draft: loudness not checked, and it cannot be approved');
+    note(`${SILENT}: loudness not checked, and it cannot be approved`);
     if (artifacts.approval) fail('approval.json', 'a silent draft cannot be approved: render with a real voice');
   } else if (!(Math.abs(info.lufs - target) <= LUFS_TOLERANCE)) {
     bad(`loudness is ${info.lufs} LUFS, expected ${target} +/- ${LUFS_TOLERANCE}`);
