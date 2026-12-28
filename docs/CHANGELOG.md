@@ -2,13 +2,13 @@
 
 ## 2026-12-28
 
-- **A caption over something that fills the frame no longer fails the blind review.**
-  Covering any part of the main thing used to be a blocking "no", so a video whose
-  subject fills the frame could never pass: the captions always fall on it. It still
-  blocks when a text or its plate covers a face, a figure (a person, or a number or
-  diagram in the picture), a sign or label, other text, or the part needed to
-  recognize what is shown. A caption over something that fills the frame and is
-  recognized all the same is now a remark.
+- **A caption over a thing that is still recognized no longer fails the blind
+  review**, whether that thing fills the frame or not. Covering any part of the main
+  thing used to be a blocking "no", so a video whose subject fills the frame could
+  never pass: the captions always fall on it. It still blocks when a text or its
+  plate covers a face, a number or diagram that is part of the picture, a sign or
+  label, other text, or the part needed to recognize what is shown. Over anything
+  else that can still be told apart, it is now a remark.
 - **The drawings of the `tall-tree` example are centered.** shorts-engine 0.3.0 puts the
   texts on the middle of the frame, and the main tree was 70 pixels to the left of it and
   the pair of seeds 39. Both are now on it, and `center` and `protect` in the example's
