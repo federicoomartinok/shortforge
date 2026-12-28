@@ -57,7 +57,9 @@ text touches one, so `edges` is `yes`.
 
 - `centered`: Is the middle of every text on the center line, the text reaching as
   far to one side of it as to the other? Judge the text, not the darker plate
-  behind it. A small credit counts too.
+  behind it. A small credit counts too. A number can count up: if the same number,
+  with the same label, shows another value in a later frame, judge only its last
+  value and answer for the other texts of the frames before.
 - `edges`: Is every text wholly inside or wholly outside each picture, neither
   touching nor crossing its edge? A blurred copy around a picture is not the picture.
 - `one-large-text`: Is there at most one large text at a time? A title, a large
