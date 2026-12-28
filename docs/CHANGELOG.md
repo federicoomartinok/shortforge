@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+- **The `tall-tree` example shows which seed is which, and in time.** Each seed now has
+  its name, "Redwood" and "Tomato", drawn in the picture, with one seed above the other
+  so both names are centered. The seeds come in with the caption "from a seed" instead
+  of at the word "seed", so that caption is no longer read over the tree.
 - **A caption over a thing that is still recognized no longer fails the blind
   review**, whether that thing fills the frame or not. Covering any part of the main
   thing used to be a blocking "no", so a video whose subject fills the frame could

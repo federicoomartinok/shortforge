@@ -9,10 +9,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { ffmpeg, writeWav } from '../cli/lib/engine.mjs';
+import { FONT_FILE } from '../engine/glyphs.mjs';
 
 const [WIDTH, HEIGHT] = [1080, 1920];
+// The font in the repository, so the names look the same on every computer.
+GlobalFonts.registerFromPath(fileURLToPath(FONT_FILE), 'Tall Tree Inter');
 
 /** The same numbers every time, so the pictures never change. */
 function dice(seed) {
@@ -102,7 +105,7 @@ function mist(ctx, y, depth, color, strength) {
 const GREENS = ['#1c3b2c', '#234a35', '#2b573c', '#17332a'];
 const BARK = ['#3a1a12', '#8f4a30', '#b86a45', '#7a3b27', '#2c130e'];
 
-/** Two seeds on a piece of wood, under a warm light: the redwood's, with its two wings, and the tomato's. */
+/** Two seeds on a piece of wood, under a warm light, each with its name: the redwood's, with its two wings, above the tomato's. */
 function seeds() {
   const [canvas, ctx] = page();
   const roll = dice(11);
@@ -121,12 +124,14 @@ function seeds() {
   const seed = (x, y, draw) => {
     ctx.save();
     ctx.translate(x + 16, y + 26);
+    ctx.scale(0.8, 0.8);
     ctx.filter = 'blur(16px)';
     ctx.fillStyle = 'rgba(14,6,3,0.7)';
     draw(true);
     ctx.restore();
     ctx.save();
     ctx.translate(x, y);
+    ctx.scale(0.8, 0.8);
     draw(false);
     ctx.restore();
   };
@@ -138,7 +143,7 @@ function seeds() {
     ctx.fill();
   };
   // Redwood: a slim dark grain between two papery wings.
-  seed(339, 890, (shadow) => {
+  seed(545, 520, (shadow) => {
     ctx.rotate(-0.28);
     if (!shadow) ctx.fillStyle = fade(ctx, -170, 170, '#d99a5c', '#b87440', '#8d5230');
     blob([0, -170, 150, -165, 165, 60, 30, 172, 10, 178, -10, 178, -30, 172, -165, 60, -150, -165, 0, -170]);
@@ -157,7 +162,7 @@ function seeds() {
     blob([-20, -112, 2, -90, 0, 20, -20, 92, -38, 20, -40, -80, -20, -112]);
   });
   // Tomato: a pale drop with a fine down.
-  seed(739, 890, (shadow) => {
+  seed(544, 935, (shadow) => {
     ctx.rotate(0.3);
     if (!shadow) {
       for (let i = 0; i < 420; i += 1) {
@@ -187,6 +192,17 @@ function seeds() {
   dark.addColorStop(1, 'rgba(10,5,3,0.75)');
   ctx.fillStyle = dark;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  // Over the darkened edges, and centered like every other text of the video.
+  ctx.font = '800 60px "Tall Tree Inter"';
+  ctx.textAlign = 'center';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = '#0e0f13';
+  ctx.fillStyle = '#ffffff';
+  for (const [name, baseline] of [['Redwood', 352], ['Tomato', 764]]) {
+    ctx.strokeText(name, 540, baseline);
+    ctx.fillText(name, 540, baseline);
+  }
   return canvas;
 }
 

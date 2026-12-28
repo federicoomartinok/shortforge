@@ -35,16 +35,16 @@
           "asset": "work/tall-tree/assets/seeds.png",
           "fit": "fill",
           "protect": {
-            "x": 0.19,
-            "y": 0.36,
-            "width": 0.62,
-            "height": 0.21
+            "x": 0.35,
+            "y": 0.157,
+            "width": 0.3,
+            "height": 0.402
           },
           "move": {
             "type": "in",
             "speed": 2
           },
-          "at": "@seed",
+          "at": "@from",
           "transition": "punch"
         },
         {
