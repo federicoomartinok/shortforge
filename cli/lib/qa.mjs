@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { approvedOrPublished } from './check-render.mjs';
+import { readComposition, verdict } from './composition.mjs';
 import { probe, SHEET } from './engine.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -58,14 +59,23 @@ export const unanswered = (ids) => `qa-report.json lacks one answer per frame of
 // no frame has any, on a video whose script has texts.
 const written = (workDir) => Boolean(jsonOf(join(workDir, 'script.json'))?.scenes?.some((s) => s.narration || s.onScreen || s.note || s.label || s.number));
 
+// The composition of this video was measured and has no error, so "check" has
+// held it to its limit of two large texts at once.
+function measuredRight(workDir) {
+  const { composition } = readComposition(join(workDir, 'out'), loadValidators().composition);
+  return Boolean(composition) && !verdict(composition).errors.length;
+}
+
 /**
  * What a report of the video now in "workDir" says to the questions of its sheet.
  * Nothing is asked of a sheet from before the marks, or about another video.
  * "blocks" is decided here and not by the reviewer: a "no" stops a video of
- * another engine, and is a note on one of the built-in engine.
+ * another engine, and is a note on one of the built-in engine. "noted" has the
+ * questions of another engine that do not stop it: two large texts at once, when
+ * its composition was measured and is right.
  */
 export function sheetAnswers(report, workDir, videoSha256) {
-  const none = { missing: [], no: [], blocks: false };
+  const none = { missing: [], no: [], blocks: false, noted: [] };
   const video = join(workDir, 'out', 'video.mp4');
   if (!existsSync(video) || hashOf(video) !== videoSha256) return none;
   const sheet = sheetRecord(workDir);
@@ -73,10 +83,13 @@ export function sheetAnswers(report, workDir, videoSha256) {
   const asked = SHEET_QUESTIONS.map((id) => ({ id, checks: report.checks.filter((c) => c.id === id) }));
   const texts = written(workDir);
   const answered = ({ frames }) => frames?.length === sheet.frames && !(texts && frames.every((a) => a === 'not-applicable'));
+  const no = asked.flatMap(({ checks }) => checks).filter((c) => c.answer === 'no' || c.frames?.includes('no'));
+  const blocks = Boolean(jsonOf(join(workDir, 'render-plan.json'))?.engine);
   return {
     missing: asked.filter(({ checks }) => checks.length !== 1 || !answered(checks[0])).map(({ id }) => id),
-    no: asked.flatMap(({ checks }) => checks).filter((c) => c.answer === 'no' || c.frames?.includes('no')),
-    blocks: Boolean(jsonOf(join(workDir, 'render-plan.json'))?.engine),
+    no,
+    blocks,
+    noted: blocks && no.some((c) => c.id === 'one-large-text') && measuredRight(workDir) ? ['one-large-text'] : [],
   };
 }
 
@@ -93,10 +106,12 @@ const ranges = (numbers) => numbers
   .join(', ');
 
 /** A line for each question of the sheet answered "no", with its frames. */
-export const sheetLines = ({ no, blocks }) => no.map(({ id, frames = [] }) => {
+export const sheetLines = ({ no, blocks, noted = [] }) => no.map(({ id, frames = [] }) => {
   const at = frames.flatMap((answer, i) => (answer === 'no' ? [i + 1] : []));
   const where = at.length ? ` in frame${at.length > 1 ? 's' : ''} ${ranges(at)}` : '';
-  return `blind review: ${WRONG[id]}${where}${blocks ? '' : ' (a note: it does not stop a video of the built-in engine)'}`;
+  const why = !blocks ? ' (a note: it does not stop a video of the built-in engine)'
+    : noted.includes(id) ? ' (a note: check measured the composition of this video and found no error)' : '';
+  return `blind review: ${WRONG[id]}${where}${why}`;
 });
 
 // Whether a qa-report backs this exact video: null when it does, otherwise
@@ -111,7 +126,7 @@ export function blindQaProblem(report, id, videoSha256, workDir) {
   // A review that did not pass says so before what else it lacks.
   if (report.verdict !== 'pass' || report.checks.some((c) => !c.id && c.blocking && c.answer === 'no')) return 'failed';
   if (sheet.missing.length) return 'incomplete';
-  if (sheet.blocks && sheet.no.length) return 'failed';
+  if (sheet.blocks && sheet.no.some((c) => !sheet.noted.includes(c.id))) return 'failed';
   return null;
 }
 

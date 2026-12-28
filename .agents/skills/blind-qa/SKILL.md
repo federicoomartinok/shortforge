@@ -63,7 +63,9 @@ text touches one, so `edges` is `yes`.
 - `edges`: Is every text wholly inside or wholly outside each picture, neither
   touching nor crossing its edge? A blurred copy around a picture is not the picture.
 - `one-large-text`: Is there at most one large text at a time? A title, a large
-  number with its label, and a caption are each one.
+  number with its label, and a caption are each one. A card, a large
+  text on a plain background with no picture, counts as one with the captions of
+  its scene.
 
 `answer` is `no` when any frame is; name those frames in `evidence` and give the
 `unit` to redo (`render` or `text`). Give these three `"blocking": false` and leave

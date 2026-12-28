@@ -262,3 +262,53 @@ test('with what the apps cover far to one side, the line goes where "check" want
   assert.ok(dashes(wanted / 3) > 250, `${dashes(wanted / 3)} of 640`);
   assert.equal(dashes(180), 0, 'none at the center of the frame');
 });
+
+// What shorts-engine reports of one scene, written as a render leaves it, with no video to draw.
+function composed(item, texts, more = {}) {
+  const whole = texts.map((t) => ({
+    block: t.kind, text: t.id, start: 0, end: 60, still: 0, size: 90, lines: 1, outline: 6, ...t,
+    box: { x: 340, y: t.y, width: 400, height: 100, ...(t.x === undefined ? {} : { x: t.x }) },
+  })).map(({ x, y, ...t }) => t);
+  writeFileSync(join(item, 'out', 'composition.json'), JSON.stringify({
+    version: 1, id: 'demo', engine: 'shorts-engine', engineVersion: '0.3.0', videoSha256: sha(VIDEO),
+    frame: { width: 1080, height: 1920, fps: 30, frames: 60 }, safeArea: { left: 60, top: 250, right: 900, bottom: 1480 },
+    colors: { text: '#ffffff', highlight: '#ffff00', outline: '#000000' }, warnings: [],
+    measured: { texts: whole.map((t) => ({ scene: 's1', id: t.id, kind: t.kind, text: t.text, frame: t.start, status: 'match', declared: t.box, measured: t.box })) },
+    scenes: [{ id: 's1', start: 0, end: 60, pictures: [], texts: whole }], ...more,
+  }));
+}
+
+const CARD = [{ id: 'card', kind: 'card', y: 500 }, { id: 'caption-0', kind: 'caption', y: 1200 }];
+// The number counts for the last 0.4 s of a caption: less than "check" refuses.
+const COUNT = [
+  { id: 'number-0', kind: 'number', y: 500, start: 18, end: 30 }, { id: 'number', kind: 'number', y: 500, start: 30 },
+  { id: 'caption-0', kind: 'caption', y: 1200, end: 30 },
+];
+const no = (item, id) => sheetChecks(item).map((check) => (check.id === id ? { ...check, answer: 'no', frames: ['yes', 'no', 'yes'], unit: 'text' } : check));
+
+test('two large texts at once is a note on a composition that was measured and is right', () => {
+  for (const texts of [CARD, COUNT]) {
+    const { item, problem, found } = setup('shorts-engine');
+    composed(item, texts);
+    assert.equal(problem(no(item, 'one-large-text')), null);
+    const { errors, notes } = found(no(item, 'one-large-text').map(({ unit, ...check }) => check));
+    assert.equal(errors, '');
+    assert.match(notes, /blind review: two large texts at once in frame 2 \(a note: check measured the composition of this video and found no error\)$/);
+    // The other two questions stop it all the same.
+    for (const id of ['centered', 'edges']) assert.equal(problem(no(item, id)), 'failed', id);
+  }
+});
+
+test('two large texts at once still stops a video whose composition does not vouch for it', () => {
+  const { item, problem, found } = setup('shorts-engine');
+  for (const [name, write] of [
+    ['no file', () => {}],
+    ['of another video', () => composed(item, CARD, { videoSha256: sha('another') })],
+    ['not measured', () => composed(item, CARD, { measured: { reason: 'it could not be read' } })],
+    ['with errors', () => composed(item, [{ ...CARD[0], x: 200 }, CARD[1]])],
+  ]) {
+    write();
+    assert.equal(problem(no(item, 'one-large-text')), 'failed', name);
+    assert.match(found(no(item, 'one-large-text')).notes, /blind review: two large texts at once in frame 2$/m, name);
+  }
+});

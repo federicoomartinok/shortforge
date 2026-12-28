@@ -134,12 +134,12 @@ function checkQa(dir, { 'qa-report': qa, approval }, fail, note) {
   if (unasked) note(unasked);
   if (!qa) return;
   if (current && qa.videoSha256 === current) {
-    const { missing, no, blocks } = sheetAnswers(qa, dir, current);
+    const { missing, no, blocks, noted } = sheetAnswers(qa, dir, current);
     if (missing.length) fail('qa-report.json', unanswered(missing));
     for (const { id, unit } of no) {
-      if (blocks && !unit) fail('qa-report.json', `"${id}" fails but names no unit to redo (script, voice, render or text)`);
+      if (blocks && !noted.includes(id) && !unit) fail('qa-report.json', `"${id}" fails but names no unit to redo (script, voice, render or text)`);
     }
-    for (const line of sheetLines({ no, blocks })) note(line);
+    for (const line of sheetLines({ no, blocks, noted })) note(line);
   }
   const noes = qa.checks.filter((c) => !c.id && c.answer === 'no' && c.blocking);
   for (const c of noes) if (!c.unit) fail('qa-report.json', `"${c.question}" fails but names no unit to redo (script, voice, render or text)`);
