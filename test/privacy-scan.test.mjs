@@ -133,6 +133,7 @@ test('the address of the shorts-engine file is allowed, and the account in it is
   const { optionalDependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   const url = optionalDependencies['shorts-engine'];
   const { origin, pathname } = new URL(url);
+  const [version] = url.match(/\d+\.\d+\.\d+/);
   const account = pathname.split('/')[1];
   const engine = `${origin}/${account}/shorts-engine`;
   assert.ok(JSON.parse(allowlist).some((entry) => entry.exact === url && entry.reason), 'an exact entry with its reason');
@@ -141,7 +142,7 @@ test('the address of the shorts-engine file is allowed, and the account in it is
   assert.equal(passes.status, 0, passes.output);
   for (const line of [
     account, `by ${account}`, `${url} by ${account}`, `${origin}/${account}`, engine, `${engine}/releases`,
-    url.replaceAll('0.2.0', '0.2.1'), `${url}.sig`, `${url}?raw=1`, url.replace('https:', 'http:'),
+    url.replaceAll(version, `${version}1`), `${url}.sig`, `${url}?raw=1`, url.replace('https:', 'http:'),
     `https://codeload.github.com/${account}/shorts-engine/tar.gz/main`,
   ]) {
     const { status, output } = run(line);

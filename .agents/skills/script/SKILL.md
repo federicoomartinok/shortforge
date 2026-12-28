@@ -54,8 +54,9 @@ With shorts-engine, aim at one large text at a time:
   the title takes the place of those captions. No other scene has an `onScreen`
   title (so no card after the hook, as a card needs one): the emphasis there is
   the highlighted word of the captions.
-- **Number:** it comes in when the voice says it, not when the scene starts: give
-  its layer `"at": "@word"`, a word of the narration. If the figure is an
+- **Number:** it comes in when the voice says it and leaves when the voice goes on:
+  leave `at` out of its layer, and give it a sentence of its own. If `render` warns
+  that it does not know which words say it, copy them into its `says`. If the figure is an
   estimate, its `label` says so: the "about" the voice says may not show in the
   captions.
 - **Full screen is the usual framing:** `"fit": "fill"` (write it: the default is
@@ -71,10 +72,15 @@ With shorts-engine, aim at one large text at a time:
 A drawing of yours is a whole scene, 1080x1920: a background to the edges (sky,
 sea, floor), not one object on a flat color. Keep on-screen text to two lines and
 the main subject, large, clear of the texts: between y=630 and y=1180 with the
-built-in engine, and y=660 and y=1130 with shorts-engine (usual margins and size).
+built-in engine, and y=660 and y=1050 with shorts-engine (usual margins and size). There
+a number reaches lower: the subject starts at y=710, or at y=805 with a line of text
+below the number; with a unit such as kg, at y=790 or y=910. With two lines there is
+little room left, or none: use one line, or none, when the picture matters.
 There, a photo or a clip with `"fit": "fill"` takes `protect`, the part that must be
 seen: the engine places it clear of the texts, or refuses it. With `whole`, the
-default, the picture stays in the middle and `protect` only refuses it. Leave the
+default, leave `protect` out: the engine then places a low picture above the
+captions, and with `protect` it stays in the middle, where they can fall across its
+edge and be refused. Leave the
 captions where the engine puts them; move them (`captions.position`) only for a
 reason.
 No photo stays still for more than about three seconds: give it `move`, which needs

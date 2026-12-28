@@ -86,17 +86,28 @@ test('a number shows the decimals of its value, and one with more than the engin
   assert.equal(line.escenas[0].subtitulos.map((c) => c.texto).join(' '), 'It takes days.', 'the engine takes it as the 4.7 the voice says');
 });
 
-test('a number that does not fit while it counts up gets the advice to take "countUp" out', async () => {
-  const errors = async (value, look) => {
+test('a number counts up inside the safe area, and one that does not fit gets the advice to take "countUp" out', async () => {
+  const asking = (value, look) => {
     const one = { ...scene, number: { value } };
-    const asked = ask([image, number, label, caption], { scenes: [one], look, fps: 30 });
-    return theirs(asked).then(() => [], (error) => (error.errores ?? [error]).map((e) => describe(e, { scenes: [one] }, asked)));
+    return [ask([image, number, label, caption], { scenes: [one], look, fps: 30 }), { scenes: [one] }];
   };
-  for (const value of [2000, 3000, 384400]) {
-    const [line] = await errors(value, { countUp: true });
-    assert.match(line, /^scene s1, layer number: TEXTO_DESBORDA: .*taking "countUp" out of render-plan\.json may be enough\.$/, String(value));
-    assert.deepEqual(await errors(value), [], `${value} fits without it`);
+  const errors = async (...args) => {
+    const [asked, script] = asking(...args);
+    return theirs(asked).then(() => [], (error) => (error.errores ?? [error]).map((e) => describe(e, script, asked)));
+  };
+  for (const value of [3000, 384400]) {
+    const [line] = await theirs(asking(value, { countUp: true })[0]);
+    const seen = line.composicion.escenas[0].textos.filter((t) => t.clase === 'numero');
+    assert.ok(new Set(seen.map((t) => t.texto)).size > 5, `${value} counts up: ${seen.length} values`);
+    for (const { texto, caja: { x, y, ancho, alto } } of seen) {
+      assert.ok(x >= 60 && x + ancho <= 900 && y >= 250 && y + alto <= 1480, `${value}, at ${texto}: ${[x, y, x + ancho, y + alto]}`);
+    }
   }
+  // This refusal comes from a known fault of the engine (its issue 2): there is room on the left.
+  // When it is fixed, change 2000 to a value refused for a good reason, or to one that passes.
+  const [line] = await errors(2000, { countUp: true });
+  assert.match(line, /^scene s1, layer number: TEXTO_DESBORDA: .*taking "countUp" out of render-plan\.json may be enough\.$/);
+  for (const value of [2000, 3000, 384400]) assert.deepEqual(await errors(value), [], `${value} fits without it`);
   // Not the cause here, so not the advice.
   const long = { ...scene, number: { value: 1, suffix: ` ${'A LONG UNIT '.repeat(20)}` } };
   const asked = ask([image, number, label, caption], { scenes: [long] });
@@ -348,7 +359,7 @@ test('a number over a picture, with the words and the pause of the project', asy
   const save = (name, data) => writeFileSync(join(item, name), JSON.stringify(data));
   save('state.json', { id: 'leaf', step: 'scripted', owner: null, blocked: null, updatedAt: '2026-01-15T12:00:00Z', evidence: { step: 'scripted', kind: 'check', ref: 'none' } });
   save('research.json', { id: 'leaf', facts: [{ id: 'f1', claim: 'c', status: 'unverified' }] });
-  save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ ...scene, facts: ['f1'], hedged: true }] });
+  save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ ...scene, number: { ...scene.number, says: 'six hundred days' }, facts: ['f1'], hedged: true }] });
   const layers = [{ type: 'image', asset: 'work/leaf/assets/leaf.png' }, { ...number, at: '@six' }, label, text, note, { ...caption, lines: 1 }];
   const captions = { words: 2 };
   save('render-plan.json', { ...plan(layers, { pauseAfter: 1 }), captions, engine: 'shorts-engine', voice: { provider: 'silent' } });

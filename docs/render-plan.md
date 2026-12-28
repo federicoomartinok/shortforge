@@ -57,7 +57,8 @@ which `npm run demo:shorts` draws and renders. What it takes:
 
 - Captions come in groups of two or three words, four now and then, unless the plan [says otherwise](#title-captions-and-number), and every scene needs its
   `caption` layer: this engine cannot leave them out.
-- The title over a picture stays 1 to 2 seconds, unless the plan
+- The title over a picture stays 1 to 2 seconds, or up to 4 when it has the whole
+  sentence being said, unless the plan
   [says otherwise](#title-captions-and-number). What the voice says meanwhile is left
   out of the captions only when the title has it word for word; if not, both are shown
   and `render` warns with `VOZ_SIN_SUBTITULO`.
@@ -65,6 +66,9 @@ which `npm run demo:shorts` draws and renders. What it takes:
   space layers, a `note` on a card, a `label` over a picture with no number or too
   long, and any setting of a
   layer that is not named here, such as `color`, `size`, `animate` or `plate`.
+- Texts go on the middle of the frame, also when the margins of the sides are not equal.
+  One across the edge of a picture that is lower than the frame, or less than 30 pixels
+  from it, is refused with `TEXTO_SOBRE_BORDE`.
 - It needs a real voice (`--audio` or `--tts`), and `audio.lufs` from -24 to -12.
 - With `--audio`, leave about a second of silence between scenes. The engine cuts
   the recording there and leaves 0.3 seconds in the video. It refuses one it cannot
@@ -94,10 +98,10 @@ enters when the word "leaf" is said:
 | `asset` | The file, inside the project, with its `<asset>.license.json`. A clip is MP4, MOV, M4V, WebM or MKV | required |
 | `fit` | `whole` shows all of it, over a blurred copy where it does not reach. `fill` cuts it to cover the frame | `whole` |
 | `center` | Only with `fill`: the point to keep in the middle: `x` and `y`, from 0 to 1. A picture with `fill` needs this or `protect` | 0.5 |
-| `protect` | The part that must be seen: `x`, `y`, `width` and `height`, in fractions. With `fill` it is placed between the texts; with `whole` the picture stays in the middle. Either way it is refused if it leaves the margins or a text covers it | none |
+| `protect` | The part that must be seen: `x`, `y`, `width` and `height`, in fractions. With `fill` it is placed between the texts. With `whole`, a picture lower than the frame stays in the middle, where the captions can fall across its edge; without `protect` the engine places it above them, with the title or the number. Either way it is refused if it leaves the margins or a text covers it | none |
 | `crop` | The part to use: `x`, `y`, `width` and `height`, in fractions. For black bars, a logo or a caption | all of it |
 | `at` | When it starts: seconds from the start of the scene, `@word` or `end-1.5`. Never in the first one; in all the others or in none | equal parts |
-| `transition` | `punch`: it enters slightly enlarged and settles in 0.3 seconds | none |
+| `transition` | `punch`: it enters slightly enlarged and settles in 0.3 seconds. On a picture with no `move`, a good video can be refused with `IMAGEN_ORDEN`: give it `move` | none |
 | `move` | Picture only, with `fill`: `type` is `in`, `out`, `left`, `right`, `up` or `down`, where the view goes, and `speed` is 1 to 10 percent per second (default 2) | still |
 | `start` | Clip only: second of the file where it starts | 0 |
 | `speed` | Clip only: 0.1 to 4; 0.5 is half speed, and repeats frames. Below 0.5 the repeats show as jumps | 1 |
@@ -141,8 +145,8 @@ These go in the plan, beside `scenes`, and count for the whole video:
 | Field | What it does | Default |
 |---|---|---|
 | `captions.position` | Height of the captions, in percent from the top. What fits depends on the safe area: about 17 to 70 with the usual one, and the error gives the exact range | chosen by the engine, the same in every scene |
-| `title.seconds` | How long a title stays, in seconds (0.5 to 60), or `"scene"` for the whole scene | 1 to 2 seconds: until a sentence ends, or before a word the title does not have |
-| `countUp` | `true` makes the numbers count up, from the first one with as many digits: 640 starts at 100, and a single digit at 0 | `false`: they come in with their final value |
+| `title.seconds` | How long a title stays, in seconds (0.5 to 60), or `"scene"` for the whole scene | 1 to 2 seconds: until a sentence ends, or before a word the title does not have. One with the whole sentence stays until the voice ends it, up to 4 |
+| `countUp` | `true` makes the numbers count up, from the first one with as many digits: 640 starts at 100, and a single digit at 0. The count starts half a second before the voice says it. Some numbers, such as 2000, are refused with `TEXTO_DESBORDA` while they count: take `countUp` out for them | `false`: they come in with their final value |
 
 The built-in engine has none of these settings and refuses the plan.
 
@@ -186,12 +190,17 @@ A number belongs to the scene in `script.json`, as every text on screen:
 and `decimals` (0 to 3) are optional. Without `decimals` the number shows the ones its value
 has, and a value with more than 3 is refused. It needs a fact, as any number. In
 `render-plan.json` give the scene a `number` layer and a `label` layer, over an
-`image` or a `clip`. It comes in at the start of the scene or at its
-`at` (`{"type": "number", "at": "@one"}`), and the caption that says the same number
-is left out. With a unit on screen, such as `" m"`, the voice must say the unit too. If
-the engine does not recognize how the narration says it, or finds it said twice, the
-caption stays and `render` warns: give those words, unit included, as in
-`"says": "one hundred and twelve meters"`, beside `value`. The number is written as
+`image` or a `clip`. It comes in with its label when the voice says it, or at its
+`at` (`{"type": "number", "at": "@one"}`), and leaves when the voice goes on. The caption
+that says the same number is left out. If the voice goes on before the number can be read,
+both are shown and `render` warns with `NUMERO_CON_SUBTITULOS`: give the number its own
+sentence. With a unit on screen, such as `" m"`, the voice must say the unit too. If
+the engine does not recognize how the narration says it, or finds it said twice with no
+unit on screen, the number stays for the whole scene, or from its `at`, with the
+captions, and `render` warns: give those words, unit included, as in
+`"says": "one hundred and twelve meters"`, beside `value`. They must be there only once:
+if it is said twice, add the words around one of them. If the voice does not say the number
+at all, it stays the same way with no warning: check that the narration says it. The number is written as
 in English (`12,500.5`) when the script is in English, and as in Spanish (`12.500,5`) in any
 other language. Write a year in `onScreen`, not as a number; in the scenes after the
 first, which have no title, the captions carry it.
@@ -218,7 +227,9 @@ For example: `"music": {"asset": "work/seedling/assets/calm.mp3", "volume": -16}
 | `rise` | How many dB it rises in pauses of 1.5 seconds or more, 0 to 12 | 5 |
 | `start` | Second of the file where it starts, 0 to 3600 | 0 |
 
-A short file repeats, and the music fades out at the end. Another file under the
+The music comes in over 0.3 seconds and fades out at the end. A short file repeats, without
+its own fade-out until the last time. If the same part comes back in less than 4 seconds,
+`render` warns with `MUSICA_REPITE_MUCHO` and says how many seconds of music it needs. Another file under the
 same name, or another setting, makes the video out of date for `check` and
 `qa-prep`, as another image does. A recording with a silence of about 9 seconds
 inside one scene, over a sustained music, may be refused with `FRASE_AMBIGUA`:

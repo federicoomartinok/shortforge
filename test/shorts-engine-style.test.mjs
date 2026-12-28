@@ -244,6 +244,8 @@ test('a changed style only gives a note on the video made before, and the next r
     renderizar: async (request, options) => {
       requests.push(request);
       const made = await real.renderizar(request, options);
+      // Where the times of the scenes are looked for when the engine refuses the finished video.
+      assert.equal(dirname(dirname(resolve(made.salidas[0].mp4))), resolve(options.trabajo, 'vertical', 'corridas'));
       for (const [from, to] of [[made.salidas[0].mp4, 'video.mp4'], [join(dirname(made.salidas[0].mp4), 'linea.json'), 'linea.json']]) copyFileSync(from, join(kept, to));
       return made;
     },

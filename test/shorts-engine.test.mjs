@@ -175,6 +175,61 @@ test('the music is translated with only the settings the plan gives, and the eng
   assert.equal(schema({ ...plan, music: { volume: -13 } }), false, 'music with no file');
 });
 
+test('music that repeats too often warns once, with what to change, and longer music does not', async () => {
+  const warnings = async (seconds, music = {}) => {
+    const file = join(temp(), 'calm.wav');
+    writeWav(file, Float32Array.from({ length: 48000 * seconds }, (_, i) => 0.2 * Math.sin(i / 20)), 48000);
+    const asked = ask({ scenes: [card], music: { asset: 'music/calm.wav', ...music } });
+    const said = [];
+    // Eleven seconds of voice, so that both files repeat.
+    const palabras = { 'scene-1': card.narration.split(' ').map((palabra, i) => ({ palabra, inicio: i * 144000, fin: i * 144000 + 96000 })) };
+    await chequear(asked.request, { palabras, musica: file, ffmpeg: binary(), alAvisar: (w) => said.push(w) });
+    return said.filter((w) => w.codigo.startsWith('MUSICA_')).map((w) => describe(w, { scenes: [card] }, asked));
+  };
+  const [line, ...more] = await warnings(2);
+  assert.match(line, /^music: MUSICA_REPITE_MUCHO: .*Use at least \d+ s of music: a longer file or a lower "start"\.$/);
+  assert.deepEqual(more, []);
+  assert.deepEqual(await warnings(8), []);
+  assert.equal((await warnings(8, { start: 6 })).length, 1, 'only what is left after "start" repeats');
+});
+
+test('a picture out of order says to give it "move" only when its own scene has a still one with "punch"', async () => {
+  const { error: ofEngine } = await import(new URL('./errores.mjs', import.meta.resolve('shorts-engine')).href);
+  const projectDir = temp();
+  mkdirSync(join(projectDir, 'art'));
+  writeFileSync(join(projectDir, 'art', 'leaf.png'), createCanvas(1080, 1920).toBuffer('image/png'));
+  writeFileSync(join(projectDir, 'art', 'leaf.png.license.json'), '{}');
+  const view = { type: 'image', asset: 'art/leaf.png', fit: 'fill', center: { x: 0.5, y: 0.5 } };
+  const scenes = [{ ...photo, id: 's1' }, photo];
+  // The engine as it refuses a finished video: with the frame, and the times of the scenes in the folder of that try.
+  const said = async (at, second, { left = true } = {}) => {
+    const asked = ask({ scenes, layers: [[view, { type: 'caption' }], [view, { ...view, ...second }, { type: 'caption' }]] });
+    const [line] = await chequear(asked.request, { palabras: spoken(asked.request), imagenes: Object.fromEntries(Object.keys(asked.images).map((name) => [name, join(projectDir, 'art', 'leaf.png')])) });
+    const workDir = temp();
+    const engine = {
+      renderizar: async () => {
+        const run = join(workDir, 'vertical', 'corridas', 'one');
+        mkdirSync(run, { recursive: true });
+        if (left) writeFileSync(join(run, 'linea.json'), JSON.stringify(line));
+        throw ofEngine('IMAGEN_ORDEN', { cuadro: line.escenas[at].inicio + 10, fps: 30, corridos: 3 }, 'x');
+      },
+    };
+    return renderShorts(engine, asked, { id: 'leaf', script: { scenes }, projectDir, workDir, takes: ['1.wav', '2.wav'] }).then(() => assert.fail('the engine took it'), (e) => e);
+  };
+  const advice = /render again\. If it fails again, give the picture that enters with "punch" a "move", which needs "fit": "fill"/;
+  const own = await said(1, { transition: 'punch' });
+  assert.match(own.message, /\nscene s2: IMAGEN_ORDEN: /);
+  assert.match(own.message, advice);
+  assert.deepEqual(own.scenes, ['s2']);
+  const other = await said(0, { transition: 'punch' });
+  assert.match(other.message, /\nscene s1: IMAGEN_ORDEN: /);
+  assert.doesNotMatch(other.message, /punch/, 'the one with "punch" is in the other scene');
+  for (const second of [{}, { transition: 'punch', move: { type: 'in' } }]) assert.doesNotMatch((await said(1, second)).message, /punch/);
+  const unknown = await said(1, { transition: 'punch' }, { left: false });
+  assert.match(unknown.message, /\nIMAGEN_ORDEN: /);
+  assert.doesNotMatch(unknown.message, /punch/, 'the scene is not known');
+});
+
 test('the music needs its license, goes as a file, and its errors use the names of the plan', async () => {
   const projectDir = temp();
   writeFileSync(join(projectDir, 'calm.wav'), 'x');
