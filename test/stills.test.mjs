@@ -52,7 +52,8 @@ async function stillColors(file, x = 0, y = 0, width = WIDTH) {
   ctx.drawImage(image, 0, 0);
   return COLORS.map((_, i) => {
     const down = Math.round(y + (i + 0.5) * BAND * (width / WIDTH));
-    return [...ctx.getImageData(x + width / 2, down, 1, 1).data].slice(0, 3);
+    // A quarter across: the line down the middle of a frame of the sheet is not the video.
+    return [...ctx.getImageData(x + width / 4, down, 1, 1).data].slice(0, 3);
   });
 }
 
@@ -62,7 +63,8 @@ const same = (seen, frame, what) => assert.ok(difference(seen, frame) <= TOLERAN
 
 async function cut(name, scenes, fps) {
   const [sheet, cover] = ['sheet', 'cover'].map((kind) => join(dir, `${name}-${kind}.jpg`));
-  await cutStills(video, { scenes, fps, safeArea: { top: 250, right: 180, bottom: 440, left: 60 }, sheet, cover });
+  // No margins, so the sheet shades nothing and its colors are the video's.
+  await cutStills(video, { scenes, fps, safeArea: { top: 0, right: 0, bottom: 0, left: 0 }, sheet, cover });
   return { sheet, cover };
 }
 

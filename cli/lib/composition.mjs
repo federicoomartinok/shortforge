@@ -6,13 +6,14 @@
 // "check" say it in a few lines, the same ones: verdict().
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { axisOf } from './engine.mjs';
 import { sha256File } from './hash.mjs';
 import { measure, NEVER_STILL } from './measure.mjs';
 
 export const COMPOSITION = 'composition.json';
+export { axisOf };
 
 const CENTER = 8; // pixels the middle of a text can be off the line it goes on: see axisOf()
-const USABLE = 0.75; // of the safe area's width, the least left for texts in the middle of the frame
 const GAP = 30; // pixels between two blocks, and between a text and the edge of a band
 const ROOM = 60; // what the engine leaves there when it can
 const INSIDE = 28; // pixels between the texts of one block, such as a number and its label
@@ -82,16 +83,6 @@ const range = (numbers) => {
   const [least, most] = [Math.min(...numbers), Math.max(...numbers)];
   return least === most ? `${least}` : `${least} to ${most}`;
 };
-
-/**
- * Where the middle of every text goes: the middle of the frame. When the safe area is
- * so far to one side that this would leave less than USABLE of its width, the middle
- * of the area. The engine has the same rule.
- */
-export function axisOf({ width }, { left, right: edge }) {
-  const half = width / 2;
-  return 2 * Math.min(half - left, edge - half) >= USABLE * (edge - left) ? { x: half, of: 'the frame' } : { x: Math.round((left + edge) / 2), of: 'the safe area' };
-}
 
 /** Why a number and the captions are up together, and what to change. */
 function numberWithCaptions(scene, warnings) {

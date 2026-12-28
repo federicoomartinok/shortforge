@@ -14,7 +14,7 @@ import { sha1 } from './hash.mjs';
 import { itemIds, readJson } from './items.mjs';
 import { withProjectLock } from './lock.mjs';
 import { loadPolicy } from './policy.mjs';
-import { blindQaProblem } from './qa.mjs';
+import { blindQaProblem, SHEET_CHANGED, sheetAnswers, unanswered } from './qa.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
 
@@ -149,9 +149,11 @@ function gate(root, id, network, { policy, env, check, validators, provider = {}
   if (auto || provider.requires?.qa) {
     const qa = readJson(join(dir, 'qa-report.json'));
     const mode = auto ? '"auto"' : network;
-    const unbacked = blindQaProblem(qa, id, sha);
+    const unbacked = blindQaProblem(qa, id, sha, dir);
     if (unbacked === 'missing') return { wait: `${mode} needs a valid qa-report.json (blind QA)` };
     if (unbacked === 'stale') return { wait: 'the blind QA report is not about this video (stale): run "shortforge qa-prep" and blind QA again' };
+    if (unbacked === 'sheet') return { wait: SHEET_CHANGED };
+    if (unbacked === 'incomplete') return { wait: unanswered(sheetAnswers(qa, dir, sha).missing) };
     if (unbacked === 'failed') return { wait: 'blind QA rejected this video' };
   }
   if (!auto) {

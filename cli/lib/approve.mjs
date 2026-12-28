@@ -8,7 +8,7 @@ import { PROVIDERS as NETWORKS } from '../../providers/social/index.mjs';
 import { checkWork } from './check.mjs';
 import { sha1, sha256 } from './hash.mjs';
 import { loadPolicy } from './policy.mjs';
-import { blindQaProblem, reportedBlind } from './qa.mjs';
+import { blindQaProblem, reportedBlind, SHEET_CHANGED, sheetAnswers, sheetLines, unrecorded } from './qa.mjs';
 import { workItem } from './render.mjs';
 import { releaseTime } from './schedule.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -61,6 +61,8 @@ function publicReleases(projectDir, networks, planBytes, now) {
 const NO_QA = {
   missing: (id) => `this video has no blind review yet. Ask your agent to run the blind QA of "${id}", then approve again`,
   stale: (id) => `the blind review is of another video, not this one. Ask your agent to run the blind QA of "${id}" again, then approve again`,
+  sheet: () => SHEET_CHANGED,
+  incomplete: (id) => `the blind review leaves questions of the sheet unanswered. Ask your agent to run the blind QA of "${id}" again, then approve again`,
   failed: (id) => `the blind review of this video did not pass. Ask your agent to fix what work/${id}/qa-report.json names, render and review again, then approve`,
 };
 
@@ -105,9 +107,12 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn, sa
     throw new Error('not approved: a silent draft cannot be approved: render with a real voice');
   }
   const report = readReport(dir, id);
-  const unbacked = blindQaProblem(report, id, approval.videoSha256);
-  if (unbacked) throw new Error(`not approved: ${NO_QA[unbacked](id)}`);
+  const unbacked = blindQaProblem(report, id, approval.videoSha256, dir);
+  const said = () => sheetLines(sheetAnswers(report, dir, approval.videoSha256));
+  if (unbacked) throw new Error([`not approved: ${NO_QA[unbacked](id)}`, ...(unbacked === 'failed' ? said() : [])].join('\n'));
 
+  // Asked before the approval is written: an approved video is told nothing.
+  const unasked = unrecorded(dir, id);
   const file = join(dir, 'approval.json');
   const previous = existsSync(file) ? readFileSync(file) : null;
   writeFileSync(file, `${JSON.stringify(approval, null, 2)}\n`);
@@ -122,6 +127,9 @@ export function approve(projectDir, id, { platforms, by, warn = console.warn, sa
     else rmSync(file);
     throw new Error(`not approved, fix these first:\n${errors.join('\n')}`);
   }
+  if (unasked) warn(`NOTE: ${unasked}`);
+  // A "no" that does not block, on a video of the built-in engine: still said.
+  for (const line of said()) warn(`NOTE: ${line}`);
   // Said, not refused: a tool with no separate reviewer has no other way.
   if (reportedBlind(report) === false) warn('WARNING: review was not blind: the reviewer had already seen more than the video');
   for (const line of publicReleases(projectDir, networks, planBytes, now)) say(line);

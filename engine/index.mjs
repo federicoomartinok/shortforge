@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, 
 import { dirname, join, resolve, sep } from 'node:path';
 import { mix } from './audio.mjs';
 import { captionParts, captionTimes } from './captions.mjs';
-import { contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH } from './draw.mjs';
+import { contactSheet, drawFrame, HEIGHT, layout, safeRect, WIDTH, writeSheet } from './draw.mjs';
 import { aacHelp, ffmpegPipe } from './ffmpeg.mjs';
 import { fingerprint } from './fingerprint.mjs';
 
@@ -191,7 +191,7 @@ export async function render(plan, context) {
     const captions = s.blocks.filter((b) => b.kind === 'caption');
     return captions.length ? captions.map((b) => (b.start + b.end) / 2) : [(s.start + s.end) / 2];
   })];
-  writeFileSync(join(tmp, 'sheet.jpg'), await contactSheet(moments.map(shotAt), safe).encode('jpeg', 88));
+  writeSheet(join(tmp, 'sheet.jpg'), await contactSheet(moments.map(shotAt), safe).encode('jpeg', 88), moments.length);
   // Late in the first scene, once its entrances have settled.
   const first = shotAt(scenes[0].seconds * 0.8);
   drawFrame(ctx, { ...first, blocks: first.blocks.filter((b) => b.kind !== 'caption') });
@@ -216,6 +216,7 @@ export async function render(plan, context) {
     renameSync(join(tmp, name), join(outDir, name));
     result[key] = join(outDir, name);
   }
+  renameSync(join(tmp, 'sheet.json'), join(outDir, 'sheet.json'));
   rmSync(tmp, { recursive: true, force: true });
   return result;
 }

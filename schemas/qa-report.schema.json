@@ -63,6 +63,25 @@
           "blocking": {
             "type": "boolean"
           },
+          "id": {
+            "description": "Only on the three questions about the composition of the frames. ShortForge decides whether a \"no\" there blocks.",
+            "enum": [
+              "centered",
+              "edges",
+              "one-large-text"
+            ]
+          },
+          "frames": {
+            "description": "With \"id\": one answer for each frame of the sheet, in order.",
+            "type": "array",
+            "items": {
+              "enum": [
+                "yes",
+                "no",
+                "not-applicable"
+              ]
+            }
+          },
           "unit": {
             "description": "For a \"no\": the part to redo. script: words or claims. voice: the narration audio. render: layout, images or timing. text: on-screen text or captions.",
             "enum": [

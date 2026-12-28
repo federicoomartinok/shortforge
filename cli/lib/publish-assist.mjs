@@ -8,7 +8,7 @@ import { checkWork } from './check.mjs';
 import { UNFINISHED } from './check-render.mjs';
 import { sha1, sha256 } from './hash.mjs';
 import { loadPlatform, FOR } from './platforms.mjs';
-import { blindQaProblem, reportedBlind } from './qa.mjs';
+import { blindQaProblem, reportedBlind, SHEET_CHANGED, sheetAnswers, unanswered } from './qa.mjs';
 import { workItem } from './render.mjs';
 import { loadValidators } from './schemas.mjs';
 
@@ -106,9 +106,11 @@ export function publishPacket(projectDir, id, network, { env = process.env, chec
   // The same gate as "schedule run" for a real network: a blind QA that passed for
   // this exact video, and a clean "shortforge check" for this item.
   const qa = readJson('qa-report.json');
-  const unbacked = blindQaProblem(qa, id, approval.videoSha256);
+  const unbacked = blindQaProblem(qa, id, approval.videoSha256, dir);
   if (unbacked === 'missing') throw new Error(`no valid blind QA: work/${id}/qa-report.json is missing or invalid (run "shortforge qa-prep ${id}")`);
   if (unbacked === 'stale') throw new Error('the blind QA is of another video than the approved one (stale): run "shortforge qa-prep" and blind QA again');
+  if (unbacked === 'sheet') throw new Error(SHEET_CHANGED);
+  if (unbacked === 'incomplete') throw new Error(unanswered(sheetAnswers(qa, dir, approval.videoSha256).missing));
   if (unbacked === 'failed') throw new Error('blind QA of the approved video did not pass: see its qa-report.json');
   // "done" logs what was already uploaded, which a later render does not change.
   const problems = check(projectDir, { env, id }).errors.filter((error) => error.startsWith(`work/${id}/`) && !(done && error.includes(UNFINISHED)));

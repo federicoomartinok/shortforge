@@ -13,7 +13,8 @@ Haz videos cortos verticales con agentes de IA, y ten la última palabra.
 [Read in English](README.md)
 
 ShortForge permite que un agente de IA investigue, escriba el guion y arme un video corto.
-La idea se elige a mano. No se publica nada hasta dar el OK.
+La idea se elige a mano. No se publica nada hasta dar el OK, salvo que tú mismo
+pongas una acción en [`auto`](docs/how-it-works.md#approving-a-video).
 
 <p align="center">
   <img src="assets/demo/planet-short.gif" alt="El video de ejemplo: un planeta azul sobre fondo oscuro bajo la cifra 5,400 mph, en inglés" width="300">
@@ -36,8 +37,9 @@ Abrir la carpeta en la herramienta de IA, como Claude Code o Codex, y pedir:
 
 > Tengo esta idea y quiero hacer estos shorts: …
 
-El agente arma el canal y pregunta lo que necesita. Muestra un primer cuadro
-antes de hacer el resto. Pregunta antes de instalar algo.
+El agente arma el canal y pregunta lo que necesita. Cuando se piden varios
+videos, muestra un cuadro del primero antes de hacer el resto. Pregunta antes de
+instalar algo.
 
 Con Codex, primero escribir `/hooks` y aprobar los hooks de ShortForge.
 
