@@ -5,5 +5,5 @@ export { estimatedCaptions } from '../../engine/captions.mjs';
 export { RATE, SILENCE_LUFS, TARGET_LUFS, writePcm, writeWav } from '../../engine/audio.mjs';
 export { binary, encoders, ffmpeg, ffmpegPipe, probe, shortcomings, version } from '../../engine/ffmpeg.mjs';
 export { fingerprint } from '../../engine/fingerprint.mjs';
-export { DEFAULT_LAYERS, joined, undrawable } from '../../engine/glyphs.mjs';
+export { DEFAULT_LAYERS, FONT_FILE, joined, undrawable } from '../../engine/glyphs.mjs';
 export { inside, render } from '../../engine/index.mjs';
