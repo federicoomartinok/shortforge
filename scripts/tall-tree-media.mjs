@@ -10,8 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
-import { ffmpeg, writeWav } from '../cli/lib/engine.mjs';
-import { FONT_FILE } from '../engine/glyphs.mjs';
+import { ffmpeg, FONT_FILE, writeWav } from '../cli/lib/engine.mjs';
 
 const [WIDTH, HEIGHT] = [1080, 1920];
 // The font in the repository, so the names look the same on every computer.
@@ -143,7 +142,7 @@ function seeds() {
     ctx.fill();
   };
   // Redwood: a slim dark grain between two papery wings.
-  seed(545, 520, (shadow) => {
+  seed(545, 528, (shadow) => {
     ctx.rotate(-0.28);
     if (!shadow) ctx.fillStyle = fade(ctx, -170, 170, '#d99a5c', '#b87440', '#8d5230');
     blob([0, -170, 150, -165, 165, 60, 30, 172, 10, 178, -10, 178, -30, 172, -165, 60, -150, -165, 0, -170]);
@@ -199,7 +198,7 @@ function seeds() {
   ctx.lineWidth = 12;
   ctx.strokeStyle = '#0e0f13';
   ctx.fillStyle = '#ffffff';
-  for (const [name, baseline] of [['Redwood', 352], ['Tomato', 764]]) {
+  for (const [name, baseline] of [['Redwood', 360], ['Tomato', 764]]) {
     ctx.strokeText(name, 540, baseline);
     ctx.fillText(name, 540, baseline);
   }
