@@ -3,8 +3,8 @@
 ## 2026-12-28
 
 - **The blind review can see off-center texts.** The contact sheet no longer outlines
-  the safe area, which was off center itself: it has a dashed line down the middle of
-  each frame and a light shade over what the platforms cover. Three new questions, one
+  the safe area, which was off center itself: it has a dashed line where the middle of
+  the texts goes (the middle of the frame with the usual margins) and a light shade over what the platforms cover. Three new questions, one
   answer per frame: are the texts centered, does any cross the edge of a picture, is
   there more than one large text? A "no" stops a video made with shorts-engine and is a
   note with the built-in engine. Videos already rendered keep their sheet, their review

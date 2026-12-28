@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkWork } from '../cli/lib/check.mjs';
+import { axisOf } from '../cli/lib/composition.mjs';
 import { markFrame, safeRect, SHEET, writeSheet } from '../cli/lib/engine.mjs';
 import { blindQaProblem, sheetLines, sheetPages, sheetRecord } from '../cli/lib/qa.mjs';
 import { swapIn } from '../cli/lib/render.mjs';
@@ -245,4 +246,19 @@ test('the marks are a center line and a shade over what the platforms cover, and
   const drawn = column.filter((red) => red < 100).length;
   assert.ok(drawn > 250 && drawn < 450, `${drawn} of 640`);
   for (const x of [160, 177, 182]) assert.deepEqual(at(x, 300), [255, 255, 255], `no line at ${x}`);
+});
+
+test('with what the apps cover far to one side, the line goes where "check" wants the texts', () => {
+  const margins = { top: 240, right: 480, bottom: 450, left: 60 };
+  const wanted = axisOf({ width: 1080 }, { left: margins.left, right: 1080 - margins.right }).x;
+  assert.equal(wanted, 330);
+  const canvas = createCanvas(360, 640);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 360, 640);
+  markFrame(ctx, 0, 0, 360, safeRect(margins));
+  const red = (x, y) => ctx.getImageData(x, y, 1, 1).data[0];
+  const dashes = (x) => Array.from({ length: 640 }, (_, y) => red(x, y)).filter((v) => v < 100).length;
+  assert.ok(dashes(wanted / 3) > 250, `${dashes(wanted / 3)} of 640`);
+  assert.equal(dashes(180), 0, 'none at the center of the frame');
 });

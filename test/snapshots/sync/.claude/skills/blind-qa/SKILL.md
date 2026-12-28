@@ -29,8 +29,9 @@ Read only the files in `qa-input/`. Open every page in `sheetPages` of
 `video.json`, in order, one by one: the frames are numbered across the pages, and
 what a page shows says nothing about the next. Never play the video. The marks on the sheet
 are not part of the video, and `sheetMarks` in `video.json` says what they are: a
-dashed line down the center of each frame, and a darker band over what the apps of
-the platforms cover. Read numbers as they are written in the `language` of
+dashed line down each frame where the middle of the texts goes (the center of
+the frame with the usual margins), and a darker band over what the apps of the
+platforms cover. Read numbers as they are written in the `language` of
 `video.json`: in Spanish, 1.025 is one thousand and twenty-five.
 
 Answer yes or no, with evidence (frame number and what you see):
@@ -55,9 +56,9 @@ frame of the sheet, in order, as many as `sheetFrames` in `video.json`.
 `not-applicable` is only for a frame with no text at all: with no picture, no
 text touches one, so `edges` is `yes`.
 
-- `centered`: Is every text centered on the frame, with as much room on each side
-  of the center line? Judge the text, not the darker plate behind it. A small
-  credit counts too.
+- `centered`: Is the middle of every text on the center line, the text reaching as
+  far to one side of it as to the other? Judge the text, not the darker plate
+  behind it. A small credit counts too.
 - `edges`: Is every text wholly inside or wholly outside each picture, neither
   touching nor crossing its edge? A blurred copy around a picture is not the picture.
 - `one-large-text`: Is there at most one large text at a time? A title, a large

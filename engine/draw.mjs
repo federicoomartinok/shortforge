@@ -14,6 +14,7 @@ GlobalFonts.registerFromPath(fileURLToPath(FONT_FILE), FONT);
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
 const MARGIN = 24;
+const USABLE = 0.75; // of the safe area's width, the least left for texts in the middle of the frame
 /**
  * Smallest font size (px) for a credit or a caption: 2% of the frame height.
  * At README width (~300 px, a 0.28 scale) that is still about 10 px tall.
@@ -32,6 +33,16 @@ const STYLE = {
 
 /** Safe margins as a rectangle. */
 export const safeRect = ({ top, right, bottom, left }) => ({ x: left, y: top, width: WIDTH - left - right, height: HEIGHT - top - bottom });
+
+/**
+ * Where the middle of every text goes: the middle of the frame. When the safe area is
+ * so far to one side that this would leave less than USABLE of its width, the middle
+ * of the area. The engine has the same rule.
+ */
+export function axisOf({ width }, { left, right: edge }) {
+  const half = width / 2;
+  return 2 * Math.min(half - left, edge - half) >= USABLE * (edge - left) ? { x: half, of: 'the frame' } : { x: Math.round((left + edge) / 2), of: 'the safe area' };
+}
 
 /** Splits narration into short caption chunks of similar length, breaking at punctuation. */
 export function chunks(narration, size = 7) {
@@ -218,7 +229,8 @@ export function drawFrame(ctx, { color = '#0b1330', layers = [], image, blocks, 
 /**
  * The marks on a frame of the contact sheet, drawn at x, y and "width" wide: a
  * light shade over what the platforms cover, outside the safe area, and a thin
- * dashed line down the middle of the frame. Both let the frame be seen through.
+ * dashed line where the middle of the texts goes (axisOf). Both let the frame be
+ * seen through.
  */
 export function markFrame(ctx, x, y, width, safe) {
   const s = width / WIDTH;
@@ -229,13 +241,14 @@ export function markFrame(ctx, x, y, width, safe) {
   ctx.rect(x, y, width, height);
   ctx.rect(x + safe.x * s, y + safe.y * s, safe.width * s, safe.height * s);
   ctx.fill('evenodd');
+  const middle = x + Math.round(axisOf({ width: WIDTH }, { left: safe.x, right: safe.x + safe.width }).x * s);
   ctx.setLineDash([10, 8]);
   ctx.lineWidth = 2;
   ctx.strokeStyle = 'rgba(0,255,160,0.9)';
   ctx.beginPath();
   // On a whole pixel, so the line is two pixels wide and not three faint ones.
-  ctx.moveTo(x + width / 2, y);
-  ctx.lineTo(x + width / 2, y + height);
+  ctx.moveTo(middle, y);
+  ctx.lineTo(middle, y + height);
   ctx.stroke();
   ctx.restore();
 }
@@ -245,7 +258,7 @@ export const SHEET = { width: 360, height: 640, gap: 16, label: 40, columns: 4 }
 
 // Said in qa-input/video.json, to whoever reads the sheet.
 const SHEET_MARKS = {
-  centerLine: 'the dashed green line down the middle of each frame: the center of the video',
+  centerLine: 'the dashed green line down each frame: where the middle of each text goes. With the usual margins it is the center of the video',
   shaded: 'the darker band around each frame: what the apps of the platforms cover',
 };
 
