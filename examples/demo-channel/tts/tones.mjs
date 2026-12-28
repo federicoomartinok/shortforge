@@ -2,6 +2,9 @@
 // letters, and when each one sounds. Put your own voice in its place (docs/voice.md).
 const RATE = 48000;
 
+// Not a voice: a video made with it is a demonstration, and cannot be approved.
+export const standIn = 'tones';
+
 export async function synthesize({ text }) {
   const samples = [];
   const words = [];

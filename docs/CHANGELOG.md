@@ -2,6 +2,15 @@
 
 ## 2026-12-28
 
+- **A video made with tones can no longer be approved as if it had a voice.** The voice
+  of the `tall-tree` example is only tones, but `check`, `approve` and `schedule run`
+  took it for a real one, and so did any channel that copied `tts/tones.mjs`. That
+  module now declares it (`export const standIn = 'tones'`), the video and its audio
+  files keep it, with both engines, and `check` calls the video a demonstration and
+  says what to do. Videos with a voice keep passing, with their approval, and a voice
+  module that declares nothing is still a real voice. If you copied `tones.mjs` before,
+  add that line to your copy and render again: a video of tones made before cannot be
+  told from one with a voice, so it is not marked.
 - **The `tall-tree` example shows which seed is which, and in time.** Each seed now has
   its name, "Redwood" and "Tomato", drawn in the picture, with one seed above the other
   so both names are centered. The seeds come in with the caption "from a seed" instead

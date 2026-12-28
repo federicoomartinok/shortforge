@@ -9,7 +9,8 @@ node cli/index.mjs check --dir examples/demo-channel
 
 `work/tall-tree/` is the example for shorts-engine: pictures, a clip, a title, a large
 number, a credit, a pause and music. From the ShortForge folder, `npm run demo:shorts`
-draws its files and renders it. Its voice, `tts/tones.mjs`, is only tones.
+draws its files and renders it. Its voice, `tts/tones.mjs`, is only tones,
+so the video is a demonstration: `check` says so and `approve` refuses it.
 
 `exports/` holds **synthetic** metrics and comments: every figure and comment was
 made up for the demo. Try the read-only steps with them:

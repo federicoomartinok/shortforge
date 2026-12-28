@@ -70,7 +70,7 @@ nothing is sent.
 `shortforge schedule run` in your project can send a video nobody watched. The
 hooks stop an AI agent from running it, but they are not a security boundary. `auto` skips only your approval: `shortforge check` must still
 pass, `work/<id>/qa-report.json` must be a passing blind QA of that exact video,
-and a silent draft or a discarded item is never sent. An agent writes that report,
+and a silent draft, a demonstration with tones in place of a voice or a discarded item is never sent. An agent writes that report,
 so it is a quality step, not a protection against a careless or hostile agent.
 Only you should edit this file.
 

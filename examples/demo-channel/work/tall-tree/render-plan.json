@@ -5,7 +5,8 @@
   "fps": 30,
   "engine": "shorts-engine",
   "voice": {
-    "provider": "tones"
+    "provider": "tones",
+    "standIn": "tones"
   },
   "music": {
     "asset": "work/tall-tree/assets/music.wav",

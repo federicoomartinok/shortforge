@@ -382,6 +382,12 @@
         "name": {
           "type": "string",
           "minLength": 1
+        },
+        "standIn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Written by render when the sound is not a voice: what it is instead, such as \"tones\", as its module declares it. The video is a demonstration and cannot be approved. Without it, it is a voice."
         }
       }
     },

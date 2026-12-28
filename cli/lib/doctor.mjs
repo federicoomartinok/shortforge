@@ -32,15 +32,18 @@ export const installed = (results) => !results.some((r) => r.level === 'fail'
 /** What a project needs, beyond a working installation, before its first video. */
 export const PROJECT_CHECKS = ['channel profile', 'voice'];
 
+// A module that says it is no voice, as docs/voice.md writes it. Read, not run: it is your code.
+const declaresStandIn = (file) => /^\s*export\s+const\s+standIn\b/m.test(readFileSync(file, 'utf8'));
+
 // A voice module of your own, or a video already made with a voice or recording.
 function hasVoice(root) {
   const own = join(root, 'tts');
-  if (existsSync(own) && readdirSync(own).some((name) => name.endsWith('.mjs') && name !== 'silent.mjs')) return true;
+  if (existsSync(own) && readdirSync(own).some((name) => name.endsWith('.mjs') && name !== 'silent.mjs' && !declaresStandIn(join(own, name)))) return true;
   const work = join(root, 'work');
   return existsSync(work) && readdirSync(work).some((id) => {
     try {
-      const { provider } = JSON.parse(readFileSync(join(work, id, 'render-plan.json'), 'utf8')).voice;
-      return Boolean(provider) && provider !== 'silent';
+      const { provider, standIn } = JSON.parse(readFileSync(join(work, id, 'render-plan.json'), 'utf8')).voice;
+      return Boolean(provider) && provider !== 'silent' && !standIn;
     } catch {
       return false;
     }
@@ -123,7 +126,7 @@ export function doctor(root) {
     return 'filled in';
   });
   run('voice', () => {
-    if (!hasVoice(root)) throw warning(`no voice yet, and a silent draft cannot be approved: add tts/<name>.mjs, or render with --audio <file> (${doc('voice.md')})`);
+    if (!hasVoice(root)) throw warning(`no voice yet, and a silent draft cannot be approved, nor a video with other sounds in place of a voice: add tts/<name>.mjs, or render with --audio <file> (${doc('voice.md')})`);
     return 'found';
   });
 

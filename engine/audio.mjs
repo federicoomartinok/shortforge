@@ -5,18 +5,42 @@ export const TARGET_LUFS = -14;
 export const SILENCE_LUFS = -60;
 export const RATE = 48000;
 
-/** Writes mono 16-bit PCM. */
-export function writeWav(file, samples, sampleRate) {
+// Goes inside the file of a take that is not a voice, so a copy of it still says so.
+const MARK = 'ShortForge: not a voice, but ';
+
+/** What a take was marked with, from the bytes of its file, or undefined. */
+export function standInOf(bytes) {
+  const at = bytes.indexOf(MARK);
+  if (at === -1) return undefined;
+  const start = at + MARK.length;
+  return bytes.toString('utf8', start, start + 160).split(/\p{Cc}/u)[0].slice(0, 40) || 'other sounds';
+}
+
+// A comment, as WAV files carry them. Players and FFmpeg skip it.
+function comment(text) {
+  const words = Buffer.from(`${text}\0`);
+  const padded = Buffer.concat([words, Buffer.alloc(words.length % 2)]);
+  const chunk = Buffer.alloc(20);
+  chunk.write('LIST', 0);
+  chunk.writeUInt32LE(12 + padded.length, 4);
+  chunk.write('INFOICMT', 8);
+  chunk.writeUInt32LE(words.length, 16);
+  return Buffer.concat([chunk, padded]);
+}
+
+/** Writes mono 16-bit PCM. "standIn" says what it has in place of a voice. */
+export function writeWav(file, samples, sampleRate, standIn) {
   const data = Buffer.alloc(samples.length * 2);
   samples.forEach((s, i) => data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, s)) * 32767), i * 2));
-  writePcm(file, data, sampleRate);
+  writePcm(file, data, sampleRate, standIn);
 }
 
 /** Writes a WAV around mono 16-bit samples, byte for byte. */
-export function writePcm(file, data, sampleRate) {
+export function writePcm(file, data, sampleRate, standIn) {
+  const mark = standIn ? comment(MARK + standIn) : Buffer.alloc(0);
   const header = Buffer.alloc(44);
   header.write('RIFF', 0);
-  header.writeUInt32LE(36 + data.length, 4);
+  header.writeUInt32LE(36 + data.length + mark.length, 4);
   header.write('WAVEfmt ', 8);
   header.writeUInt32LE(16, 16);
   header.writeUInt16LE(1, 20);
@@ -27,7 +51,7 @@ export function writePcm(file, data, sampleRate) {
   header.writeUInt16LE(16, 34);
   header.write('data', 36);
   header.writeUInt32LE(data.length, 40);
-  writeFileSync(file, Buffer.concat([header, data]));
+  writeFileSync(file, Buffer.concat([header, data, mark]));
 }
 
 /**

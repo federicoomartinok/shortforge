@@ -146,5 +146,14 @@ one-process-at-a-time rule inside your module. The module is your own code and
 runs with your permissions; ShortForge never plays the audio, and neither should
 your module (AGENTS.md rule 5).
 
+**A module that makes no voice says so.** The examples use `tts/tones.mjs`, which makes
+tones. It declares it with one line, `export const standIn = 'tones';`, and `render`
+writes that in `render-plan.json` (`voice.standIn`) and inside each audio file it makes. `check`
+then calls the video a demonstration, and `approve` and `schedule run` refuse it: choose
+a voice and render again. Write the same line in any module of your own whose sound is
+only a stand-in. A module without it counts as a real voice: ShortForge does not judge
+by the sound. So a copy of `tones.mjs` from before 2026-12-28 needs that line, and a
+video made with it needs a new render to be marked.
+
 Check the license of whatever model you plug in, and whether the network wants a
 synthetic-voice label.
