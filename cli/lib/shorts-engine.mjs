@@ -4,7 +4,7 @@
 //
 // To teach it a new layer, add it to LAYERS: the fields it takes and what it puts
 // in the scene ("shot") that is sent. Whatever is not there is refused by name.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { INSTALLATION } from './docs.mjs';
 import { binary, fingerprint, inside } from './engine.mjs';
@@ -325,8 +325,7 @@ export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip
   const cropped = SMALL.includes(codigo) && shotsOf(request, scene).some((s) => s.recorte && (s.clip ?? s.imagen) === (film ?? imagen));
   const counts = codigo === 'TEXTO_DESBORDA' && layer === 'number' && request?.escenas.find((e) => e.id === scene)?.parametros.contar;
   const held = codigo === 'TEXTO_SOBRE_BORDE' && shotsOf(request, scene).some((s) => s.proteger);
-  const still = codigo === 'IMAGEN_ORDEN' && (request?.escenas ?? []).filter((e) => !scene || e.id === scene)
-    .some((e) => shotsOf(request, e.id).some((s) => s.imagen && s.transicion && !s.movimiento));
+  const still = codigo === 'IMAGEN_ORDEN' && shotsOf(request, scene).some((s) => s.imagen && s.transicion && !s.movimiento);
   return `${where ? `${where}: ` : ''}${codigo}: ${text}${cropped ? CROPPED : ''}${held ? HELD : ''}${still ? STILL : ''}${counts ? swap(COUNTING, places) : ''}`;
 }
 
@@ -366,9 +365,22 @@ function brief(code, message) {
   return about ? { problem: typeof about === 'function' ? about(text) : about, todo: text.split(/(?<=[.!?]) (?=\p{Lu})/u).at(-1) } : { todo: text };
 }
 
-function failure(error, id, script, asked) {
+/** The scene of a frame of the video the engine has just refused, from the times it leaves beside it, or undefined. */
+function sceneAt(frame, workDir) {
+  const runs = join(workDir, 'vertical', 'corridas');
+  try {
+    const [run, ...others] = readdirSync(runs);
+    if (others.length) return undefined;
+    return JSON.parse(readFileSync(join(runs, run, 'linea.json'), 'utf8')).escenas.find((e) => e.inicio <= frame && frame < e.fin)?.id;
+  } catch {
+    return undefined; // without the times, the error is said as it came
+  }
+}
+
+function failure(error, id, script, asked, workDir) {
   if (!error.codigo) return error;
-  const errors = error.errores ?? [error];
+  // It gives this one with its frame only.
+  const errors = (error.errores ?? [error]).map((e) => (e.codigo === 'IMAGEN_ORDEN' && e.escena === undefined && workDir ? { ...e, escena: sceneAt(e.cuadro, workDir) } : e));
   const lines = errors.map((e) => describe(e, script, asked));
   const advice = errors.some((e) => SMALL.includes(e.codigo))
     ? `Use a larger picture or clip${lines.some((line) => line.endsWith(CROPPED)) ? ', or a "crop" that keeps more of it' : ''}.` : wayOut(id, asked.onlyHere);
@@ -576,6 +588,6 @@ export async function renderShorts(engine, asked, { id, script, projectDir, work
       })),
     };
   } catch (error) {
-    throw failure(error, id, script, asked);
+    throw failure(error, id, script, asked, workDir);
   }
 }

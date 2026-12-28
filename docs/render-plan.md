@@ -195,10 +195,12 @@ has, and a value with more than 3 is refused. It needs a fact, as any number. In
 that says the same number is left out. If the voice goes on before the number can be read,
 both are shown and `render` warns with `NUMERO_CON_SUBTITULOS`: give the number its own
 sentence. With a unit on screen, such as `" m"`, the voice must say the unit too. If
-the engine does not recognize how the narration says it, the number stays for the whole
-scene, or from its `at`, with the captions, and `render` warns; if it is said twice, its
-caption stays, with a warning too. In both cases give those words, unit included, as in
-`"says": "one hundred and twelve meters"`, beside `value`. The number is written as
+the engine does not recognize how the narration says it, or finds it said twice with no
+unit on screen, the number stays for the whole scene, or from its `at`, with the
+captions, and `render` warns: give those words, unit included, as in
+`"says": "one hundred and twelve meters"`, beside `value`. They must be there only once:
+if it is said twice, add the words around one of them. If the voice does not say the number
+at all, it stays the same way with no warning: check that the narration says it. The number is written as
 in English (`12,500.5`) when the script is in English, and as in Spanish (`12.500,5`) in any
 other language. Write a year in `onScreen`, not as a number; in the scenes after the
 first, which have no title, the captions carry it.

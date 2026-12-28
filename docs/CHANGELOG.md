@@ -17,9 +17,10 @@
   - `TEXTO_SOBRE_BORDE`: a text is across the edge of a picture lower than the frame, or
     less than 30 pixels from it. It also says when `protect` is what keeps the picture there.
   - `SOLAPE`: with captions moved up, they and the title or the number no longer both fit.
-  - `TEXTO_DESBORDA`, `BLOQUE_NO_ENTRA` or `REGION_TAPADA`: with unequal side margins there
-    is less width for a text, and it can cover a `protect` part; the texts of a card or a
-    number also take more height.
+  - `TEXTO_DESBORDA`, `BLOQUE_NO_ENTRA` or `REGION_TAPADA`: a text now has less width when the
+    side margins are not equal, as with the usual ones (60 and 180), and it can cover a
+    `protect` part. So this can happen in any channel. The texts of a card or a number also
+    take more height.
   - `CLIP_CORTO`: a shot needs one frame more than its clip has.
   - `RITMOS_DISTINTOS` or `CORTES_DUDOSOS`: a single recording of the whole script, when
     it says numbers.
