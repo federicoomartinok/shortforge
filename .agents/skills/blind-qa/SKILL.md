@@ -37,10 +37,13 @@ Answer yes or no, with evidence (frame number and what you see):
 
 1. Is the topic clear from the first frame?
 2. Is all text out of the shaded parts?
-3. Do captions and on-screen text, with their dark plates, leave clear the main
-   thing in each picture (the face, the object or the figure being talked about)
-   and other text? Covering any of it is a blocking "no" with `unit: "render"`,
-   never a minor remark.
+3. Do captions and on-screen text, with their dark plates, leave clear what each
+   picture is showing? It is a blocking "no" with `unit: "render"`, never a minor
+   remark, when a text or its plate covers any of these: a face; a figure (a
+   person, and also a number or a diagram that is part of the picture); a sign or
+   a label; other text; or the part needed to recognize what is shown. A caption
+   over something that fills the frame and is recognized all the same is not a
+   "no": note it in a check of its own with `blocking: false`.
 4. Is all text complete, with no broken accents or characters?
 5. Can each text be read in the time it is shown (frame times are labelled)?
 6. After the last frame, can you say in one sentence what you learned?
