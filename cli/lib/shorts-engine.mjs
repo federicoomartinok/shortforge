@@ -257,6 +257,7 @@ const SAYS = {
   RITMO_DUDOSO: [['The frase has', 'The narration has'], ['says this frase', 'says this narration']],
   MUSICA_MUDA: [['audio.musica.desde', '"start"']],
   MUSICA_CORTA: [['audio.musica.desde', '"start"']],
+  MUSICA_REPITE_MUCHO: [['audio.musica.desde', '"start"']],
   TIEMPOS_GRABACION: [['Remove this entry from palabras.json or correct its times', 'Correct the word times your voice module gives']],
   FRASE_EQUIVOCADA: [['Match frase to the words in palabras', 'Make the words your voice module gives those of the narration']],
   CLIP_CORTO: [['final to "congelar"', '"freeze" to true'], ['lower velocidad', 'lower "speed"'], ['Set inicio to', 'Set "start" to']],
@@ -303,6 +304,10 @@ const COUNTING = ' While it counts up, a number can be wider than its final valu
 // A picture or a clip that is too small.
 const SMALL = ['IMAGEN_CHICA', 'CLIP_CHICO'];
 const CROPPED = ' That is the part "crop" keeps.';
+// The engine moves a picture shown whole away from the texts, unless a shot of the scene has a region.
+const HELD = ' "protect" also keeps the picture in the middle: without it in the scene, the engine places the picture clear of the texts.';
+// A known fault of the engine: its issue 89.
+const STILL = ' If it fails again, give the picture that enters with "punch" a "move", which needs "fit": "fill", or take its "transition" out.';
 
 const shotsOf = (request, scene) => request?.escenas.filter((e) => e.id === scene).flatMap(({ parametros }) => parametros.planos ?? [parametros]) ?? [];
 
@@ -319,10 +324,13 @@ export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip
   const text = swap(said, (SAYS[codigo] ?? []).map(([theirs, ours]) => [theirs, swap(ours, places)]));
   const cropped = SMALL.includes(codigo) && shotsOf(request, scene).some((s) => s.recorte && (s.clip ?? s.imagen) === (film ?? imagen));
   const counts = codigo === 'TEXTO_DESBORDA' && layer === 'number' && request?.escenas.find((e) => e.id === scene)?.parametros.contar;
-  return `${where ? `${where}: ` : ''}${codigo}: ${text}${cropped ? CROPPED : ''}${counts ? swap(COUNTING, places) : ''}`;
+  const held = codigo === 'TEXTO_SOBRE_BORDE' && shotsOf(request, scene).some((s) => s.proteger);
+  const still = codigo === 'IMAGEN_ORDEN' && (request?.escenas ?? []).filter((e) => !scene || e.id === scene)
+    .some((e) => shotsOf(request, e.id).some((s) => s.imagen && s.transicion && !s.movimiento));
+  return `${where ? `${where}: ` : ''}${codigo}: ${text}${cropped ? CROPPED : ''}${held ? HELD : ''}${still ? STILL : ''}${counts ? swap(COUNTING, places) : ''}`;
 }
 
-/** The scenes a warning is about. Version 0.2.0 only names them in its text: "Output vertical, Scene s2 — ...", "in scenes s1, s2.". */
+/** The scenes a warning is about. The engine only names them in its text: "Output vertical, Scene s2 — ...", "in scenes s1, s2.". */
 export function scenesOf({ escena, toma, ingles = '' }, script) {
   if (escena !== undefined) return [escena];
   const [place, ...rest] = ingles.split(' — ');
@@ -347,6 +355,7 @@ const ABOUT = {
   NUMERO_CON_SUBTITULOS: 'the voice goes on before the number can be read, so the captions show too',
   CUENTA_SIN_LUGAR: 'the voice says the number too soon for it to count up',
   ORDEN_SIN_VERIFICAR: (text) => `the image changes too little to know whether it froze ${partsOf(text)}`,
+  MUSICA_REPITE_MUCHO: 'the music is short for the video, so the same part repeats too often',
   RITMO_DUDOSO: 'the voice goes too fast or too slow for its text',
   VERSION_NO_PROBADA: 'shorts-engine is not tested with this version of FFmpeg',
 };

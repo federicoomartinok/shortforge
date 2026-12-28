@@ -175,6 +175,34 @@ test('the music is translated with only the settings the plan gives, and the eng
   assert.equal(schema({ ...plan, music: { volume: -13 } }), false, 'music with no file');
 });
 
+test('music that repeats too often warns once, with what to change, and longer music does not', async () => {
+  const warnings = async (seconds, music = {}) => {
+    const file = join(temp(), 'calm.wav');
+    writeWav(file, Float32Array.from({ length: 48000 * seconds }, (_, i) => 0.2 * Math.sin(i / 20)), 48000);
+    const asked = ask({ scenes: [card], music: { asset: 'music/calm.wav', ...music } });
+    const said = [];
+    // Eleven seconds of voice, so that both files repeat.
+    const palabras = { 'scene-1': card.narration.split(' ').map((palabra, i) => ({ palabra, inicio: i * 144000, fin: i * 144000 + 96000 })) };
+    await chequear(asked.request, { palabras, musica: file, ffmpeg: binary(), alAvisar: (w) => said.push(w) });
+    return said.filter((w) => w.codigo.startsWith('MUSICA_')).map((w) => describe(w, { scenes: [card] }, asked));
+  };
+  const [line, ...more] = await warnings(2);
+  assert.match(line, /^music: MUSICA_REPITE_MUCHO: .*Use at least \d+ s of music: a longer file or a lower "start"\.$/);
+  assert.deepEqual(more, []);
+  assert.deepEqual(await warnings(8), []);
+  assert.equal((await warnings(8, { start: 6 })).length, 1, 'only what is left after "start" repeats');
+});
+
+test('a picture out of order says what to change only when it enters with "punch" and stays still', () => {
+  const error = { codigo: 'IMAGEN_ORDEN', escena: 's2', ingles: 'The picture is about 3 frames away from its place. Check frame order and render again.' };
+  const line = (second) => {
+    const layers = [LAYERS.s1, [{ type: 'image', asset: 'art/leaf.png', fit: 'fill', center: { x: 0.5, y: 0.5 } }, { type: 'image', asset: 'art/leaf.png', fit: 'fill', center: { x: 0.5, y: 0.5 }, ...second }, { type: 'caption' }]];
+    return describe(error, { scenes: [card, photo] }, ask({ layers }));
+  };
+  assert.match(line({ transition: 'punch' }), /render again\. If it fails again, give the picture that enters with "punch" a "move", which needs "fit": "fill"/);
+  for (const second of [{}, { transition: 'punch', move: { type: 'in' } }]) assert.match(line(second), /render again\.$/);
+});
+
 test('the music needs its license, goes as a file, and its errors use the names of the plan', async () => {
   const projectDir = temp();
   writeFileSync(join(projectDir, 'calm.wav'), 'x');

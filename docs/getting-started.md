@@ -141,8 +141,8 @@ same lines as notes. An error is always shown whole.
 
 With shorts-engine, `work/<id>/out/composition.json` has where every text and
 picture is in each scene, and where each text was found in the finished video. It
-needs a shorts-engine that reports it; with an older one, `check` fails and says
-that the composition was not measured. `render` ends with what is wrong, and
+needs shorts-engine 0.3.0 or later; for a video made with an older one, `check` fails
+and says that the composition was not measured. `render` ends with what is wrong, and
 `check` says the same.
 
 `check` fails when:

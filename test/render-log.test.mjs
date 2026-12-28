@@ -64,7 +64,7 @@ test('a render logs its stages and the warnings, with their scene, and check sho
   const p = project();
   const [first, second] = p.scenes;
   const made = await p.make(async (warn) => {
-    await warn(aviso('VOZ_SIN_SUBTITULO', { salida: 'vertical', escena: second, dicho: 'some words' })); // 0.2.0 leaves the scene in the text
+    await warn(aviso('VOZ_SIN_SUBTITULO', { salida: 'vertical', escena: second, dicho: 'some words' })); // the engine leaves the scene in the text
     await warn({ codigo: 'NEW_CODE', escena: first, ingles: 'Something else.' });
     await wait(150);
   });
@@ -125,6 +125,13 @@ test('the summary has the seconds to watch, in order, and how many parts it leav
   const part = (desde) => ({ desde, hasta: desde + 0.5, mas: true, segundos: 1 });
   await p.make((warn) => warn(aviso('ORDEN_SIN_VERIFICAR', { salida: 'vertical', ciegos: [part(9)], dudosos: [1, 3, 5, 7, 8].map(part), total: 3, escenas: p.scenes.slice(0, 1) })));
   assert.equal(p.said[0], `warning: scene ${p.scenes[0]}: the image changes too little to know whether it froze from 1.00 s to 1.50 s, from 3.00 s to 3.50 s, from 5.00 s to 5.50 s, from 9.00 s to 9.50 s and in 2 more parts. Watch those parts of the video before publishing it. [ORDEN_SIN_VERIFICAR]`);
+});
+
+test('music that repeats too often is one short line, with what to do', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const p = project();
+  await p.make((warn) => warn(aviso('MUSICA_REPITE_MUCHO', { cada: '1.0', veces: 9, dura: '2.0', minimo: 6 })));
+  assert.equal(p.said[0], 'warning: the music is short for the video, so the same part repeats too often. Use at least 6 s of music: a longer file or a lower "start". [MUSICA_REPITE_MUCHO]');
 });
 
 test('a log that cannot be replaced does not cost the video, and the summary is said all the same', async (t) => {
