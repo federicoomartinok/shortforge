@@ -138,7 +138,7 @@ function seeds() {
     ctx.fill();
   };
   // Redwood: a slim dark grain between two papery wings.
-  seed(300, 890, (shadow) => {
+  seed(339, 890, (shadow) => {
     ctx.rotate(-0.28);
     if (!shadow) ctx.fillStyle = fade(ctx, -170, 170, '#d99a5c', '#b87440', '#8d5230');
     blob([0, -170, 150, -165, 165, 60, 30, 172, 10, 178, -10, 178, -30, 172, -165, 60, -150, -165, 0, -170]);
@@ -157,7 +157,7 @@ function seeds() {
     blob([-20, -112, 2, -90, 0, 20, -20, 92, -38, 20, -40, -80, -20, -112]);
   });
   // Tomato: a pale drop with a fine down.
-  seed(700, 890, (shadow) => {
+  seed(739, 890, (shadow) => {
     ctx.rotate(0.3);
     if (!shadow) {
       for (let i = 0; i < 420; i += 1) {
@@ -206,7 +206,7 @@ function forest() {
     }
     mist(ctx, base - 60, 230, '236,228,196', haze);
   }
-  redwood(ctx, { x: 470, base: 1700, height: 1010, width: 92, bark: BARK, leaf: GREENS, seed: 77 });
+  redwood(ctx, { x: 540, base: 1700, height: 1010, width: 92, bark: BARK, leaf: GREENS, seed: 77 });
   ctx.fillStyle = fade(ctx, 1600, HEIGHT, 'rgba(28,48,34,0)', '#1f3828', '#0f2018');
   ctx.fillRect(0, 1600, WIDTH, HEIGHT - 1600);
   for (let i = 0; i < 230; i += 1) {
