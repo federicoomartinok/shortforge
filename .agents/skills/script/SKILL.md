@@ -73,8 +73,9 @@ A drawing of yours is a whole scene, 1080x1920: a background to the edges (sky,
 sea, floor), not one object on a flat color. Keep on-screen text to two lines and
 the main subject, large, clear of the texts: between y=630 and y=1180 with the
 built-in engine, and y=660 and y=1050 with shorts-engine (usual margins and size). There
-a number reaches lower, more so with few digits: the subject starts at y=790, at y=910
-with a line of text below the number, or at y=990 with two.
+a number reaches lower: the subject starts at y=710, or at y=805 with a line of text
+below the number; with a unit such as kg, at y=790 or y=910. With two lines there is
+little room left, or none: use one line, or none, when the picture matters.
 There, a photo or a clip with `"fit": "fill"` takes `protect`, the part that must be
 seen: the engine places it clear of the texts, or refuses it. With `whole`, the
 default, leave `protect` out: the engine then places a low picture above the
