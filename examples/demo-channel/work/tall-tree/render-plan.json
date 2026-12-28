@@ -50,7 +50,7 @@
         },
         {
           "type": "text",
-          "highlight": "tiny"
+          "highlight": "starts tiny"
         },
         {
           "type": "note"
