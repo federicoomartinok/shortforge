@@ -12,7 +12,7 @@ import { ffmpeg } from '../cli/lib/engine.mjs';
 import { sha256 } from '../cli/lib/hash.mjs';
 import { renderItem } from '../cli/lib/render.mjs';
 import { loadValidators } from '../cli/lib/schemas.mjs';
-import { checkShots, locate, sourceHash, translate } from '../cli/lib/shorts-engine.mjs';
+import { checkShots, describe, locate, sourceHash, translate } from '../cli/lib/shorts-engine.mjs';
 import { loadStyle } from '../cli/lib/style.mjs';
 import { PROVIDERS } from '../providers/tts/index.mjs';
 
@@ -132,23 +132,28 @@ test('a file outside the project is told where to go, by what it is', () => {
   assert.throws(() => locate({ images: { a: 'work/leaf/assets/a.png' }, clips: {} }, linked, 'leaf'), (error) => /keep the real folder inside the project/.test(error.message) && !/Copy the file/.test(error.message));
 });
 
-test('captions moved down clear a 16:9 picture shown whole, which "protect" alone does not, down to y=1290', async () => {
+test('captions moved down clear a 16:9 picture shown whole, which "protect" alone does not, down to y=1290, and without "protect" the engine clears it', async () => {
   const captions = { position: 70, lines: 1 };
   const words = { 'scene-1': scene.narration.split(' ').map((palabra, i) => ({ palabra, inicio: i * 24000, fin: i * 24000 + 20000 })) };
-  const check = (look, shot = wide) => {
+  const errors = (look, shot) => {
     const asked = ask([shot], { look });
-    return real.chequear(asked.request, { palabras: words, imagenes: locate(asked, root, 'leaf').pictures }).then(() => [], (error) => error.errores.map((e) => `${e.codigo} ${e.id}`));
+    return real.chequear(asked.request, { palabras: words, imagenes: locate(asked, root, 'leaf').pictures }).then(() => [], (error) => error.errores.map((e) => [e, describe(e, script, asked)]));
   };
+  const check = async (look, shot = wide) => (await errors(look, shot)).map(([e]) => `${e.codigo} ${e.id}`);
   // A 16:9 picture whose subject takes all its height.
   const wide = image(1080, 608, { protect: { x: 0.2, y: 0, width: 0.4, height: 1 } });
-  const before = await check({});
-  assert.ok(before.length && before.every((line) => line.startsWith('REGION_TAPADA subtitulo')), before.join());
+  assert.deepEqual(await check({}), ['TEXTO_SOBRE_BORDE subtitulo-0', 'REGION_TAPADA subtitulo-0']);
   assert.deepEqual(await check({ captions }), []);
   // A taller one, down to where the captions start and past it.
   const limit = 1290;
   const tall = (bottom) => image(1080, 1200, { protect: { x: 0.2, y: 0.4, width: 0.4, height: (bottom - 360) / 1200 - 0.4 } });
   assert.deepEqual(await check({ captions }, tall(limit)), []);
   assert.deepEqual(await check({ captions }, tall(limit + 40)), ['REGION_TAPADA subtitulo-0']);
+  // Captions off the region are still over the edge of the picture, and the message says what else holds it there.
+  const small = await errors({}, image(1080, 608, { protect: { x: 0.2, y: 0.1, width: 0.4, height: 0.5 } }));
+  assert.deepEqual(small.map(([e]) => `${e.codigo} ${e.id}`), ['TEXTO_SOBRE_BORDE subtitulo-0']);
+  assert.match(small[0][1], /"fit": "fill".*"captions\.position"\. "protect" also keeps the picture in the middle/);
+  assert.deepEqual(await check({}, image(1080, 608)), []);
 });
 
 test('check notes a picture that stays still for a whole scene, and only that', () => {

@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-25
+## 2026-12-28
 
 - **The blind review can see off-center texts.** The contact sheet no longer outlines
   the safe area, which was off center itself: it has a dashed line down the middle of
@@ -15,6 +15,47 @@
   centering is asked; a video already approved or published is never stopped by its sheet.
 - **The Spanish README says what the English one does** about the first frame, shown
   when you ask for several videos, and about `auto`, the exception to "until you say OK".
+
+## 2026-12-27
+
+- **shorts-engine is now 0.3.0:** run `npm ci` in the ShortForge folder. The next
+  render of a video can look or sound different:
+  - Texts go on the middle of the frame, with more room between a number or a card and
+    its other texts. A picture lower than the frame goes above the captions, together
+    with the title or the number, unless the scene has `protect`.
+  - A number comes in when the voice says it and leaves when the voice goes on, so it
+    no longer needs `at`. A title with the whole sentence being said stays until the
+    voice ends it, up to 4 seconds.
+  - Music comes in over 0.3 seconds, and a song that repeats skips its own fade-out
+    until the last time.
+- **A plan that rendered before can now be refused, with shorts-engine.** The message
+  says what to change:
+  - `TEXTO_SOBRE_BORDE`: a text is across the edge of a picture lower than the frame, or
+    less than 30 pixels from it. It also says when `protect` is what keeps the picture there.
+  - `SOLAPE`: with captions moved up, they and the title or the number no longer both fit.
+  - `TEXTO_DESBORDA`, `BLOQUE_NO_ENTRA` or `REGION_TAPADA`: a text now has less width when the
+    side margins are not equal, as with the usual ones (60 and 180), and it can cover a
+    `protect` part. So this can happen in any channel. The texts of a card or a number also
+    take more height.
+  - `CLIP_CORTO`: a shot needs one frame more than its clip has.
+  - `RITMOS_DISTINTOS` or `CORTES_DUDOSOS`: a single recording of the whole script, when
+    it says numbers.
+- **New warnings, with shorts-engine:** `MUSICA_REPITE_MUCHO`, when the same part of the
+  music comes back in less than 4 seconds, with the seconds of music it needs; and
+  `NUMERO_CON_SUBTITULOS`, when the voice goes on before the number can be read. And
+  `IMAGEN_ORDEN` on a still picture that enters with `punch` says to give it `move`.
+- **Some numbers cannot count up yet:** with `countUp`, a few such as 2000 are refused
+  with `TEXTO_DESBORDA` although there is room. Take `countUp` out for that video.
+
+## 2026-12-25
+
+- **`check` looks at how each frame is put together, with shorts-engine:** texts off
+  the middle, over the edge of a picture or too close, and two large texts at once
+  now fail, with the scene, the second, the measure and the limit. It also finds each
+  text in the finished video. It needs shorts-engine 0.3.0, which reports where things
+  are: a video made with an older one has to be rendered again to be approved. One already
+  approved or published stays as it is
+  ([how each frame is put together](getting-started.md#how-each-frame-is-put-together)).
 - **[Record yourself](voice.md#record-yourself-with-your-phone) now makes a project**
   with `shortforge init`, where `doctor` and your AI tool work; a plain copy of the
   demo was not one. The README says the first frame is shown when you ask for
