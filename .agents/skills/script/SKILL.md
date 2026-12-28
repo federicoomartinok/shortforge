@@ -87,7 +87,7 @@ voice is saying then. What was already there stays exactly where it was, so draw
 them all from the same coordinates. They are `image` layers one after another, each
 after the first with `at` set to the word that names what it adds:
 
-```json
+```jsonc
 { "type": "image", "asset": "work/lever/assets/bar.png", "fit": "fill",
   "protect": { "x": 0.086, "y": 0.147, "width": 0.718, "height": 0.394 } },
 { "type": "image", "asset": "work/lever/assets/push.png", "fit": "fill",
@@ -113,13 +113,20 @@ after the first with `at` set to the word that names what it adds:
 A drawing of yours is a whole scene, 1080x1920: a background to the edges (sea,
 floor, wall), not one object on a flat color. Keep on-screen text to two lines and
 the subject clear of the texts. With the built-in engine it goes between y=630 and
-y=1180. With shorts-engine (usual margins and size), **make it fill x 60 to 900 and
-y 250 to 1070**; the texts are centered on x=540, so a symmetrical subject spans 180
-to 900. Under the title of the first scene it starts at y=570. Give that box as
-`protect`, in fractions of the frame, the same in every step: `render` refuses it
-outside the margins or under a text. A `move` of `in` grows it around its middle,
-so draw it smaller: divide its width and height by (1 + speed/100) once for each
-second the picture is on (840 by 820 becomes 760 by 740 at speed 2 for 5 seconds).
+y=1180. With shorts-engine (usual margins and size) there are two places, and
+**the drawing fills the one of its scene**, above captions of up to two lines:
+
+| Scene | Place | Width by height |
+|---|---|---|
+| No title: every scene after the first | x 60 to 900, y 250 to 1070 | 840 by 820 |
+| Under the title of the first scene | x 60 to 900, y 570 to 1070 | 840 by 500 |
+
+The texts are centered on x=540, so a symmetrical subject spans 180 to 900. Give
+the box you fill as `protect`, in fractions of the frame, the same in every step:
+`render` refuses it outside the margins or under a text. A `move` of `in` grows it
+around its middle, so draw it smaller: divide its width and height by
+(1 + speed/100) once for each second the picture is on (at speed 2 for 5 seconds,
+840 by 820 becomes 760 by 740, and 840 by 500 becomes 760 by 450).
 With a number the subject starts lower: at y=710, or at y=805 with a line of text
 below the number; with a unit such as kg, at y=790 or y=910. With two lines there is
 little room left, or none: use one line, or none, when the picture matters.
