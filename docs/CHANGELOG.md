@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+- **The drawings of the `tall-tree` example are centered.** shorts-engine 0.3.0 puts the
+  texts on the middle of the frame, and the main tree was 70 pixels to the left of it and
+  the pair of seeds 39. Both are now on it, and `center` and `protect` in the example's
+  `render-plan.json` follow, so the zoom does not move them off it.
 - **The blind review can see off-center texts.** The contact sheet no longer outlines
   the safe area, which was off center itself: it has a dashed line where the middle of
   the texts goes (the middle of the frame with the usual margins) and a light shade
