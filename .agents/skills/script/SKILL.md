@@ -59,10 +59,9 @@ With shorts-engine, aim at one large text at a time:
   that it does not know which words say it, copy them into its `says`. If the figure is an
   estimate, its `label` says so: the "about" the voice says may not show in the
   captions.
-- **Highlight:** `highlight` puts its words on lines of their own, so a title that
-  is one long sentence usually comes out much smaller. Leave it out when it would
-  leave one word alone on a line, or give a word a color that contradicts it
-  ("hot" in light blue).
+- **Highlight:** `highlight` puts its words on lines of their own unless the title
+  would come out much smaller. Leave it out when it would leave one word alone on a
+  line, or give a word a color that contradicts it ("hot" in light blue).
 - **Full screen is the usual framing:** `"fit": "fill"` (write it: the default is
   `whole`), with `center` on what matters. Use `whole`, a band with the entire
   picture over a blurred copy, only when it has to be seen entire, and then as

@@ -2,6 +2,12 @@
 
 ## 2026-12-29
 
+- **shorts-engine 0.4.0.** It checks a video with clips much sooner: the render of a 31 s
+  video of six clips went from 122 to 192 s on 0.3.0 to 54 to 67 s, with the same frames
+  and sound. A highlighted title that came out small is now drawn larger, so a plan taken
+  before can be refused where it now reaches a protected region or the edge of a picture.
+  No new setting or error code.
+
 - **`check` says what shorts-engine would refuse in an anchor or a region.** A plan could
   pass `check` and then be refused by `render`: `"at": "@90"`, which needs `@'90'`, or a
   `protect` less than a pixel past a margin. For a video not rendered yet, `check` now asks
