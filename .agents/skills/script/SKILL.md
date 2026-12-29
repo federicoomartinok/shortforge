@@ -74,46 +74,47 @@ With shorts-engine, aim at one large text at a time:
 - **Slow motion:** `speed` 0.5 at the slowest. Below that the repeated frames show
   as jumps.
 
-What exists and can be photographed or filmed is shown with a real photo or clip,
-freely licensed and credited. A drawing is for explaining what cannot be seen. This
-is general advice, not a channel's style: when no file with clear rights turns up,
-draw it. Never require the human to supply images. Use one they offer only with
-documented rights or saved permission, and record its source, author and terms like
-any other image.
+**With shorts-engine, put a real base under every scene you can:** a free,
+credited photo or clip that fills the screen. Draw on it, large and with few
+things, only to explain what cannot be seen; if the picture says it, draw nothing.
+No two pictures in a row look alike, and what is compared differs before any label
+is read. With no free image of the subject, take a real one of something related
+that does not mislead, or else let the drawing be the whole scene. Never require
+the human to supply images, and use theirs only with rights or permission on record.
 
-**With shorts-engine, a drawing that explains comes in steps,** built up with the
-sentence: two or three pictures of the same scene, each the one before plus what the
-voice is saying then. What was already there stays exactly where it was, so draw
-them all from the same coordinates. They are `image` layers one after another, each
-after the first with `at` set to the word that names what it adds:
+The engine shows layers one after another, never one over another, so **compose the
+drawing and the picture into one file**, and that file is the layer:
 
-```jsonc
-{ "type": "image", "asset": "work/lever/assets/bar.png", "fit": "fill",
-  "protect": { "x": 0.086, "y": 0.147, "width": 0.718, "height": 0.394 } },
-{ "type": "image", "asset": "work/lever/assets/push.png", "fit": "fill",
-  "protect": { "x": 0.086, "y": 0.147, "width": 0.718, "height": 0.394 }, "at": "@push" },
-{ "type": "image", "asset": "work/lever/assets/lift.png", "fit": "fill",
-  "protect": { "x": 0.086, "y": 0.147, "width": 0.718, "height": 0.394 }, "at": "@stone", "move": { "type": "in" } }
-```
+- **A clip drawn frame by frame** (1080x1920, 30 fps, `@napi-rs/canvas` and
+  FFmpeg), at least as long as its scene. Use this: picture and drawing keep moving.
+- **Pictures in steps**, enough when the picture may stand still: two or three
+  `image` layers, each the one before plus what the voice says then, on the same
+  base, each after the first with `at` (`"at": "@push"`).
 
-- Use seconds (`1.5`, `end-1`) only for a step no word names: they do not follow
-  the voice.
-- With your own recording, or a voice module that gives no `words`, the moment of
-  `@word` is estimated from the sound: look at the frames at each cut.
-- Only the last step may `move`, and only `in`: every picture starts its `move`
-  anew, so one that moved before a cut jumps back. No `transition` either.
-- In a long sentence add another step, so that none stays still for more than
-  about three seconds: `check` does not note it.
-- Expect `render` to warn with `ORDEN_SIN_VERIFICAR`: a still step changes too
-  little to tell it from a frozen picture. It is still a warning: cut frames at the
-  seconds it names and at each step, see that each picture came in at its word and
-  nothing already there moved, and give the person those seconds to watch
-  (`produce-video`, step 6).
+Either way a thing comes in at the word that names it, what was there stays put,
+and the drawing keeps to its scene's place (below), even moving; nothing finds it
+inside a picture, so give that box as `protect` and look at frames.
 
-A drawing of yours is a whole scene, 1080x1920: a background to the edges (sea,
-floor, wall), not one object on a flat color. Keep on-screen text to two lines and
-the subject clear of the texts. With the built-in engine it goes between y=630 and
-y=1180. With shorts-engine (usual margins and size) there are two places, and
+For a clip's word times, render once with the photos alone and
+`"captions": {"words": 1}` beside `scenes`: in `out/composition.json`, a caption's
+`start` less its scene's, divided by 30, is the second of the clip where the word
+comes in (`end` gives the length). Then take `captions` out and render again.
+
+The file's `.license.json` keeps the picture's `author`, `source` and `licenseUrl`,
+adding the drawing to `changes`. ND forbids this and SA puts the file, maybe the
+video, under its license: tell the person or pick another; `check` notes neither.
+
+In steps, use seconds (`end-1`) only for one no word names; with your own recording
+`@word` is estimated, so look at each cut. Only the last may `move`, only `in` (each
+picture starts its `move` anew), and none takes a `transition`. `ORDEN_SIN_VERIFICAR`
+means too little changes to tell a picture from a frozen one: cut frames at the
+seconds it names, check each thing came in at its word, and give the person those
+seconds to watch (`produce-video`, step 6).
+
+A drawing with no picture under it is a whole scene, 1080x1920, with a background to
+the edges (sea, floor, wall), not one object on a flat color. Keep on-screen text to
+two lines and the subject clear of the texts. With the built-in engine it goes
+between y=630 and y=1180. With shorts-engine (usual margins and size) there are two places, and
 **the drawing fills the one of its scene**, above captions of up to two lines:
 
 | Scene | Place | Width by height |
@@ -158,15 +159,14 @@ picture, clip or step, or give a photo `move`, which needs `fill`.
   notices there. Those go in the video description (see `<shortforge>/docs/render-plan.md`).
   If even the short credit cannot fit, the terms require more on screen, the
   file is unavailable or rights are uncertain,
-  draw the scene and continue without asking for files.
+  go without it and continue without asking for files.
 
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
 relative to the project root. For a new plan use positive placeholder seconds.
 Render replaces timing from the voice and keeps your layers. Preserve existing
 voice settings when revising a plan.
 
-**This example is a plan for the built-in engine**, with a title in every scene.
-For shorts-engine do not copy it: start from the `tall-tree` example above.
+**This example is for the built-in engine**; for shorts-engine start from `tall-tree`.
 
 ```json
 {

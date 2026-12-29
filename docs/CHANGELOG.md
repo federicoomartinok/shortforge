@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29
+
+- **The guide puts a real picture under the scenes.** With shorts-engine the `script`
+  skill now asks for a free photo or clip under every scene it can, with a drawing on it
+  only for what cannot be seen, composed into one file as a clip or as pictures in steps;
+  this replaces drawings in steps over a plain background. It also says where the word
+  times come from, what the file's license record keeps, which licenses get in the way
+  and what to do with no free image of the subject. Only text changes: no check, engine
+  or review question.
+
 ## 2026-12-28
 
 - **The channel questions suggest photos too.** For the style of images,
