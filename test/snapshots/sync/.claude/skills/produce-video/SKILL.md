@@ -25,15 +25,14 @@ State lives in files, so you can stop and resume at any step: read
      their accent); or a voice of their own (`<shortforge>/docs/voice.md`);
    - networks; length; number of videos;
    - style of images. Suggest what the `script` skill says: a real, freely licensed
-     photo or clip of what exists, a drawing for what cannot be seen. Leave photos
-     out only if they ask. A yes to this allows no download: the list is still
-     asked (AGENTS.md rule 11);
+     photo or clip under every scene, with a drawing on it for what cannot be seen.
+     Leave photos out only if they ask. A yes to this allows no download: the list is
+     still asked (AGENTS.md rule 11);
    - look of the texts: the usual one (white letters with a dark outline, and the
      word being said in light blue), or their own font, colors and size (small,
      normal, large). Suggest the usual one, with the normal size. `large` only if
      they choose it, told its cost: fewer words fit in a line, so sentences break
-     into more captions. It is asked once per channel, and without a preference
-     leave it: do not insist.
+     into more captions. Ask once per channel; do not insist.
    Networks have no default: only what they name counts. If their answer leaves
    them out, ask again; never fill one in.
    Save the answers in `channel/profile.md`, and the look in `style` in
@@ -46,10 +45,12 @@ State lives in files, so you can stop and resume at any step: read
    wait.
 4. **Script and visuals.** Use the `script` skill. Use images the human
    offers only if cleared. Never ask for images to proceed. Before downloading,
-   ask once for all of them (AGENTS.md rule 11). If they say no, or a search or
-   rights check fails, use the built-in layers and continue to render.
-5. **Render.** Run `shortforge render <id>`, adding `--engine shorts-engine` if
-   you chose it. The default voice is silent (a draft that cannot be approved).
+   ask once for all of them (AGENTS.md rule 11). If they say no, or no picture
+   passes, draw those scenes as the `script` skill says and continue to render.
+5. **Render.** Before any voice, a fresh agent opens every source and says whether
+   it states that fact and whether each script line matches it; fix what fails
+   before recording. Run `shortforge render <id>`, adding
+   `--engine shorts-engine` if you chose it. The default voice is silent (a draft that cannot be approved).
    For a real one use `--audio <file>` or `--tts <name>` (your own text-to-speech
    in `tts/<name>.mjs`: copy there a module they already have); see
    `<shortforge>/docs/voice.md`.
@@ -77,8 +78,7 @@ State lives in files, so you can stop and resume at any step: read
    `script` with the `script` skill, `voice` with a new `--tts` render, `render`
    in `render-plan.json` layers, `text` in the script's `onScreen` text, or for
    captions in its `narration` (or the caption layer in `render-plan.json`). Then
-   render and run blind QA again; never edit files in `out/`. A QA of an
-   earlier render is stale and backs nothing.
+   render and run blind QA again; never edit files in `out/`.
 7. **Prepare posts.** Write `work/<id>/publish-plan.json` yourself before
    asking for approval. Follow `schemas/publish-plan.schema.json`. Use the item
    `id` and one entry in `posts` per network the human named, never one you
@@ -88,7 +88,6 @@ State lives in files, so you can stop and resume at any step: read
    For each image, clip or music whose `.license.json` requires attribution, put the full
    attribution in every post's `description`: title, author, source link,
    license name and link, and edits made (`<shortforge>/docs/render-plan.md`).
-   Run `shortforge check`.
 8. **Gate: the human approves.** Ask once, when blind QA has passed and the posts
    are written, for every video in the same message: the full path of its
    `video.mp4`, its networks and post texts, each post's `visibility` and
@@ -99,8 +98,6 @@ State lives in files, so you can stop and resume at any step: read
    in this conversation, run
    `shortforge approve <id> --by <name>` with their name. Never write
    `approval.json` by hand. Changes to the video or plan need fresh approval.
-   End by giving, for each video, the full path of its `video.mp4` and its post
-   texts.
 9. **Optional publishing help.** On request, use `publish-assist` to prepare
    the packet with `shortforge publish-plan <id> --assist <network>` and guide
    the human in their browser. Wait for a separate yes before pressing Publish

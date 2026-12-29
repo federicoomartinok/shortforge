@@ -17,12 +17,11 @@ metadata:
    the first seconds. Close by answering it: the last picture shows the answer to
    the question of the title.
 3. One idea per scene. About 2.5 spoken words per second; the total should match
-   `targetSeconds`. Do not set timing: it comes from the voice at render time.
+   `targetSeconds`.
 4. Put fact ids in `facts` on every scene that states one. Unverified facts stay
    out; if one is essential, word it as unconfirmed and set `hedged: true`.
-5. `onScreen` is short enough to read at a glance; with shorts-engine it goes in
-   the hook alone (below). `visual` describes material that is original or freely
-   licensed.
+5. `onScreen` is short enough to read at a glance. `visual` describes material that
+   is original or freely licensed.
 
 ## Prepare visuals before rendering
 
@@ -75,13 +74,16 @@ With shorts-engine, aim at one large text at a time:
 - **Slow motion:** `speed` 0.5 at the slowest. Below that the repeated frames show
   as jumps.
 
-**With shorts-engine, put a real base under every scene you can,** unless the channel
-profile asks for no photos: a free, credited photo or clip that fills the screen. Draw
-on it, large and with few things, only to explain what cannot be seen; if the picture
-says it, draw nothing. No two pictures in a row look alike, and what is compared differs
-before any label is read. With no free image of the subject, take a real one of something related
-that does not mislead, or else let the drawing be the whole scene. Never require
-the human to supply images, and use theirs only with rights or permission on record.
+**With shorts-engine, every scene has a real picture,** unless the channel profile
+asks for no photos: free, credited, filling the screen. Take the first there is: a
+real clip, a real photo, a real one of something related that does not mislead, and
+only then a drawing as the whole scene. A search that fails because the site is busy
+is waited out and repeated, then tried at another source. To explain what cannot be
+seen (molecules), keep the picture behind or beside and draw on it, large and with few
+things; if the picture says it, draw nothing. No two pictures in a row look alike, and
+what is compared differs before any label is read. Before the render, list for the
+person the scenes without a real picture, which and why; more than one needs their
+yes. Use their images only with rights or permission on record.
 
 The engine shows layers one after another, never one over another, so **compose the
 drawing and the picture into one file**, and that file is the layer:
@@ -89,7 +91,7 @@ drawing and the picture into one file**, and that file is the layer:
 - **A clip drawn frame by frame** (1080x1920, 30 fps, as long as its scene or more):
   use this, as all keeps moving. Draw it, or a step, with FFmpeg and, nothing to
   install, `createRequire('<shortforge>/cli/index.mjs')('@napi-rs/canvas')`.
-- **Pictures in steps**, enough when the picture may stand still: two or three
+- **Pictures in steps**, if a step comes at least every 3 s: two or three
   `image` layers, each the one before plus what the voice says then, on the same
   base, each after the first with `at` (`"at": "@push"`).
 
@@ -109,12 +111,11 @@ video, under its license: tell the person or pick another; `check` notes neither
 In steps, use seconds (`end-1`) only for one no word names; with your own recording
 `@word` is estimated, so look at each cut. Only the last may `move`, only `in` (each
 picture starts its `move` anew), and none takes a `transition`. On
-`ORDEN_SIN_VERIFICAR` (too still to tell from frozen), cut frames where it says,
-check each thing came in at its word, and give the person those seconds to watch (`produce-video`, step 6).
+`ORDEN_SIN_VERIFICAR` (`produce-video`, step 6), check each thing came in at its word.
 
 A drawing with no picture under it is a whole scene, 1080x1920, with a background to
 the edges (sea, floor, wall), not one object on a flat color. Keep on-screen text to
-two lines and the subject clear of the texts. With the built-in engine it goes
+two lines. With the built-in engine it goes
 between y=630 and y=1180. With shorts-engine (usual margins and size) there are two places, and
 **the drawing fills the one of its scene**, above captions of up to two lines:
 
@@ -139,12 +140,11 @@ part that must be seen: the engine places it clear of the texts, or refuses it. 
 above the captions, and with `protect` it stays in the middle, where they can fall
 across its edge and be refused. Leave the captions where the engine puts them; move
 them (`captions.position`) only for a reason.
-No picture stays still for more than about three seconds: change to another
-picture, clip or step, or give a photo `move`, which needs `fill`.
+While the voice speaks, no picture or drawing stays still for more than 3 s: change to
+another picture, clip or step, or give a photo `move`, which needs `fill`.
 
 - **Draw.** With the built-in engine, use `background`, `text` and `caption` for
-  any topic. For example, show the stages of germination as a sequence of short
-  labels on changing backgrounds. A scene with no image or space layer (`stars`, `nebula`,
+  any topic. A scene with no image or space layer (`stars`, `nebula`,
   `planet`, `orbit`, `logo`) also gets the orbit motif and a progress bar.
 - **Find an image.** Search Wikimedia Commons, NASA or an open collection
   yourself, or use the researcher's help. Open the file page and license
@@ -159,7 +159,7 @@ picture, clip or step, or give a photo `move`, which needs `fill`.
   `script.json` and add a `note` layer. It is one line: no links or edit
   notices there. Those go in the video description (see `<shortforge>/docs/render-plan.md`).
   If even the short credit cannot fit, the terms require more on screen, the
-  file is unavailable or rights are uncertain,
+  file is unavailable or rights are uncertain, take another; when none is left,
   draw the scene and continue without asking for files.
 
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths

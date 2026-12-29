@@ -35,8 +35,8 @@ Goal: move each work item to its next gate with a valid artifact at every handof
 - Stop at the two human gates. Silence is not approval.
 - Include visuals in the scriptwriter's brief. If it needs web access for
   a scene, ask the researcher to check the image rights and pass the result
-  to the scriptwriter. If unavailable, use engine layers. Never ask the human
-  to supply images.
+  to the scriptwriter. If there is none, the `script` skill says what to draw.
+  Never ask the human to supply images.
 - Before asking for approval, prepare `publish-plan.json` as described in
   `produce-video` and show the posts with the exact video. Use `publish-assist`
   only after approval and a request for help publishing.

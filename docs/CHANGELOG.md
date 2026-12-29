@@ -2,6 +2,13 @@
 
 ## 2026-12-29
 
+- **The guide closes some easy ways out.** With shorts-engine every scene now needs a
+  real picture, taken in a set order; a search on a busy site is repeated, and more than
+  one scene without a picture needs the person's yes. Nothing stays still for more than
+  3 s while the voice speaks. The blind review fails a picture that contradicts the words
+  and says where it would swipe away. Before recording, a fresh agent checks the sources
+  and each script line. Only text changes: no check or engine.
+
 - **The guide puts a real picture under the scenes.** With shorts-engine the `script`
   skill now asks for a free photo or clip under every scene it can, with a drawing on it
   only for what cannot be seen, composed into one file as a clip or as pictures in steps;
