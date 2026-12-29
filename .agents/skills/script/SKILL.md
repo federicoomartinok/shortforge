@@ -148,7 +148,7 @@ speaks: change to another picture, clip or step, or give a photo `move`, which n
   planned use and edits. Never infer rights from the host or search results.
 - **Look before choosing.** Per scene, compare several candidates' previews
   (AGENTS.md rule 11; Commons gives a clip's frame with `viurlparam=960px-seek=5`)
-  and drop the dark, blurred or off the sentence. A thumbnail hides a bad file: judge sharpness where the part the frame will show is at least 960 px tall.
+  and drop the pixelated, dark, blurred or off the sentence. A thumbnail hides a bad file: judge sharpness where the part the frame will show is at least 960 px tall.
   Then show one contact sheet, a numbered picture per scene, cut as the frame cuts it,
   alike in light and color, with a line per number: file name, size, source, license.
   Choose again what they refuse. Download no full file before their yes; after it, look

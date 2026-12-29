@@ -124,7 +124,7 @@ are guardrails, not a security boundary.
     Say first what it is, how big it is, where it comes from and its license or
     price. A general yes ("use free photos") allows no download: list every file
     of every video in one message and wait for the yes to that list. One exception:
-    small previews of pictures and clips from the source's own preview service, only
+    previews of pictures and clips from the source's own preview service, only
     to choose, never used in the video. The repository's own `npm ci` does not count.
     What they did not agree to costs them space, money or terms they never saw.
     Control: none.
