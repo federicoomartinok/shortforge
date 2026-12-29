@@ -14,27 +14,25 @@ see only what a viewer sees.
 
 ## Preparing (the caller, not the reviewer)
 
-Run `shortforge qa-prep <id>`. It builds `work/<id>/qa-input/` with
-the contact sheet in pages (`sheet-01.jpg`, `sheet-02.jpg`, …), `cover.jpg`
-and `video.json`. Start a reviewer with a fresh context
-and tell it only that folder's path: no topic, no title, no hints.
+Run `shortforge qa-prep <id>`, which builds `work/<id>/qa-input/`. Start a
+reviewer with a fresh context and tell it only that folder's path: no topic, no
+title, no hints.
 
-If you have already seen the script and cannot start a fresh reviewer, say that
-the review is not blind and set `blind` to `false` in the report. Set it to
-`true` only if you saw just the QA input in a fresh context.
+Set `blind` to `true` only if you saw just the QA input in a fresh context;
+otherwise set it to `false` and say the review is not blind.
 
 ## Reviewing
 
 Read only the files in `qa-input/`. Open every page in `sheetPages` of
 `video.json`, in order, one by one: the frames are numbered across the pages, and
 what a page shows says nothing about the next. Never play the video. The marks on the sheet
-are not part of the video, and `sheetMarks` in `video.json` says what they are: a
+are not part of the video (`sheetMarks` in `video.json`): a
 dashed line down each frame where the middle of the texts goes (the center of
 the frame with the usual margins), and a darker band over what the apps of the
 platforms cover. Read numbers as they are written in the `language` of
 `video.json`: in Spanish, 1.025 is one thousand and twenty-five.
 
-Answer yes or no, with evidence (frame number and what you see):
+Answer yes or no, with evidence (frame and what you see):
 
 1. Is the topic clear from the first frame?
 2. Is all text out of the shaded parts?
@@ -51,9 +49,14 @@ Answer yes or no, with evidence (frame number and what you see):
 7. Does each picture show what its caption says? The things it names, and the
    relation it explains (which one of several, which is bigger), must be visible,
    and a large number must carry its unit. Give the frame, the words and what is
-   drawn; a "no" is blocking, with `unit: "render"`.
+   drawn; a "no" is blocking, with `unit: "render"`. A drawing or picture that
+   contradicts the words in quantity, size or comparison is such a "no", never minor,
+   even labelled "illustration": nine tenths hidden drawn as three quarters;
+   "same size but lighter" with nothing shown lighter.
+8. In which second would you swipe away, and why? One check with `blocking: false`:
+   `yes` if you would watch to the end, else `no`, with the second and why.
 
-Then three questions about each frame, not your impression of the whole video. Their
+Then three questions about each frame. Their
 checks carry an `id` and `frames`: one `yes`, `no` or `not-applicable` for each
 frame of the sheet, in order, as many as `sheetFrames` in `video.json`.
 `not-applicable` is only for a frame with no text at all: with no picture, no
@@ -77,7 +80,7 @@ them out of your `verdict`: ShortForge decides what a "no" there stops. With no
 `sheetFrames` in `video.json` the sheet has no center line: leave these three out,
 and say so in the evidence of question 2.
 
-List every factual claim you saw in `claimsSeen`.
+List every factual claim seen in `claimsSeen`.
 
 Return exactly this shape (`schemas/qa-report.schema.json` allows no other
 fields), copying `id`, `video` and `videoSha256` from `video.json`:
@@ -98,10 +101,10 @@ fields), copying `id`, `video` and `videoSha256` from `video.json`:
 }
 ```
 
-`answer` is `yes`, `no` or `not-applicable`. Any blocking "no" means
+Any blocking "no" means
 `verdict: "fail"`, and names the `unit` to redo: `script` (words or claims),
 `voice` (narration), `render` (layout, images, timing) or `text` (on-screen text,
-captions). The caller redoes only that unit. Put minor remarks in a check with `blocking: false`.
+captions). Put minor remarks in a check with `blocking: false`.
 Report problems; do not fix them.
 
 ## Facts (the caller)
@@ -110,5 +113,4 @@ Save the report as `work/<id>/qa-report.json`. Then check every item in
 `claimsSeen` against the verified facts in `research.json`. A claim with no
 verified fact fails the video: add a check to the report with `answer: "no"`,
 `blocking: true`, `unit: "script"` and the claim as evidence, and set
-`verdict: "fail"`, so `shortforge check` accepts the report and the script is
-what goes back.
+`verdict: "fail"`.
