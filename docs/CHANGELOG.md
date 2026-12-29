@@ -2,6 +2,13 @@
 
 ## 2026-12-29
 
+- **The guide looks before it chooses a picture.** The agent compares previews of several
+  candidates for each scene and shows the person one numbered contact sheet; AGENTS.md
+  rule 11 now lets it fetch previews from the source's own preview service before
+  the yes, only to choose. It looks at a still of each scene before the first render, and
+  the blind review fails a third of the frame left empty or a crude cutout in a video with
+  photos. Only text changes: no check or engine.
+
 - **`check` says what shorts-engine would refuse in an anchor or a region.** A plan could
   pass `check` and then be refused by `render`: `"at": "@90"`, which needs `@'90'`, or a
   `protect` less than a pixel past a margin. For a video not rendered yet, `check` now asks
