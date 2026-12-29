@@ -389,7 +389,7 @@ function prepare(projectDir, id, workDir, { tts, voice, audio, engine }) {
   const { safeArea } = selectProfile(projectDir, idea);
   let asked = null;
   if (shorts) {
-    asked = translate({ id, script, layers: script.scenes.map(layersOf), fps, safeArea, lufs, voice: providerName, music: previous?.music, look: lookOf(previous), style, pauses });
+    asked = translate({ id, script, layers: script.scenes.map(layersOf), fps, safeArea, lufs, voice: providerName, music: previous?.music, look: lookOf(previous), style, pauses, order: previous?.scenes.map((s) => s.scene) ?? [] });
     locate(asked, projectDir, id);
   } else {
     // The built-in engine draws the first picture of each scene.

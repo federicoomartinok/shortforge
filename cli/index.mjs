@@ -10,6 +10,7 @@ import { connect, connections, disconnect } from './lib/connect.mjs';
 import { sendReplies } from './lib/reply.mjs';
 import { runDue, schedule } from './lib/schedule.mjs';
 import { checkWork } from './lib/check.mjs';
+import { preflight } from './lib/preflight.mjs';
 import { triage } from './lib/comments.mjs';
 import { importMetrics, learn, report } from './lib/metrics.mjs';
 import { doctor, installed, PROJECT_CHECKS } from './lib/doctor.mjs';
@@ -188,6 +189,9 @@ async function main() {
     }
     case 'check': {
       const { items, errors, notes } = checkWork(root);
+      const asked = await preflight(root);
+      errors.push(...asked.errors);
+      notes.push(...asked.notes);
       for (const note of notes) console.log(`note: ${note}`);
       for (const error of errors) console.log(error);
       console.log(`check: ${items} work item(s), ${errors.length} error(s)`);

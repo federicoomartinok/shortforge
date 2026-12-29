@@ -24,9 +24,10 @@ from the plan: the same plan gives the same frames.
 | `number` | The scene's `number`, large. Only with [shorts-engine](#number-credit-and-pauses) | `at` |
 | `image` | A licensed image, as large as fits the frame, never cropped; text over it gets a dark plate, except a `caption` with `"plate": false` | `asset` (required, with `<asset>.license.json`) |
 
-`note` and `caption` text is never drawn smaller than 2% of the frame height
-(38 px of 1920): text that does not fit at that size makes `render` ask you to shorten it, and `check` refuses a
-render with smaller text. `render-plan.json` has no setting for it.
+With the built-in engine, `note` and `caption` text is never drawn smaller than 2% of
+the frame height (38 px of 1920): text that does not fit at that size makes `render` ask you to shorten it, and `check`
+refuses a render with smaller text. [shorts-engine](#number-credit-and-pauses) draws
+the credit smaller, on purpose. `render-plan.json` has no setting for either size.
 
 Scenes with space layers center their text on the frame, as far
 as the safe area allows.
@@ -74,6 +75,12 @@ which `npm run demo:shorts` draws and renders. What it takes:
   the recording there and leaves 0.3 seconds in the video. It refuses one it cannot
   cut safely, instead of guessing.
 - It needs FFprobe, which comes with FFmpeg, and is tested with FFmpeg 9.1.
+- Before there is a video, `check` asks the engine about the anchors and the `protect`
+  regions: what it would refuse there is an error, with the field of the plan and, when
+  there is a simple one, what to write. Two things are only notes, as `render` may take
+  them with the real voice: a text over a region, and a region that leaves the margins in
+  a picture with `move`. The rest waits for the voice. No video is made: each clip is
+  asked about as a blank picture of its size, taken from its first frame.
 - There is no `out/textBoxes.json`: the engine itself refuses text that does not
   fit the margins or cannot be seen. `out/engine-report.json` ties the video to the
   engine's version, the script, the plan, the images, the clips, the music and the margins, and
@@ -101,7 +108,7 @@ example, a clip and then a picture that enters when the word "leaf" is said:
 | `center` | Only with `fill`: the point to keep in the middle: `x` and `y`, from 0 to 1. A picture with `fill` needs this or `protect` | 0.5 |
 | `protect` | The part that must be seen: `x`, `y`, `width` and `height`, in fractions. With `fill` it is placed between the texts. With `whole`, a picture lower than the frame stays in the middle, where the captions can fall across its edge; without `protect` the engine places it above them, with the title or the number. Either way it is refused if it leaves the margins or a text covers it | none |
 | `crop` | The part to use: `x`, `y`, `width` and `height`, in fractions. For black bars, a logo or a caption | all of it |
-| `at` | When it starts: seconds from the start of the scene, `@word` (`@word#2` for the second time it is said) or `end-1.5`. Never in the first one; in all the others or in none | equal parts |
+| `at` | When it starts: seconds from the start of the scene, `@word` (`@word#2` for the second time it is said; a number or a symbol goes in single quotes, as in `@'90'`) or `end-1.5`. Never in the first one; in all the others or in none | equal parts |
 | `transition` | `punch`: it enters slightly enlarged and settles in 0.3 seconds. On a picture with no `move`, a good video can be refused with `IMAGEN_ORDEN`: give it `move` | none |
 | `move` | Picture only, with `fill`: `type` is `in`, `out`, `left`, `right`, `up` or `down`, where the view goes, and `speed` is 1 to 10 percent per second (default 2). It starts anew with each picture | still |
 | `start` | Clip only: second of the file where it starts | 0 |
@@ -209,7 +216,8 @@ other language. Write a year in `onScreen`, not as a number; in the scenes after
 first, which have no title, the captions carry it.
 
 The `note` of a scene is drawn small at the bottom, over a picture or a clip, in up to
-two lines: a credit, or a word such as "Illustration".
+two lines: a credit, or a word such as "Illustration". Its letters are 28 px of 1920, to
+be read only by someone who looks for it, and `check` does not measure them.
 
 `"pauseAfter": 1.5`, beside the `layers` of a scene, is the silence after its voice, in
 seconds from 0 to 60 (0.3 without it): the one before the next scene, or the end of the
