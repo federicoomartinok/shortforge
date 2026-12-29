@@ -2,6 +2,13 @@
 
 ## 2026-12-29
 
+- **The guide looks before it chooses a picture.** The agent compares previews of several
+  candidates for each scene and shows the person one numbered contact sheet; AGENTS.md
+  rule 11 now lets it fetch small previews from the source's own preview service before
+  the yes, only to choose. It looks at a still of each scene before the first render, and
+  the blind review fails a third of the frame left empty or a crude cutout in a video with
+  photos. Only text changes: no check or engine.
+
 - **The guide closes some easy ways out.** With shorts-engine every scene now needs a
   real picture, taken in a set order; a search on a busy site is repeated, and more than
   one scene without a picture needs the person's yes. Nothing stays still for more than

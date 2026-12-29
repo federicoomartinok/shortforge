@@ -122,10 +122,11 @@ are guardrails, not a security boundary.
 11. **Ask before you install, download or spend.** No program, package, voice or
     model, and no service that costs money or credits, without the person's yes.
     Say first what it is, how big it is, where it comes from and its license or
-    price. A general yes ("use free photos") allows no download: list every file,
-    all the images of every video, in one message and wait for the yes to that
-    list. The repository's own `npm ci` does not count. What they did not agree to costs
-    them space, money or terms they never saw.
+    price. A general yes ("use free photos") allows no download: list every file
+    of every video in one message and wait for the yes to that list. One exception:
+    small previews of pictures and clips from the source's own preview service, only
+    to choose, never used in the video. The repository's own `npm ci` does not count.
+    What they did not agree to costs them space, money or terms they never saw.
     Control: none.
 
 ## Flow
@@ -139,9 +140,7 @@ idea -> researched -> [HUMAN picks] -> scripted -> render -> check -> blind QA
 clips, music or a large number; `shortforge qa-prep <id>` prepares the blind
 review. Connecting, publishing and replying are the human's (`connect`,
 `schedule run`, `reply`): stop at the approval gate instead of improvising
-publishing tools. After the human approves, the `publish-assist` skill helps
-them publish from their own browser, pressing the final button only on their
-yes.
+publishing tools.
 
 Once the human has published, `shortforge metrics import`, `report`, `audit` and
 `comments triage` send nothing. Replies stay drafts until the human runs
