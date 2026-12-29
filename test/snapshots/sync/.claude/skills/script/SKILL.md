@@ -110,8 +110,7 @@ In steps, use seconds (`end-1`) only for one no word names; with your own record
 `@word` is estimated, so look at each cut. Only the last may `move`, only `in` (each
 picture starts its `move` anew), and none takes a `transition`. On
 `ORDEN_SIN_VERIFICAR` (too still to tell from frozen), cut frames where it says,
-check each thing came in at its word, and give the person those seconds to watch
-(`produce-video`, step 6).
+check each thing came in at its word, and give the person those seconds to watch (`produce-video`, step 6).
 
 A drawing with no picture under it is a whole scene, 1080x1920, with a background to
 the edges (sea, floor, wall), not one object on a flat color. Keep on-screen text to
