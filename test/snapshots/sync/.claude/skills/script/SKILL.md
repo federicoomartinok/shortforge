@@ -97,7 +97,7 @@ and the drawing keeps to its scene's place (below), even moving; nothing finds i
 inside a picture, so give that box as `protect` and look at frames.
 
 Before the first render, look at a still of each scene's file, its drawing at its
-fullest, and redo one a third empty or crudely cut out.
+fullest, and redo one a third empty (see `blind-qa`, question 7) or crudely cut out.
 
 For a clip's word times, render once with the photos alone, `"captions": {"words": 1}`
 beside `scenes` and no `text`, `number` or `label` layer, whose words get no caption.
@@ -127,11 +127,11 @@ The texts are centered on x=540, so a symmetrical subject spans 180 to 900. Give
 the box you fill as `protect`, in fractions of the frame, the same in every step:
 `render` refuses it outside the margins or under a text. A `move` of `in` grows it
 around its middle, so draw it smaller: divide width and height by (1 + speed/100)
-once for each second on screen (speed 2 for 5 seconds: 840 by 820 becomes 760 by
+per second on screen (speed 2 for 5 seconds: 840 by 820 becomes 760 by
 740, and 840 by 500 becomes 760 by 450).
 With a number the subject starts lower: at y=710, or at y=805 with a line of text
-below the number; with a unit such as kg, at y=790 or y=910. With two lines there is
-little room left, or none: use one line, or none, when the picture matters.
+below the number; with a unit such as kg, at y=790 or y=910. Two lines leave
+little or no room: use one line, or none, when the picture matters.
 
 With shorts-engine, a photo or a clip with `"fit": "fill"` takes `protect` too, the
 part that must be seen: the engine places it clear of the texts, or refuses it. With
