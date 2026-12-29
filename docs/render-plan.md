@@ -76,8 +76,11 @@ which `npm run demo:shorts` draws and renders. What it takes:
   cut safely, instead of guessing.
 - It needs FFprobe, which comes with FFmpeg, and is tested with FFmpeg 9.1.
 - Before there is a video, `check` asks the engine about the anchors and the `protect`
-  regions, without drawing: what it would refuse there is an error, with the field of the
-  plan and, when there is a simple one, what to write. The rest waits for the voice.
+  regions: what it would refuse there is an error, with the field of the plan and, when
+  there is a simple one, what to write. A text over a region is only a note, as it depends
+  on how long the words of the real voice last. The rest waits for the voice. No video is
+  made, but the engine draws the frames in memory and reads each clip, so with clips
+  `check` can take a while, every time, until the video is rendered.
 - There is no `out/textBoxes.json`: the engine itself refuses text that does not
   fit the margins or cannot be seen. `out/engine-report.json` ties the video to the
   engine's version, the script, the plan, the images, the clips, the music and the margins, and

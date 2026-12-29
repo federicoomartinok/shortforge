@@ -189,7 +189,7 @@ async function main() {
     }
     case 'check': {
       const { items, errors, notes } = checkWork(root);
-      const asked = await preflight(root);
+      const asked = await preflight(root, { say: console.log });
       errors.push(...asked.errors);
       notes.push(...asked.notes);
       for (const note of notes) console.log(`note: ${note}`);

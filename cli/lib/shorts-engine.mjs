@@ -320,6 +320,15 @@ const STILL = ' If it fails again, give the picture that enters with "punch" a "
 const shotsOf = (request, scene) => request?.escenas.filter((e) => e.id === scene).flatMap(({ parametros }) => parametros.planos ?? [parametros]) ?? [];
 
 /**
+ * The shot of a scene a region comes from, or -1. The engine only names the file,
+ * so with two "protect" on the same one there is no telling which it was.
+ */
+export function regionShot(shots, name) {
+  const found = shots.flatMap((s, k) => ((s.clip ?? s.imagen) === name && s.proteger ? [k] : []));
+  return found.length === 1 ? found[0] : -1;
+}
+
+/**
  * The field of render-plan.json an anchor or a region comes from, as the person
  * wrote it, with the layer's type and, of an anchor, its value. Nothing for the rest.
  */
@@ -329,7 +338,7 @@ function fieldOf({ codigo, campo = '', imagen, clip }, scene, { places, request 
   const { parametros } = request.escenas.find((e) => e.id === scene);
   const shots = parametros.planos ?? [parametros];
   const anchor = codigo.startsWith('ANCLA_') ? /(?:^|\/)parametros[/.](?:planos[/.](\d+)[/.])?en$/.exec(campo) : null;
-  const region = codigo.startsWith('REGION_') ? shots.findIndex((s) => (s.clip ?? s.imagen) === (clip ?? imagen)) : -1;
+  const region = codigo.startsWith('REGION_') ? regionShot(shots, clip ?? imagen) : -1;
   if (!anchor && region < 0) return null;
   const shot = anchor ? anchor[1] : region;
   const layer = shot === undefined ? place.number : place.shots[shot];

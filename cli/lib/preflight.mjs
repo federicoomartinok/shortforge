@@ -1,19 +1,25 @@
 // What "render" with shorts-engine would refuse after making the voice, asked of
-// the engine's own check stage before there is one. It draws no video and keeps
-// only what does not depend on how the voice sounds: anchors and protected regions.
+// the engine's own check stage before there is one. It makes no video, but with
+// nothing to refuse the engine draws every frame in memory and reads each clip,
+// so it takes a while. Kept from its answer: anchors and protected regions.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEFAULT_LAYERS, RATE } from './engine.mjs';
 import { itemIds, readJson } from './items.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadValidators } from './schemas.mjs';
-import { describe, loadShortsEngine, locate, lookOf, refuseBuiltIn, SHORTS_ENGINE, sourceHash, tools, translate } from './shorts-engine.mjs';
+import { describe, loadShortsEngine, locate, lookOf, refuseBuiltIn, regionShot, SHORTS_ENGINE, sourceHash, tools, translate } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadStyle } from './style.mjs';
 
-const JUDGED = ['ANCLA_INVALIDA', 'ANCLA_NO_ENCONTRADA', 'REGION_INVALIDA', 'REGION_FUERA', 'REGION_TAPADA'];
-// Seconds for each word of the stand-in timing. Faster than a voice, on purpose:
-// a picture that moves grows with its seconds, and must not be refused for ours.
+const REFUSED = ['ANCLA_INVALIDA', 'ANCLA_NO_ENCONTRADA', 'REGION_INVALIDA', 'REGION_FUERA'];
+// Where the captions break depends on how long the words last, and with it how wide
+// they are: what covers a region with our timing may not with the real voice.
+const DOUBTFUL = ['REGION_TAPADA'];
+const DOUBT = ' This depends on how long the words of the real voice last, so "render" may take it.';
+// Seconds for each word of the stand-in timing, a little faster than a voice: a
+// picture that moves grows with its seconds. That covers a zoom, not every pan: the
+// engine can refuse a region of a panned picture that it takes in a longer scene.
 const WORD = 0.25;
 // How far a side of a region is pulled in to find one the engine takes, in
 // fractions of the picture: from under a pixel up.
@@ -75,9 +81,10 @@ async function smaller(engine, problem, { script, asked, files }) {
   const scene = asked.request.escenas.findIndex((e) => e.id === problem.escena);
   const { parametros } = asked.request.escenas[scene] ?? {};
   const shots = parametros?.planos ?? [parametros];
-  const shot = shots.findIndex((s) => nameOf(s) === name);
+  const shot = regionShot(shots, name);
   const region = shots[shot]?.proteger;
-  if (!region) return '';
+  // A picture that moves grows with its seconds: a size that passes our timing may not pass the voice's.
+  if (!region || shots[shot].movimiento) return '';
   const still = (p) => p.codigo.startsWith('REGION_') && p.escena === problem.escena && (p.clip ?? p.imagen) === name;
   for (const step of STEPS) {
     const narrow = round(region.ancho - step);
@@ -95,10 +102,11 @@ async function smaller(engine, problem, { script, asked, files }) {
 }
 
 /**
- * The errors "check" adds for the videos not rendered yet. What stops the engine
- * from being asked is left to the rest of "check" and to "render".
+ * The errors and notes "check" adds for the videos not rendered yet. What stops
+ * the engine from being asked is left to the rest of "check" and to "render".
+ * "say" gets a line before a wait that can be long.
  */
-export async function preflight(projectDir, { load } = {}) {
+export async function preflight(projectDir, { load, say = () => {} } = {}) {
   const errors = [];
   const notes = [];
   let engine;
@@ -113,16 +121,18 @@ export async function preflight(projectDir, { load } = {}) {
     if (!job) continue;
     try {
       engine ??= await loadShortsEngine(load);
-      const found = (await problemsOf(engine, job.asked.request, job.files, job.script)).filter((p) => JUDGED.includes(p.codigo));
+      if (Object.keys(job.files.films).length) say(`work/${id}: asking shorts-engine about the plan; it reads every clip, so this can take a while`);
+      const found = (await problemsOf(engine, job.asked.request, job.files, job.script)).filter((p) => [...REFUSED, ...DOUBTFUL].includes(p.codigo));
       const lines = new Map();
       for (const problem of found) {
         // The same region can be crossed once for each caption: one line says it.
         const what = problem.codigo.startsWith('REGION_') ? problem.clip ?? problem.imagen ?? '' : problem.campo;
         const key = [problem.codigo, problem.escena, what].join(' ');
         if (lines.has(key)) continue;
-        lines.set(key, describe(problem, job.script, job.asked) + (problem.codigo === 'REGION_FUERA' ? await smaller(engine, problem, job) : ''));
+        const more = problem.codigo === 'REGION_FUERA' ? await smaller(engine, problem, job) : DOUBTFUL.includes(problem.codigo) ? DOUBT : '';
+        lines.set(key, { to: DOUBTFUL.includes(problem.codigo) ? notes : errors, line: describe(problem, job.script, job.asked) + more });
       }
-      errors.push(...[...lines.values()].map((line) => `work/${id}/render-plan.json: ${line}`));
+      for (const { to, line } of lines.values()) to.push(`work/${id}/render-plan.json: ${line}`);
     } catch (error) {
       notes.push(`work/${id}: shorts-engine could not be asked whether "render" would take the plan (${error.message})`);
     }
