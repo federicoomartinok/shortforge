@@ -101,8 +101,8 @@ shortforge render <id> --audio narration.wav
 The recording stays whole, as one track: nothing is inserted or cut out, and it
 is levelled to -14 LUFS, or to your channel's `audio.lufs`.
 
-**Leave about a second of silence between scenes, and no long pause inside one.**
-Scenes change at the longest pauses when there is one for each change, each of
+**Pause briefly and naturally at each punctuation mark, and for about a second
+between lines, never that long inside a line.** Here a line is a scene. Scenes change at the longest pauses when there is one for each change, each of
 0.8 seconds or more, about where the amount of text before it says, and no other
 pause competes for that spot. Otherwise ShortForge guesses, from the pause nearest
 to where the words of each `narration` put the change, and `check` says so for
@@ -110,8 +110,7 @@ every one. A sure answer can still be wrong when a pause inside a sentence is
 much longer (more than one and a half times) than the one between scenes right
 beside it.
 
-Captions change after the pause at each punctuation mark, so pause there too;
-`check` names the scenes where one may change visibly early or late: more than
+Captions change after the pause at each punctuation mark; `check` names the scenes where one may change visibly early or late: more than
 2.5 seconds of speech from any pause, or beside a long one no punctuation
 explains. A pause is at least
 0.15 seconds of quiet, well under the level of the voice, so background noise or

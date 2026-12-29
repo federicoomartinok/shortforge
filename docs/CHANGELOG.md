@@ -2,6 +2,15 @@
 
 ## 2026-12-28
 
+- **The guide asks for videos that move and fill the screen.** The `script` skill now
+  says to show what can be photographed with a real, licensed photo or clip and to keep
+  drawings for what cannot be seen; to build a drawing that explains in two or three
+  steps, each entering at the word it adds, with a `move` only on the last one; to fill
+  840 by 820 pixels with it (840 by 500 under the title), less what a zoom takes; to leave `highlight`
+  out when it leaves a word alone or contradicts it; and to close on the answer to the
+  title. It and the voice guide now give one same rule for the pauses of a recording.
+  The `tall-tree` example highlights "starts tiny", so no word is left alone. Only
+  text and that example change: no check, engine or review question.
 - **A video made with tones can no longer be approved as if it had a voice.** The voice
   of the `tall-tree` example is only tones, but `check`, `approve` and `schedule run`
   took it for a real one, and so did any channel that copied `tts/tones.mjs`. That

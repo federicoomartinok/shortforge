@@ -100,9 +100,9 @@ enters when the word "leaf" is said:
 | `center` | Only with `fill`: the point to keep in the middle: `x` and `y`, from 0 to 1. A picture with `fill` needs this or `protect` | 0.5 |
 | `protect` | The part that must be seen: `x`, `y`, `width` and `height`, in fractions. With `fill` it is placed between the texts. With `whole`, a picture lower than the frame stays in the middle, where the captions can fall across its edge; without `protect` the engine places it above them, with the title or the number. Either way it is refused if it leaves the margins or a text covers it | none |
 | `crop` | The part to use: `x`, `y`, `width` and `height`, in fractions. For black bars, a logo or a caption | all of it |
-| `at` | When it starts: seconds from the start of the scene, `@word` or `end-1.5`. Never in the first one; in all the others or in none | equal parts |
+| `at` | When it starts: seconds from the start of the scene, `@word` (`@word#2` for the second time it is said) or `end-1.5`. Never in the first one; in all the others or in none | equal parts |
 | `transition` | `punch`: it enters slightly enlarged and settles in 0.3 seconds. On a picture with no `move`, a good video can be refused with `IMAGEN_ORDEN`: give it `move` | none |
-| `move` | Picture only, with `fill`: `type` is `in`, `out`, `left`, `right`, `up` or `down`, where the view goes, and `speed` is 1 to 10 percent per second (default 2) | still |
+| `move` | Picture only, with `fill`: `type` is `in`, `out`, `left`, `right`, `up` or `down`, where the view goes, and `speed` is 1 to 10 percent per second (default 2). It starts anew with each picture | still |
 | `start` | Clip only: second of the file where it starts | 0 |
 | `speed` | Clip only: 0.1 to 4; 0.5 is half speed, and repeats frames. Below 0.5 the repeats show as jumps | 1 |
 | `freeze` | Clip only: `true` holds the last frame when the clip is too short, instead of refusing it | `false` |
@@ -130,7 +130,9 @@ ask for it.
 
 `"highlight"` in a `text` layer draws some words of `onScreen` in the highlight color:
 `{"type": "text", "highlight": "asleep"}`. They must be there, whole and in that order; capitals do not matter.
-It is for a title, so not with a number.
+It is for a title, so not with a number. The highlighted words get lines of their own,
+apart from those before and after them, when they fit that way in three lines: the
+letters are then often smaller than without `highlight`.
 
 Without `words` or `lines`, shorts-engine shares out the captions: two or three words in
 each, and four when that avoids a word on its own or an ending like "and" or "the".

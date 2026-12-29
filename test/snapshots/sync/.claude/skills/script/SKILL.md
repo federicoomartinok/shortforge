@@ -14,7 +14,8 @@ metadata:
 1. Read `channel/profile.md`, `idea.json` and `research.json`. Nothing else is a
    source of facts.
 2. Open with the payoff or the question, in 12 words or fewer. Viewers leave in
-   the first seconds.
+   the first seconds. Close by answering it: the last picture shows the answer to
+   the question of the title.
 3. One idea per scene. About 2.5 spoken words per second; the total should match
    `targetSeconds`. Do not set timing: it comes from the voice at render time.
 4. Put fact ids in `facts` on every scene that states one. Unverified facts stay
@@ -60,6 +61,10 @@ With shorts-engine, aim at one large text at a time:
   that it does not know which words say it, copy them into its `says`. If the figure is an
   estimate, its `label` says so: the "about" the voice says may not show in the
   captions.
+- **Highlight:** `highlight` puts its words on lines of their own, so a title that
+  is one long sentence usually comes out much smaller. Leave it out when it would
+  leave one word alone on a line, or give a word a color that contradicts it
+  ("hot" in light blue).
 - **Full screen is the usual framing:** `"fit": "fill"` (write it: the default is
   `whole`), with `center` on what matters. Use `whole`, a band with the entire
   picture over a blurred copy, only when it has to be seen entire, and then as
@@ -70,26 +75,71 @@ With shorts-engine, aim at one large text at a time:
 - **Slow motion:** `speed` 0.5 at the slowest. Below that the repeated frames show
   as jumps.
 
-A drawing of yours is a whole scene, 1080x1920: a background to the edges (sky,
-sea, floor), not one object on a flat color. Keep on-screen text to two lines and
-the main subject, large, clear of the texts: between y=630 and y=1180 with the
-built-in engine, and y=660 and y=1050 with shorts-engine (usual margins and size). There
-a number reaches lower: the subject starts at y=710, or at y=805 with a line of text
+What exists and can be photographed or filmed is shown with a real photo or clip,
+freely licensed and credited. A drawing is for explaining what cannot be seen. This
+is general advice, not a channel's style: when no file with clear rights turns up,
+draw it. Never require the human to supply images. Use one they offer only with
+documented rights or saved permission, and record its source, author and terms like
+any other image.
+
+**With shorts-engine, a drawing that explains comes in steps,** built up with the
+sentence: two or three pictures of the same scene, each the one before plus what the
+voice is saying then. What was already there stays exactly where it was, so draw
+them all from the same coordinates. They are `image` layers one after another, each
+after the first with `at` set to the word that names what it adds:
+
+```jsonc
+{ "type": "image", "asset": "work/lever/assets/bar.png", "fit": "fill",
+  "protect": { "x": 0.086, "y": 0.147, "width": 0.718, "height": 0.394 } },
+{ "type": "image", "asset": "work/lever/assets/push.png", "fit": "fill",
+  "protect": { "x": 0.086, "y": 0.147, "width": 0.718, "height": 0.394 }, "at": "@push" },
+{ "type": "image", "asset": "work/lever/assets/lift.png", "fit": "fill",
+  "protect": { "x": 0.086, "y": 0.147, "width": 0.718, "height": 0.394 }, "at": "@stone", "move": { "type": "in" } }
+```
+
+- Use seconds (`1.5`, `end-1`) only for a step no word names: they do not follow
+  the voice.
+- With your own recording, or a voice module that gives no `words`, the moment of
+  `@word` is estimated from the sound: look at the frames at each cut.
+- Only the last step may `move`, and only `in`: every picture starts its `move`
+  anew, so one that moved before a cut jumps back. No `transition` either.
+- In a long sentence add another step, so that none stays still for more than
+  about three seconds: `check` does not note it.
+- Expect `render` to warn with `ORDEN_SIN_VERIFICAR`: a still step changes too
+  little to tell it from a frozen picture. It is still a warning: cut frames at the
+  seconds it names and at each step, see that each picture came in at its word and
+  nothing already there moved, and give the person those seconds to watch
+  (`produce-video`, step 6).
+
+A drawing of yours is a whole scene, 1080x1920: a background to the edges (sea,
+floor, wall), not one object on a flat color. Keep on-screen text to two lines and
+the subject clear of the texts. With the built-in engine it goes between y=630 and
+y=1180. With shorts-engine (usual margins and size) there are two places, and
+**the drawing fills the one of its scene**, above captions of up to two lines:
+
+| Scene | Place | Width by height |
+|---|---|---|
+| No title: every scene after the first | x 60 to 900, y 250 to 1070 | 840 by 820 |
+| Under the title of the first scene | x 60 to 900, y 570 to 1070 | 840 by 500 |
+
+The texts are centered on x=540, so a symmetrical subject spans 180 to 900. Give
+the box you fill as `protect`, in fractions of the frame, the same in every step:
+`render` refuses it outside the margins or under a text. A `move` of `in` grows it
+around its middle, so draw it smaller: divide its width and height by
+(1 + speed/100) once for each second the picture is on (at speed 2 for 5 seconds,
+840 by 820 becomes 760 by 740, and 840 by 500 becomes 760 by 450).
+With a number the subject starts lower: at y=710, or at y=805 with a line of text
 below the number; with a unit such as kg, at y=790 or y=910. With two lines there is
 little room left, or none: use one line, or none, when the picture matters.
-There, a photo or a clip with `"fit": "fill"` takes `protect`, the part that must be
-seen: the engine places it clear of the texts, or refuses it. With `whole`, the
-default, leave `protect` out: the engine then places a low picture above the
-captions, and with `protect` it stays in the middle, where they can fall across its
-edge and be refused. Leave the
-captions where the engine puts them; move them (`captions.position`) only for a
-reason.
-No photo stays still for more than about three seconds: give it `move`, which needs
-`fill`, or change to another picture or clip.
 
-For each scene, choose a drawing or one image. Never require the human to
-supply images. Use one they offer only with documented rights or saved
-permission, and record its source, author and terms like any other image.
+With shorts-engine, a photo or a clip with `"fit": "fill"` takes `protect` too, the
+part that must be seen: the engine places it clear of the texts, or refuses it. With
+`whole`, the default, leave `protect` out: the engine then places a low picture
+above the captions, and with `protect` it stays in the middle, where they can fall
+across its edge and be refused. Leave the captions where the engine puts them; move
+them (`captions.position`) only for a reason.
+No picture stays still for more than about three seconds: change to another
+picture, clip or step, or give a photo `move`, which needs `fill`.
 
 - **Draw.** With the built-in engine, use `background`, `text` and `caption` for
   any topic. For example, show the stages of germination as a sequence of short

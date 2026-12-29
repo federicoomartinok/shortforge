@@ -40,8 +40,7 @@ State lives in files, so you can stop and resume at any step: read
 2. **Research.** Use the `research` skill (researcher subagent if available).
 3. **Gate: the human picks the idea.** Show the title and verified facts, then
    wait.
-4. **Script and visuals.** Use the `script` skill. For each scene, draw with
-   engine layers or find and license an image yourself. Use images the human
+4. **Script and visuals.** Use the `script` skill. Use images the human
    offers only if cleared. Never ask for images to proceed. Before downloading,
    ask once for all of them (AGENTS.md rule 11). If they say no, or a search or
    rights check fails, use the built-in layers and continue to render.
@@ -56,8 +55,8 @@ State lives in files, so you can stop and resume at any step: read
    is about the style, the look of the texts included; it approves no video.
    When they record their voice, ask in one message, with each video's narration
    as numbered lines, one per scene, and this one instruction: "Record each video
-   in one take, with about a second of silence between lines and no long pause
-   inside one. Save it in `<full path of the project>/recordings/` as `<id>.m4a`
+   in one take. Pause briefly and naturally at each punctuation mark, and for about
+   a second between lines, never that long inside a line. Save it in `<full path of the project>/recordings/` as `<id>.m4a`
    (or `.mp3` or `.wav`, if your phone makes those) and tell me when it is there.
    To get it from your phone to this computer without installing anything, send
    it to yourself with the email or chat you already use and save it in that
