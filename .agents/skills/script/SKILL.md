@@ -85,8 +85,9 @@ the human to supply images, and use theirs only with rights or permission on rec
 The engine shows layers one after another, never one over another, so **compose the
 drawing and the picture into one file**, and that file is the layer:
 
-- **A clip drawn frame by frame** (1080x1920, 30 fps, `@napi-rs/canvas` and
-  FFmpeg), at least as long as its scene. Use this: picture and drawing keep moving.
+- **A clip drawn frame by frame** (1080x1920, 30 fps, as long as its scene or more):
+  use this, as all keeps moving. Draw it, or a step, with FFmpeg and, nothing to
+  install, `createRequire('<shortforge>/package.json')('@napi-rs/canvas')`.
 - **Pictures in steps**, enough when the picture may stand still: two or three
   `image` layers, each the one before plus what the voice says then, on the same
   base, each after the first with `at` (`"at": "@push"`).
@@ -125,9 +126,9 @@ between y=630 and y=1180. With shorts-engine (usual margins and size) there are 
 The texts are centered on x=540, so a symmetrical subject spans 180 to 900. Give
 the box you fill as `protect`, in fractions of the frame, the same in every step:
 `render` refuses it outside the margins or under a text. A `move` of `in` grows it
-around its middle, so draw it smaller: divide its width and height by
-(1 + speed/100) once for each second the picture is on (at speed 2 for 5 seconds,
-840 by 820 becomes 760 by 740, and 840 by 500 becomes 760 by 450).
+around its middle, so draw it smaller: divide width and height by (1 + speed/100)
+once for each second on screen (speed 2 for 5 seconds: 840 by 820 becomes 760 by
+740, and 840 by 500 becomes 760 by 450).
 With a number the subject starts lower: at y=710, or at y=805 with a line of text
 below the number; with a unit such as kg, at y=790 or y=910. With two lines there is
 little room left, or none: use one line, or none, when the picture matters.
@@ -159,7 +160,7 @@ picture, clip or step, or give a photo `move`, which needs `fill`.
   notices there. Those go in the video description (see `<shortforge>/docs/render-plan.md`).
   If even the short credit cannot fit, the terms require more on screen, the
   file is unavailable or rights are uncertain,
-  go without it and continue without asking for files.
+  draw the scene and continue without asking for files.
 
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
 relative to the project root. For a new plan use positive placeholder seconds.
