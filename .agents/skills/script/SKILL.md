@@ -87,7 +87,7 @@ drawing and the picture into one file**, and that file is the layer:
 
 - **A clip drawn frame by frame** (1080x1920, 30 fps, as long as its scene or more):
   use this, as all keeps moving. Draw it, or a step, with FFmpeg and, nothing to
-  install, `createRequire('<shortforge>/package.json')('@napi-rs/canvas')`.
+  install, `createRequire('<shortforge>/cli/index.mjs')('@napi-rs/canvas')`.
 - **Pictures in steps**, enough when the picture may stand still: two or three
   `image` layers, each the one before plus what the voice says then, on the same
   base, each after the first with `at` (`"at": "@push"`).
