@@ -88,8 +88,9 @@ has to be seen entire; and no clip slower than 0.5. The
 ### Pictures and clips
 
 A scene shows its `image` and `clip` layers one after another, in the order of the
-plan, with a hard cut between them. For example, a clip and then a picture that
-enters when the word "leaf" is said:
+plan, with a hard cut between them, never one over another: a drawing over a photo
+is composed with it into one file ([how](../.agents/skills/script/SKILL.md)). For
+example, a clip and then a picture that enters when the word "leaf" is said:
 `{"type": "clip", "asset": "work/seedling/assets/rain.mp4", "fit": "fill", "start": 12.5},`
 `{"type": "image", "asset": "work/seedling/assets/leaf.png", "at": "@leaf", "transition": "punch"}`.
 
