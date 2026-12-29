@@ -1,10 +1,11 @@
 // What "render" with shorts-engine would refuse after making the voice, asked of
-// the engine's own check stage before there is one. It makes no video, but with
-// nothing to refuse the engine draws every frame in memory and reads each clip,
-// so it takes a while. Kept from its answer: anchors and protected regions.
-import { existsSync } from 'node:fs';
+// the engine's own check stage before there is one. It makes no video. Kept from
+// its answer: anchors and protected regions, which need the size of a clip and
+// not what it shows, so each clip goes as a blank picture of that size.
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULT_LAYERS, RATE } from './engine.mjs';
+import { DEFAULT_LAYERS, ffmpeg, RATE } from './engine.mjs';
 import { itemIds, readJson } from './items.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadValidators } from './schemas.mjs';
@@ -17,9 +18,9 @@ const REFUSED = ['ANCLA_INVALIDA', 'ANCLA_NO_ENCONTRADA', 'REGION_INVALIDA', 'RE
 // they are: what covers a region with our timing may not with the real voice.
 const DOUBTFUL = ['REGION_TAPADA'];
 const DOUBT = ' This depends on how long the words of the real voice last, so "render" may take it.';
-// Seconds for each word of the stand-in timing, a little faster than a voice: a
-// picture that moves grows with its seconds. That covers a zoom, not every pan: the
-// engine can refuse a region of a panned picture that it takes in a longer scene.
+// A picture that moves goes further the longer its scene is, so its region is judged by the voice.
+const MOVING = ' This depends on how long the voice makes the scene, so "render" may take it.';
+// Seconds for each word of the stand-in timing, a little faster than a voice.
 const WORD = 0.25;
 // How far a side of a region is pulled in to find one the engine takes, in
 // fractions of the picture: from under a pixel up.
@@ -58,15 +59,44 @@ function asking(projectDir, id, validators) {
   return { script, asked, files: locate(asked, projectDir, id) };
 }
 
+// The first frame of a clip, painted over, at the size it is seen: FFmpeg turns a
+// rotated clip, and pixels that are not square are stretched as the engine does.
+const BLANK = "scale=w='if(gt(sar,1),round(iw*sar),iw)':h='if(gt(sar,0)*lt(sar,1),round(ih/sar),ih)',setsar=1,drawbox=color=black:t=fill";
+
+/** A blank picture in "dir" for each clip, by the clip's name. */
+function blanks(films, dir) {
+  return Object.fromEntries(Object.entries(films).map(([name, file], i) => {
+    const blank = join(dir, `${i}.png`);
+    ffmpeg(['-y', '-i', file, '-frames:v', '1', '-vf', BLANK, blank]);
+    return [name, blank];
+  }));
+}
+
+/** A shot of a clip as one of a picture, framed the same. */
+function asPicture(shot) {
+  if (!shot.clip) return shot;
+  const { clip, inicio, velocidad, final, ...rest } = shot;
+  const uncentered = rest.modo === 'llena' && !rest.proteger && !rest.centro;
+  return { ...rest, imagen: clip, ...(uncentered ? { centro: {} } : {}) };
+}
+
+function withoutClips(request) {
+  const escenas = request.escenas.map((e) => (e.parametros.planos
+    ? { ...e, parametros: { ...e.parametros, planos: e.parametros.planos.map(asPicture) } }
+    : { ...e, parametros: asPicture(e.parametros) }));
+  return { ...request, escenas };
+}
+
 /** What the engine says of a request, with a stand-in timing for its words. */
-async function problemsOf(engine, request, { pictures, films, track, letter }, script) {
+async function problemsOf(engine, request, { pictures, track, letter }, script) {
   const words = Object.fromEntries(script.scenes.map((scene, i) => [
     request.escenas[i].voz[0].toma,
     scene.narration.split(/\s+/).filter(Boolean).map((palabra, k) => ({ palabra, inicio: Math.round(k * WORD * RATE), fin: Math.round((k + 0.9) * WORD * RATE) })),
   ]));
   try {
-    await engine.chequear(letter ? { ...request, estilo: { ...request.estilo, letra: letter } } : request, {
-      palabras: words, imagenes: pictures, ...(Object.keys(films).length ? { clips: films } : {}), ...(track ? { musica: track } : {}), ...tools(),
+    const sent = withoutClips(request);
+    await engine.chequear(letter ? { ...sent, estilo: { ...sent.estilo, letra: letter } } : sent, {
+      palabras: words, imagenes: pictures, ...(track ? { musica: track } : {}), ...tools(),
     });
     return [];
   } catch (error) {
@@ -83,8 +113,7 @@ async function smaller(engine, problem, { script, asked, files }) {
   const shots = parametros?.planos ?? [parametros];
   const shot = regionShot(shots, name);
   const region = shots[shot]?.proteger;
-  // A picture that moves grows with its seconds: a size that passes our timing may not pass the voice's.
-  if (!region || shots[shot].movimiento) return '';
+  if (!region) return '';
   const still = (p) => p.codigo.startsWith('REGION_') && p.escena === problem.escena && (p.clip ?? p.imagen) === name;
   for (const step of STEPS) {
     const narrow = round(region.ancho - step);
@@ -101,12 +130,18 @@ async function smaller(engine, problem, { script, asked, files }) {
   return '';
 }
 
+/** Whether a region is of a picture that moves, so it is judged by how long its scene is. */
+function moves(problem, { asked }) {
+  const { parametros } = asked.request.escenas.find((e) => e.id === problem.escena) ?? {};
+  const name = problem.clip ?? problem.imagen;
+  return (parametros?.planos ?? [parametros]).some((s) => nameOf(s) === name && s.proteger && s.movimiento);
+}
+
 /**
  * The errors and notes "check" adds for the videos not rendered yet. What stops
  * the engine from being asked is left to the rest of "check" and to "render".
- * "say" gets a line before a wait that can be long.
  */
-export async function preflight(projectDir, { load, say = () => {} } = {}) {
+export async function preflight(projectDir, { load } = {}) {
   const errors = [];
   const notes = [];
   let engine;
@@ -119,9 +154,11 @@ export async function preflight(projectDir, { load, say = () => {} } = {}) {
       continue;
     }
     if (!job) continue;
+    let stills;
     try {
       engine ??= await loadShortsEngine(load);
-      if (Object.keys(job.files.films).length) say(`work/${id}: asking shorts-engine about the plan; it reads every clip, so this can take a while`);
+      stills = mkdtempSync(join(tmpdir(), 'shortforge-check-'));
+      job.files.pictures = { ...job.files.pictures, ...blanks(job.files.films, stills) };
       const found = (await problemsOf(engine, job.asked.request, job.files, job.script)).filter((p) => [...REFUSED, ...DOUBTFUL].includes(p.codigo));
       const lines = new Map();
       for (const problem of found) {
@@ -129,12 +166,16 @@ export async function preflight(projectDir, { load, say = () => {} } = {}) {
         const what = problem.codigo.startsWith('REGION_') ? problem.clip ?? problem.imagen ?? '' : problem.campo;
         const key = [problem.codigo, problem.escena, what].join(' ');
         if (lines.has(key)) continue;
-        const more = problem.codigo === 'REGION_FUERA' ? await smaller(engine, problem, job) : DOUBTFUL.includes(problem.codigo) ? DOUBT : '';
-        lines.set(key, { to: DOUBTFUL.includes(problem.codigo) ? notes : errors, line: describe(problem, job.script, job.asked) + more });
+        const moving = problem.codigo === 'REGION_FUERA' && moves(problem, job);
+        const doubt = DOUBTFUL.includes(problem.codigo) ? DOUBT : moving ? MOVING : '';
+        const more = doubt || (problem.codigo === 'REGION_FUERA' ? await smaller(engine, problem, job) : '');
+        lines.set(key, { to: doubt ? notes : errors, line: describe(problem, job.script, job.asked) + more });
       }
       for (const { to, line } of lines.values()) to.push(`work/${id}/render-plan.json: ${line}`);
     } catch (error) {
       notes.push(`work/${id}: shorts-engine could not be asked whether "render" would take the plan (${error.message})`);
+    } finally {
+      if (stills) rmSync(stills, { recursive: true, force: true });
     }
   }
   return { errors, notes };

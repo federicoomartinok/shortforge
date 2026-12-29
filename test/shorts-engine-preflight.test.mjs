@@ -72,14 +72,38 @@ test('a text over a region is a note, as a real voice may break the captions els
   await engine.chequear(asked.request, { palabras: words, imagenes: locate(asked, root, 'leaf').pictures });
 });
 
-test('no size is offered for a picture that moves', async (t) => {
+test('a region of a picture that moves is a note, as the scene may be longer with the real voice', async (t) => {
   // Long enough for the zoom to take the region past the margin.
   narrate('A small seed sleeps under the snow all winter and wakes when the warm rain comes back to the forest.');
   t.after(() => narrate(usual));
   planned(picture({ protect: { x: 0.1, y: 0.18, width: 0.72, height: 0.25 }, move: { type: 'in', speed: 2 } }));
-  const { errors } = await preflight(root);
-  assert.equal(errors.length, 1, errors.join('\n'));
-  assert.match(errors[0], /REGION_FUERA: .*scenes\[0\]\.layers\[1\]\.protect\.$/);
+  const { errors, notes } = await preflight(root);
+  assert.deepEqual(errors, []);
+  assert.equal(notes.length, 1, notes.join('\n'));
+  assert.match(notes[0], /REGION_FUERA: .*scenes\[0\]\.layers\[1\]\.protect\. This depends on how long the voice makes the scene, so "render" may take it\.$/);
+});
+
+test('a panned picture refused with a fast timing and taken with a slow voice is only a note', async (t) => {
+  const narration = 'one two three four five six seven eight nine ten eleven twelve';
+  narrate(narration);
+  t.after(() => narrate(usual));
+  const pan = { type: 'image', asset: 'work/leaf/assets/pan.png', fit: 'fill', protect: { x: 0.221, y: 0.088, width: 0.341, height: 0.051 }, move: { type: 'right', speed: 2 } };
+  writeFileSync(join(root, pan.asset), createCanvas(1080, 2100).toBuffer('image/png'));
+  writeFileSync(join(root, `${pan.asset}.license.json`), JSON.stringify({ license: 'CC0-1.0', source: 'drawn by this test' }));
+  planned(pan);
+  // The margins this plan was found with.
+  const profiles = join(root, 'channel', 'platforms');
+  mkdirSync(profiles, { recursive: true });
+  writeFileSync(join(profiles, 'common.json'), JSON.stringify({ name: 'common', safeArea: { top: 220, right: 180, bottom: 400, left: 60 }, seconds: { min: 3, max: 90 } }));
+  t.after(() => rmSync(join(root, 'channel'), { recursive: true }));
+  const { errors, notes } = await preflight(root);
+  assert.deepEqual(errors, []);
+  assert.match(notes.join('\n'), /REGION_FUERA: .* so "render" may take it\./);
+  // The engine takes the same plan when the words last longer.
+  const script = { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ id: 'dense', narration, visual: 'v' }] };
+  const asked = translate({ id: 'leaf', script, layers: [[pan, { type: 'caption' }]], fps: 30, lufs: -14, voice: 'file', safeArea: { top: 220, right: 180, bottom: 400, left: 60 } });
+  const words = { 'scene-1': narration.split(' ').map((palabra, k) => ({ palabra, inicio: k * 38400, fin: k * 38400 + 34560 })) };
+  await engine.chequear(asked.request, { palabras: words, imagenes: locate(asked, root, 'leaf').pictures });
 });
 
 test('a file used twice names the "protect" that is meant, or no field at all', async () => {
@@ -95,17 +119,22 @@ test('a file used twice names the "protect" that is meant, or no field at all', 
   assert.doesNotMatch(either, /layers\[|too wide/);
 });
 
-test('with a clip, a line says the wait may be long', async () => {
+test('clips are asked about as pictures of their size, so none is read by the engine', async () => {
   const clip = 'work/leaf/assets/c.mp4';
-  ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=red:s=1080x1920:r=30:d=4', '-pix_fmt', 'yuv420p', join(root, clip)]);
+  // Wider than the frame, so a picture of another size would be judged another way.
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=red:s=1920x1080:r=30:d=4', '-pix_fmt', 'yuv420p', join(root, clip)]);
   writeFileSync(join(root, `${clip}.license.json`), JSON.stringify({ license: 'CC0-1.0', source: 'drawn by this test' }));
-  const said = [];
-  planned(picture(middle));
-  await preflight(root, { say: (line) => said.push(line) });
-  assert.deepEqual(said, []);
-  planned({ type: 'clip', asset: clip, fit: 'fill' });
-  assert.deepEqual(await preflight(root, { say: (line) => said.push(line) }), { errors: [], notes: [] });
-  assert.match(said.join('\n'), /^work\/leaf: .*reads every clip/);
+  const film = (more) => ({ type: 'clip', asset: clip, fit: 'fill', ...more });
+  const sent = [];
+  const load = async () => ({ chequear: (request, options) => { sent.push(options); return engine.chequear(request, options); } });
+  planned(film({ start: 1, speed: 2, freeze: true }), film({ at: '@90' }));
+  const anchored = await preflight(root, { load });
+  assert.equal(anchored.errors.length, 1, anchored.errors.join('\n'));
+  assert.match(anchored.errors[0], /layer clip: ANCLA_INVALIDA: .*scenes\[0\]\.layers\[2\]\.at /);
+  planned(film({ protect: { x: 0.01, y: 0.2, width: 0.3, height: 0.3 } }));
+  const outside = await preflight(root, { load });
+  assert.match(outside.errors.join('\n'), /layer clip \(work\/leaf\/assets\/c\.mp4\): REGION_FUERA: /);
+  assert.ok(sent.length && sent.every((options) => !options.clips));
 });
 
 test('"shortforge check" says it and fails', () => {
