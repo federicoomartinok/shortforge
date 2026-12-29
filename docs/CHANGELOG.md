@@ -2,6 +2,15 @@
 
 ## 2026-12-29
 
+- **`check` says what shorts-engine would refuse in an anchor or a region.** A plan could
+  pass `check` and then be refused by `render`: `"at": "@90"`, which needs `@'90'`, or a
+  `protect` less than a pixel past a margin. For a video not rendered yet, `check` now asks
+  the engine's own check stage, which draws no video, and names the scene, the field of
+  `render-plan.json` and, when there is a simple one, what to write. The errors of `render`
+  name that field too. No limit changes.
+- **The docs give the real size of a credit.** With shorts-engine a `note` is 28 px of
+  1920, small on purpose; the minimum of 2% of the frame height is the built-in engine's.
+
 - **The guide puts a real picture under the scenes.** With shorts-engine the `script`
   skill now asks for a free photo or clip under every scene it can, with a drawing on it
   only for what cannot be seen, composed into one file as a clip or as pictures in steps;

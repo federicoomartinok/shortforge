@@ -173,9 +173,10 @@ function textsOf({ title, highlight, note, label, number }, countUp) {
 /**
  * What shorts-engine is asked for, from the script and the layers of each scene.
  * "look" is what the plan says for the whole video, which wins over the channel's "style".
+ * "order" has the ids of the plan's scenes, to name a field where the person wrote it.
  * Draws and reads nothing. Throws one line per thing it cannot do.
  */
-export function translate({ id, script, layers, fps, safeArea, lufs, voice, music, look = {}, style = {}, pauses = [] }) {
+export function translate({ id, script, layers, fps, safeArea, lufs, voice, music, look = {}, style = {}, pauses = [], order = [] }) {
   const problems = [];
   if (voice === 'silent') problems.push('voice "silent": shorts-engine needs a real voice, so give --audio <file> or --tts <voice>');
   if (!(lufs >= LOUDNESS.min && lufs <= LOUDNESS.max)) {
@@ -215,7 +216,14 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
     ...(title ? { titulo: { dura: title.seconds === 'scene' ? 'escena' : title.seconds } } : {}),
   };
   const tuned = Object.entries(MUSIC).filter(([name]) => music?.[name] !== undefined).map(([name, theirs]) => [theirs, music[name]]);
+  // Where each shot and number is in render-plan.json: the engine counts its own way.
+  const places = Object.fromEntries(script.scenes.map(({ id: scene }, i) => [scene, {
+    scene: order.indexOf(scene),
+    shots: layers[i].flatMap((layer, j) => (isShot(layer) ? [j] : [])),
+    number: layers[i].findIndex(({ type }) => type === 'number'),
+  }]));
   return {
+    places,
     images: files.image,
     clips: files.clip,
     onlyHere: names,
@@ -311,22 +319,56 @@ const STILL = ' If it fails again, give the picture that enters with "punch" a "
 
 const shotsOf = (request, scene) => request?.escenas.filter((e) => e.id === scene).flatMap(({ parametros }) => parametros.planos ?? [parametros]) ?? [];
 
+/**
+ * The field of render-plan.json an anchor or a region comes from, as the person
+ * wrote it, with the layer's type and, of an anchor, its value. Nothing for the rest.
+ */
+function fieldOf({ codigo, campo = '', imagen, clip }, scene, { places, request }) {
+  const place = places?.[scene];
+  if (!place || place.scene < 0) return null;
+  const { parametros } = request.escenas.find((e) => e.id === scene);
+  const shots = parametros.planos ?? [parametros];
+  const anchor = codigo.startsWith('ANCLA_') ? /(?:^|\/)parametros[/.](?:planos[/.](\d+)[/.])?en$/.exec(campo) : null;
+  const region = codigo.startsWith('REGION_') ? shots.findIndex((s) => (s.clip ?? s.imagen) === (clip ?? imagen)) : -1;
+  if (!anchor && region < 0) return null;
+  const shot = anchor ? anchor[1] : region;
+  const layer = shot === undefined ? place.number : place.shots[shot];
+  if (!(layer >= 0)) return null;
+  const type = shot === undefined ? 'number' : shots[shot].clip ? 'clip' : 'image';
+  const value = anchor ? (shot === undefined ? parametros : shots[shot]).en : undefined;
+  return { type, value, path: `scenes[${place.scene}].layers[${layer}].${anchor ? 'at' : 'protect'}` };
+}
+
+// A number or a symbol after "@" goes in single quotes. Offered only for one word
+// that is not quoted yet and has something other than letters.
+function quotedAnchor(value) {
+  const [, take = '', word, rest] = /^@((?:[a-z0-9-]+:)?)(.*?)((?:#\d+|\$)?(?:[+-]\d+(?:\.\d+)?)?)$/.exec(value ?? '') ?? [];
+  return word && !word.startsWith("'") && !/\s/.test(word) && /[^\p{L}\p{M}'’]/u.test(word) ? `@${take}'${word}'${rest}` : null;
+}
+
 /** An engine error or warning as a line: its scene and file here, its code and its English text. */
-export function describe({ codigo, ingles, escena, toma, id, campo, imagen, clip }, script, { images = {}, clips = {}, request, channel = {}, ownWords = [] } = {}) {
+export function describe(problem, script, { images = {}, clips = {}, request, places, channel = {}, ownWords = [] } = {}) {
+  const { codigo, ingles, escena, toma, id, campo, imagen, clip } = problem;
   const scene = escena ?? script.scenes.find((_, i) => takeOf(i) === toma)?.id;
   const film = clip ?? (imagen in clips ? imagen : undefined); // A region names a clip as "imagen" too.
-  const layer = film ? 'clip' : imagen ? 'image' : /^parametros[/.]en$/.test(campo) ? 'number' : LAYER[codigo] ?? layerOf(id ?? campo?.split(/[/.]/).at(-1));
+  const field = fieldOf(problem, scene, { places, request });
+  const layer = field ? field.type : film ? 'clip' : imagen ? 'image' : /^parametros[/.]en$/.test(campo) ? 'number' : LAYER[codigo] ?? layerOf(id ?? campo?.split(/[/.]/).at(-1));
   const file = clips[film] ?? images[imagen];
   const where = IN_STYLE[campo] ? `shortforge.config.yaml, style.${IN_STYLE[campo]}` : codigo.startsWith('MUSICA_') ? 'music' : [scene && `scene ${scene}`, layer && `layer ${layer}${file ? ` (${file})` : ''}`].filter(Boolean).join(', ');
-  const places = IN_CHANNEL.filter(([its]) => its(channel, ownWords.includes(scene))).flatMap(([, pairs]) => pairs);
+  const inChannel = IN_CHANNEL.filter(([its]) => its(channel, ownWords.includes(scene))).flatMap(([, pairs]) => pairs);
   // Before the dash the engine names the place its own way: here it goes in "where".
-  const said = ingles.replace(/^Field estilo\S+ — /, '').replace(/, Field estilo\S+ — /, ' — ');
-  const text = swap(said, (SAYS[codigo] ?? []).map(([theirs, ours]) => [theirs, swap(ours, places)]));
+  const said = ingles.replace(/^Field estilo\S+ — /, '').replace(/, Field estilo\S+ — /, ' — ')
+    .replace(/Field \S*parametros[/.]\S+/, (theirs) => (field ? `Field ${field.path}` : theirs));
+  const text = swap(said, (SAYS[codigo] ?? []).map(([theirs, ours]) => [theirs, swap(ours, inChannel)]));
   const cropped = SMALL.includes(codigo) && shotsOf(request, scene).some((s) => s.recorte && (s.clip ?? s.imagen) === (film ?? imagen));
   const counts = codigo === 'TEXTO_DESBORDA' && layer === 'number' && request?.escenas.find((e) => e.id === scene)?.parametros.contar;
   const held = codigo === 'TEXTO_SOBRE_BORDE' && shotsOf(request, scene).some((s) => s.proteger);
   const still = codigo === 'IMAGEN_ORDEN' && shotsOf(request, scene).some((s) => s.imagen && s.transicion && !s.movimiento);
-  return `${where ? `${where}: ` : ''}${codigo}: ${text}${cropped ? CROPPED : ''}${held ? HELD : ''}${still ? STILL : ''}${counts ? swap(COUNTING, places) : ''}`;
+  const fixed = codigo === 'ANCLA_INVALIDA' ? quotedAnchor(field?.value) : null;
+  // The path is already in the text when the engine named its own.
+  const named = !field || text.includes(field.path) ? '' : ` In render-plan.json: ${field.path}.`;
+  const at = `${named}${fixed ? ` It says "${field.value}": write "${fixed}".` : ''}`;
+  return `${where ? `${where}: ` : ''}${codigo}: ${text}${at}${cropped ? CROPPED : ''}${held ? HELD : ''}${still ? STILL : ''}${counts ? swap(COUNTING, inChannel) : ''}`;
 }
 
 /** The scenes a warning is about. The engine only names them in its text: "Output vertical, Scene s2 — ...", "in scenes s1, s2.". */
@@ -491,7 +533,7 @@ export async function loadShortsEngine(load = () => import('shorts-engine')) {
 }
 
 // It also needs FFprobe, which comes in the same folder as FFmpeg.
-function tools() {
+export function tools() {
   const ffmpeg = binary();
   const ffprobe = join(dirname(ffmpeg), process.platform === 'win32' ? 'ffprobe.exe' : 'ffprobe');
   return { ffmpeg, ffprobe: existsSync(ffprobe) ? ffprobe : 'ffprobe' };
