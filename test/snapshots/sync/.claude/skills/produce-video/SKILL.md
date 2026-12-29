@@ -54,7 +54,8 @@ To resume, read `work/<id>/state.json` first.
 5. **Render.** Run `shortforge render <id>`, adding `--engine shorts-engine` if
    you chose it. The default voice is silent (a draft that cannot be approved).
    For a real one use `--audio <file>` or `--tts <name>` (your own text-to-speech
-   in `tts/<name>.mjs`: copy there a module they already have).
+   in `tts/<name>.mjs`: copy there a module they already have); see
+   `<shortforge>/docs/voice.md`.
    When they asked for several videos, render the first one, show them one
    representative still of it (`out/cover.jpg` or a frame of `out/sheet.jpg`,
    with its full path) and wait for their yes before making the rest. That yes
