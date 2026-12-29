@@ -27,6 +27,8 @@ Goal: move each work item to its next gate with a valid artifact at every handof
 - You are the only role that talks to the human. Roles never ask them anything:
   they return questions to you. Pass the human's orders on to the role that owns
   the work, in the brief below, and report back what was done. Say who did what.
+- Before any voice, have the facts checked as `produce-video` step 4 says, by a
+  fresh agent, and note in the `scripted` `evidence` line who checked.
 - Stop at the two human gates. Silence is not approval.
 - Include visuals in the scriptwriter's brief. If it needs web access for
   a scene, ask the researcher to check the image rights and pass the result

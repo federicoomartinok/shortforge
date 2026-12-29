@@ -8,13 +8,12 @@ metadata:
 
 # Produce a video (solo mode)
 
-State lives in files, so you can stop and resume at any step: read
-`work/<id>/state.json` first.
+To resume, read `work/<id>/state.json` first.
 
 0. **Before producing.** Tell them how it goes: they pick the ideas, a second
    reader who has not seen the script reviews each video, and nothing is approved
-   without them. That review is part of the process, so do not ask whether to do
-   it; if their tool asks for a permission, that stays their call.
+   without them. Do not ask whether to do that review; a permission prompt stays
+   their call.
    Then, if `channel/profile.md` or their request leaves any of these open, ask
    for all of them in one message, never one at a time, each with a suggested
    value so that "yes, go" answers everything but the networks:
@@ -45,15 +44,16 @@ State lives in files, so you can stop and resume at any step: read
 4. **Script and visuals.** Use the `script` skill. Use images the human
    offers only if cleared. Never ask for images to proceed. Before downloading,
    ask once for all of them (AGENTS.md rule 11). If they say no, or no picture
-   passes, draw those scenes as the `script` skill says; more than one needs their
-   yes first. Before any voice, a fresh agent opens every source and says whether
-   it states that fact and whether each script line matches it; fix what fails
-   before recording.
+   passes, draw those scenes as the `script` skill says; with shorts-engine,
+   more than one needs their yes first, unless the channel asks for no photos. Before any voice, a fresh agent opens every source and says whether
+   it states that fact and whether each script line matches it; fix what fails.
+   With no other agent, do it in a separate pass, opening each source again, and
+   tell them it was not independent. Note who checked in the `scripted`
+   `evidence` line.
 5. **Render.** Run `shortforge render <id>`, adding `--engine shorts-engine` if
    you chose it. The default voice is silent (a draft that cannot be approved).
    For a real one use `--audio <file>` or `--tts <name>` (your own text-to-speech
-   in `tts/<name>.mjs`: copy there a module they already have); see
-   `<shortforge>/docs/voice.md`.
+   in `tts/<name>.mjs`: copy there a module they already have).
    When they asked for several videos, render the first one, show them one
    representative still of it (`out/cover.jpg` or a frame of `out/sheet.jpg`,
    with its full path) and wait for their yes before making the rest. That yes
@@ -81,8 +81,7 @@ State lives in files, so you can stop and resume at any step: read
    render and run blind QA again; never edit files in `out/`.
 7. **Prepare posts.** Write `work/<id>/publish-plan.json` yourself before
    asking for approval. Follow `schemas/publish-plan.schema.json`. Use the item
-   `id` and one entry in `posts` per network the human named, never one you
-   picked.
+   `id` and one entry in `posts` per network the human named.
    Include `platform`, `title` and `visibility` (private or draft by default).
    Add the description, tags and `scheduledAt` with time zone when known.
    For each image, clip or music whose `.license.json` requires attribution, put the full
@@ -107,9 +106,8 @@ Run `shortforge check` after each step. When a step is done, set `step` in
 `state.json` and its `evidence`: what proves it (`check` with the output line,
 `test` with its name, or `capture` with a path inside `work/<id>/`).
 
-When you hand a step to a subagent, give it the brief in `roles/orchestrator.md`
-(TASK, OUTPUT, TOOLS, BOUNDARY, DONE WHEN). Its "done" is a claim: check the
-evidence yourself before you record it.
+When you hand a step to a subagent, give it the brief in `roles/orchestrator.md`.
+Its "done" is a claim: check the evidence yourself before you record it.
 
 Limits are in `shortforge.config.yaml` under `limits`: `maxTurns` automatic
 steps in a row before you save state and ask the human, `maxCostUsd` per item, and

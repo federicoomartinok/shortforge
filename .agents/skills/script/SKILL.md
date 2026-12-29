@@ -82,7 +82,8 @@ seen (molecules), keep the picture behind or beside and draw on it, large and wi
 things; if the picture says it, draw nothing. No two pictures in a row look alike, and
 what is compared differs before any label is read. Before the render, list for the
 person the scenes without a real picture, which and why; more than one needs their
-yes. Use their images only with rights or permission on record.
+yes (a channel asking for no photos needs none). Use their images only with rights or
+permission on record.
 
 The engine shows layers one after another, never one over another, so **compose the
 drawing and the picture into one file**, and that file is the layer:
@@ -139,12 +140,12 @@ part that must be seen: the engine places it clear of the texts, or refuses it. 
 above the captions, and with `protect` it stays in the middle, where they can fall
 across its edge and be refused. Leave the captions where the engine puts them; move
 them (`captions.position`) only for a reason.
-While the voice speaks, no picture or drawing stays still for more than 3 s: change to
-another picture, clip or step, or give a photo `move`, which needs `fill`.
+With shorts-engine, no picture or drawing stays still for more than 3 s while the voice
+speaks: change to another picture, clip or step, or give a photo `move`, which needs
+`fill`.
 
-- **Draw.** With the built-in engine, use `background`, `text` and `caption` for
-  any topic. A scene with no image or space layer (`stars`, `nebula`,
-  `planet`, `orbit`, `logo`) also gets the orbit motif and a progress bar.
+- **Draw.** With the built-in engine, use `background`, `text` and `caption`. A
+  scene with no image or space layer (`stars`, `nebula`, `planet`, `orbit`, `logo`) also gets the orbit motif and a progress bar.
 - **Find an image.** Search Wikimedia Commons, NASA or an open collection
   yourself, or use the researcher's help. Open the file page and license
   terms for that exact image. Verify the author and permission for the
@@ -159,14 +160,14 @@ another picture, clip or step, or give a photo `move`, which needs `fill`.
   notices there. Those go in the video description (see `<shortforge>/docs/render-plan.md`).
   If even the short credit cannot fit, the terms require more on screen, the
   file is unavailable or rights are uncertain, take another; when none is left,
-  draw the scene and continue without asking for files (the yes above still applies).
+  draw the scene and continue without asking for files (shorts-engine: the yes above applies).
 
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
 relative to the project root. For a new plan use positive placeholder seconds.
 Render replaces timing from the voice and keeps your layers. Preserve existing
 voice settings when revising a plan.
 
-**This example is for the built-in engine**; for shorts-engine start from `tall-tree`.
+**The built-in engine's example** (shorts-engine: `tall-tree`):
 
 ```json
 {
