@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+- **The channel questions suggest photos too.** For the style of images,
+  `produce-video` now suggests what the `script` skill already says: a real, licensed
+  photo or clip of what exists and a drawing for what cannot be seen, with photos left
+  out only if the person asks. Saying yes to it allows no download.
 - **The guide asks for videos that move and fill the screen.** The `script` skill now
   says to show what can be photographed with a real, licensed photo or clip and to keep
   drawings for what cannot be seen; to build a drawing that explains in two or three

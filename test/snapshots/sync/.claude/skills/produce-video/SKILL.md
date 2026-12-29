@@ -23,7 +23,11 @@ State lives in files, so you can stop and resume at any step: read
    - voice: record themselves; the computer's own voice (you write
      `tts/<name>.mjs` to save it to a file; it often sounds flat and may lack
      their accent); or a voice of their own (`<shortforge>/docs/voice.md`);
-   - networks; length; number of videos; style of images;
+   - networks; length; number of videos;
+   - style of images. Suggest what the `script` skill says: a real, freely licensed
+     photo or clip of what exists, a drawing for what cannot be seen. Leave photos
+     out only if they ask. A yes to this allows no download: the list is still
+     asked (AGENTS.md rule 11);
    - look of the texts: the usual one (white letters with a dark outline, and the
      word being said in light blue), or their own font, colors and size (small,
      normal, large). Suggest the usual one, with the normal size. `large` only if
