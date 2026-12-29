@@ -139,8 +139,9 @@ ask for it.
 `"highlight"` in a `text` layer draws some words of `onScreen` in the highlight color:
 `{"type": "text", "highlight": "asleep"}`. They must be there, whole and in that order; capitals do not matter.
 It is for a title, so not with a number. The highlighted words get lines of their own,
-apart from those before and after them, when they fit that way in three lines: the
-letters are then often smaller than without `highlight`.
+apart from those before and after them, when they fit that way in three lines with letters
+at least four fifths of the size they would have otherwise. If not, the lines break as
+without `highlight`, and only the color marks the words.
 
 Without `words` or `lines`, shorts-engine shares out the captions: two or three words in
 each, and four when that avoids a word on its own or an ending like "and" or "the".
