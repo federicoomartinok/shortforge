@@ -97,10 +97,10 @@ Either way a thing comes in at the word that names it, what was there stays put,
 and the drawing keeps to its scene's place (below), even moving; nothing finds it
 inside a picture, so give that box as `protect` and look at frames.
 
-For a clip's word times, render once with the photos alone and
-`"captions": {"words": 1}` beside `scenes`: in `out/composition.json`, a caption's
-`start` less its scene's, divided by 30, is the second of the clip where the word
-comes in (`end` gives the length). Then take `captions` out and render again.
+For a clip's word times, render once with the photos alone, `"captions": {"words": 1}`
+beside `scenes` and no `text`, `number` or `label` layer, whose words get no caption.
+In `out/composition.json`, a caption's `start` less its scene's, divided by 30, is the
+second of the clip where the word comes in (`end` gives the length). Then undo both.
 
 The file's `.license.json` keeps the picture's `author`, `source` and `licenseUrl`,
 adding the drawing to `changes`. ND forbids this and SA puts the file, maybe the
