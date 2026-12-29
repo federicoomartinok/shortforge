@@ -46,11 +46,12 @@ State lives in files, so you can stop and resume at any step: read
 4. **Script and visuals.** Use the `script` skill. Use images the human
    offers only if cleared. Never ask for images to proceed. Before downloading,
    ask once for all of them (AGENTS.md rule 11). If they say no, or no picture
-   passes, draw those scenes as the `script` skill says and continue to render.
-5. **Render.** Before any voice, a fresh agent opens every source and says whether
+   passes, draw those scenes as the `script` skill says; more than one needs their
+   yes first. Before any voice, a fresh agent opens every source and says whether
    it states that fact and whether each script line matches it; fix what fails
-   before recording. Run `shortforge render <id>`, adding
-   `--engine shorts-engine` if you chose it. The default voice is silent (a draft that cannot be approved).
+   before recording.
+5. **Render.** Run `shortforge render <id>`, adding `--engine shorts-engine` if
+   you chose it. The default voice is silent (a draft that cannot be approved).
    For a real one use `--audio <file>` or `--tts <name>` (your own text-to-speech
    in `tts/<name>.mjs`: copy there a module they already have); see
    `<shortforge>/docs/voice.md`.

@@ -159,7 +159,7 @@ another picture, clip or step, or give a photo `move`, which needs `fill`.
   notices there. Those go in the video description (see `<shortforge>/docs/render-plan.md`).
   If even the short credit cannot fit, the terms require more on screen, the
   file is unavailable or rights are uncertain, take another; when none is left,
-  draw the scene and continue without asking for files.
+  draw the scene and continue without asking for files (the yes above still applies).
 
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
 relative to the project root. For a new plan use positive placeholder seconds.
