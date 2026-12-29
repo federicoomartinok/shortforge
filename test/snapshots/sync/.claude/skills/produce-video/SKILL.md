@@ -42,11 +42,11 @@ To resume, read `work/<id>/state.json` first.
 2. **Research.** Use the `research` skill (researcher subagent if available).
 3. **Gate: the human picks the idea.** Show the title and verified facts, then
    wait.
-4. **Script and visuals.** Use the `script` skill. Use images the human
-   offers only if cleared. Never ask for images to proceed. Before downloading,
-   ask once for all of them (AGENTS.md rule 11). If they say no, or no picture
-   passes, draw those scenes as the `script` skill says; with shorts-engine,
-   more than one needs their yes first, unless the channel asks for no photos. Before any voice, a fresh agent opens every source and says whether
+4. **Script and visuals.** Use the `script` skill.
+   Never ask for images to proceed. Before downloading, ask once for all of them,
+   with its contact sheet (AGENTS.md rule 11). If they say no, or no picture passes,
+   draw those scenes as the `script` skill says; with shorts-engine, more than one
+   needs their yes first, unless the channel asks for no photos. Before any voice, a fresh agent opens every source and says whether
    it states that fact and whether each script line matches it; fix what fails.
    With no other agent, do it in a separate pass, opening each source again, and
    tell them it was not independent. Note who checked in the `scripted`
