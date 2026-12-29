@@ -75,11 +75,11 @@ With shorts-engine, aim at one large text at a time:
 - **Slow motion:** `speed` 0.5 at the slowest. Below that the repeated frames show
   as jumps.
 
-**With shorts-engine, put a real base under every scene you can:** a free,
-credited photo or clip that fills the screen. Draw on it, large and with few
-things, only to explain what cannot be seen; if the picture says it, draw nothing.
-No two pictures in a row look alike, and what is compared differs before any label
-is read. With no free image of the subject, take a real one of something related
+**With shorts-engine, put a real base under every scene you can,** unless the channel
+profile asks for no photos: a free, credited photo or clip that fills the screen. Draw
+on it, large and with few things, only to explain what cannot be seen; if the picture
+says it, draw nothing. No two pictures in a row look alike, and what is compared differs
+before any label is read. With no free image of the subject, take a real one of something related
 that does not mislead, or else let the drawing be the whole scene. Never require
 the human to supply images, and use theirs only with rights or permission on record.
 
