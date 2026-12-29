@@ -8,13 +8,12 @@ metadata:
 
 # Produce a video (solo mode)
 
-State lives in files, so you can stop and resume at any step: read
-`work/<id>/state.json` first.
+To resume, read `work/<id>/state.json` first.
 
 0. **Before producing.** Tell them how it goes: they pick the ideas, a second
    reader who has not seen the script reviews each video, and nothing is approved
-   without them. That review is part of the process, so do not ask whether to do
-   it; if their tool asks for a permission, that stays their call.
+   without them. Do not ask whether to do that review; a permission prompt stays
+   their call.
    Then, if `channel/profile.md` or their request leaves any of these open, ask
    for all of them in one message, never one at a time, each with a suggested
    value so that "yes, go" answers everything but the networks:
@@ -24,15 +23,14 @@ State lives in files, so you can stop and resume at any step: read
      their accent); or a voice of their own (`<shortforge>/docs/voice.md`);
    - networks; length; number of videos;
    - style of images. Suggest what the `script` skill says: a real, freely licensed
-     photo or clip of what exists, a drawing for what cannot be seen. Leave photos
-     out only if they ask. A yes to this allows no download: the list is still
-     asked (AGENTS.md rule 11);
+     photo or clip under every scene, with a drawing on it for what cannot be seen.
+     Leave photos out only if they ask. A yes to this allows no download: the list is
+     still asked (AGENTS.md rule 11);
    - look of the texts: the usual one (white letters with a dark outline, and the
      word being said in light blue), or their own font, colors and size (small,
      normal, large). Suggest the usual one, with the normal size. `large` only if
      they choose it, told its cost: fewer words fit in a line, so sentences break
-     into more captions. It is asked once per channel, and without a preference
-     leave it: do not insist.
+     into more captions. Ask once per channel; do not insist.
    Networks have no default: only what they name counts. If their answer leaves
    them out, ask again; never fill one in.
    Save the answers in `channel/profile.md`, and the look in `style` in
@@ -45,8 +43,13 @@ State lives in files, so you can stop and resume at any step: read
    wait.
 4. **Script and visuals.** Use the `script` skill. Use images the human
    offers only if cleared. Never ask for images to proceed. Before downloading,
-   ask once for all of them (AGENTS.md rule 11). If they say no, or a search or
-   rights check fails, use the built-in layers and continue to render.
+   ask once for all of them (AGENTS.md rule 11). If they say no, or no picture
+   passes, draw those scenes as the `script` skill says; with shorts-engine,
+   more than one needs their yes first, unless the channel asks for no photos. Before any voice, a fresh agent opens every source and says whether
+   it states that fact and whether each script line matches it; fix what fails.
+   With no other agent, do it in a separate pass, opening each source again, and
+   tell them it was not independent. Note who checked in the `scripted`
+   `evidence` line.
 5. **Render.** Run `shortforge render <id>`, adding `--engine shorts-engine` if
    you chose it. The default voice is silent (a draft that cannot be approved).
    For a real one use `--audio <file>` or `--tts <name>` (your own text-to-speech
@@ -76,18 +79,15 @@ State lives in files, so you can stop and resume at any step: read
    `script` with the `script` skill, `voice` with a new `--tts` render, `render`
    in `render-plan.json` layers, `text` in the script's `onScreen` text, or for
    captions in its `narration` (or the caption layer in `render-plan.json`). Then
-   render and run blind QA again; never edit files in `out/`. A QA of an
-   earlier render is stale and backs nothing.
+   render and run blind QA again; never edit files in `out/`.
 7. **Prepare posts.** Write `work/<id>/publish-plan.json` yourself before
    asking for approval. Follow `schemas/publish-plan.schema.json`. Use the item
-   `id` and one entry in `posts` per network the human named, never one you
-   picked.
+   `id` and one entry in `posts` per network the human named.
    Include `platform`, `title` and `visibility` (private or draft by default).
    Add the description, tags and `scheduledAt` with time zone when known.
    For each image, clip or music whose `.license.json` requires attribution, put the full
    attribution in every post's `description`: title, author, source link,
    license name and link, and edits made (`<shortforge>/docs/render-plan.md`).
-   Run `shortforge check`.
 8. **Gate: the human approves.** Ask once, when blind QA has passed and the posts
    are written, for every video in the same message: the full path of its
    `video.mp4`, its networks and post texts, each post's `visibility` and
@@ -98,8 +98,6 @@ State lives in files, so you can stop and resume at any step: read
    in this conversation, run
    `shortforge approve <id> --by <name>` with their name. Never write
    `approval.json` by hand. Changes to the video or plan need fresh approval.
-   End by giving, for each video, the full path of its `video.mp4` and its post
-   texts.
 9. **Optional publishing help.** On request, use `publish-assist` to prepare
    the packet with `shortforge publish-plan <id> --assist <network>` and guide
    the human in their browser. Wait for a separate yes before pressing Publish
@@ -109,9 +107,8 @@ Run `shortforge check` after each step. When a step is done, set `step` in
 `state.json` and its `evidence`: what proves it (`check` with the output line,
 `test` with its name, or `capture` with a path inside `work/<id>/`).
 
-When you hand a step to a subagent, give it the brief in `roles/orchestrator.md`
-(TASK, OUTPUT, TOOLS, BOUNDARY, DONE WHEN). Its "done" is a claim: check the
-evidence yourself before you record it.
+When you hand a step to a subagent, give it the brief in `roles/orchestrator.md`.
+Its "done" is a claim: check the evidence yourself before you record it.
 
 Limits are in `shortforge.config.yaml` under `limits`: `maxTurns` automatic
 steps in a row before you save state and ask the human, `maxCostUsd` per item, and

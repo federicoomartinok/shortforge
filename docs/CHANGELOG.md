@@ -11,6 +11,12 @@
   errors of `render` name that field too. No limit changes.
 - **The docs give the real size of a credit.** With shorts-engine a `note` is 28 px of
   1920, small on purpose; the minimum of 2% of the frame height is the built-in engine's.
+- **The guide closes some easy ways out.** With shorts-engine every scene now needs a
+  real picture, taken in a set order; a search on a busy site is repeated, and more than
+  one scene without a picture needs the person's yes. Nothing stays still for more than
+  3 s while the voice speaks. The blind review fails a picture that contradicts the words
+  and says where it would swipe away. Before recording, a fresh agent checks the sources
+  and each script line. Only text changes: no check or engine.
 
 - **The guide puts a real picture under the scenes.** With shorts-engine the `script`
   skill now asks for a free photo or clip under every scene it can, with a drawing on it
