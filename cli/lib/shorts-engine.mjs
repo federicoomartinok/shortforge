@@ -115,7 +115,24 @@ const DECIMALS = 3; // the most it draws
 /** How many decimals a value has, or nothing when they are more than it draws. */
 const decimalsOf = (value) => Array.from({ length: DECIMALS + 1 }, (_, n) => n).find((n) => Number(value.toFixed(n)) === value);
 
-function readScene(scene, layers, problem) {
+/** The words of a text as they are written there, when "some" differs from them only by punctuation. */
+function asWritten(text, some) {
+  const words = (t) => t.split(/\s+/).filter(Boolean);
+  const bare = (w) => w.toLocaleUpperCase('es').replace(/^\p{P}+|\p{P}+$/gu, '');
+  const all = words(text);
+  const part = words(some).map(bare);
+  const from = part.length ? all.findIndex((_, i) => part.every((w, k) => w && all[i + k] !== undefined && bare(all[i + k]) === w)) : -1;
+  return from < 0 ? null : all.slice(from, from + part.length).join(' ');
+}
+
+/** What to write in a "highlight" that is not in its title. */
+function rewrite(title, highlight) {
+  const meant = asWritten(title, highlight);
+  if (meant) return `Punctuation is part of the word: write "${meant}".`;
+  return title ? `"onScreen" says "${title}": copy the words from there, or take "highlight" out.` : 'The scene has no "onScreen" text: add it in script.json, or take "highlight" out.';
+}
+
+function readScene(scene, layers, problem, mistyped) {
   const shot = { shots: [] };
   const seen = new Set();
   for (const layer of layers) {
@@ -135,7 +152,7 @@ function readScene(scene, layers, problem) {
   const { shots, number, highlight } = shot;
   if (highlight !== undefined) {
     if (number) problem('text', '"highlight" is for a title, and with a number this text goes small below it');
-    else if (!includes(shot.title ?? '', highlight)) problem('text', `"highlight" must be words of the "onScreen" text, in the same order: "${highlight}" is not in it`);
+    else if (!includes(shot.title ?? '', highlight)) mistyped(`"highlight" must be words of the "onScreen" text, in the same order: "${highlight}" is not in it. ${rewrite(shot.title ?? '', highlight)}`);
   }
   if (number) {
     if (number.value === undefined) problem('number', 'the scene has no "number" in script.json');
@@ -178,6 +195,7 @@ function textsOf({ title, highlight, note, label, number }, countUp) {
  */
 export function translate({ id, script, layers, fps, safeArea, lufs, voice, music, look = {}, style = {}, pauses = [], order = [] }) {
   const problems = [];
+  const typos = new Set(); // mistakes that no other engine would get around
   if (voice === 'silent') problems.push('voice "silent": shorts-engine needs a real voice, so give --audio <file> or --tts <voice>');
   if (!(lufs >= LOUDNESS.min && lufs <= LOUDNESS.max)) {
     problems.push(`audio.lufs is ${lufs} in shortforge.config.yaml: shorts-engine takes ${LOUDNESS.min} to ${LOUDNESS.max}`);
@@ -187,7 +205,12 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
   const { title, countUp } = { ...channel, ...look };
   const files = { image: {}, clip: {} };
   const scenes = script.scenes.map((scene, i) => {
-    const shot = readScene(scene, layers[i], (layer, message) => problems.push(`scene ${scene.id}, layer ${layer}: ${message}`));
+    const say = (layer, message) => problems.push(`scene ${scene.id}, layer ${layer}: ${message}`);
+    const shot = readScene(scene, layers[i], say, (message) => {
+      const at = order.indexOf(scene.id);
+      say('text', at < 0 ? message : `${message} In render-plan.json: scenes[${at}].layers[${layers[i].findIndex((l) => l.highlight !== undefined)}].highlight.`);
+      typos.add(problems.at(-1));
+    });
     const shots = shot.shots.map(({ type, asset, ...settings }, k) => {
       const known = files[type];
       const name = Object.keys(known).find((n) => known[n] === asset) ?? nameOf(type, i, k);
@@ -207,7 +230,10 @@ export function translate({ id, script, layers, fps, safeArea, lufs, voice, musi
     };
   });
   const { names } = onlyHere({ music, ...look, scenes: script.scenes.map((scene, i) => ({ scene: scene.id, layers: layers[i], pauseAfter: pauses[i] })) });
-  if (problems.length) throw new Error([...problems, wayOut(id, names)].join('\n'));
+  if (problems.length) {
+    const said = problems.every((line) => typos.has(line)) ? problems : [...problems, wayOut(id, names)];
+    throw Object.assign(new Error(said.join('\n')), { problems });
+  }
   const language = script.language.toLowerCase().split(/[-_]/)[0];
   const { top, right, bottom, left } = safeArea;
   const drawn = {
@@ -309,6 +335,7 @@ const LAYER = { VOZ_SIN_SUBTITULO: 'text', TITULO_CON_SUBTITULOS: 'text', NUMERO
 
 const COUNTING = ' While it counts up, a number can be wider than its final value: taking "countUp" out of render-plan.json may be enough.';
 
+const IN_PLAN = /^(REGION_|DESTACADO_NO_ENCONTRADO$)/;
 // A picture or a clip that is too small.
 const SMALL = ['IMAGEN_CHICA', 'CLIP_CHICO'];
 const CROPPED = ' That is the part "crop" keeps.';
@@ -433,10 +460,12 @@ function failure(error, id, script, asked, workDir) {
   // It gives this one with its frame only.
   const errors = (error.errores ?? [error]).map((e) => (e.codigo === 'IMAGEN_ORDEN' && e.escena === undefined && workDir ? { ...e, escena: sceneAt(e.cuadro, workDir) } : e));
   const lines = errors.map((e) => describe(e, script, asked));
-  const advice = errors.some((e) => SMALL.includes(e.codigo))
-    ? `Use a larger picture or clip${lines.some((line) => line.endsWith(CROPPED)) ? ', or a "crop" that keeps more of it' : ''}.` : wayOut(id, asked.onlyHere);
+  let advice = wayOut(id, asked.onlyHere);
+  if (errors.some((e) => SMALL.includes(e.codigo))) advice = `Use a larger picture or clip${lines.some((line) => line.endsWith(CROPPED)) ? ', or a "crop" that keeps more of it' : ''}.`;
+  // A number to correct in the plan: another engine is no way out of it.
+  else if (errors.every((e) => IN_PLAN.test(e.codigo))) advice = '';
   const detail = error.detalle ? `\n${error.detalle}` : '';
-  return Object.assign(new Error(`shorts-engine could not make the video:\n${lines.join('\n')}${detail}\n${advice}`), { cause: error, scenes: [...new Set(errors.flatMap((e) => scenesOf(e, script)))] });
+  return Object.assign(new Error(`shorts-engine could not make the video:\n${lines.join('\n')}${detail}${advice && `\n${advice}`}`), { cause: error, scenes: [...new Set(errors.flatMap((e) => scenesOf(e, script)))] });
 }
 
 /**

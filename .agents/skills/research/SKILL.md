@@ -41,7 +41,8 @@ or the research JSON, and the caller saves it and runs `shortforge check`.
 ## Visual sources
 
 When helping with a scene, search Wikimedia Commons, NASA or an open museum
-collection. Open the file page and its license terms. Return several
+collection (for Commons, as the `script` skill says under "Searching Wikimedia
+Commons"). Open the file page and its license terms. Return several
 candidates, each with preview and download URL, source page, author, license link
 and required credit to the scriptwriter, separate from `research.json`. If rights are
 unclear or no image fits, try another as the `script` skill orders, then report none.

@@ -1,19 +1,28 @@
-// What "render" with shorts-engine would refuse after making the voice, asked of
-// the engine's own check stage before there is one. It makes no video. Kept from
-// its answer: anchors and protected regions, which need the size of a clip and
-// not what it shows, so each clip goes as a blank picture of that size.
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+// What "render" with shorts-engine would refuse, before there is a voice: what
+// ShortForge itself refuses, and what the engine's own check stage says of the
+// plan. It makes no video. Kept from the engine's answer: what does not depend on
+// the voice, and needs the size of a clip and not what it shows, so each clip goes
+// as a blank picture of that size.
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULT_LAYERS, ffmpeg, RATE } from './engine.mjs';
+import { createCanvas } from '@napi-rs/canvas';
+import { DEFAULT_LAYERS, ffmpeg, inside, RATE } from './engine.mjs';
 import { itemIds, readJson } from './items.mjs';
 import { selectProfile } from './platforms.mjs';
 import { loadValidators } from './schemas.mjs';
-import { describe, loadShortsEngine, locate, lookOf, refuseBuiltIn, regionShot, SHORTS_ENGINE, sourceHash, tools, translate } from './shorts-engine.mjs';
+import { describe, licensed, loadShortsEngine, lookOf, refuseBuiltIn, regionShot, SHORTS_ENGINE, sourceHash, tools, translate } from './shorts-engine.mjs';
 import { loadLoudness } from './source.mjs';
 import { loadStyle } from './style.mjs';
 
-const REFUSED = ['ANCLA_INVALIDA', 'ANCLA_NO_ENCONTRADA', 'REGION_INVALIDA', 'REGION_FUERA'];
+const REFUSED = [
+  'ANCLA_INVALIDA', 'ANCLA_NO_ENCONTRADA', 'REGION_INVALIDA', 'REGION_FUERA', 'RECORTE_INVALIDO', 'IMAGEN_CHICA', 'CLIP_CHICO',
+  'IMAGEN_ILEGIBLE', 'IMAGEN_GRANDE', 'GLIFO_FALTA', 'COLOR_SIN_CONTRASTE', 'COLOR_IGUAL',
+];
+// A picture that moves goes further, and needs more pixels, the longer its scene is.
+const BY_LENGTH = ['REGION_FUERA', 'IMAGEN_CHICA'];
+// Which side of the frame each change to a region pulls in, and its margin in the engine's words.
+const SIDES = { right: 'derecha', left: 'izquierda', bottom: 'abajo', top: 'arriba' };
 // Where the captions break depends on how long the words last, and with it how wide
 // they are: what covers a region with our timing may not with the real voice.
 const DOUBTFUL = ['REGION_TAPADA'];
@@ -56,20 +65,85 @@ function asking(projectDir, id, validators) {
     order: plan.scenes.map((s) => s.scene), fps: plan.fps ?? 30, safeArea: selectProfile(projectDir, read('idea')).safeArea,
     lufs: loadLoudness(projectDir), voice: 'file', music: plan.music, look: lookOf(plan), style: loadStyle(projectDir),
   });
-  return { script, asked, files: locate(asked, projectDir, id) };
+  return { script, asked };
+}
+
+/**
+ * The files of a translation. One that cannot be used is "missing", and the rest
+ * of the plan is still asked about. A missing license or a path outside the
+ * project is said by the rest of "check"; a file that is not there, here.
+ */
+function filesOf({ images, clips, music, font, request }, projectDir, id) {
+  const missing = new Set();
+  const absent = [];
+  const find = (name, asset) => {
+    try {
+      return licensed(projectDir, asset, id);
+    } catch (error) {
+      missing.add(name);
+      if (error.message.startsWith('no such file')) absent.push(asset);
+      return null;
+    }
+  };
+  const all = (assets) => Object.fromEntries(Object.entries(assets).flatMap(([name, asset]) => {
+    const file = find(name, asset);
+    return file ? [[name, file]] : [];
+  }));
+  const track = music ? find('music', music) : null;
+  // Its settings without the file would stop the engine before it looks at the rest.
+  if (!track) delete request.audio.musica;
+  return { pictures: all(images), films: all(clips), track, letter: font ? inside(projectDir, font) : null, missing, absent };
+}
+
+/** A picture of the size of the frame for each missing file, so the engine can be asked about the rest. */
+function standIns(missing, dir) {
+  const file = join(dir, 'missing.png');
+  writeFileSync(file, createCanvas(1080, 1920).toBuffer('image/png'));
+  return Object.fromEntries([...missing].filter((name) => name !== 'music').map((name) => [name, file]));
 }
 
 // The first frame of a clip, painted over, at the size it is seen: FFmpeg turns a
 // rotated clip, and pixels that are not square are stretched as the engine does.
 const BLANK = "scale=w='if(gt(sar,1),round(iw*sar),iw)':h='if(gt(sar,0)*lt(sar,1),round(ih/sar),ih)',setsar=1,drawbox=color=black:t=fill";
 
-/** A blank picture in "dir" for each clip, by the clip's name. */
+/** A blank picture in "dir" for each clip, by the clip's name, and the names of the clips that give none. */
 function blanks(films, dir) {
-  return Object.fromEntries(Object.entries(films).map(([name, file], i) => {
+  const pictures = {};
+  const broken = [];
+  Object.entries(films).forEach(([name, file], i) => {
     const blank = join(dir, `${i}.png`);
-    ffmpeg(['-y', '-i', file, '-frames:v', '1', '-vf', BLANK, blank]);
-    return [name, blank];
+    try {
+      ffmpeg(['-y', '-i', file, '-frames:v', '1', '-vf', BLANK, blank]);
+      pictures[name] = blank;
+    } catch {
+      broken.push(name);
+    }
+  });
+  return { pictures, broken };
+}
+
+/** What the engine says of a clip that gave no picture, asked about it alone, a line for each scene that uses it. */
+async function unreadable(engine, name, { script, asked, files }) {
+  const { version, fps, total, salidas, audio: { lufs }, escenas } = asked.request;
+  const shotsOf = ({ parametros }) => parametros.planos ?? [parametros];
+  const scenes = escenas.filter((e) => shotsOf(e).some((s) => s.clip === name)).map(({ id, voz: [{ toma }] }) => ({
+    id, anim: 'imagen', parametros: { clip: name, modo: 'entera', final: 'congelar' }, voz: [{ toma, frase: 'a' }],
   }));
+  try {
+    await engine.chequear({ version, fps, total, salidas, audio: { lufs }, escenas: scenes }, {
+      palabras: Object.fromEntries(scenes.map(({ voz: [{ toma }] }) => [toma, [{ palabra: 'a', inicio: 0, fin: RATE }]])),
+      clips: { [name]: files.films[name] }, ...tools(),
+    });
+    return [];
+  } catch (error) {
+    if (!error.codigo) throw error;
+    return (error.errores ?? [error]).filter((p) => p.clip === name).map((problem) => {
+      const place = asked.places[problem.escena];
+      const shot = shotsOf(escenas.find((e) => e.id === problem.escena)).findIndex((s) => s.clip === name);
+      const field = place?.scene >= 0 ? ` In render-plan.json: scenes[${place.scene}].layers[${place.shots[shot]}].asset.` : '';
+      return describe(problem, script, asked) + field;
+    });
+  }
 }
 
 /** A shot of a clip as one of a picture, framed the same. */
@@ -86,6 +160,9 @@ function withoutClips(request) {
     : { ...e, parametros: asPicture(e.parametros) }));
   return { ...request, escenas };
 }
+
+/** The line, with the side before the field it is about. */
+const withEdge = (line, edge) => (line.includes(' In render-plan.json: ') ? line.replace(' In render-plan.json: ', () => `${edge} In render-plan.json: `) : line + edge);
 
 /** What the engine says of a request, with a stand-in timing for its words. */
 async function problemsOf(engine, request, { pictures, track, letter }, script) {
@@ -105,15 +182,43 @@ async function problemsOf(engine, request, { pictures, track, letter }, script) 
   }
 }
 
-/** A side of the "protect" region pulled in until the engine takes it, said as what to write. */
-async function smaller(engine, problem, { script, asked, files }) {
-  const name = problem.clip ?? problem.imagen;
+const about = (problem) => problem.clip ?? problem.imagen;
+const outside = (problem) => (p) => p.codigo === 'REGION_FUERA' && p.escena === problem.escena && about(p) === about(problem);
+
+/**
+ * The side of the frame a region goes past, and by how much, found by asking the
+ * engine with that margin moved out. "first" is the side to try before the others.
+ */
+async function past(engine, problem, { script, asked, files }, first) {
+  const takes = async (side, pixels) => {
+    const request = structuredClone(asked.request);
+    request.salidas[0].zonas[0][SIDES[side]] -= pixels;
+    return !(await problemsOf(engine, request, files, script)).some(outside(problem));
+  };
+  for (const side of new Set([first, ...Object.keys(SIDES)].filter(Boolean))) {
+    let high = asked.request.salidas[0].zonas[0][SIDES[side]];
+    if (!high || !await takes(side, high)) continue;
+    let low = 0;
+    while (high - low > 1) {
+      const middle = high - low > 32 ? low + 16 : Math.floor((low + high) / 2);
+      if (await takes(side, middle)) high = middle;
+      else low = middle;
+    }
+    return ` It goes past the ${side} margin by ${high} px or less.`;
+  }
+  return '';
+}
+
+/** Which side a region goes past, and a side of it pulled in until the engine takes it, said as what to write. */
+async function smaller(engine, problem, job) {
+  const { script, asked, files } = job;
+  const name = about(problem);
   const scene = asked.request.escenas.findIndex((e) => e.id === problem.escena);
   const { parametros } = asked.request.escenas[scene] ?? {};
   const shots = parametros?.planos ?? [parametros];
   const shot = regionShot(shots, name);
   const region = shots[shot]?.proteger;
-  if (!region) return '';
+  if (!region) return { edge: '', fix: '' };
   const still = (p) => p.codigo.startsWith('REGION_') && p.escena === problem.escena && (p.clip ?? p.imagen) === name;
   for (const step of STEPS) {
     const narrow = round(region.ancho - step);
@@ -124,17 +229,23 @@ async function smaller(engine, problem, { script, asked, files }) {
       (theirs.planos ? theirs.planos[shot] : theirs).proteger = { ...region, ...change };
       if ((await problemsOf(engine, request, files, script)).some(still)) continue;
       const written = Object.entries(change).map(([key, value]) => `"${NAMES[key]}": ${value}`).join(' and ');
-      return ` It is too ${'ancho' in change ? 'wide' : 'tall'}: the engine takes it with ${written}.`;
+      const side = 'ancho' in change ? ('x' in change ? 'left' : 'right') : ('y' in change ? 'top' : 'bottom');
+      return { edge: await past(engine, problem, job, side), fix: ` It is too ${'ancho' in change ? 'wide' : 'tall'}: the engine takes it with ${written}.` };
     }
   }
-  return '';
+  return { edge: await past(engine, problem, job), fix: '' };
 }
 
-/** Whether a region is of a picture that moves, so it is judged by how long its scene is. */
+/** Whether a problem is of a picture that moves, so it is judged by how long its scene is. */
 function moves(problem, { asked }) {
   const { parametros } = asked.request.escenas.find((e) => e.id === problem.escena) ?? {};
-  const name = problem.clip ?? problem.imagen;
-  return (parametros?.planos ?? [parametros]).some((s) => nameOf(s) === name && s.proteger && s.movimiento);
+  return (parametros?.planos ?? [parametros]).some((s) => nameOf(s) === about(problem) && s.movimiento);
+}
+
+/** A clip goes to the engine as a picture: what it says of one is said of the clip. */
+function ofClip(problem, { asked }) {
+  if (problem.codigo !== 'IMAGEN_CHICA' || !(problem.imagen in asked.clips)) return problem;
+  return { ...problem, codigo: 'CLIP_CHICO', ingles: problem.ingles.replace('Image is ', 'Clip is ') };
 }
 
 /**
@@ -150,7 +261,9 @@ export async function preflight(projectDir, { load } = {}) {
     let job;
     try {
       job = asking(projectDir, id, validators);
-    } catch {
+    } catch (error) {
+      // "render" reads the same things the same way, so it stops here too.
+      for (const line of error.problems ?? [error.message]) errors.push(`work/${id}/render-plan.json: ${line}`);
       continue;
     }
     if (!job) continue;
@@ -158,18 +271,29 @@ export async function preflight(projectDir, { load } = {}) {
     try {
       engine ??= await loadShortsEngine(load);
       stills = mkdtempSync(join(tmpdir(), 'shortforge-check-'));
-      job.files.pictures = { ...job.files.pictures, ...blanks(job.files.films, stills) };
-      const found = (await problemsOf(engine, job.asked.request, job.files, job.script)).filter((p) => [...REFUSED, ...DOUBTFUL].includes(p.codigo));
+      job.files = filesOf(job.asked, projectDir, id);
+      for (const asset of job.files.absent) notes.push(`work/${id}/render-plan.json: no such file: ${asset}. "render" will refuse the video until it is there; the rest of the plan was checked without it.`);
+      const { pictures, broken } = blanks(job.files.films, stills);
+      for (const name of broken) {
+        const said = await unreadable(engine, name, job);
+        errors.push(...said.map((line) => `work/${id}/render-plan.json: ${line}`));
+        if (!said.length) notes.push(`work/${id}/render-plan.json: no frame of ${job.asked.clips[name]} could be read; the rest of the plan was checked without it.`);
+        job.files.missing.add(name);
+      }
+      job.files.pictures = { ...job.files.pictures, ...pictures, ...standIns(job.files.missing, stills) };
+      const found = (await problemsOf(engine, job.asked.request, job.files, job.script))
+        .filter((p) => [...REFUSED, ...DOUBTFUL].includes(p.codigo) && !job.files.missing.has(about(p)))
+        .map((p) => ofClip(p, job));
       const lines = new Map();
       for (const problem of found) {
         // The same region can be crossed once for each caption: one line says it.
-        const what = problem.codigo.startsWith('REGION_') ? problem.clip ?? problem.imagen ?? '' : problem.campo;
+        const what = about(problem) ?? problem.campo;
         const key = [problem.codigo, problem.escena, what].join(' ');
         if (lines.has(key)) continue;
-        const moving = problem.codigo === 'REGION_FUERA' && moves(problem, job);
+        const moving = BY_LENGTH.includes(problem.codigo) && moves(problem, job);
         const doubt = DOUBTFUL.includes(problem.codigo) ? DOUBT : moving ? MOVING : '';
-        const more = doubt || (problem.codigo === 'REGION_FUERA' ? await smaller(engine, problem, job) : '');
-        lines.set(key, { to: doubt ? notes : errors, line: describe(problem, job.script, job.asked) + more });
+        const { edge, fix } = !doubt && problem.codigo === 'REGION_FUERA' ? await smaller(engine, problem, job) : { edge: '', fix: doubt };
+        lines.set(key, { to: doubt ? notes : errors, line: withEdge(describe(problem, job.script, job.asked), edge) + fix });
       }
       for (const { to, line } of lines.values()) to.push(`work/${id}/render-plan.json: ${line}`);
     } catch (error) {

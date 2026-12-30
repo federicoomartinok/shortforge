@@ -82,6 +82,15 @@ person the scenes without a real picture, which and why; more than one needs the
 yes (a channel asking for no photos needs none). Use their images only with rights or
 permission on record.
 
+- **Each drawing shows a change a phone viewer sees without reading a word.** Two
+  equal boxes where one grows a little show nothing. When the real difference is
+  small, show it another way (the level that rises, what is left over) or draw it
+  bigger and write "not to scale" in the drawing. Never change a figure.
+- **Do not repeat one card.** The same dark panel in the same place over every photo
+  reads as one scene. Vary, inside the scene's place (below): the panel's shape and
+  size or no panel at all (outlined shapes straight on the picture), what is drawn
+  (arrows, a level, counted pieces), and which scenes show the picture alone.
+
 Layers show one after another, never one over another, so **compose the
 drawing and the picture into one file**, and that file is the layer:
 
@@ -144,14 +153,17 @@ speaks: change to another picture, clip or step, or give a photo `move`, which n
 
 - **Draw.** With the built-in engine, use `background`, `text` and `caption`. A
   scene with no image or space layer (`stars`, `nebula`, `planet`, `orbit`, `logo`) also gets the orbit motif and a progress bar.
-- **Find an image.** Search Wikimedia Commons, NASA or an open collection, or ask the
-  researcher. On the file page verify the author and that the license allows the
+- **Find an image.** Search Wikimedia Commons (below), NASA or an open collection, or
+  ask the researcher. On the file page verify the author and that the license allows the
   planned use and edits. Never infer rights from the host or search results.
 - **Look before choosing.** Per scene, compare several candidates' previews
   (AGENTS.md rule 11; Commons gives a clip's frame with `viurlparam=1920px-seek=5`)
   and drop the pixelated, dark, blurred or off the sentence. A thumbnail hides a bad file: judge sharpness where the part the frame will show is at least 960 px tall.
   Then show one contact sheet, a numbered picture per scene, cut as the frame cuts it,
-  alike in light and color, with a line per number: file name, size, source, license.
+  **with its drawing on it**, alike in light and color, with a line per number: file
+  name, size, source, license. A photo that is good alone can swallow the drawing.
+  Not drawn yet: put on the preview a few plain shapes in the drawing's colors, at the
+  size and place it will have (the table above, scaled to the preview).
   Choose again what they refuse. Download no full file before their yes; after it, look
   at the real file before drawing on it.
   Save the image under `work/<id>/assets/` and append `.license.json` to its
@@ -164,6 +176,39 @@ speaks: change to another picture, clip or step, or give a photo `move`, which n
   If the short credit cannot fit, the terms require more on screen, the
   file is unavailable or rights are uncertain, take another; when none is left,
   draw the scene and continue without asking for files (shorts-engine: the yes above applies).
+
+### Searching Wikimedia Commons
+
+One request at a time, never in parallel, and few that bring much: one search returns
+the files with their size, preview and license. Name the tool in the User-Agent, with
+its public repository and nothing about the person (no name, email or channel).
+
+```sh
+curl -sS -i -G https://commons.wikimedia.org/w/api.php -A "ShortForgeBot/0.1 (https://github.com/federicoomartinok/shortforge)" -d action=query -d format=json -d formatversion=2 -d maxlag=5 -d generator=search -d gsrnamespace=6 -d gsrlimit=10 --data-urlencode "gsrsearch=iceberg filetype:bitmap" -d prop=imageinfo --data-urlencode "iiprop=url|size|mime|extmetadata" -d iiurlwidth=330 --data-urlencode "iiextmetadatafilter=LicenseShortName|LicenseUrl|Artist"
+```
+
+(In PowerShell, `curl.exe`. `filetype:video` finds clips.)
+
+- **A 200 can be an error:** an `error` object in the body and a `mediawiki-api-error`
+  header, such as `cirrussearch-too-busy-error`, `maxlag` or `ratelimited`. It is not
+  an empty result.
+- **After that, or a 429 or 503:** wait what `Retry-After` says; without it, at least 5
+  seconds, and longer each time (exponential back-off). After a request that took over
+  a second, wait 5 before the next.
+- **If it keeps refusing,** use NASA or another open collection, and come back later.
+  Do not insist.
+- **Download only the chosen files,** one at a time: the original, or a standard width
+  the site serves (330, 500, 960, 1280, 1920, 3840 px), asked with `iiurlwidth` and
+  taken from the `thumburl` it returns. A width you write into an address yourself can
+  be refused.
+
+The rules are the site's and change:
+[etiquette](https://www.mediawiki.org/wiki/API:Etiquette),
+[User-Agent](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy),
+[rate limits](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits),
+[robot policy](https://wikitech.wikimedia.org/wiki/Robot_policy),
+[maxlag](https://www.mediawiki.org/wiki/Manual:Maxlag_parameter),
+[thumbnail sizes](https://www.mediawiki.org/wiki/Common_thumbnail_sizes).
 
 Write `work/<id>/render-plan.json` with matching script scene IDs. Use paths
 relative to the project root. For a new plan use positive placeholder seconds.
