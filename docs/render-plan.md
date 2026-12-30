@@ -129,8 +129,7 @@ fills the screen as it is, and a `crop` that takes more than a little of its hei
 is refused: choose what stays in view with `center`.
 
 A file outside the project is refused: copy it to `work/<id>/assets/` with its license
-file. `check` gives a note when one picture stays still for a whole scene of more than 3
-seconds.
+file.
 
 The sound of a clip is not used. The built-in engine has no clips and none of these
 settings (only `asset`, for an image), and refuses the plan. With your own recording,
@@ -138,6 +137,38 @@ settings (only `asset`, for an image), and refuses the plan. With your own recor
 under the same name makes the video out of date, as another image does. If the license
 asks for credit, give it in the description, and on screen with a `note` if the terms
 ask for it.
+
+### What stays still
+
+`check` gives a note, never an error, when a picture or a drawing stays still for more
+than 3 seconds: one without `move`, from when it enters until the next one does or its
+scene ends. Captions and other texts changing over it do not count as movement; a number
+does while it counts. A clip that moves is left alone, but the last frame that `freeze`
+holds is measured the same way. The note names the scene, the file, its field in the plan
+and the seconds. A video already approved or published gets none.
+
+The limit is yours to set, in `shortforge.config.yaml`:
+
+```yaml
+check:
+  stillSeconds: 3
+```
+
+What `check` can tell depends on what there is:
+
+- **Before the first render** there is no voice, so only the time between two `at` of the
+  same kind is known: both in seconds from the start of the scene (the first picture
+  starts at 0), or both as `end-N` (the end of the scene counts as `end`). Those seconds
+  are of the scene, not of the video. A picture next to an `@word`, equal parts, the last
+  picture of a scene and the frozen end of a clip are not judged yet, and no note does
+  not mean that nothing stays still.
+- **After a render** of the current plan and script, the seconds are those of the video,
+  taken from `out/composition.json`. After you change the plan or the script, it is back
+  to what the plan fixes, until the next render.
+
+It does not look inside a file: a still drawing inside a clip whose background moves, and
+a clip that stops moving partway through, are not noted. Videos of the built-in engine
+are not checked.
 
 ### Title, captions and number
 
