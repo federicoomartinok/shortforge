@@ -151,3 +151,87 @@ test('without the engine, "check" says it could not ask and adds no error', asyn
   assert.deepEqual(errors, []);
   assert.match(notes[0], /could not be asked .*shorts-engine is not installed/);
 });
+
+// What the engine is asked for by the same plan, to see that it refuses it too.
+const margins = { top: 220, right: 180, bottom: 400, left: 60 };
+const request = (scene, layers) => translate({ id: 'leaf', script: { id: 'leaf', title: 'Leaf', language: 'en', scenes: [scene] }, layers: [layers], fps: 30, lufs: -14, voice: 'file', safeArea: margins });
+const onEngine = (asked, narration) => engine.chequear(asked.request, {
+  palabras: { 'scene-1': narration.split(' ').map((palabra, k) => ({ palabra, inicio: k * 12000, fin: k * 12000 + 10800 })) },
+  imagenes: locate(asked, root, 'leaf').pictures,
+});
+
+test('a "highlight" without the punctuation of its word is refused, with what to write', async (t) => {
+  const narration = 'Why does ice float?';
+  const scene = { id: 'dense', narration, onScreen: narration, visual: 'v' };
+  const save_ = () => save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [scene] });
+  save_();
+  t.after(() => narrate(usual));
+  const lit = (highlight) => [picture(middle), { type: 'text', highlight }, { type: 'caption' }];
+  planned(...lit('float').slice(0, -1));
+  const { errors, notes } = await preflight(root);
+  assert.deepEqual(notes, []);
+  assert.deepEqual(errors, ['work/leaf/render-plan.json: scene dense, layer text: "highlight" must be words of the "onScreen" text, in the same order: "float" is not in it. Punctuation is part of the word: write "float?". In render-plan.json: scenes[0].layers[2].highlight.']);
+  // "render" stops there too, and offers no other engine for a typo.
+  assert.throws(() => request(scene, lit('float')), (error) => /"float" is not in it/.test(error.message) && !/usual engine/.test(error.message));
+  const asked = request(scene, lit('float?'));
+  await onEngine(asked, narration);
+  asked.request.escenas[0].parametros.destacado = 'float';
+  await assert.rejects(onEngine(asked, narration), /DESTACADO_NO_ENCONTRADO/);
+  planned(...lit('float?').slice(0, -1));
+  assert.deepEqual(await preflight(root), { errors: [], notes: [] });
+});
+
+test('a region 0.7 px past a margin is refused with the side, and passes once corrected', async () => {
+  const wide = (width) => picture({ protect: { x: 0.056, y: 0.297, width, height: 0.26 } });
+  const scene = { id: 'dense', narration: usual, visual: 'v' };
+  planned(wide(0.778)); // 0.056 + 0.778 of 1080 is 900.72, and the margin is at 900
+  const { errors } = await preflight(root);
+  assert.equal(errors.length, 1, errors.join('\n'));
+  assert.match(errors[0], /scene dense, .*REGION_FUERA: .* It goes past the right margin by 1 px or less\. In render-plan\.json: scenes\[0\]\.layers\[1\]\.protect\. It is too wide: the engine takes it with "width": 0\.777\.$/);
+  assert.doesNotMatch(errors[0], /engine built-in|take .* out/);
+  await assert.rejects(onEngine(request(scene, [wide(0.778), { type: 'caption' }]), usual), /REGION_FUERA/);
+  planned(wide(0.777));
+  assert.deepEqual(await preflight(root), { errors: [], notes: [] });
+  await onEngine(request(scene, [wide(0.777), { type: 'caption' }]), usual);
+});
+
+test('a file that is not there yet is noted, and does not hide what else is wrong', async () => {
+  const gone = 'work/leaf/assets/later.mp4';
+  writeFileSync(join(root, `${gone}.license.json`), JSON.stringify({ license: 'CC0-1.0', source: 'drawn by this test' }));
+  planned(region(0.6667), { type: 'clip', asset: gone, fit: 'fill', at: '@days' });
+  const { errors, notes } = await preflight(root);
+  assert.equal(errors.length, 1, errors.join('\n'));
+  assert.match(errors[0], /REGION_FUERA/);
+  assert.equal(notes.length, 1, notes.join('\n'));
+  assert.match(notes[0], /no such file: work\/leaf\/assets\/later\.mp4\. "render" will refuse the video/);
+});
+
+test('a small picture, a small clip and a crop outside it are refused', async () => {
+  const small = 'work/leaf/assets/small.png';
+  writeFileSync(join(root, small), createCanvas(200, 200).toBuffer('image/png'));
+  const clip = 'work/leaf/assets/small.mp4';
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=red:s=320x240:r=30:d=4', '-pix_fmt', 'yuv420p', join(root, clip)]);
+  for (const asset_ of [small, clip]) writeFileSync(join(root, `${asset_}.license.json`), JSON.stringify({ license: 'CC0-1.0', source: 'drawn by this test' }));
+  for (const [shot, refusal] of [
+    [{ type: 'image', asset: small }, /layer image \(work\/leaf\/assets\/small\.png\): IMAGEN_CHICA: .*Image is 200 × 200\./],
+    [{ type: 'clip', asset: clip }, /layer clip \(work\/leaf\/assets\/small\.mp4\): CLIP_CHICO: .*Clip is 320 × 240\./],
+    [picture({ ...middle, crop: { x: 0.5, y: 0, width: 0.6, height: 1 } }), /RECORTE_INVALIDO: /],
+  ]) {
+    planned(shot);
+    const { errors } = await preflight(root);
+    assert.equal(errors.length, 1, errors.join('\n'));
+    assert.match(errors[0], refusal);
+  }
+});
+
+test('a character the font lacks and colors that cannot be read are refused', async (t) => {
+  planned(picture(middle));
+  narrate('A seed \u{1F331} grows.');
+  t.after(() => narrate(usual));
+  assert.match((await preflight(root)).errors.join('\n'), /GLIFO_FALTA: /);
+  narrate(usual);
+  const config = join(root, 'shortforge.config.yaml');
+  writeFileSync(config, 'style:\n  colors: { text: "#111111" }\n');
+  t.after(() => rmSync(config));
+  assert.match((await preflight(root)).errors.join('\n'), /shortforge\.config\.yaml, style\.colors\.text: COLOR_SIN_CONTRASTE: /);
+});

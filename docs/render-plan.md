@@ -75,12 +75,17 @@ which `npm run demo:shorts` draws and renders. What it takes:
   the recording there and leaves 0.3 seconds in the video. It refuses one it cannot
   cut safely, instead of guessing.
 - It needs FFprobe, which comes with FFmpeg, and is tested with FFmpeg 9.1.
-- Before there is a video, `check` asks the engine about the anchors and the `protect`
-  regions: what it would refuse there is an error, with the field of the plan and, when
-  there is a simple one, what to write. Two things are only notes, as `render` may take
-  them with the real voice: a text over a region, and a region that leaves the margins in
-  a picture with `move`. The rest waits for the voice. No video is made: each clip is
-  asked about as a blank picture of its size, taken from its first frame.
+- Before there is a video, `check` says what `render` would refuse without needing the
+  voice, as an error: a setting or a `highlight` ShortForge does not take, and, asked of
+  the engine, anchors, `protect` and `crop` regions, pictures and clips that are too small
+  or cannot be read, characters the font lacks and colors that cannot be read. For a
+  region past a margin it says which side, by how much and, when there is a simple one,
+  what to write. Some things are only notes, as `render` may take them with the real
+  voice: a text over a region, and a region or a small picture with `move`. A file that
+  is not there yet is noted, and the rest of the plan is checked without it. What depends
+  on the voice waits for it: whether a title or a label fits, or a clip lasts long enough.
+  No video is made: each clip is asked about as a blank picture of its size, taken from
+  its first frame.
 - There is no `out/textBoxes.json`: the engine itself refuses text that does not
   fit the margins or cannot be seen. `out/engine-report.json` ties the video to the
   engine's version, the script, the plan, the images, the clips, the music and the margins, and
@@ -137,7 +142,8 @@ ask for it.
 ### Title, captions and number
 
 `"highlight"` in a `text` layer draws some words of `onScreen` in the highlight color:
-`{"type": "text", "highlight": "asleep"}`. They must be there, whole and in that order; capitals do not matter.
+`{"type": "text", "highlight": "asleep"}`. They must be there, whole and in that order; capitals do not matter,
+but punctuation does: in "Why does ice float?" the last word is `float?`.
 It is for a title, so not with a number. The highlighted words get lines of their own,
 apart from those before and after them, when they fit that way in three lines with letters
 at least four fifths of the size they would have otherwise. If not, the lines break as
@@ -299,6 +305,6 @@ legibly, or if the description has no room for the full attribution.
 project and existing non-file targets, and requires readable JSON with
 truthy `license` and `source` for each image and clip and for the music. Keep these records in the
 subfolder because the item root only accepts known JSON artifacts.
-A missing image can pass this check if its record exists. Render must
-read and decode the actual file. Verify the author, rights and visible
+A missing image can pass this check if its record exists (with
+shorts-engine it gets a note). Render must read and decode the actual file. Verify the author, rights and visible
 credit yourself. The checker does not verify them.
