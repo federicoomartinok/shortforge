@@ -72,9 +72,9 @@ export function place({ x = 0.5, y = 0.5, radius = 280, from, seconds = 1.2 }, w
   return { x: mix(from?.x, x) * width, y: mix(from?.y, y) * height, radius: mix(from?.radius, radius) };
 }
 
-// Under this radius the blurs take most of the time a planet takes to draw, and
-// move no channel by more than 3 of 255 (4 at radius 1), measured on white and on
-// the default colors.
+// Under this radius the blurs take most of the time a planet takes to draw. Measured
+// on white and on the default colors, leaving them out moves no channel by more than
+// 3 of 255 (4 at radius 1) without the camera; under its 5 % a few values move up to 14.
 const BLUR_FROM = 24;
 const blur = (radius, sigma) => (radius < BLUR_FROM || !sigma ? 'none' : `blur(${sigma.toFixed(1)}px)`);
 
@@ -92,6 +92,8 @@ function outside(ctx, x, y, radius) {
 // Where the light comes from: up and to the left.
 const LIT = -Math.PI * 0.75;
 
+const BANDS = 7;
+
 /**
  * Soft cloud bands that turn with the planet. Each edge is a gentle wave in
  * longitude, so it drifts and bunches up towards the limb like on a sphere.
@@ -106,7 +108,7 @@ function drawBands(ctx, x, y, radius, { seed = 1, colors = ['#a5f3fc', '#1d6fb8'
     return [x + radius * 1.04 * across * Math.sin(longitude), y + radius * (height + 0.1 * across * Math.cos(longitude))];
   });
   ctx.filter = blur(radius, radius * 0.016);
-  for (let i = 0; i < 7; i += 1) {
+  for (let i = 0; i < BANDS; i += 1) {
     const latitude = -0.82 + i * 0.26 + (next() - 0.5) * 0.08;
     const thickness = 0.055 + next() * 0.075;
     const wave = () => ({ size: 0.012 + next() * 0.022, count: 2 + Math.floor(next() * 3), phase: next() * Math.PI * 2 });
@@ -141,8 +143,13 @@ function drawStorm(ctx, x, y, radius, turn) {
  */
 export function drawPlanet(ctx, layer, local, time = local) {
   const { x, y, radius } = place(layer, ctx.canvas.width, ctx.canvas.height, local);
-  if (outside(ctx, x, y, radius)) return;
   const color = layer.color ?? '#22d3ee';
+  // A bad color fails on the first frame, also while the planet is still outside.
+  rgb(color);
+  if (layer.colors !== undefined) {
+    for (let i = 0; i < BANDS; i += 1) rgb(layer.colors[i % layer.colors.length]);
+  }
+  if (outside(ctx, x, y, radius)) return;
   const turn = ((time / (layer.period ?? 40)) % 1) * Math.PI * 2;
 
   // The atmosphere goes first, so the disc covers its inner half.

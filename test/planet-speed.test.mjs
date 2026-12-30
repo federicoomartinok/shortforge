@@ -27,6 +27,12 @@ test('a very small planet sets no blur, a normal one does', () => {
   assert.ok(blurs(280).length > 0);
 });
 
+test('a planet outside the frame with a bad color, in either setting, fails at once', () => {
+  for (const bad of [{ color: 'blue' }, { colors: ['#ffffff', 'blue'] }]) {
+    assert.throws(() => drawPlanet(canvas(), { radius: 100, x: -0.5, ...bad }, 0), /colors must look like #rrggbb, not "blue"/, JSON.stringify(bad));
+  }
+});
+
 test('a planet entirely outside the frame is not drawn, and one that reaches it is', () => {
   const calls = (layer) => {
     const ctx = canvas();
