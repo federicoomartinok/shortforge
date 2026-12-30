@@ -72,8 +72,9 @@ export function place({ x = 0.5, y = 0.5, radius = 280, from, seconds = 1.2 }, w
   return { x: mix(from?.x, x) * width, y: mix(from?.y, y) * height, radius: mix(from?.radius, radius) };
 }
 
-// Under this radius the blurs move no channel by more than 3 of 255 on these colors
-// (radius 1: 4) and take most of the time a planet takes to draw.
+// Under this radius the blurs take most of the time a planet takes to draw, and
+// move no channel by more than 3 of 255 (4 at radius 1), measured on white and on
+// the default colors.
 const BLUR_FROM = 24;
 const blur = (radius, sigma) => (radius < BLUR_FROM || !sigma ? 'none' : `blur(${sigma.toFixed(1)}px)`);
 
