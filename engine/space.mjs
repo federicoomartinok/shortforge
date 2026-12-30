@@ -72,6 +72,22 @@ export function place({ x = 0.5, y = 0.5, radius = 280, from, seconds = 1.2 }, w
   return { x: mix(from?.x, x) * width, y: mix(from?.y, y) * height, radius: mix(from?.radius, radius) };
 }
 
+// Under this radius the blurs move no channel by more than 3 of 255 on these colors
+// (radius 1: 4) and take most of the time a planet takes to draw.
+const BLUR_FROM = 24;
+const blur = (radius, sigma) => (radius < BLUR_FROM || !sigma ? 'none' : `blur(${sigma.toFixed(1)}px)`);
+
+/** Whether nothing a planet paints can reach the frame, the camera included. */
+function outside(ctx, x, y, radius) {
+  const { a, b, c, d, e, f } = ctx.getTransform();
+  const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d));
+  // The atmosphere reaches furthest: its stroke ends within 1.04 radii and its blur
+  // within 0.09 more, which the camera may not scale. Two pixels for smooth edges.
+  const reach = radius * (1.04 * scale + 0.09 * Math.max(1, scale)) + 2;
+  const [px, py] = [a * x + c * y + e, b * x + d * y + f];
+  return px + reach < 0 || px - reach > ctx.canvas.width || py + reach < 0 || py - reach > ctx.canvas.height;
+}
+
 // Where the light comes from: up and to the left.
 const LIT = -Math.PI * 0.75;
 
@@ -88,7 +104,7 @@ function drawBands(ctx, x, y, radius, { seed = 1, colors = ['#a5f3fc', '#1d6fb8'
     // Latitude lines sag a little, as seen from slightly above.
     return [x + radius * 1.04 * across * Math.sin(longitude), y + radius * (height + 0.1 * across * Math.cos(longitude))];
   });
-  ctx.filter = `blur(${(radius * 0.016).toFixed(1)}px)`;
+  ctx.filter = blur(radius, radius * 0.016);
   for (let i = 0; i < 7; i += 1) {
     const latitude = -0.82 + i * 0.26 + (next() - 0.5) * 0.08;
     const thickness = 0.055 + next() * 0.075;
@@ -108,7 +124,7 @@ function drawStorm(ctx, x, y, radius, turn) {
   const facing = Math.cos(longitude);
   if (facing <= 0) return;
   const [cx, cy] = [x + radius * 0.9 * Math.sin(longitude), y + radius * (0.3 + 0.09 * facing)];
-  ctx.filter = `blur(${(radius * 0.014).toFixed(1)}px)`;
+  ctx.filter = blur(radius, radius * 0.014);
   for (const [size, color] of [[1, 'rgba(165,243,252,0.3)'], [0.5, 'rgba(236,253,255,0.35)']]) {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -124,6 +140,7 @@ function drawStorm(ctx, x, y, radius, turn) {
  */
 export function drawPlanet(ctx, layer, local, time = local) {
   const { x, y, radius } = place(layer, ctx.canvas.width, ctx.canvas.height, local);
+  if (outside(ctx, x, y, radius)) return;
   const color = layer.color ?? '#22d3ee';
   const turn = ((time / (layer.period ?? 40)) % 1) * Math.PI * 2;
 
@@ -132,8 +149,8 @@ export function drawPlanet(ctx, layer, local, time = local) {
   air.addColorStop(0, 'rgba(165,243,252,0.5)');
   air.addColorStop(1, 'rgba(165,243,252,0)');
   ctx.strokeStyle = air;
-  for (const [width, blur] of [[radius * 0.05, radius * 0.03], [radius * 0.011, 0]]) {
-    ctx.filter = blur ? `blur(${blur.toFixed(1)}px)` : 'none';
+  for (const [width, sigma] of [[radius * 0.05, radius * 0.03], [radius * 0.011, 0]]) {
+    ctx.filter = blur(radius, sigma);
     ctx.lineWidth = width;
     ctx.beginPath();
     ctx.arc(x, y, radius + width / 4, 0, Math.PI * 2);

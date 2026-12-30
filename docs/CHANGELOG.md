@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-30
+
+- **The built-in engine draws many small planets much faster.** A planet under 24 pixels of
+  radius is drawn without blur, which changed it by no more than 3 levels of 255 (4 at 1
+  pixel), and one entirely outside the frame is not drawn. A scene with 3782 small planets
+  went from about 6 to 0.3 seconds a frame on the same machine. Larger planets come out as
+  before.
+
 ## 2026-12-29
 
 - **`check` notes a picture that stays still for too long.** A video could keep one drawing
