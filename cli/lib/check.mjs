@@ -10,6 +10,9 @@ import { actionKey } from './external.mjs';
 import { loadPolicy } from './policy.mjs';
 import { loadValidators, SCHEMA_NAMES } from './schemas.mjs';
 import { sha1 } from './hash.mjs';
+import { loadStillSeconds, STILL_SECONDS } from './source.mjs';
+import { stillNotes } from './still.mjs';
+import { loadStyle } from './style.mjs';
 
 const ON_NETWORK = ['uploaded', 'scheduled', 'published'];
 const CAPTION_DOUBTS = [
@@ -46,6 +49,16 @@ export function checkWork(projectDir, { env = process.env, id: only, approvalBef
   } catch (error) {
     errors.push(error.message);
   }
+  let stillLimit = STILL_SECONDS;
+  try {
+    stillLimit = loadStillSeconds(projectDir);
+  } catch (error) {
+    errors.push(error.message);
+  }
+  let countUp;
+  try {
+    countUp = loadStyle(projectDir).countUp;
+  } catch { /* said where the style is used */ }
 
   for (const entry of readdirSync(workDir, { withFileTypes: true })) {
     if (!entry.isDirectory() || (only && entry.name !== only)) continue;
@@ -86,6 +99,8 @@ export function checkWork(projectDir, { env = process.env, id: only, approvalBef
     if (artifacts.insights && !artifacts.metrics) fail('insights.json', 'no valid metrics.json to back it');
     checkAssets(projectDir, artifacts, fail, id);
     checkRender({ projectDir, dir, id, artifacts, approvalBefore, validators, fail, reported, note: (m) => notes.push(`work/${id}: ${m}`) });
+    const approval = approvalBefore ?? artifacts.approval;
+    for (const line of stillNotes({ projectDir, dir, artifacts, approval, limit: stillLimit, countUp, validators })) notes.push(`work/${id}: ${line}`);
   }
   for (const folder of only ? [`work/${only}`] : ['work', 'memory', 'channel']) {
     checkCredentials(projectDir, folder, (file, message) => errors.push(`${file}: ${message}`));

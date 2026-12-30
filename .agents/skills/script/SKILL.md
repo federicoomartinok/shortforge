@@ -148,7 +148,8 @@ where captions can cross its edge and be refused. Move captions (`captions.posit
 only for a reason.
 With shorts-engine, no picture or drawing stays still for more than 3 s while the voice
 speaks: change to another picture, clip or step, or give a photo `move`, which needs
-`fill`.
+`fill`. `check` notes the ones it can time, all of them only after a render, and the
+channel may set another limit (`check.stillSeconds`).
 
 - **Draw.** With the built-in engine, use `background`, `text` and `caption`. A
   scene with no image or space layer (`stars`, `nebula`, `planet`, `orbit`, `logo`) also gets the orbit motif and a progress bar.

@@ -22,6 +22,11 @@ limits:
 audio:
   lufs: -14
 
+# "check" notes a picture that stays still for longer than this, in seconds, with
+# shorts-engine only (<shortforge>/docs/render-plan.md, "What stays still"). 3 if left out.
+# check:
+#   stillSeconds: 3
+
 # How every video of the channel looks, with shorts-engine only: the built-in engine
 # does not use it. What you leave out keeps the usual look, and what the plan of a
 # video says wins. Colors go in quotes. Also: font, entrance, highlightSpoken, captions,

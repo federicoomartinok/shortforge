@@ -77,6 +77,19 @@ export function loadLoudness(root) {
   return lufs;
 }
 
+export const STILL_SECONDS = 3;
+
+/** How long one picture may stay without moving before "check" notes it. */
+export function loadStillSeconds(root) {
+  const set = readConfig(root).check ?? {};
+  if (typeof set !== 'object' || Array.isArray(set)) throw new Error('shortforge.config.yaml: check must be a mapping, such as "check: { stillSeconds: 3 }"');
+  const unknown = Object.keys(set).find((key) => key !== 'stillSeconds');
+  if (unknown) throw new Error(`shortforge.config.yaml: check has an unknown setting "${unknown}" (known: stillSeconds)`);
+  const seconds = set.stillSeconds ?? STILL_SECONDS;
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || !(seconds > 0)) throw new Error('shortforge.config.yaml: check.stillSeconds must be a number of seconds above 0, such as 3');
+  return seconds;
+}
+
 // Loop exits for agents. A missing value falls back to the default.
 export const LIMITS = { maxTurns: 4, maxRetries: 2, maxCostUsd: 5 };
 const WHOLE = ['maxTurns', 'maxRetries'];

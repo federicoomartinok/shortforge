@@ -176,7 +176,7 @@ test('check notes a picture that stays still for a whole scene, and only that', 
   approval('0'.repeat(64));
   assert.equal(notes(6, still).length, 1);
   rmSync(join(item, 'approval.json'));
-  assert.match(notes(3.1, still).join(), /s1: 3\.1 s\): give it "move", which needs "fit": "fill", or show another picture/);
+  assert.match(notes(3.1, still).join(), /scene s1, image work\/leaf\/assets\/1080x1920\.png \(render-plan\.json: scenes\[0\]\.layers\[0\]\) stays still for 3\.1 s, from 0\.0 to 3\.1 s of the video \(limit 3 s\): show another step or picture there, or give it "move", which needs "fit": "fill"/);
   for (const [seconds, ...shots] of [[3, still], [6, { ...still, ...moves }], [6, still, still], [6, { type: 'clip', asset: 'work/leaf/assets/film.mp4' }], [6, { type: 'background' }]]) {
     assert.deepEqual(notes(seconds, ...shots), [], JSON.stringify([seconds, shots]));
   }

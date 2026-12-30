@@ -2,6 +2,13 @@
 
 ## 2026-12-29
 
+- **`check` notes a picture that stays still for too long.** A video could keep one drawing
+  still for 3.8 seconds with no warning, since `check` only noted a whole scene. With
+  shorts-engine it now names the scene, the file, the field of the plan and the seconds of
+  every picture without `move`, and of every last frame `freeze` holds, past 3 seconds, or
+  past `check.stillSeconds` in `shortforge.config.yaml`. Before the first render it only
+  says what two `at` of the plan fix. It is a note: nothing is refused. What moves or stops
+  inside a clip is not looked at.
 - **`check` no longer passes a plan `render` refuses over a `highlight` or a missing file.**
   A `highlight` without the punctuation of its word ("float" for "float?"), or a file not
   there yet, made `check` skip the whole plan and report 0 errors. Now the first is an
