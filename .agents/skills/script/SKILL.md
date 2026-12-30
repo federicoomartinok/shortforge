@@ -191,10 +191,11 @@ curl -sS -i -G https://commons.wikimedia.org/w/api.php -A "ShortForgeBot/0.1 (ht
 - **A 200 can be an error:** an `error` object in the body and a `mediawiki-api-error`
   header, such as `cirrussearch-too-busy-error`, `maxlag` or `ratelimited`. It is not
   an empty result.
-- **After that, or a 429 or 503:** wait what `Retry-After` says; without it, 5 seconds,
-  doubling each time. After a request that took over a second, wait 5 before the next.
-- **Three refusals in a row, or a wait of minutes:** use NASA or another open
-  collection, and come back later. Do not insist.
+- **After that, or a 429 or 503:** wait what `Retry-After` says; without it, at least 5
+  seconds, and longer each time (exponential back-off). After a request that took over
+  a second, wait 5 before the next.
+- **If it keeps refusing,** use NASA or another open collection, and come back later.
+  Do not insist.
 - **Download only the chosen files,** one at a time: the original, or a standard width
   the site serves (330, 500, 960, 1280, 1920, 3840 px), asked with `iiurlwidth` and
   taken from the `thumburl` it returns. A width you write into an address yourself can
@@ -204,6 +205,7 @@ The rules are the site's and change:
 [etiquette](https://www.mediawiki.org/wiki/API:Etiquette),
 [User-Agent](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy),
 [rate limits](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits),
+[robot policy](https://wikitech.wikimedia.org/wiki/Robot_policy),
 [maxlag](https://www.mediawiki.org/wiki/Manual:Maxlag_parameter),
 [thumbnail sizes](https://www.mediawiki.org/wiki/Common_thumbnail_sizes).
 

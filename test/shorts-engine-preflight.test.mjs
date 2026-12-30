@@ -235,3 +235,30 @@ test('a character the font lacks and colors that cannot be read are refused', as
   t.after(() => rmSync(config));
   assert.match((await preflight(root)).errors.join('\n'), /shortforge\.config\.yaml, style\.colors\.text: COLOR_SIN_CONTRASTE: /);
 });
+
+test('music that is not there yet does not hide what else is wrong, with its settings', async () => {
+  const music = 'work/leaf/assets/later.wav';
+  writeFileSync(join(root, `${music}.license.json`), JSON.stringify({ license: 'CC0-1.0', source: 'drawn by this test' }));
+  save('render-plan.json', {
+    id: 'leaf', width: 1080, height: 1920, fps: 30, engine: 'shorts-engine', voice: { provider: 'file' }, music: { asset: music, volume: -20, start: 1 },
+    scenes: [{ scene: 'dense', seconds: 3, layers: [region(0.6667), { type: 'caption' }] }],
+  });
+  const { errors, notes } = await preflight(root);
+  assert.equal(errors.length, 1, errors.join('\n'));
+  assert.match(errors[0], /REGION_FUERA/);
+  assert.equal(notes.length, 1, notes.join('\n'));
+  assert.match(notes[0], /no such file: work\/leaf\/assets\/later\.wav\./);
+});
+
+test('a clip that cannot be read is an error of its own, without the path, and the rest is still checked', async () => {
+  const broken = 'work/leaf/assets/broken.mp4';
+  writeFileSync(join(root, broken), 'not a video');
+  writeFileSync(join(root, `${broken}.license.json`), JSON.stringify({ license: 'CC0-1.0', source: 'drawn by this test' }));
+  planned(region(0.6667), { type: 'clip', asset: broken, fit: 'fill' });
+  const { errors, notes } = await preflight(root);
+  assert.deepEqual(notes, []);
+  assert.equal(errors.length, 2, errors.join('\n'));
+  assert.match(errors[0], /^work\/leaf\/render-plan\.json: scene dense, layer clip \(work\/leaf\/assets\/broken\.mp4\): CLIP_ILEGIBLE: .* In render-plan\.json: scenes\[0\]\.layers\[2\]\.asset\.$/);
+  assert.match(errors[1], /REGION_FUERA/);
+  assert.ok(!errors.join('\n').includes(temp));
+});

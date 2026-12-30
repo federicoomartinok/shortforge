@@ -6,6 +6,8 @@
   A `highlight` without the punctuation of its word ("float" for "float?"), or a file not
   there yet, made `check` skip the whole plan and report 0 errors. Now the first is an
   error that says what to write, the second a note, and the rest of the plan is checked.
+  A clip that cannot be read is an error that names it, and neither it nor missing music
+  with settings hides the rest of the plan.
   It also refuses pictures and clips that are too small or unreadable, a `crop` outside
   the picture, characters the font lacks and colors that cannot be read, and says which
   margin a region passes. `render` stops suggesting another engine for a mistyped

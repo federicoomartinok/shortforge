@@ -73,7 +73,7 @@ function asking(projectDir, id, validators) {
  * of the plan is still asked about. A missing license or a path outside the
  * project is said by the rest of "check"; a file that is not there, here.
  */
-function filesOf({ images, clips, music, font }, projectDir, id) {
+function filesOf({ images, clips, music, font, request }, projectDir, id) {
   const missing = new Set();
   const absent = [];
   const find = (name, asset) => {
@@ -89,7 +89,10 @@ function filesOf({ images, clips, music, font }, projectDir, id) {
     const file = find(name, asset);
     return file ? [[name, file]] : [];
   }));
-  return { pictures: all(images), films: all(clips), track: music ? find('music', music) : null, letter: font ? inside(projectDir, font) : null, missing, absent };
+  const track = music ? find('music', music) : null;
+  // Its settings without the file would stop the engine before it looks at the rest.
+  if (!track) delete request.audio.musica;
+  return { pictures: all(images), films: all(clips), track, letter: font ? inside(projectDir, font) : null, missing, absent };
 }
 
 /** A picture of the size of the frame for each missing file, so the engine can be asked about the rest. */
@@ -103,13 +106,44 @@ function standIns(missing, dir) {
 // rotated clip, and pixels that are not square are stretched as the engine does.
 const BLANK = "scale=w='if(gt(sar,1),round(iw*sar),iw)':h='if(gt(sar,0)*lt(sar,1),round(ih/sar),ih)',setsar=1,drawbox=color=black:t=fill";
 
-/** A blank picture in "dir" for each clip, by the clip's name. */
+/** A blank picture in "dir" for each clip, by the clip's name, and the names of the clips that give none. */
 function blanks(films, dir) {
-  return Object.fromEntries(Object.entries(films).map(([name, file], i) => {
+  const pictures = {};
+  const broken = [];
+  Object.entries(films).forEach(([name, file], i) => {
     const blank = join(dir, `${i}.png`);
-    ffmpeg(['-y', '-i', file, '-frames:v', '1', '-vf', BLANK, blank]);
-    return [name, blank];
+    try {
+      ffmpeg(['-y', '-i', file, '-frames:v', '1', '-vf', BLANK, blank]);
+      pictures[name] = blank;
+    } catch {
+      broken.push(name);
+    }
+  });
+  return { pictures, broken };
+}
+
+/** What the engine says of a clip that gave no picture, asked about it alone, a line for each scene that uses it. */
+async function unreadable(engine, name, { script, asked, files }) {
+  const { version, fps, total, salidas, audio: { lufs }, escenas } = asked.request;
+  const shotsOf = ({ parametros }) => parametros.planos ?? [parametros];
+  const scenes = escenas.filter((e) => shotsOf(e).some((s) => s.clip === name)).map(({ id, voz: [{ toma }] }) => ({
+    id, anim: 'imagen', parametros: { clip: name, modo: 'entera', final: 'congelar' }, voz: [{ toma, frase: 'a' }],
   }));
+  try {
+    await engine.chequear({ version, fps, total, salidas, audio: { lufs }, escenas: scenes }, {
+      palabras: Object.fromEntries(scenes.map(({ voz: [{ toma }] }) => [toma, [{ palabra: 'a', inicio: 0, fin: RATE }]])),
+      clips: { [name]: files.films[name] }, ...tools(),
+    });
+    return [];
+  } catch (error) {
+    if (!error.codigo) throw error;
+    return (error.errores ?? [error]).filter((p) => p.clip === name).map((problem) => {
+      const place = asked.places[problem.escena];
+      const shot = shotsOf(escenas.find((e) => e.id === problem.escena)).findIndex((s) => s.clip === name);
+      const field = place?.scene >= 0 ? ` In render-plan.json: scenes[${place.scene}].layers[${place.shots[shot]}].asset.` : '';
+      return describe(problem, script, asked) + field;
+    });
+  }
 }
 
 /** A shot of a clip as one of a picture, framed the same. */
@@ -239,7 +273,14 @@ export async function preflight(projectDir, { load } = {}) {
       stills = mkdtempSync(join(tmpdir(), 'shortforge-check-'));
       job.files = filesOf(job.asked, projectDir, id);
       for (const asset of job.files.absent) notes.push(`work/${id}/render-plan.json: no such file: ${asset}. "render" will refuse the video until it is there; the rest of the plan was checked without it.`);
-      job.files.pictures = { ...job.files.pictures, ...blanks(job.files.films, stills), ...standIns(job.files.missing, stills) };
+      const { pictures, broken } = blanks(job.files.films, stills);
+      for (const name of broken) {
+        const said = await unreadable(engine, name, job);
+        errors.push(...said.map((line) => `work/${id}/render-plan.json: ${line}`));
+        if (!said.length) notes.push(`work/${id}/render-plan.json: no frame of ${job.asked.clips[name]} could be read; the rest of the plan was checked without it.`);
+        job.files.missing.add(name);
+      }
+      job.files.pictures = { ...job.files.pictures, ...pictures, ...standIns(job.files.missing, stills) };
       const found = (await problemsOf(engine, job.asked.request, job.files, job.script))
         .filter((p) => [...REFUSED, ...DOUBTFUL].includes(p.codigo) && !job.files.missing.has(about(p)))
         .map((p) => ofClip(p, job));
