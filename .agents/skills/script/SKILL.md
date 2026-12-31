@@ -77,7 +77,7 @@ real clip, a real photo, a real one of something related that does not mislead, 
 only then a drawing as the whole scene. A search that fails because the site is busy
 is waited out and repeated, then tried at another source. To explain what cannot be
 seen (molecules), keep the picture behind or beside and draw on it, large and with few
-things; if the picture says it, draw nothing. No two pictures in a row look alike, and
+things; if the picture says it, draw nothing. No two scenes in a row look alike, and
 what is compared differs before any label is read. Before the render, list for the
 person the scenes without a real picture, which and why; more than one needs their
 yes (a channel asking for no photos needs none). Use their images only with rights or
@@ -102,7 +102,7 @@ drawing and the picture into one file**, and that file is the layer:
   `image` layers, each the one before plus what the voice says then, on the same
   base or a closer cut of it, each after the first with `at` (`"at": "@push"`).
 
-Either way a thing comes in at the word that names it, what was there stays put,
+Either way a thing comes in at the word that names it, what was there stays put (a mark, on its object),
 and the drawing keeps to its scene's place (below), even moving; nothing finds it
 inside a picture, so give that box as `protect` and look at frames.
 
@@ -163,7 +163,7 @@ scene):
   drawing: another `image` or `clip` layer, or that change inside a drawn clip. A closer
   `crop` of a photo counts, if it keeps 540 × 960 pixels (more with `move`); for a 1080p
   clip, take another `start` or `center`. Cut only the picture: a drawing composed in
-  stays in its place.
+  stays in its place; a mark follows its object.
 
 These 4 s, and the 3 s of the answer (step 2), are starting points to change with the
 video: not measured rules, and not the limit on stillness above.
