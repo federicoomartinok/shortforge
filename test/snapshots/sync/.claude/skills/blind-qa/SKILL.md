@@ -49,8 +49,9 @@ Answer yes or no, with evidence (frame and what you see):
    contradicts the words in quantity, size or comparison is such a "no", never minor,
    even labelled "illustration": nine tenths hidden drawn as three quarters;
    "same size but lighter" with nothing shown lighter. So is, in a video with photos,
-   a crude cutout or a third of the frame empty (plain background with nothing in it;
-   sky, sea, captions, covered zones and a drawn scene's background do not count).
+   a drawing that hides the real thing its photo is there to show, a crude cutout or a
+   third of the frame empty (plain background with nothing in it; sky, sea, captions,
+   covered zones and a drawn scene's background do not count).
 8. In which second would you swipe away, and why? One check with `blocking: false`:
    `yes` if you would watch to the end, else `no`, with the second and why.
 

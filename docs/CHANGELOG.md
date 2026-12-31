@@ -2,6 +2,12 @@
 
 ## 2026-12-31
 
+- **The script guide covers how a video opens, long scenes and the ending.** With
+  shorts-engine the first picture moves from the first frame, and a scene over about 4
+  seconds changes its picture or framing about halfway. The answer comes in about 3
+  seconds or more before the end, without hiding the real object in the photo. The 4 and
+  the 3 are starting points, not limits of `check`. Blind QA fails a drawing that hides
+  the real thing its photo is there to show.
 - **Three messages of `check` about shorts-engine plans.** A clip that is cut short, with
   its header whole and its pictures not, is named in one line that says its picture could
   not be read, instead of the path of FFmpeg and advice about the installation. When
