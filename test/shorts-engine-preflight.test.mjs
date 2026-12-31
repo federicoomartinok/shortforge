@@ -4,7 +4,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createCanvas } from '@napi-rs/canvas';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -261,4 +261,95 @@ test('a clip that cannot be read is an error of its own, without the path, and t
   assert.match(errors[0], /^work\/leaf\/render-plan\.json: scene dense, layer clip \(work\/leaf\/assets\/broken\.mp4\): CLIP_ILEGIBLE: .* In render-plan\.json: scenes\[0\]\.layers\[2\]\.asset\.$/);
   assert.match(errors[1], /REGION_FUERA/);
   assert.ok(!errors.join('\n').includes(temp));
+});
+
+const LICENSE = JSON.stringify({ license: 'CC0-1.0', source: 'drawn by this test' });
+// A clip of one second, licensed, and the line of a plan that shows it.
+const filmed = (name, ...args) => {
+  const asset_ = `work/leaf/assets/${name}.mp4`;
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'testsrc2=s=1080x1920:r=30:d=1', '-pix_fmt', 'yuv420p', ...args, '-movflags', '+faststart', join(root, asset_)]);
+  writeFileSync(join(root, `${asset_}.license.json`), LICENSE);
+  return asset_;
+};
+
+test('a clip cut short is named in one line, without a path of this computer', async () => {
+  const short = filmed('short');
+  const bytes = readFileSync(join(root, short));
+  // Its header and the first bytes of its pictures, as after an unfinished download.
+  writeFileSync(join(root, short), bytes.subarray(0, bytes.indexOf('mdat') + 44));
+  planned({ type: 'clip', asset: short, fit: 'fill' });
+  assert.deepEqual(await preflight(root), {
+    errors: ['work/leaf/render-plan.json: scene dense, layer clip (work/leaf/assets/short.mp4): CLIP_ILEGIBLE: Its picture could not be read: the file may be cut short. Download or export it again. In render-plan.json: scenes[0].layers[1].asset.'],
+    notes: [],
+  });
+});
+
+test('an HDR clip is refused before the render, and an SDR one is not', async () => {
+  for (const [name, transfer] of [['pq', 'smpte2084'], ['hlg', 'arib-std-b67']]) {
+    planned({ type: 'clip', asset: filmed(name, '-c:v', 'libx264', '-x264-params', `colorprim=bt2020:transfer=${transfer}:colormatrix=bt2020nc`), fit: 'fill' });
+    const { errors } = await preflight(root);
+    assert.equal(errors.length, 1, errors.join('\n'));
+    assert.match(errors[0], /layer clip \(work\/leaf\/assets\/\w+\.mp4\): CLIP_HDR: .*Export it again as SDR \(BT\.709\)\. In render-plan\.json: scenes\[0\]\.layers\[1\]\.asset\.$/);
+  }
+  planned({ type: 'clip', asset: filmed('sdr'), fit: 'fill' });
+  assert.deepEqual(await preflight(root), { errors: [], notes: [] });
+});
+
+const titled = (narration, onScreen) => save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ id: 'dense', narration, visual: 'v', onScreen }] });
+const TITLE = /layer text: REGION_TAPADA: .*The title covers the "protect" region\. Shorten "onScreen", use a smaller region or another image for this format\. This depends on which captions the voice puts on screen with the title, so "render" may take it\.$/;
+
+test('a title over a region is a note that says what to change, as a slower voice may move it', async (t) => {
+  const narration = 'The Moon. It leaves us a little every year.';
+  const onScreen = 'The Moon is moving away';
+  titled(narration, onScreen);
+  t.after(() => narrate(usual));
+  const covered = picture({ protect: { x: 0.35, y: 0.15, width: 0.2, height: 0.3 } });
+  planned(covered, { type: 'text' });
+  const { errors, notes } = await preflight(root);
+  assert.deepEqual(errors, []);
+  assert.equal(notes.length, 1, notes.join('\n'));
+  assert.match(notes[0], TITLE);
+  // The engine takes the same plan from a slower voice that stops after the first sentence.
+  const script = { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ id: 'dense', narration, visual: 'v', onScreen }] };
+  const asked = translate({ id: 'leaf', script, layers: [[covered, { type: 'text' }, { type: 'caption' }]], fps: 30, lufs: -14, voice: 'file', safeArea: { top: 220, right: 180, bottom: 400, left: 60 } });
+  let at = 0;
+  const words = narration.split(' ').map((palabra) => {
+    const inicio = at;
+    at += palabra.endsWith('.') ? 43200 : 19200; // 0.4 s a word, and 0.5 s more after a sentence
+    return { palabra, inicio, fin: inicio + 17280 };
+  });
+  await engine.chequear(asked.request, { palabras: { 'scene-1': words }, imagenes: locate(asked, root, 'leaf').pictures });
+  planned({ ...covered, move: { type: 'in' } }, { type: 'text' });
+  assert.match((await preflight(root)).notes.join('\n'), /The title covers .* with the title, and on how long it makes the scene, so "render" may take it\./);
+});
+
+test('a title and a caption over the same region are both said, whichever comes first', async (t) => {
+  titled(usual, 'How a leaf grows');
+  t.after(() => narrate(usual));
+  const region = (y, height) => picture({ protect: { x: 0.2, y, width: 0.5, height } });
+  // With two pictures, the captions cover the first region before the title covers the second.
+  for (const shots of [[region(0.2, 0.55)], [region(0.55, 0.12), region(0.15, 0.4)]]) {
+    planned(...shots, { type: 'text' });
+    const { errors, notes } = await preflight(root);
+    const covered = notes.filter((note) => note.includes('REGION_TAPADA'));
+    assert.deepEqual(errors, []);
+    assert.equal(covered.length, 2, notes.join('\n'));
+    assert.equal(covered.filter((note) => /layer text: .*The title covers /.test(note)).length, 1, covered.join('\n'));
+    assert.equal(covered.filter((note) => /layer caption: .*The captions cover /.test(note)).length, 1, covered.join('\n'));
+  }
+});
+
+test('an FFmpeg that does not work is not blamed on the clip', async (t) => {
+  planned({ type: 'clip', asset: filmed('whole'), fit: 'fill' });
+  const before = process.env.SHORTFORGE_FFMPEG;
+  t.after(() => {
+    if (before === undefined) delete process.env.SHORTFORGE_FFMPEG;
+    else process.env.SHORTFORGE_FFMPEG = before;
+  });
+  // A program that runs and always fails, given FFmpeg's arguments.
+  process.env.SHORTFORGE_FFMPEG = process.execPath;
+  const { errors } = await preflight(root);
+  assert.equal(errors.length, 1, errors.join('\n'));
+  assert.match(errors[0], /PROCESO_FALLIDO: .*FFmpeg failed during clip decoding\. Check the installation and available disk space, then retry\./);
+  assert.ok(!errors[0].includes(process.execPath));
 });

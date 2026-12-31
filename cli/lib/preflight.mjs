@@ -3,6 +3,7 @@
 // plan. It makes no video. Kept from the engine's answer: what does not depend on
 // the voice, and needs the size of a clip and not what it shows, so each clip goes
 // as a blank picture of that size.
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -122,8 +123,38 @@ function blanks(films, dir) {
   return { pictures, broken };
 }
 
-/** What the engine says of a clip that gave no picture, asked about it alone, a line for each scene that uses it. */
-async function unreadable(engine, name, { script, asked, files }) {
+/** Whether a clip's color data is one the engine refuses as HDR. */
+function hdr(file) {
+  try {
+    return /bt2020|smpte2084|arib-std-b67/.test(execFileSync(tools().ffprobe, [
+      '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=color_space,color_transfer,color_primaries', '-of', 'csv=p=0', file,
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+  } catch {
+    return false;
+  }
+}
+
+/** Whether FFmpeg can draw and write a picture of its own in "dir". */
+function draws(dir) {
+  try {
+    ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=s=16x16', '-frames:v', '1', join(dir, 'own.png')]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The engine's decoder fails on a clip that is cut short and on an FFmpeg that
+// does not work, with one text for both: about the installation, with the path of
+// the program on this computer. Only when FFmpeg works is it the clip's fault.
+function failed(problem, clip, dir) {
+  if (problem.codigo !== 'PROCESO_FALLIDO') return problem;
+  if (!draws(dir)) return { ...problem, ingles: problem.ingles.replace(problem.programa, 'FFmpeg') };
+  return { codigo: 'CLIP_ILEGIBLE', ingles: 'Its picture could not be read: the file may be cut short. Download or export it again.', escena: problem.escena, clip };
+}
+
+/** What the engine says of one clip, asked about it alone, a line for each scene that uses it. */
+async function alone(engine, name, { script, asked, files }) {
   const { version, fps, total, salidas, audio: { lufs }, escenas } = asked.request;
   const shotsOf = ({ parametros }) => parametros.planos ?? [parametros];
   const scenes = escenas.filter((e) => shotsOf(e).some((s) => s.clip === name)).map(({ id, voz: [{ toma }] }) => ({
@@ -141,7 +172,7 @@ async function unreadable(engine, name, { script, asked, files }) {
       const place = asked.places[problem.escena];
       const shot = shotsOf(escenas.find((e) => e.id === problem.escena)).findIndex((s) => s.clip === name);
       const field = place?.scene >= 0 ? ` In render-plan.json: scenes[${place.scene}].layers[${place.shots[shot]}].asset.` : '';
-      return describe(problem, script, asked) + field;
+      return describe(failed(problem, name, files.dir), script, asked) + field;
     });
   }
 }
@@ -242,6 +273,19 @@ function moves(problem, { asked }) {
   return (parametros?.planos ?? [parametros]).some((s) => nameOf(s) === about(problem) && s.movimiento);
 }
 
+/**
+ * The engine puts a title clear of the region and of the captions on screen with
+ * it, and the voice says which those are: how long the title stays and when each
+ * caption comes in. With a move or more pictures, where each one is also depends
+ * on how long the scene is.
+ */
+function titleDoubt(problem, { asked }) {
+  const { parametros } = asked.request.escenas.find((e) => e.id === problem.escena);
+  const shots = parametros.planos ?? [parametros];
+  const length = shots.length > 1 || shots[0].movimiento ? ', and on how long it makes the scene' : '';
+  return ` This depends on which captions the voice puts on screen with the title${length}, so "render" may take it.`;
+}
+
 /** A clip goes to the engine as a picture: what it says of one is said of the clip. */
 function ofClip(problem, { asked }) {
   if (problem.codigo !== 'IMAGEN_CHICA' || !(problem.imagen in asked.clips)) return problem;
@@ -271,14 +315,18 @@ export async function preflight(projectDir, { load } = {}) {
     try {
       engine ??= await loadShortsEngine(load);
       stills = mkdtempSync(join(tmpdir(), 'shortforge-check-'));
-      job.files = filesOf(job.asked, projectDir, id);
+      job.files = { ...filesOf(job.asked, projectDir, id), dir: stills };
       for (const asset of job.files.absent) notes.push(`work/${id}/render-plan.json: no such file: ${asset}. "render" will refuse the video until it is there; the rest of the plan was checked without it.`);
       const { pictures, broken } = blanks(job.files.films, stills);
       for (const name of broken) {
-        const said = await unreadable(engine, name, job);
+        const said = await alone(engine, name, job);
         errors.push(...said.map((line) => `work/${id}/render-plan.json: ${line}`));
         if (!said.length) notes.push(`work/${id}/render-plan.json: no frame of ${job.asked.clips[name]} could be read; the rest of the plan was checked without it.`);
         job.files.missing.add(name);
+      }
+      // It gives a picture, so the rest is checked with it, but "render" refuses it.
+      for (const name of Object.keys(pictures).filter((n) => hdr(job.files.films[n]))) {
+        errors.push(...(await alone(engine, name, job)).map((line) => `work/${id}/render-plan.json: ${line}`));
       }
       job.files.pictures = { ...job.files.pictures, ...pictures, ...standIns(job.files.missing, stills) };
       const found = (await problemsOf(engine, job.asked.request, job.files, job.script))
@@ -287,11 +335,12 @@ export async function preflight(projectDir, { load } = {}) {
       const lines = new Map();
       for (const problem of found) {
         // The same region can be crossed once for each caption: one line says it.
+        // A title is apart, as what to change for it is not what to change for them.
         const what = about(problem) ?? problem.campo;
-        const key = [problem.codigo, problem.escena, what].join(' ');
+        const key = [problem.codigo, problem.escena, what, problem.id === 'titulo'].join(' ');
         if (lines.has(key)) continue;
         const moving = BY_LENGTH.includes(problem.codigo) && moves(problem, job);
-        const doubt = DOUBTFUL.includes(problem.codigo) ? DOUBT : moving ? MOVING : '';
+        const doubt = DOUBTFUL.includes(problem.codigo) ? (problem.id === 'titulo' ? titleDoubt(problem, job) : DOUBT) : moving ? MOVING : '';
         const { edge, fix } = !doubt && problem.codigo === 'REGION_FUERA' ? await smaller(engine, problem, job) : { edge: '', fix: doubt };
         lines.set(key, { to: doubt ? notes : errors, line: withEdge(describe(problem, job.script, job.asked), edge) + fix });
       }

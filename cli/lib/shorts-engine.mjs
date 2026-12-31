@@ -280,6 +280,9 @@ const REGION = [
   ['change estilo.lugar', 'change "captions.position"'],
   ['modo "entera" without movimiento', '"fit": "whole" without "move"'], ['modo "entera"', '"fit": "whole"'],
 ];
+// The engine advises moving a text, and no title can be moved here.
+const TITLE_COVERS = [['The text covers', 'The title covers'], ['Move or shorten the text', 'Shorten "onScreen"']];
+
 // Where its English texts name a field of its own, by code: the words of a script
 // could be the same. test/shorts-engine-codes.test.mjs goes through every code.
 const ONE_FILE = [['use one file per take in voz/', 'use a voice module (--tts), which gives one file per scene']];
@@ -395,7 +398,8 @@ export function describe(problem, script, { images = {}, clips = {}, request, pl
   // Before the dash the engine names the place its own way: here it goes in "where".
   const said = ingles.replace(/^Field estilo\S+ — /, '').replace(/, Field estilo\S+ — /, ' — ')
     .replace(/Field \S*parametros[/.]\S+/, (theirs) => (field ? `Field ${field.path}` : theirs));
-  const text = swap(said, (SAYS[codigo] ?? []).map(([theirs, ours]) => [theirs, swap(ours, inChannel)]));
+  const titled = codigo === 'REGION_TAPADA' && id === 'titulo' ? TITLE_COVERS : [];
+  const text = swap(said, [...titled, ...(SAYS[codigo] ?? []).map(([theirs, ours]) => [theirs, swap(ours, inChannel)])]);
   const cropped = SMALL.includes(codigo) && shotsOf(request, scene).some((s) => s.recorte && (s.clip ?? s.imagen) === (film ?? imagen));
   const counts = codigo === 'TEXTO_DESBORDA' && layer === 'number' && request?.escenas.find((e) => e.id === scene)?.parametros.contar;
   const held = codigo === 'TEXTO_SOBRE_BORDE' && shotsOf(request, scene).some((s) => s.proteger);
