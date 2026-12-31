@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-31
+
+- **Three messages of `check` about shorts-engine plans.** A clip that is cut short, with
+  its header whole and its pictures not, is named in one line that says its picture could
+  not be read, instead of the path of FFmpeg and advice about the installation. An HDR
+  clip (BT.2020, PQ or HLG) is an error before the render, with the advice `render` gives.
+  A title over a `protect` region says to shorten `onScreen`, use a smaller region or
+  another image, not to move it; over one still picture it is now an error, since no
+  voice changes it, and with a `move` or more pictures a note that says the length of the
+  scene does.
+
 ## 2026-12-30
 
 - **The built-in engine draws many small planets much faster.** A planet under 24 pixels of

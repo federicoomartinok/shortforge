@@ -4,7 +4,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createCanvas } from '@napi-rs/canvas';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -261,4 +261,52 @@ test('a clip that cannot be read is an error of its own, without the path, and t
   assert.match(errors[0], /^work\/leaf\/render-plan\.json: scene dense, layer clip \(work\/leaf\/assets\/broken\.mp4\): CLIP_ILEGIBLE: .* In render-plan\.json: scenes\[0\]\.layers\[2\]\.asset\.$/);
   assert.match(errors[1], /REGION_FUERA/);
   assert.ok(!errors.join('\n').includes(temp));
+});
+
+const LICENSE = JSON.stringify({ license: 'CC0-1.0', source: 'drawn by this test' });
+// A clip of one second, licensed, and the line of a plan that shows it.
+const filmed = (name, ...args) => {
+  const asset_ = `work/leaf/assets/${name}.mp4`;
+  ffmpeg(['-y', '-f', 'lavfi', '-i', 'testsrc2=s=1080x1920:r=30:d=1', '-pix_fmt', 'yuv420p', ...args, '-movflags', '+faststart', join(root, asset_)]);
+  writeFileSync(join(root, `${asset_}.license.json`), LICENSE);
+  return asset_;
+};
+
+test('a clip cut short is named in one line, without a path of this computer', async () => {
+  const short = filmed('short');
+  const bytes = readFileSync(join(root, short));
+  // Its header and the first bytes of its pictures, as after an unfinished download.
+  writeFileSync(join(root, short), bytes.subarray(0, bytes.indexOf('mdat') + 44));
+  planned({ type: 'clip', asset: short, fit: 'fill' });
+  assert.deepEqual(await preflight(root), {
+    errors: ['work/leaf/render-plan.json: scene dense, layer clip (work/leaf/assets/short.mp4): CLIP_ILEGIBLE: Its picture could not be read: the file may be cut short. Download or export it again. In render-plan.json: scenes[0].layers[1].asset.'],
+    notes: [],
+  });
+});
+
+test('an HDR clip is refused before the render, and an SDR one is not', async () => {
+  for (const [name, transfer] of [['pq', 'smpte2084'], ['hlg', 'arib-std-b67']]) {
+    planned({ type: 'clip', asset: filmed(name, '-c:v', 'libx264', '-x264-params', `colorprim=bt2020:transfer=${transfer}:colormatrix=bt2020nc`), fit: 'fill' });
+    const { errors } = await preflight(root);
+    assert.equal(errors.length, 1, errors.join('\n'));
+    assert.match(errors[0], /layer clip \(work\/leaf\/assets\/\w+\.mp4\): CLIP_HDR: .*Export it again as SDR \(BT\.709\)\. In render-plan\.json: scenes\[0\]\.layers\[1\]\.asset\.$/);
+  }
+  planned({ type: 'clip', asset: filmed('sdr'), fit: 'fill' });
+  assert.deepEqual(await preflight(root), { errors: [], notes: [] });
+});
+
+test('a title over a region says what to change in it, and does not blame the voice', async (t) => {
+  save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ id: 'dense', narration: usual, visual: 'v', onScreen: 'How a leaf grows' }] });
+  t.after(() => narrate(usual));
+  const covered = picture({ protect: { x: 0.2, y: 0.2, width: 0.5, height: 0.4 } });
+  planned(covered, { type: 'text' });
+  const { errors, notes } = await preflight(root);
+  assert.deepEqual(notes, []);
+  assert.equal(errors.length, 1, errors.join('\n'));
+  assert.match(errors[0], /layer text: REGION_TAPADA: .*The title covers the "protect" region\. Shorten "onScreen", use a smaller region or another image for this format\.$/);
+  // With a move, where the picture is depends on how long the scene is.
+  planned({ ...covered, move: { type: 'in' } }, { type: 'text' });
+  const moving = await preflight(root);
+  assert.deepEqual(moving.errors, []);
+  assert.match(moving.notes.join('\n'), /The title covers .* This depends on how long the voice makes the scene, so "render" may take it\./);
 });
