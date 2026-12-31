@@ -71,8 +71,11 @@ const DENIED_COMMANDS = [
   'git clean *', 'git -C * clean *', // deletes files git never saved
   'git checkout .', 'git checkout -- *', 'git restore *', // discards edits
   'git checkout * -- *', 'git -C * checkout -- *', 'git -C * checkout * -- *', // the same, with a folder, options or a name between
+  'git checkout * .', 'git -C * checkout .', 'git -C * checkout * .', 'git -C * restore *', // the same, over a whole folder or in another one
   'git stash drop*', 'git stash clear*', // loses work set aside, maybe another session's
+  'git -C * stash drop*', 'git -C * stash clear*',
   'git push *--force*', 'git push * -f*', 'git push -f*', // rewrites history others hold
+  'git -C * push *--force*', 'git -C * push * -f*', 'git -C * push -f*',
   'gh pr merge *', // merging is the owner's decision
 ];
 const DENY = [

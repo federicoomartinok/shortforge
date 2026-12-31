@@ -246,6 +246,48 @@ test('the deny rules stop a checkout over files with words between, and not a ch
   }
 });
 
+// How Claude Code reads a rule, from https://code.claude.com/docs/en/permissions:
+// "*" is any text, spaces included; a final " *" that is the only wildcard also
+// matches the bare command; each part of a chained command is compared by itself;
+// PowerShell ignores case. The commands are only compared as text, never run.
+function denies(deny, shell, command) {
+  const patterns = deny.filter((rule) => rule.startsWith(`${shell}(`)).map((rule) => {
+    const text = rule.slice(shell.length + 1, -1);
+    const bare = text.endsWith(' *') && text.indexOf('*') === text.length - 1;
+    const source = (bare ? text.slice(0, -2) : text).split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+    return new RegExp(`^${source}${bare ? '( .*)?' : ''}$`, shell === 'PowerShell' ? 'si' : 's');
+  });
+  const parts = command.match(/(?:"[^"]*"|'[^']*'|[^"'&|;\n])+/g).map((part) => part.trim());
+  return parts.some((part) => patterns.some((pattern) => pattern.test(part)));
+}
+
+test('the deny rules stop discarding a whole folder, and the same losses in another folder', () => {
+  const deny = rules(synced('claude'));
+  for (const shell of ['Bash', 'PowerShell']) {
+    for (const command of [
+      'git checkout .', 'git checkout -q .', 'git checkout HEAD .', 'git checkout -q HEAD .', 'git status && git checkout -q .',
+      'git -C folder checkout .', 'git -C folder checkout -q .', 'git -C folder checkout HEAD .', 'git -C "my folder" checkout -q HEAD .',
+      'git -C folder restore .', 'git -C folder restore notes.md', 'git -C folder restore --source=HEAD~1 notes.md',
+      'git -C folder stash drop', 'git -C folder stash drop stash@{1}', 'git -C folder stash clear',
+      'git -C folder push --force', 'git -C folder push origin new --force', 'git -C folder push --force-with-lease origin new',
+      'git -C folder push -f', 'git -C folder push -f origin new', 'git -C folder push origin new -f',
+    ]) assert.ok(denies(deny, shell, command), `${shell} lets through: ${command}`);
+    for (const command of [
+      'git checkout main', 'git checkout -q main', 'git checkout -b new', 'git checkout -b new origin/main', 'git checkout -b fix-1.2', 'git switch -c new',
+      'git checkout -b new && git add .', 'git checkout main; git diff .',
+      'git add .', 'git commit -m "Discard with checkout ."', 'git commit -m "Say why restore and stash drop are denied"', 'git commit -m "No push --force"',
+      'git push', 'git push -u origin new', 'git push --follow-tags origin new',
+      'git stash push -m "half done"', 'git stash list', 'git stash pop', 'git stash apply stash@{0}',
+      'git -C folder checkout main', 'git -C folder checkout -q main', 'git -C folder checkout -b new', 'git -C folder add .', 'git -C folder status',
+      'git -C folder checkout -b new && git -C folder add .',
+      'git -C folder commit -m "Restore the title"', 'git -C folder commit -m "restore the title"', 'git -C folder commit -m "Explain checkout of a folder ."',
+      'git -C folder commit -m "Push the title up"', 'git -C folder commit -m "Drop the stash"', 'git -C folder commit -F message.txt',
+      'git -C folder push', 'git -C folder push -u origin new', 'git -C folder push --follow-tags origin new',
+      'git -C folder stash push -m "half done"', 'git -C folder stash list', 'git -C folder stash pop', 'git -C folder stash apply stash@{0}',
+    ]) assert.ok(!denies(deny, shell, command), `${shell} refuses: ${command}`);
+  }
+});
+
 test('permissions of your own in the generated settings are kept, and no rule is doubled', () => {
   const root = synced('claude');
   const ours = rules(root);

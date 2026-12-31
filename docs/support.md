@@ -118,8 +118,12 @@ rule once, and adds one back if you delete it.
 | `gh pr merge` | merging is your decision |
 
 The agent cannot undo its own edits with those commands, or force-push after a
-rebase: do that yourself. A rule matches the text of a command, so another
-spelling, or a script that reads or deletes by itself, gets through.
+rebase: do that yourself. The `git` rules also cover `git -C <folder>`, and
+`checkout .` with options or a name before the dot. A rule matches the text of a
+command, so another spelling, or a script that reads or deletes by itself, gets
+through. It also refuses a `git -C <folder> commit -m` whose message has such
+words inside, for example " clean " or " restore ": put the message in a file and
+use `-F`.
 
 Things to know when you sync several tools:
 

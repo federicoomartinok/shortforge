@@ -2,6 +2,13 @@
 
 ## 2026-12-31
 
+- **Claude Code's deny rules cover more ways to lose work.** They now also stop
+  `git checkout` of a dot with options or a name before it (`git checkout -q .`,
+  `git checkout HEAD .`), and `checkout .`, `restore`, `stash drop`, `stash clear` and a
+  forced `push` after `git -C <folder>`. No rule was removed. In a channel you already
+  have, run `shortforge sync --tool claude` again to get them. A `git -C <folder> commit
+  -m` with the word "restore" inside its message is now refused, as one with "clean"
+  already was: put the message in a file and use `-F`.
 - **The script guide covers how a video opens, long scenes and the ending.** With
   shorts-engine the first picture moves from the first frame, and a scene over about 4
   seconds changes its picture or framing about halfway. The answer comes in about 3
