@@ -295,18 +295,61 @@ test('an HDR clip is refused before the render, and an SDR one is not', async ()
   assert.deepEqual(await preflight(root), { errors: [], notes: [] });
 });
 
-test('a title over a region says what to change in it, and does not blame the voice', async (t) => {
-  save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ id: 'dense', narration: usual, visual: 'v', onScreen: 'How a leaf grows' }] });
+const titled = (narration, onScreen) => save('script.json', { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ id: 'dense', narration, visual: 'v', onScreen }] });
+const TITLE = /layer text: REGION_TAPADA: .*The title covers the "protect" region\. Shorten "onScreen", use a smaller region or another image for this format\. This depends on which captions the voice puts on screen with the title, so "render" may take it\.$/;
+
+test('a title over a region is a note that says what to change, as a slower voice may move it', async (t) => {
+  const narration = 'The Moon. It leaves us a little every year.';
+  const onScreen = 'The Moon is moving away';
+  titled(narration, onScreen);
   t.after(() => narrate(usual));
-  const covered = picture({ protect: { x: 0.2, y: 0.2, width: 0.5, height: 0.4 } });
+  const covered = picture({ protect: { x: 0.35, y: 0.15, width: 0.2, height: 0.3 } });
   planned(covered, { type: 'text' });
   const { errors, notes } = await preflight(root);
-  assert.deepEqual(notes, []);
-  assert.equal(errors.length, 1, errors.join('\n'));
-  assert.match(errors[0], /layer text: REGION_TAPADA: .*The title covers the "protect" region\. Shorten "onScreen", use a smaller region or another image for this format\.$/);
-  // With a move, where the picture is depends on how long the scene is.
+  assert.deepEqual(errors, []);
+  assert.equal(notes.length, 1, notes.join('\n'));
+  assert.match(notes[0], TITLE);
+  // The engine takes the same plan from a slower voice that stops after the first sentence.
+  const script = { id: 'leaf', title: 'Leaf', language: 'en', scenes: [{ id: 'dense', narration, visual: 'v', onScreen }] };
+  const asked = translate({ id: 'leaf', script, layers: [[covered, { type: 'text' }, { type: 'caption' }]], fps: 30, lufs: -14, voice: 'file', safeArea: { top: 220, right: 180, bottom: 400, left: 60 } });
+  let at = 0;
+  const words = narration.split(' ').map((palabra) => {
+    const inicio = at;
+    at += palabra.endsWith('.') ? 43200 : 19200; // 0.4 s a word, and 0.5 s more after a sentence
+    return { palabra, inicio, fin: inicio + 17280 };
+  });
+  await engine.chequear(asked.request, { palabras: { 'scene-1': words }, imagenes: locate(asked, root, 'leaf').pictures });
   planned({ ...covered, move: { type: 'in' } }, { type: 'text' });
-  const moving = await preflight(root);
-  assert.deepEqual(moving.errors, []);
-  assert.match(moving.notes.join('\n'), /The title covers .* This depends on how long the voice makes the scene, so "render" may take it\./);
+  assert.match((await preflight(root)).notes.join('\n'), /The title covers .* with the title, and on how long it makes the scene, so "render" may take it\./);
+});
+
+test('a title and a caption over the same region are both said, whichever comes first', async (t) => {
+  titled(usual, 'How a leaf grows');
+  t.after(() => narrate(usual));
+  const region = (y, height) => picture({ protect: { x: 0.2, y, width: 0.5, height } });
+  // With two pictures, the captions cover the first region before the title covers the second.
+  for (const shots of [[region(0.2, 0.55)], [region(0.55, 0.12), region(0.15, 0.4)]]) {
+    planned(...shots, { type: 'text' });
+    const { errors, notes } = await preflight(root);
+    const covered = notes.filter((note) => note.includes('REGION_TAPADA'));
+    assert.deepEqual(errors, []);
+    assert.equal(covered.length, 2, notes.join('\n'));
+    assert.equal(covered.filter((note) => /layer text: .*The title covers /.test(note)).length, 1, covered.join('\n'));
+    assert.equal(covered.filter((note) => /layer caption: .*The captions cover /.test(note)).length, 1, covered.join('\n'));
+  }
+});
+
+test('an FFmpeg that does not work is not blamed on the clip', async (t) => {
+  planned({ type: 'clip', asset: filmed('whole'), fit: 'fill' });
+  const before = process.env.SHORTFORGE_FFMPEG;
+  t.after(() => {
+    if (before === undefined) delete process.env.SHORTFORGE_FFMPEG;
+    else process.env.SHORTFORGE_FFMPEG = before;
+  });
+  // A program that runs and always fails, given FFmpeg's arguments.
+  process.env.SHORTFORGE_FFMPEG = process.execPath;
+  const { errors } = await preflight(root);
+  assert.equal(errors.length, 1, errors.join('\n'));
+  assert.match(errors[0], /PROCESO_FALLIDO: .*FFmpeg failed during clip decoding\. Check the installation and available disk space, then retry\./);
+  assert.ok(!errors[0].includes(process.execPath));
 });

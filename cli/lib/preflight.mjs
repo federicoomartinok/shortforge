@@ -134,9 +134,24 @@ function hdr(file) {
   }
 }
 
-// The engine's decoder can fail on a clip that is cut short, and then its text is
-// about the installation, with the path of FFmpeg on this computer.
-const NO_PICTURE = { codigo: 'CLIP_ILEGIBLE', ingles: 'Its picture could not be read: the file may be cut short. Download or export it again.' };
+/** Whether FFmpeg can draw and write a picture of its own in "dir". */
+function draws(dir) {
+  try {
+    ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=s=16x16', '-frames:v', '1', join(dir, 'own.png')]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The engine's decoder fails on a clip that is cut short and on an FFmpeg that
+// does not work, with one text for both: about the installation, with the path of
+// the program on this computer. Only when FFmpeg works is it the clip's fault.
+function failed(problem, clip, dir) {
+  if (problem.codigo !== 'PROCESO_FALLIDO') return problem;
+  if (!draws(dir)) return { ...problem, ingles: problem.ingles.replace(problem.programa, 'FFmpeg') };
+  return { codigo: 'CLIP_ILEGIBLE', ingles: 'Its picture could not be read: the file may be cut short. Download or export it again.', escena: problem.escena, clip };
+}
 
 /** What the engine says of one clip, asked about it alone, a line for each scene that uses it. */
 async function alone(engine, name, { script, asked, files }) {
@@ -157,8 +172,7 @@ async function alone(engine, name, { script, asked, files }) {
       const place = asked.places[problem.escena];
       const shot = shotsOf(escenas.find((e) => e.id === problem.escena)).findIndex((s) => s.clip === name);
       const field = place?.scene >= 0 ? ` In render-plan.json: scenes[${place.scene}].layers[${place.shots[shot]}].asset.` : '';
-      const said = problem.codigo === 'PROCESO_FALLIDO' ? { ...NO_PICTURE, escena: problem.escena, clip: name } : problem;
-      return describe(said, script, asked) + field;
+      return describe(failed(problem, name, files.dir), script, asked) + field;
     });
   }
 }
@@ -260,14 +274,16 @@ function moves(problem, { asked }) {
 }
 
 /**
- * A title does not depend on the words of the voice. Over one still picture it
- * covers the region however long the scene is; with a move or more pictures, the
- * length of the scene says where each one is while the title shows.
+ * The engine puts a title clear of the region and of the captions on screen with
+ * it, and the voice says which those are: how long the title stays and when each
+ * caption comes in. With a move or more pictures, where each one is also depends
+ * on how long the scene is.
  */
 function titleDoubt(problem, { asked }) {
   const { parametros } = asked.request.escenas.find((e) => e.id === problem.escena);
   const shots = parametros.planos ?? [parametros];
-  return shots.length > 1 || shots[0].movimiento ? MOVING : '';
+  const length = shots.length > 1 || shots[0].movimiento ? ', and on how long it makes the scene' : '';
+  return ` This depends on which captions the voice puts on screen with the title${length}, so "render" may take it.`;
 }
 
 /** A clip goes to the engine as a picture: what it says of one is said of the clip. */
@@ -299,7 +315,7 @@ export async function preflight(projectDir, { load } = {}) {
     try {
       engine ??= await loadShortsEngine(load);
       stills = mkdtempSync(join(tmpdir(), 'shortforge-check-'));
-      job.files = filesOf(job.asked, projectDir, id);
+      job.files = { ...filesOf(job.asked, projectDir, id), dir: stills };
       for (const asset of job.files.absent) notes.push(`work/${id}/render-plan.json: no such file: ${asset}. "render" will refuse the video until it is there; the rest of the plan was checked without it.`);
       const { pictures, broken } = blanks(job.files.films, stills);
       for (const name of broken) {
@@ -319,8 +335,9 @@ export async function preflight(projectDir, { load } = {}) {
       const lines = new Map();
       for (const problem of found) {
         // The same region can be crossed once for each caption: one line says it.
+        // A title is apart, as what to change for it is not what to change for them.
         const what = about(problem) ?? problem.campo;
-        const key = [problem.codigo, problem.escena, what].join(' ');
+        const key = [problem.codigo, problem.escena, what, problem.id === 'titulo'].join(' ');
         if (lines.has(key)) continue;
         const moving = BY_LENGTH.includes(problem.codigo) && moves(problem, job);
         const doubt = DOUBTFUL.includes(problem.codigo) ? (problem.id === 'titulo' ? titleDoubt(problem, job) : DOUBT) : moving ? MOVING : '';
