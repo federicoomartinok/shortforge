@@ -15,7 +15,9 @@ metadata:
    source of facts.
 2. Open with the payoff or the question, in 12 words or fewer. Viewers leave in
    the first seconds. Close by answering it: the last picture shows the answer to
-   the question of the title.
+   the question of the title. It comes in about 3 s or more before the end, so name it
+   that early, and sits beside the real object the photo shows or marks it, never
+   hiding it.
 3. One idea per scene. About 2.5 spoken words per second; the total should match
    `targetSeconds`.
 4. Put fact ids in `facts` on every scene that states one. Unverified facts stay
@@ -99,7 +101,7 @@ drawing and the picture into one file**, and that file is the layer:
   install, `createRequire('<shortforge>/cli/index.mjs')('@napi-rs/canvas')`.
 - **Pictures in steps**, if a step comes at least every 3 s: two or three
   `image` layers, each the one before plus what the voice says then, on the same
-  base, each after the first with `at` (`"at": "@push"`).
+  base or a closer cut of it, each after the first with `at` (`"at": "@push"`).
 
 Either way a thing comes in at the word that names it, what was there stays put,
 and the drawing keeps to its scene's place (below), even moving; nothing finds it
@@ -151,6 +153,21 @@ With shorts-engine, no picture or drawing stays still for more than 3 s while th
 speaks: change to another picture, clip or step, or give a photo `move`, which needs
 `fill`. `check` notes the ones it can time, all of them only after a render, and the
 channel may set another limit (`check.stillSeconds`).
+
+With shorts-engine (the built-in engine has no clips or `move`, and shows one image a
+scene):
+
+- **The first picture moves from the first frame,** title and all: a clip that moves from
+  its start, or a photo with `move`. In steps only the last may `move`, so open them with
+  a clip drawn frame by frame.
+- **A scene over about 4 s changes its picture or framing about halfway,** not only its
+  drawing: another `image` or `clip` layer, or that change inside a drawn clip. A closer
+  `crop` of a photo counts, if it keeps 540 × 960 pixels (more with `move`); for a 1080p
+  clip, take another `start` or `center`. Cut only the picture: a drawing composed in
+  stays in its place.
+
+These 4 s, and the 3 s of the answer (step 2), are starting points to change with the
+video: not measured rules, and not the limit on stillness above.
 
 - **Draw.** With the built-in engine, use `background`, `text` and `caption`. A
   scene with no image or space layer (`stars`, `nebula`, `planet`, `orbit`, `logo`) also gets the orbit motif and a progress bar.
